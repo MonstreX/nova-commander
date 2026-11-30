@@ -14,13 +14,30 @@ fn app() -> (tempfile::TempDir, App) {
 fn run(app: &mut App, commands: &[&str]) {
     let commands: Vec<String> = commands.iter().map(|line| (*line).to_string()).collect();
     app.run_menu_commands("Item", &commands);
+    over(app);
+}
+
+/// Ticks until every line asked for has run or a question of it waits (at once where the program
+/// carries out `cd` and `set`; the shell's lines take their time elsewhere), and the panels have read
+/// what they show.
+fn over(app: &mut App) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let running = |app: &App| {
+        app.overlay.is_none()
+            && (app.user_menu.run.is_some() || app.main_view != crate::app::MainView::Panels)
+    };
+    while running(app) {
+        assert!(std::time::Instant::now() < deadline, "the run did not end");
+        app.tick();
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
     for _ in 0..10 {
         app.tick();
     }
 }
 
 fn variable(app: &App, name: &str) -> Option<String> {
-    app.environment.get(name)
+    app.environment.value_set(name)
 }
 
 #[test]
@@ -37,7 +54,11 @@ fn the_lines_run_one_after_another_and_comments_are_left_out() {
         ],
     );
     assert_eq!(app.active_panel().path, temp.path().join("sub"));
-    let dir = format!("{}\\", temp.path().join("sub").display());
+    let dir = format!(
+        "{}{}",
+        temp.path().join("sub").display(),
+        std::path::MAIN_SEPARATOR
+    );
     assert_eq!(
         variable(&app, "NC_DIR"),
         Some(dir),
@@ -96,7 +117,11 @@ fn a_list_file_holds_the_names_and_goes_a_while_after_the_item() {
     let text = std::fs::read_to_string(&file).unwrap();
     let full = temp.path().join("a b.txt");
     assert!(
-        text.starts_with(&format!("\"{}\"\r\n", full.display())),
+        text.starts_with(&format!(
+            "\"{}\"{}",
+            full.display(),
+            crate::platform::LINE_BREAK
+        )),
         "{text}"
     );
     std::fs::remove_file(file).unwrap();
@@ -121,6 +146,8 @@ fn a_list_file_holds_the_names_and_goes_a_while_after_the_item() {
     );
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn the_name_under_the_cursor_is_the_one_the_item_was_chosen_on() {
     let (temp, mut app) = app();
@@ -215,6 +242,8 @@ fn submit(app: &mut App, text: &str) {
     }
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn ctrl_g_runs_the_command_for_each_selected_file_and_unselects_it() {
     let (_temp, mut app) = app_with_selected(&["a.txt", "b.txt"]);
@@ -243,6 +272,8 @@ fn ctrl_g_offers_the_last_command_and_runs_on_the_file_under_the_cursor() {
     assert_eq!(input.text(), "set NC_ONE=!.!");
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn apply_keeps_the_selection_for_ctrl_m_and_a_cancelled_file_stays_selected() {
     let (_temp, mut app) = app_with_selected(&["a.txt", "b.txt"]);
@@ -275,10 +306,13 @@ fn the_selected_names_of_a_line_still_hold_its_own_file() {
     let (_temp, mut app) = app_with_selected(&["a.txt", "b.txt"]);
     app.execute(crate::app::Command::Apply);
     submit(&mut app, "set NC_ALL_!=!&");
-    assert_eq!(
-        variable(&app, "NC_ALL_a").as_deref(),
-        Some(r#""a.txt" "b.txt""#)
-    );
+    // far2l's `!&` escapes each name, FAR's quotes it.
+    let all = if crate::platform::process::NAMES_ESCAPED {
+        "a.txt b.txt"
+    } else {
+        r#""a.txt" "b.txt""#
+    };
+    assert_eq!(variable(&app, "NC_ALL_a").as_deref(), Some(all));
 }
 
 #[test]
@@ -287,10 +321,12 @@ fn a_run_asked_for_while_one_goes_on_comes_after_it_and_lives_on_its_own() {
     // The first run's second line moves the panel; the second run's line says where it is.
     app.run_menu_commands("One", &["set NC_FIRST=1".to_string(), "cd sub".to_string()]);
     app.run_menu_commands("Two", &[r"set NC_AFTER=!\".to_string()]);
-    for _ in 0..10 {
-        app.tick();
-    }
-    let sub = format!("{}\\", temp.path().join("sub").display());
+    over(&mut app);
+    let sub = format!(
+        "{}{}",
+        temp.path().join("sub").display(),
+        std::path::MAIN_SEPARATOR
+    );
     assert_eq!(
         variable(&app, "NC_AFTER"),
         Some(sub),

@@ -9,12 +9,13 @@
 use crate::app::form::{Control, EditHistory, Form, Item};
 use crate::app::line_input::LineInput;
 use crate::jobs::find::text::{UTF8, UTF16_BE, UTF16_LE};
+use crate::lang::{Msg, msg};
 use crate::platform::locale::{ansi_code_page, installed_code_pages, oem_code_page};
 use crate::plugin_host::windows::{MenuLine, MenuRequest};
 use crate::settings::CodePageSettings;
 
 /// FAR's `MGetCodePageTitle`.
-pub(super) const TITLE: &str = "Code pages";
+pub(super) const TITLE: Msg = msg!(GetCodePageTitle, "Code pages");
 /// The menu's break keys (FAR's `KeysToLocalizedText(KEY_CTRLH, KEY_INS, KEY_DEL, KEY_F4)`).
 pub(super) const KEYS: [&str; 4] = ["Ctrl+H", "Ins", "Del", "F4"];
 pub(super) const CTRL_H: usize = 0;
@@ -43,6 +44,24 @@ pub(super) enum Kind {
 pub(super) struct Entry {
     pub kind: Kind,
     pub page: Option<u32>,
+}
+
+/// F8's next code page after `current` (FAR's `F8CP::NextCP`): the one after it in the system's round
+/// (`platform::locale::f8_pages`), the round's first after any other.
+pub(in crate::app) fn next_f8_page(current: Option<u32>) -> u32 {
+    let round = crate::platform::locale::f8_pages();
+    let at = round.iter().position(|&page| Some(page) == current);
+    let next = at.map_or(0, |at| (at + 1) % round.len());
+    round[next]
+}
+
+/// F8's label: the name of the code page it switches to (FAR's `F8CP::NextCPname`).
+pub(in crate::app) fn next_f8_label(current: Option<u32>) -> &'static str {
+    match next_f8_page(current) {
+        UTF8 => "UTF-8",
+        page if page == oem_code_page() => "OEM",
+        _ => "ANSI",
+    }
 }
 
 /// FAR's `GetSystemCodepageName`: "ANSI - Cyrillic", or the system's name when it starts with `kind`.
@@ -91,14 +110,18 @@ pub(super) fn lines(settings: &CodePageSettings) -> (Vec<MenuLine>, Vec<Entry>) 
         };
         (line, Entry { kind, page })
     };
-    out.push(line("Automatic detection".to_string(), Kind::Auto, None));
-    out.push(separator("System"));
+    out.push(line(
+        msg!(EditOpenAutoDetect, "Automatic detection").to_string(),
+        Kind::Auto,
+        None,
+    ));
+    out.push(separator(msg!(GetCodePageSystem, "System").text()));
     let (ansi, oem) = (ansi_code_page(), oem_code_page());
     for (page, kind) in [(ansi, "ANSI"), (oem, "OEM")] {
         let text = page_text(page, &system_name(page, kind), false);
         out.push(line(text, Kind::Standard, Some(page)));
     }
-    out.push(separator("Unicode"));
+    out.push(separator(msg!(GetCodePageUnicode, "Unicode").text()));
     for (page, name) in [
         (UTF8, "UTF-8"),
         (UTF16_LE, "UTF-16 (Little endian)"),
@@ -125,11 +148,11 @@ pub(super) fn lines(settings: &CodePageSettings) -> (Vec<MenuLine>, Vec<Entry>) 
         }
     }
     if !favorites.is_empty() {
-        out.push(separator("Favorites"));
+        out.push(separator(msg!(GetCodePageFavorites, "Favorites").text()));
         out.extend(favorites);
     }
     if !normal.is_empty() {
-        out.push(separator("Other"));
+        out.push(separator(msg!(GetCodePageOther, "Other").text()));
         out.extend(normal);
     }
     out.into_iter().unzip()
@@ -145,7 +168,7 @@ pub(super) fn request(
     let (lines, entries) = lines(settings);
     let at = (entries.iter()).position(|entry| entry.page.is_some() && entry.page == selected);
     let title = match settings.menu_mode {
-        true => format!("{TITLE} *"),
+        true => format!("{} *", TITLE.text()),
         false => TITLE.to_string(),
     };
     // FAR's bottom title without Ins while "Other" is hidden.
@@ -214,11 +237,16 @@ pub(super) fn rename_form(name: &str) -> Form {
     let items = vec![
         edit.with_history(EditHistory::new("CodePageName")),
         Item::new(0, 3, Control::Separator),
-        button("OK", true),
-        button("Cancel", false),
-        button("&Reset", false),
+        button(msg!(Ok, "OK").text(), true),
+        button(msg!(Cancel, "Cancel").text(), false),
+        button(msg!(GetCodePageResetCodePageName, "&Reset").text(), false),
     ];
-    Form::new("Rename the code page", 54, 7, items)
+    Form::new(
+        msg!(GetCodePageEditCodePageName, "Rename the code page").text(),
+        54,
+        7,
+        items,
+    )
 }
 
 /// The name a line of the menu shows: past `│` and its mark.
@@ -351,10 +379,17 @@ impl super::App {
     /// An edited document keeps its code page until it is saved (its edits are in it).
     pub(super) fn editor_page_refused(&mut self) {
         let lines = vec![
-            "The file has been modified.".to_string(),
-            "Save it before another code page.".to_string(),
+            msg!(EditTheFileHasBeenModified, "The file has been modified.").to_string(),
+            msg!(
+                EditSaveItBeforeAnotherCode,
+                "Save it before another code page."
+            )
+            .to_string(),
         ];
-        self.show_dialog(super::Dialog::message("Editor", lines));
+        self.show_dialog(super::Dialog::message(
+            msg!(EditTitle, "Editor").text(),
+            lines,
+        ));
     }
 }
 

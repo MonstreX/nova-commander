@@ -4,6 +4,7 @@
 //! titled as FAR titles it; made of what [`Facts`] gathered, written as FAR writes it (UTF-16 with its
 //! byte order mark).
 
+use nc_plugin_sdk::msg;
 use nc_plugin_sdk::system::{FileVersion, LocalTime, Module, Owner, ProcessMemory};
 
 use crate::columns::{duration, size};
@@ -63,20 +64,24 @@ fn line(text: &mut String, name: &str, value: &str) {
 fn head(text: &mut String, facts: &Facts) {
     let process = &facts.process;
     match process.bits {
-        Some(bits) => line(text, "Module", &format!("{}, {bits}-bit", process.name)),
-        None => line(text, "Module", &process.name),
+        Some(bits) => line(
+            text,
+            msg!(Module, "Module").text(),
+            &msg!(ModuleBits, "{0}, {1}-bit").fill(&[&process.name, &bits]),
+        ),
+        None => line(text, msg!(Module, "Module").text(), &process.name),
     }
     if process.is_total() {
         return;
     }
     if let Some(path) = process.path.as_deref().filter(|path| !path.is_empty()) {
-        line(text, "Full path", path);
+        line(text, msg!(FullPath, "Full path").text(), path);
         if let Some(version) = &facts.version {
             if let Some(number) = &version.version {
-                line(text, "File version", number);
+                line(text, msg!(FileVersion, "File version").text(), number);
             }
             if let Some(description) = &version.description {
-                line(text, "Description", description);
+                line(text, msg!(Description, "Description").text(), description);
             }
         }
     }
@@ -91,10 +96,18 @@ fn numbers(text: &mut String, facts: &Facts) {
             Some(name) if process.parent != 0 => format!("{} ({name})", process.parent),
             _ => process.parent.to_string(),
         };
-        line(text, "Parent PID", &parent);
-        line(text, "Priority", &process.priority.to_string());
+        line(text, msg!(ParentPid, "Parent PID").text(), &parent);
+        line(
+            text,
+            msg!(Priority, "Priority").text(),
+            &process.priority.to_string(),
+        );
     }
-    line(text, "Threads", &process.threads.to_string());
+    line(
+        text,
+        msg!(Threads, "Threads").text(),
+        &process.threads.to_string(),
+    );
     if process.is_total() || process.pid == 0 {
         return;
     }
@@ -109,10 +122,18 @@ fn numbers(text: &mut String, facts: &Facts) {
         } else {
             format!(" ({})", owner.sid)
         };
-        line(text, "Owner", &format!("{domain}{}{sid}", owner.user));
+        line(
+            text,
+            msg!(Owner, "Owner").text(),
+            &format!("{domain}{}{sid}", owner.user),
+        );
     }
     // The session is known of every process on this computer (FAR's `SessionId` from the system).
-    line(text, "Session", &process.session.to_string());
+    line(
+        text,
+        msg!(Session, "Session").text(),
+        &process.session.to_string(),
+    );
 }
 
 /// "Started at" (the date only on another day than today's) and "Uptime" right under its end.
@@ -128,9 +149,13 @@ fn times(text: &mut String, facts: &Facts) {
         format!("{} {}.{ticks:07}", start.date, start.time)
     };
     text.push('\n');
-    line(text, "Started at", &shown);
+    line(text, msg!(StartedAt, "Started at").text(), &shown);
     let width = shown.chars().count();
-    line(text, "Uptime", &format!("{:>width$}", duration(*gone)));
+    line(
+        text,
+        msg!(Uptime, "Uptime").text(),
+        &format!("{:>width$}", duration(*gone)),
+    );
 }
 
 /// The command line, the current folder, the environment and the windows' objects.
@@ -141,17 +166,20 @@ fn parameters(text: &mut String, facts: &Facts, options: &Options) {
         .as_deref()
         .filter(|line| !line.is_empty())
     {
-        text.push_str(&format!("\nCommand Line:\n{command}\n"));
+        let title = nc_plugin_sdk::msg!(CommandLine, "Command Line");
+        text.push_str(&format!("\n{title}:\n{command}\n"));
     }
     let Some(memory) = &facts.memory else {
         return;
     };
     text.push('\n');
     if let Some(folder) = &memory.current_folder {
-        text.push_str(&format!("Current Directory:\n{folder}\n"));
+        let title = nc_plugin_sdk::msg!(CurrentDirectory, "Current Directory");
+        text.push_str(&format!("{title}:\n{folder}\n"));
     }
     if options.export_environment && !memory.environment.is_empty() {
-        text.push_str("\nEnvironment:\n");
+        let title = nc_plugin_sdk::msg!(Environment, "Environment");
+        text.push_str(&format!("\n{title}:\n"));
         for variable in &memory.environment {
             text.push_str(variable);
             text.push('\n');
@@ -159,10 +187,18 @@ fn parameters(text: &mut String, facts: &Facts, options: &Options) {
     }
     if process.gdi != 0 {
         text.push('\n');
-        line(text, "GDI Objects", &process.gdi.to_string());
+        line(
+            text,
+            msg!(GdiObjects, "GDI Objects").text(),
+            &process.gdi.to_string(),
+        );
     }
     if process.user != 0 {
-        line(text, "USER Objects", &process.user.to_string());
+        line(
+            text,
+            msg!(UserObjects, "USER Objects").text(),
+            &process.user.to_string(),
+        );
     }
 }
 
@@ -172,7 +208,7 @@ fn counters(text: &mut String, facts: &Facts) {
     let decimal = facts.decimal;
     text.push('\n');
     for (index, counter) in COUNTERS.iter().enumerate() {
-        text.push_str(&title(counter.name));
+        text.push_str(&title(counter.name.text()));
         let number = counter.kind == Kind::Number;
         let shown = |value: u64| size(value, 0, number, decimal);
         let (now, result) = (process.counters[index], process.results[index]);
@@ -255,12 +291,20 @@ fn window(text: &mut String, facts: &Facts) {
         return;
     };
     text.push('\n');
-    line(text, "Window title", &window.title);
+    line(
+        text,
+        msg!(WindowTitle, "Window title").text(),
+        &window.title,
+    );
     line(text, "HWND", &format!("{:#x}", window.handle));
     let styles = style_text(window.style, &STYLES);
-    line(text, "Window style", &styles);
+    line(text, msg!(WindowStyle, "Window style").text(), &styles);
     let extended = style_text(window.extended, &EXTENDED_STYLES);
-    line(text, "Extended style", &extended);
+    line(
+        text,
+        msg!(ExtendedStyle, "Extended style").text(),
+        &extended,
+    );
 }
 
 /// FAR's `PrintModuleVersion`: tabs to column 56, the version, spaces to column 72, the description.
@@ -298,13 +342,15 @@ fn modules(text: &mut String, facts: &Facts, options: &Options) {
         16
     };
     let path_title = if options.export_module_version {
-        "Path, version, description"
+        msg!(PathVersionDescription, "Path, version, description")
     } else {
-        "Path (version info is not displayed)"
+        msg!(PathVersionInfoIsNot, "Path (version info is not displayed)")
     };
     text.push_str(&format!(
-        "\nModules:\n{:<digits$} {:<8} {path_title}\n",
-        "Base", "Size"
+        "\n{}:\n{:<digits$} {:<8} {path_title}\n",
+        nc_plugin_sdk::msg!(Modules, "Modules"),
+        nc_plugin_sdk::msg!(Base, "Base"),
+        nc_plugin_sdk::msg!(Size, "Size"),
     ));
     for (module, version) in modules {
         let mut entry = format!("{:0digits$X} {:8X}", module.base, module.size);

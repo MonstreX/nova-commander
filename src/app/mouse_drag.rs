@@ -3,6 +3,8 @@
 //! (`Copy "name"`, `Move 3 files`), the right button swaps copy and move, let go over the other panel
 //! the F5 or F6 dialog comes up, for the folder under the mouse when there is one (FAR's `ToSubdir`).
 
+use crate::lang::msg;
+use crate::platform::files::AsText as _;
 use ratatui::crossterm::event::KeyModifiers;
 
 use super::cmdline_insert::quote_for_shell;
@@ -77,8 +79,7 @@ impl App {
         let Some(folder) = self.tree_drag_folder(side) else {
             return;
         };
-        let name = (folder.file_name())
-            .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+        let name = (folder.file_name()).map_or_else(String::new, |name| name.text().into_owned());
         self.mouse.drag = Some(Drag {
             source: side,
             column: mouse.column,
@@ -136,7 +137,11 @@ impl App {
         let Some(drag) = self.mouse.drag.clone() else {
             return;
         };
-        let verb = if drag.moving { "Move" } else { "Copy" };
+        let verb = if drag.moving {
+            msg!(MiscDragMove, "Move").text()
+        } else {
+            msg!(MiscDragCopy, "Copy").text()
+        };
         let screen_right = self.width.saturating_sub(1);
         if let Some(folder) = drag
             .folder

@@ -23,7 +23,7 @@ fn with_file(bytes: &[u8], name: &str) -> (tempfile::TempDir, std::path::PathBuf
 
 /// The chains `path` opens as, by their names.
 fn names(path: &Path, every: bool, asker: &mut Asker) -> io::Result<Vec<String>> {
-    let library = Library::find(path.parent().unwrap());
+    let library = crate::test_archives::library_in(path.parent().unwrap());
     let formats = library.formats();
     let enabled: Vec<usize> = (0..formats.len()).collect();
     let request = Request {
@@ -54,7 +54,7 @@ fn an_archive_after_a_stub_is_found() {
     let mut bytes = b"a stub of a self-extracting archive".to_vec();
     bytes.extend_from_slice(include_bytes!("../testdata/a.7z"));
     let (_folder, path) = with_file(&bytes, "setup.bin");
-    let library = Library::find(path.parent().unwrap());
+    let library = crate::test_archives::library_in(path.parent().unwrap());
     let formats = library.formats();
     let enabled: Vec<usize> = (0..formats.len()).collect();
     let request = Request {
@@ -110,7 +110,7 @@ fn encrypted_headers_ask_for_the_password() {
 #[test]
 fn a_chains_name_joins_its_formats() {
     let (_folder, path) = with_file(include_bytes!("../testdata/a.7z"), "a.7z");
-    let library = Library::find(path.parent().unwrap());
+    let library = crate::test_archives::library_in(path.parent().unwrap());
     let formats = library.formats();
     let enabled: Vec<usize> = (0..formats.len()).collect();
     let request = Request {
@@ -142,7 +142,7 @@ fn a_chains_name_joins_its_formats() {
 #[test]
 fn a_library_archive_is_neither_written_nor_read_by_the_crate() {
     let (_folder, path) = with_file(include_bytes!("../testdata/a.7z"), "a.7z");
-    let library = Library::find(path.parent().unwrap());
+    let library = crate::test_archives::library_in(path.parent().unwrap());
     let formats = library.formats();
     let enabled: Vec<usize> = (0..formats.len()).collect();
     let request = Request {
@@ -181,7 +181,7 @@ fn a_library_archive_is_neither_written_nor_read_by_the_crate() {
 /// The chains `bytes` (a file named `name`) opens as: their names and their parts' offsets.
 fn chains_of(bytes: &[u8], name: &str, every: bool) -> Vec<(String, Vec<u64>)> {
     let (_folder, path) = with_file(bytes, name);
-    let library = Library::find(path.parent().unwrap());
+    let library = crate::test_archives::library_in(path.parent().unwrap());
     let formats = library.formats();
     let enabled: Vec<usize> = (0..formats.len()).collect();
     let request = Request {
@@ -210,9 +210,11 @@ const NESTED: &[u8] = include_bytes!("../testdata/nested.tar");
 /// 7-Zip's SFX module with a 7z after it: the program (a `kPreArc` format) opens only with its tail
 /// allowed, the 7z after it is tried past the program's size and is the one shown; the format menu has
 /// both, whatever the file's name.
+/// Windows only: 7-Zip's Windows SFX module (`7z.sfx`).
+#[cfg(windows)]
 #[test]
 fn a_program_with_an_archive_after_it_opens_as_the_archive() {
-    let folder = Library::find(tempfile::tempdir().unwrap().path())
+    let folder = crate::test_archives::library_in(tempfile::tempdir().unwrap().path())
         .folder()
         .unwrap();
     let module = std::fs::read(folder.join("7z.sfx")).unwrap();
@@ -293,7 +295,7 @@ fn an_images_main_file_opens_as_a_chain() {
         ]
     );
     let (_folder, path) = with_file(&image, "a.vhd");
-    let library = Library::find(path.parent().unwrap());
+    let library = crate::test_archives::library_in(path.parent().unwrap());
     let formats = library.formats();
     let enabled: Vec<usize> = (0..formats.len()).collect();
     let request = Request {
@@ -326,9 +328,11 @@ fn a_signature_at_the_searched_starts_end_is_tried() {
 
 /// A program (`kPreArc`) is opened with its tail allowed only when tried first: after the extension's
 /// format failed at the start it is not, and the archive after it is tried from the start on.
+/// Windows only: 7-Zip's Windows SFX module (`7z.sfx`).
+#[cfg(windows)]
 #[test]
 fn a_program_not_tried_first_is_not_opened_with_its_tail() {
-    let folder = Library::find(tempfile::tempdir().unwrap().path())
+    let folder = crate::test_archives::library_in(tempfile::tempdir().unwrap().path())
         .folder()
         .unwrap();
     let module = std::fs::read(folder.join("7z.sfx")).unwrap();

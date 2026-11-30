@@ -3,6 +3,7 @@
 //! key bar's colours what the shell is, its process, whether it waits for a command, and the way back
 //! to the panels. FAR has no guest shell; its hidden panels keep the clock and the key bar too.
 
+use crate::lang::msg;
 use ratatui::Frame;
 use ratatui::layout::{Position, Rect};
 use ratatui::style::Style;
@@ -75,17 +76,18 @@ fn status_parts(guest: Option<&Session>) -> Vec<(String, Style)> {
             parts.push((format!(" {pid} "), label));
         }
         let state = if guest.at_prompt() {
-            "waits for a command"
+            msg!(TrWaitsForACommand, "waits for a command").text()
         } else {
-            "a program runs"
+            msg!(TrAProgramRuns, "a program runs").text()
         };
         parts.push((format!(" {state} "), label));
     }
+    let panels = msg!(TrPanelsFrame, " Panels ");
     parts.push(("Alt+Shift+T".to_string(), key));
-    parts.push((" Panels ".to_string(), label));
+    parts.push((panels.to_string(), label));
     if guest.is_none_or(Session::at_prompt) {
         parts.push(("Esc".to_string(), key));
-        parts.push((" Panels ".to_string(), label));
+        parts.push((panels.to_string(), label));
     }
     parts
 }

@@ -6,6 +6,7 @@
 //! WinSCP runs the commands in one shell, its output told apart by markers; here each command is an exec
 //! channel of its own: no markers to look for, no shell's prompt or startup text to pass by.
 
+use nc_plugin_sdk::msg;
 use std::sync::atomic::{AtomicU8, Ordering};
 
 use russh::ChannelMsg;
@@ -23,7 +24,10 @@ const FULL_TIME: u8 = 1;
 const PLAIN: u8 = 2;
 
 /// WinSCP's `MSG_SCP_EMPTY_LINE`, `MSG_SCP_INVALID_CONTROL_RECORD`.
-const EMPTY_LINE: &str = "Unexpected empty line from server.";
+const EMPTY_LINE: nc_plugin_sdk::Msg = msg!(
+    UnexpectedEmptyLineFromServer,
+    "Unexpected empty line from server."
+);
 
 /// The SCP side of a session.
 pub struct Scp {
@@ -177,10 +181,19 @@ pub fn record_size(record: &str) -> Result<u64, String> {
         Some(b'C') => {
             let mut fields = record[1..].split(' ');
             let _rights = fields.next();
-            (fields.next().and_then(|size| size.parse().ok()))
-                .ok_or_else(|| format!("Received invalid control record ({record})."))
+            (fields.next().and_then(|size| size.parse().ok())).ok_or_else(|| {
+                msg!(
+                    ReceivedInvalidControlRecord,
+                    "Received invalid control record ({0})."
+                )
+                .fill(&[&record])
+            })
         }
-        Some(_) => Err(format!("Received invalid control record ({record}).")),
+        Some(_) => Err(msg!(
+            ReceivedInvalidControlRecord,
+            "Received invalid control record ({0})."
+        )
+        .fill(&[&record])),
     }
 }
 
@@ -256,7 +269,7 @@ impl Scp {
         let mut listed = self.ls(extra, path).await?;
         let mut one = listed
             .pop()
-            .ok_or_else(|| format!("{path}: No such file"))?;
+            .ok_or_else(|| msg!(NoSuchFile, "{0}: No such file").fill(&[&path]))?;
         one.entry.name = path.rsplit('/').next().unwrap_or(path).to_string();
         Ok(one)
     }
@@ -373,7 +386,11 @@ impl Stream {
 
     fn ended_early(&self) -> String {
         match String::from_utf8_lossy(&self.err).trim() {
-            "" => "Connection has been unexpectedly closed.".to_string(),
+            "" => msg!(
+                ConnectionHasBeenUnexpectedlyClosed,
+                "Connection has been unexpectedly closed."
+            )
+            .to_string(),
             text => text.to_string(),
         }
     }
@@ -464,7 +481,9 @@ pub struct Sending {
 impl Sending {
     pub async fn write_all(&mut self, data: &[u8]) -> std::io::Result<()> {
         if data.len() as u64 > self.left {
-            return Err(std::io::Error::other("The file grew while being sent."));
+            return Err(std::io::Error::other(
+                msg!(TheFileGrewWhileBeing, "The file grew while being sent.").text(),
+            ));
         }
         self.stream
             .send(data)
@@ -477,7 +496,9 @@ impl Sending {
     /// The file's end sent and acknowledged.
     pub async fn shutdown(&mut self) -> std::io::Result<()> {
         if self.left != 0 {
-            return Err(std::io::Error::other("The file shrank while being sent."));
+            return Err(std::io::Error::other(
+                msg!(TheFileShrankWhileBeing, "The file shrank while being sent.").text(),
+            ));
         }
         self.stream
             .send(b"\0")

@@ -8,6 +8,13 @@ use std::path::Path;
 use super::super::{Archive, InStream, Library, Opening, UpdateItem, prop};
 use super::*;
 
+/// `docs\readme.txt` as the library names it here: with the system's separator.
+const README: &str = if cfg!(windows) {
+    r"docs\readme.txt"
+} else {
+    "docs/readme.txt"
+};
+
 struct Quiet;
 impl Opening for Quiet {
     fn password(&mut self) -> Option<String> {
@@ -219,11 +226,11 @@ fn new(path: &'static str, data: Option<&'static [u8]>) -> Result<u32, New> {
 #[test]
 fn a_new_7z_is_made() {
     let folder = tempfile::tempdir().unwrap();
-    let library = Library::find(folder.path());
+    let library = crate::sevenzip::test_library(folder.path());
     let mut sink = Sink {
         items: vec![
             new("docs", None),
-            new(r"docs\readme.txt", Some(b"hello")),
+            new(README, Some(b"hello")),
             new("top.txt", Some(b"top")),
         ],
         ..Sink::default()
@@ -240,7 +247,7 @@ fn a_new_7z_is_made() {
     let archive = opened(&library, folder.path(), "7z", &bytes);
     let read = contents(&archive);
     assert_eq!(read["top.txt"], b"top");
-    assert_eq!(read[r"docs\readme.txt"], b"hello");
+    assert_eq!(read[README], b"hello");
     assert!(read.contains_key("docs"));
 }
 
@@ -249,7 +256,7 @@ fn a_new_7z_is_made() {
 #[test]
 fn an_archive_is_changed() {
     let folder = tempfile::tempdir().unwrap();
-    let library = Library::find(folder.path());
+    let library = crate::sevenzip::test_library(folder.path());
     let seven = format_of(&library, "7z");
     let mut first = Sink {
         items: vec![new("a.txt", Some(b"aaa")), new("b.txt", Some(b"bbb"))],
@@ -278,7 +285,7 @@ fn an_archive_is_changed() {
 #[test]
 fn an_encrypted_7z_is_made() {
     let folder = tempfile::tempdir().unwrap();
-    let library = Library::find(folder.path());
+    let library = crate::sevenzip::test_library(folder.path());
     let seven = format_of(&library, "7z");
     let mut sink = Sink {
         items: vec![new("secret.txt", Some(b"hidden"))],
@@ -302,7 +309,7 @@ fn an_encrypted_7z_is_made() {
 #[test]
 fn other_formats_are_made() {
     let folder = tempfile::tempdir().unwrap();
-    let library = Library::find(folder.path());
+    let library = crate::sevenzip::test_library(folder.path());
     let mut tar = Sink {
         items: vec![new("one.txt", Some(b"1")), new("two.txt", Some(b"22"))],
         ..Sink::default()
@@ -335,7 +342,7 @@ fn other_formats_are_made() {
 #[test]
 fn a_stop_and_a_wrong_property() {
     let folder = tempfile::tempdir().unwrap();
-    let library = Library::find(folder.path());
+    let library = crate::sevenzip::test_library(folder.path());
     let seven = format_of(&library, "7z");
     let mut sink = Sink {
         items: vec![new("a.txt", Some(b"aaa"))],

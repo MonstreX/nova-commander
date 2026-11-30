@@ -10,6 +10,7 @@
 //! outside the window is Esc (left) or Enter (right), the wheel scrolls. The copy, move and link
 //! dialogs open the same window for their target (`target_tree`).
 
+use crate::lang::msg;
 use std::path::{Path, PathBuf};
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -216,7 +217,7 @@ impl App {
                 app.overlay = Some(Overlay::FolderTree(found));
             })
         });
-        self.label_waiting("Reading the folder…");
+        self.label_waiting(msg!(MiscReadingTheFolder, "Reading the folder…").text());
     }
 
     /// A key for the search line (Alt+letter as the letter, as FAR's).
@@ -254,7 +255,10 @@ impl App {
             return;
         }
         if let Err(error) = panel.change_dir(&VfsPath::local(folder), None) {
-            self.show_error("Change directory", &error);
+            self.show_error(
+                msg!(DriveChangeDirectory, "Change directory").text(),
+                &error,
+            );
         }
     }
 

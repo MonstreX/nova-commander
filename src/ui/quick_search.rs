@@ -8,6 +8,7 @@ use ratatui::layout::{Position, Rect};
 use super::theme;
 use super::vmenu::{set_text, to_u16};
 use crate::app::QuickSearch;
+use crate::lang::msg;
 
 const WIDTH: u16 = 22;
 const FIELD: usize = 18;
@@ -35,7 +36,8 @@ pub fn draw(frame: &mut Frame, area: Rect, panel: Rect, search: &QuickSearch) ->
         let text = format!("{left}{}{right}", middle.repeat(inner));
         set_text(buffer, x, y + row, &text, frame_style);
     }
-    set_text(buffer, x + 7, y, " Search ", frame_style);
+    let title = format!(" {} ", msg!(SearchFileTitle, "Search"));
+    set_text(buffer, x + 7, y, &title, frame_style);
     // The field shows the end of a long text.
     let length = search.text.chars().count();
     let shown: String = search

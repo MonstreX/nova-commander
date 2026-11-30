@@ -6,6 +6,7 @@
 //! when it came up; what the list changed waits in [`EditHistory::changes`] for the app to keep, and
 //! the app adds each line's text to its history when a button closes the form (FAR's `CloseDialog`).
 
+use crate::lang::msg;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::list::move_cursor;
@@ -253,7 +254,11 @@ fn settle(history: &mut EditHistory) {
 
 /// FAR's `MHistoryClear` (a warning).
 fn clear_question() -> Box<Form> {
-    let text = "All records in the history will be deleted. Continue?";
+    let text = msg!(
+        HistoryClear,
+        "All records in the history will be deleted. Continue?"
+    )
+    .text();
     let width = u16::try_from(text.chars().count()).unwrap_or(60) + 10;
     let items = vec![
         Item::new(5, 2, Control::Label(text.to_string())),
@@ -261,7 +266,7 @@ fn clear_question() -> Box<Form> {
             0,
             3,
             Control::Button {
-                label: "&Clear history".to_string(),
+                label: msg!(Clear, "&Clear history").to_string(),
                 default: true,
             },
         ),
@@ -269,12 +274,12 @@ fn clear_question() -> Box<Form> {
             0,
             3,
             Control::Button {
-                label: "Cancel".to_string(),
+                label: msg!(Cancel, "Cancel").to_string(),
                 default: false,
             },
         ),
     ];
-    Box::new(Form::new("History", width, 6, items).warning())
+    Box::new(Form::new(msg!(HistoryTitle, "History").text(), width, 6, items).warning())
 }
 
 /// Puts the last line given into each empty `DIF_USELASTHISTORY` line (FAR's `ProcessLastHistory`).

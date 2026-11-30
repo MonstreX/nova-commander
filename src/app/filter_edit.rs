@@ -4,6 +4,7 @@
 //! through the filter's dialog (`filter_dialog`). OK puts the filter in its place at once and the menu
 //! comes back with it under the cursor; the panels are read again when the menu closes.
 
+use crate::lang::msg;
 use std::time::SystemTime;
 
 use super::dialog::{Dialog, FormAction};
@@ -172,11 +173,12 @@ impl App {
     /// OK: the filter in its place, or FAR's warning with the dialog back after it.
     fn store_filter(&mut self, edit: FilterEdit, form: Form) {
         let problem = match fd::read_filter(&form, &edit.filter, &edit.states, edit.format) {
-            Err(message) => Some((FILTER_TITLE, message)),
+            Err(message) => Some((FILTER_TITLE.text(), message)),
             // FAR's `filemasks::ErrorMessage`, a warning of its own.
-            Ok(filter) if filter.use_mask && self.file_mask(&filter.mask).is_none() => {
-                Some(("Warning", "File-mask string contains errors"))
-            }
+            Ok(filter) if filter.use_mask && self.file_mask(&filter.mask).is_none() => Some((
+                msg!(Warning, "Warning").text(),
+                msg!(IncorrectMask, "File-mask string contains errors").text(),
+            )),
             Ok(filter) => {
                 self.put_filter(edit.target, filter);
                 None
@@ -184,11 +186,7 @@ impl App {
         };
         if let Some((title, message)) = problem {
             self.filters.dialog = Some((Box::new(form), FormAction::Filter(Box::new(edit))));
-            self.show_dialog(Dialog::Message {
-                title: title.to_string(),
-                lines: vec![message.to_string()],
-                error: true,
-            });
+            self.show_dialog(Dialog::error(title, vec![message.to_string()]));
         }
     }
 

@@ -87,7 +87,9 @@ impl App {
                 app.start_delete_on(request, counter, volumes);
             })
         });
-        self.label_waiting("Looking at the disks…");
+        self.label_waiting(
+            crate::lang::msg!(DeleteLookingAtTheDisks, "Looking at the disks…").text(),
+        );
     }
 
     fn start_delete_on(

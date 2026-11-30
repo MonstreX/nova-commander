@@ -48,7 +48,13 @@ fn the_title_names_the_archive_and_its_folder() {
     let temp = tempfile::tempdir().unwrap();
     let opened = opened(&temp.path().join("a.zip"));
     assert_eq!(title(&opened, "/"), "Archive:zip:a.zip");
-    assert_eq!(title(&opened, "/docs/sub"), r"Archive:zip:a.zip:\docs\sub");
+    assert_eq!(
+        title(&opened, "/docs/sub"),
+        format!(
+            "Archive:zip:a.zip:{}",
+            crate::test_archives::native(r"\docs\sub")
+        )
+    );
 }
 
 /// arclite's info lines of a zip (7-Zip's archive properties, then the ratio, the sizes and the

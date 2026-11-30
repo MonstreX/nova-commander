@@ -6,6 +6,7 @@
 //! when asked (a failure passed by with "Ignore permission errors"); a moved file removed from the disk
 //! after it, a moved folder after its items, else a source's "Archive" attribute cleared when asked.
 
+use nc_plugin_sdk::msg;
 use std::io::{Read as _, SeekFrom};
 use std::path::{Path, PathBuf};
 
@@ -100,11 +101,7 @@ struct Sending<'a> {
 
 /// WinSCP's `PRESERVE_TIME_PERM_ERROR3`.
 fn attributes_error(target: &str) -> String {
-    format!(
-        "Upload of file '{target}' was successful, but error occurred while setting the permissions \
-         and/or timestamp.\n\nIf the problem persists, turn off setting permissions or preserving \
-         timestamp. Alternatively you can turn on 'Ignore permission errors' option."
-    )
+    msg!(UploadOfFileWas, "Upload of file '{0}' was successful, but error occurred while setting the permissions and/or timestamp.\n\nIf the problem persists, turn off setting permissions or preserving timestamp. Alternatively you can turn on 'Ignore permission errors' option.").fill(&[&target])
 }
 
 impl Job<'_> {

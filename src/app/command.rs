@@ -30,6 +30,8 @@ pub enum Command {
     SaveSetup,
     ChooseShell,
     ChooseTheme,
+    /// Options > Languages: the interface's language, then the help's (ADR-0033).
+    Languages,
     OpenMenu,
     /// Shift+F10: FAR's menu bar at the item chosen last.
     OpenLastMenuItem,

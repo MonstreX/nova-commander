@@ -10,6 +10,8 @@
 //! The key bar shows the labels the panel gives its keys for the modifiers held. The keys held, the window
 //! and Esc are [`Held`]'s, as disk work's (R54).
 
+use crate::lang::{Msg, msg};
+use crate::platform::files::AsText as _;
 use std::time::Instant;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -101,12 +103,12 @@ pub(super) enum WaitKind {
 
 /// The window's lines under the plugin's title while a panel key waits for it (the owner's rule: long
 /// work shows a window and Esc stops it; FAR's synchronous `ProcessPanelInput` shows none).
-pub(super) const PLUGIN_WORKING: &str = "The plugin is working\u{2026}";
+pub(super) const PLUGIN_WORKING: Msg = msg!(PlThePluginIsWorking, "The plugin is working\u{2026}");
 
 /// The notice after Esc stopped waiting for a plugin (ADR-0019 §3).
-pub(super) const PLUGIN_STOPPED: [&str; 2] = [
-    "The plugin was not waited for.",
-    "It may still finish by itself.",
+pub(super) const PLUGIN_STOPPED: [Msg; 2] = [
+    msg!(PlThePluginWasNotWaited, "The plugin was not waited for."),
+    msg!(ScrItMayStillFinishBy, "It may still finish by itself."),
 ];
 
 /// A panel key (a command, a file) sent to its plugin, not answered yet: the press, where it was, the keys
@@ -165,7 +167,7 @@ impl App {
                     .take_if(|(name, ..)| name.eq_ignore_ascii_case(&stopped.plugin));
             }
             let lines = PLUGIN_STOPPED.iter().map(ToString::to_string).collect();
-            self.show_dialog(Dialog::message("Stopped", lines));
+            self.show_dialog(Dialog::message(msg!(ScrStopped, "Stopped").text(), lines));
         }
         true
     }
@@ -260,11 +262,11 @@ impl App {
                 .unwrap_or_default(),
             selected: panel.selected.iter().cloned().collect(),
             passive: (working.and_then(VfsPath::as_local))
-                .map(|folder| folder.display().to_string())
+                .map(|folder| folder.text().into_owned())
                 .unwrap_or_default(),
             folder: (panel.before_plugins())
                 .and_then(|entered| entered.from.as_local())
-                .map(|folder| folder.display().to_string())
+                .map(|folder| folder.text().into_owned())
                 .unwrap_or_default(),
         };
         let path = panel.path.clone();
@@ -479,7 +481,10 @@ impl App {
             (None, _) => None,
         };
         if let Some(Err(error)) = went {
-            self.show_error("Change directory", &error);
+            self.show_error(
+                msg!(DriveChangeDirectory, "Change directory").text(),
+                &error,
+            );
         }
     }
 

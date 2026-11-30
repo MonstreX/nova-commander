@@ -35,6 +35,8 @@ fn edit_takes_its_line_and_column_in_brackets() {
     );
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn a_line_from_a_variable_is_its_number() {
     let processors: i64 = std::env::var("NUMBER_OF_PROCESSORS")

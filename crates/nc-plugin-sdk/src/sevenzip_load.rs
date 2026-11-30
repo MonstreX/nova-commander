@@ -3,32 +3,42 @@
 //! or `GetHandlerProperty`; when none, `7z.dll` of the folder 7-Zip's registry key names (the user's, then
 //! the machine's); when none, `7z.dll` on the search path; then `Formats\*.format` beside it. Its formats
 //! read from it (`GetHandlerProperty2`), one per class id (the newer library's), in the class ids' order.
+//! On Linux as far2l's arclite: `*7z*.so` of the plugin's folder, else of the first of far2l's system
+//! folders with one; their interface told by `GetModuleProp` (ADR-0022 addendum S7.5e).
 
 use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use windows_sys::Win32::Foundation::{FreeLibrary, HMODULE};
-use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
-use windows_sys::core::{GUID, HRESULT};
-
-use super::com::{PropVariant, Raw, S_OK};
+use super::com::{Guid, HResult, PropVariant, Raw, S_OK};
 use super::{Format, Module, Prop, handler};
 
+#[path = "sevenzip_load_system.rs"]
+mod system;
+
+use system::{Handle, Proc};
+
 pub(super) type CreateObject =
-    unsafe extern "system" fn(*const GUID, *const GUID, *mut Raw) -> HRESULT;
-/// An export as the system gives it (`FARPROC`).
-type Proc = Option<unsafe extern "system" fn() -> isize>;
-type NumberOfFormats = unsafe extern "system" fn(*mut u32) -> HRESULT;
-type HandlerProperty = unsafe extern "system" fn(u32, *mut PropVariant) -> HRESULT;
-type HandlerProperty2 = unsafe extern "system" fn(u32, u32, *mut PropVariant) -> HRESULT;
+    unsafe extern "system" fn(*const Guid, *const Guid, *mut Raw) -> HResult;
+type NumberOfFormats = unsafe extern "system" fn(*mut u32) -> HResult;
+type HandlerProperty = unsafe extern "system" fn(u32, *mut PropVariant) -> HResult;
+type HandlerProperty2 = unsafe extern "system" fn(u32, u32, *mut PropVariant) -> HResult;
 /// 7-Zip's `Func_IsArc`: a quick look at the bytes a signature starts.
 pub(super) type IsArc = unsafe extern "system" fn(*const u8, usize) -> u32;
-type GetIsArc = unsafe extern "system" fn(u32, *mut Option<IsArc>) -> HRESULT;
+type GetIsArc = unsafe extern "system" fn(u32, *mut Option<IsArc>) -> HResult;
 
-/// One library loaded, freed when dropped.
+/// 7-Zip's `Func_GetModuleProp` (7-Zip 23+; p7zip has none).
+#[cfg(not(windows))]
+type GetModuleProp = unsafe extern "system" fn(u32, *mut PropVariant) -> HResult;
+/// `NModulePropID::kInterfaceType`: 1 when `IUnknown` has a virtual destructor.
+#[cfg(not(windows))]
+const INTERFACE_TYPE: u32 = 0;
+/// `NModulePropID::kVersion`: `major << 16 | minor`.
+#[cfg(not(windows))]
+const MODULE_VERSION: u32 = 1;
+
+/// One library loaded, freed when dropped (its handle, the last field).
 pub(super) struct Loaded {
-    handle: HMODULE,
     pub path: PathBuf,
     pub version: u64,
     pub create_object: CreateObject,
@@ -36,13 +46,9 @@ pub(super) struct Loaded {
     handler_property: Option<HandlerProperty>,
     handler_property2: Option<HandlerProperty2>,
     get_is_arc: Option<GetIsArc>,
-}
-
-impl Drop for Loaded {
-    fn drop(&mut self) {
-        // SAFETY: the handle `LoadLibraryW` gave, freed once; nothing of it is used after.
-        unsafe { FreeLibrary(self.handle) };
-    }
+    #[cfg(not(windows))]
+    module_prop: Option<GetModuleProp>,
+    handle: Handle,
 }
 
 /// A format with what is needed to use it.
@@ -73,11 +79,11 @@ impl Libraries {
             return;
         }
         for lib in &self.loaded {
-            let named =
-                (lib.path.file_name()).is_some_and(|name| name.eq_ignore_ascii_case("7z.dll"));
+            let named = (lib.path.file_name())
+                .is_some_and(|name| name.eq_ignore_ascii_case(system::LIBRARY));
             if named {
                 // SAFETY: the library is loaded (its `Loaded` holds the handle).
-                patched.extend(unsafe { super::codepage::patch(lib.handle) });
+                patched.extend(unsafe { super::codepage::patch(lib.handle.raw()) });
             }
         }
     }
@@ -87,17 +93,46 @@ impl Drop for Libraries {
     fn drop(&mut self) {
         // SAFETY: the libraries are still loaded: their handles are freed after this, with the fields.
         unsafe { super::codepage::restore(&self.patched.borrow()) };
+        if !self.loaded.is_empty() {
+            LIVE.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
+        }
     }
+}
+
+/// The sets of libraries alive: while one is, the interface its objects were made with stays (review
+/// of the Linux implementation A8: it was fixed for the process, so a 7-Zip of the other kind found
+/// later needed a restart).
+static LIVE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// The interface the libraries found now agree on; none until the first of them says (Unix).
+#[cfg(not(windows))]
+static AGREED: std::sync::Mutex<Option<bool>> = std::sync::Mutex::new(None);
+
+/// A new search: with no set of libraries alive, the next library found chooses the interface again.
+#[cfg(not(windows))]
+fn begin_search() {
+    if LIVE.load(std::sync::atomic::Ordering::Relaxed) == 0 {
+        *AGREED
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+    }
+}
+
+/// Whether a library of `destructor`'s kind goes with those found: the first one sets the kind.
+#[cfg(not(windows))]
+fn agree(agreed: &mut Option<bool>, destructor: bool) -> bool {
+    *agreed.get_or_insert(destructor) == destructor
 }
 
 /// The libraries found as arclite finds them, `plugin_folder` first; the SFX modules with them (its
 /// `find_sfx_modules`: the plugin's folder's, else those beside the library found after it).
-pub(super) fn find(plugin_folder: &Path) -> Libraries {
-    let mut loaded = load_all(&files_in(plugin_folder, "dll"));
+#[cfg(windows)]
+pub(super) fn find(_preferred: Option<&Path>, plugin_folder: &Path) -> Libraries {
+    let mut loaded = load_all(&files_in(plugin_folder, system::EXTENSION));
     let mut sfx = sfx_in(plugin_folder);
     let mut folder = Some(plugin_folder.to_path_buf());
     if (loaded.is_empty() || sfx.is_empty())
-        && let Some(path) = seven_zip_path()
+        && let Some(path) = system::seven_zip_path()
     {
         let at = PathBuf::from(path);
         if loaded.is_empty() {
@@ -107,7 +142,7 @@ pub(super) fn find(plugin_folder: &Path) -> Libraries {
         sfx_beside(&loaded, &mut sfx, &at);
     }
     if loaded.is_empty()
-        && let Some(path) = search_path("7z.dll")
+        && let Some(path) = system::search_path("7z.dll")
     {
         loaded = load_all(std::slice::from_ref(&path));
         folder = path.parent().map(Path::to_path_buf);
@@ -117,6 +152,41 @@ pub(super) fn find(plugin_folder: &Path) -> Libraries {
             folder.as_deref().unwrap_or(plugin_folder),
         );
     }
+    found(loaded, folder, sfx)
+}
+
+/// The libraries found as far2l's arclite finds them (`ArcAPI::load`): `*7z*.so` of the preferred folder
+/// (its SFX modules with them), else of the plugin's folder, else of the first of far2l's system folders
+/// that has one; the SFX modules of the folder they came from when none were found before.
+#[cfg(not(windows))]
+pub(super) fn find(preferred: Option<&Path>, plugin_folder: &Path) -> Libraries {
+    let named = |folder: &Path| -> Vec<PathBuf> {
+        (files_in(folder, system::EXTENSION).into_iter())
+            .filter(|path| {
+                (path.file_name()).is_some_and(|name| name.to_string_lossy().contains("7z"))
+            })
+            .collect()
+    };
+    begin_search();
+    let mut sfx = preferred.map(sfx_in).unwrap_or_default();
+    let folders = (preferred.map(Path::to_path_buf).into_iter())
+        .chain([plugin_folder.to_path_buf()])
+        .chain(system::system_folders());
+    for folder in folders {
+        let loaded = load_all(&named(&folder));
+        if !loaded.is_empty() {
+            sfx_beside(&loaded, &mut sfx, &folder);
+            return found(loaded, Some(folder), sfx);
+        }
+    }
+    if sfx.is_empty() {
+        sfx = sfx_in(plugin_folder);
+    }
+    found(Vec::new(), None, sfx)
+}
+
+/// The libraries with the formats of `Formats` beside them (none: no library, the SFX modules kept).
+fn found(mut loaded: Vec<Loaded>, folder: Option<PathBuf>, sfx: Vec<PathBuf>) -> Libraries {
     if loaded.is_empty() {
         let mut none = Libraries::default();
         none.sfx = sfx;
@@ -126,6 +196,7 @@ pub(super) fn find(plugin_folder: &Path) -> Libraries {
         loaded.extend(load_all(&files_in(&folder.join("Formats"), "format")));
     }
     let formats = formats(&loaded);
+    LIVE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     Libraries {
         loaded,
         folder,
@@ -155,14 +226,6 @@ fn sfx_in(folder: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// The folder 7-Zip's setup wrote (`Software\7-Zip`'s `Path`): the user's, else the machine's; an empty
-/// value is none (arclite's `query_str_nt` then the machine's key).
-fn seven_zip_path() -> Option<String> {
-    crate::system::registry_texts(r"Software\7-Zip", Some("Path"))
-        .into_iter()
-        .find(|path| !path.is_empty())
-}
-
 /// The files of `folder` with the extension `extension` (whatever its case), in the system's order.
 fn files_in(folder: &Path, extension: &str) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(folder) else {
@@ -183,90 +246,75 @@ fn load_all(paths: &[PathBuf]) -> Vec<Loaded> {
     paths.iter().filter_map(|path| load(path)).collect()
 }
 
+/// The export `name` as the type 7-Zip's `IArchive.h` gives it.
+///
+/// # Safety
+/// `F` must be the export's function type.
+unsafe fn export<F>(handle: &Handle, name: &std::ffi::CStr) -> Option<F> {
+    const { assert!(size_of::<Option<F>>() == size_of::<Proc>()) };
+    let proc = handle.export(name);
+    // SAFETY: the caller's type; a function pointer or none, of one size.
+    unsafe { std::mem::transmute_copy::<Proc, Option<F>>(&proc) }
+}
+
 fn load(path: &Path) -> Option<Loaded> {
-    let wide: Vec<u16> = path
-        .as_os_str()
-        .to_string_lossy()
-        .encode_utf16()
-        .chain([0])
-        .collect();
-    // SAFETY: a NUL-terminated path; the handle is freed by `Loaded` or below.
-    let handle = unsafe { LoadLibraryW(wide.as_ptr()) };
-    if handle.is_null() {
-        return None;
-    }
-    // SAFETY: the export cast to the type 7-Zip's `IArchive.h` gives it.
-    let create_object = unsafe {
-        std::mem::transmute::<Proc, Option<CreateObject>>(export(handle, c"CreateObject"))
-    };
-    let Some(create_object) = create_object else {
-        // SAFETY: the handle just loaded, freed once.
-        unsafe { FreeLibrary(handle) };
-        return None;
-    };
-    // SAFETY: each export cast to the type 7-Zip's `IArchive.h` gives it; `Loaded` frees the handle.
+    let handle = Handle::open(path)?;
+    // SAFETY: each export as the type 7-Zip's headers give it; `Loaded` frees the handle.
     let loaded = unsafe {
         Loaded {
-            handle,
             path: path.to_path_buf(),
-            version: crate::system::fixed_version(path).unwrap_or(0),
-            create_object,
-            number_of_formats: std::mem::transmute::<Proc, Option<NumberOfFormats>>(export(
-                handle,
-                c"GetNumberOfFormats",
-            )),
-            handler_property: std::mem::transmute::<Proc, Option<HandlerProperty>>(export(
-                handle,
-                c"GetHandlerProperty",
-            )),
-            handler_property2: std::mem::transmute::<Proc, Option<HandlerProperty2>>(export(
-                handle,
-                c"GetHandlerProperty2",
-            )),
-            get_is_arc: std::mem::transmute::<Proc, Option<GetIsArc>>(export(handle, c"GetIsArc")),
+            version: system::file_version(path).unwrap_or(0),
+            create_object: export::<CreateObject>(&handle, c"CreateObject")?,
+            number_of_formats: export(&handle, c"GetNumberOfFormats"),
+            handler_property: export(&handle, c"GetHandlerProperty"),
+            handler_property2: export(&handle, c"GetHandlerProperty2"),
+            get_is_arc: export(&handle, c"GetIsArc"),
+            #[cfg(not(windows))]
+            module_prop: export(&handle, c"GetModuleProp"),
+            handle,
         }
     };
     let formats_known = (loaded.number_of_formats.is_some() && loaded.handler_property2.is_some())
         || loaded.handler_property.is_some();
-    formats_known.then_some(loaded)
-}
-
-/// An exported function's address, none when the library has none of that name.
-///
-/// # Safety
-/// `handle` must be a loaded library's.
-unsafe fn export(handle: HMODULE, name: &std::ffi::CStr) -> Proc {
-    // SAFETY: the caller's handle; a NUL-terminated name.
-    unsafe { GetProcAddress(handle, name.as_ptr().cast()) }
-}
-
-/// `name` on the search path (arclite's `search_path`: `SearchPathW` with no path of its own).
-fn search_path(name: &str) -> Option<PathBuf> {
-    use windows_sys::Win32::Storage::FileSystem::SearchPathW;
-    let wide: Vec<u16> = name.encode_utf16().chain([0]).collect();
-    let mut buffer = vec![0u16; 260];
-    for _ in 0..2 {
-        let capacity = u32::try_from(buffer.len()).unwrap_or(u32::MAX);
-        // SAFETY: the name is NUL-terminated; the buffer holds `capacity` units.
-        let size = unsafe {
-            SearchPathW(
-                std::ptr::null(),
-                wide.as_ptr(),
-                std::ptr::null(),
-                capacity,
-                buffer.as_mut_ptr(),
-                std::ptr::null_mut(),
-            )
-        } as usize;
-        if size == 0 {
-            return None;
-        }
-        if size < buffer.len() {
-            return Some(PathBuf::from(String::from_utf16_lossy(&buffer[..size])));
-        }
-        buffer = vec![0u16; size];
+    if !formats_known {
+        return None;
     }
-    None
+    #[cfg(not(windows))]
+    let loaded = interface_agreed(loaded)?;
+    Some(loaded)
+}
+
+/// far2l's `load_libs` on Unix: the library's interface (`kInterfaceType`; none: p7zip's, with the
+/// virtual destructor) and version (`kVersion`); the first library of a search with no set alive sets
+/// the interface for all (`com::VIRTUAL_DESTRUCTOR`), one of the other is let go.
+#[cfg(not(windows))]
+fn interface_agreed(mut loaded: Loaded) -> Option<Loaded> {
+    use std::sync::atomic::Ordering;
+    let mut destructor = true;
+    if let Some(module_prop) = loaded.module_prop {
+        let number = |id| {
+            let mut value = PropVariant::empty();
+            // SAFETY: the library's export; the variant lives through the call and is freed after.
+            let result = unsafe { module_prop(id, &raw mut value) };
+            match (result, value.read(false)) {
+                (S_OK, Prop::U32(number)) => Some(number),
+                _ => None,
+            }
+        };
+        if let Some(version) = number(MODULE_VERSION) {
+            loaded.version = u64::from(version);
+        }
+        destructor = number(INTERFACE_TYPE).is_some_and(|kind| kind != 0);
+    }
+    let mut agreed = AGREED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let first = agreed.is_none();
+    let goes = agree(&mut agreed, destructor);
+    if first {
+        super::com::VIRTUAL_DESTRUCTOR.store(destructor, Ordering::Relaxed);
+    }
+    goes.then_some(loaded)
 }
 
 /// The libraries' formats, one per class id (the newer library's when two give it), in their ids' order.

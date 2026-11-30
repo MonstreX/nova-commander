@@ -10,7 +10,7 @@
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
-use nc_plugin_sdk::{Controls, Dialog, DialogEvent, DialogItem, Host, Message};
+use nc_plugin_sdk::{Controls, Dialog, DialogEvent, DialogItem, Host, Message, Msg, msg};
 
 use crate::copy_names::split_target;
 use crate::copy_params::{Attrs, CopyParams};
@@ -29,7 +29,7 @@ const LOCAL_HISTORY: &str = "Copy";
 const REMOTE_HISTORY: &str = "WinscpRemoteDirectory";
 
 /// NetBox's `NB_COPY_PARAM_CUSTOM_TITLE`.
-pub const SETTINGS_TITLE: &str = "Transfer settings";
+pub const SETTINGS_TITLE: Msg = msg!(TransferSettings2, "Transfer settings");
 
 /// What is copied: its direction, moving or not, the first level's names, for the viewer or the editor.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -89,7 +89,11 @@ pub fn slots(temporary: bool) -> Slots {
 
 /// NetBox's title: "Copy" or "Move".
 pub fn title(moving: bool) -> &'static str {
-    if moving { "Move" } else { "Copy" }
+    if moving {
+        msg!(Move, "Move").text()
+    } else {
+        msg!(Copy, "Copy").text()
+    }
 }
 
 /// WinSCP's `RightCutToLength`: `text` cut to `length` characters with "..." at its end.
@@ -103,15 +107,20 @@ fn cut(text: &str, length: usize) -> String {
 
 /// NetBox's `FormatPrompt`: "Co&py "name" to:" (the name cut to the dialog) or "Co&py N items to:".
 pub fn prompt(copying: &Copying) -> String {
-    let verb = if copying.moving { "Mo&ve" } else { "Co&py" };
+    let verb = if copying.moving {
+        msg!(Move2, "Mo&ve")
+    } else {
+        msg!(Copy2, "Co&py")
+    };
     match copying.names {
         [one] => {
             let name = one.rsplit(['/', '\\']).next().unwrap_or(one);
-            let bare = format!("{} \"\" to:", verb.replace('&', ""));
-            let room = WIDTH.saturating_sub(bare.len() + 10);
-            format!("{verb} \"{}\" to:", cut(name, room))
+            let prompt = msg!(CopyNameTo, "{0} \"{1}\" to:");
+            let bare = prompt.fill(&[&verb.replace('&', ""), &""]);
+            let room = WIDTH.saturating_sub(bare.chars().count() + 10);
+            prompt.fill(&[&verb, &cut(name, room)])
         }
-        many => format!("{verb} {} items to:", many.len()),
+        many => msg!(ItemsTo, "{0} {1} items to:").fill(&[&verb, &many.len()]),
     }
 }
 
@@ -144,7 +153,7 @@ pub fn info_lines(params: &CopyParams, attrs: Attrs) -> Vec<String> {
 /// "Preset": NetBox's presets, then "Custom".
 fn preset_lines() -> Vec<&'static str> {
     let mut lines: Vec<&str> = presets().iter().map(|(name, _)| *name).collect();
-    lines.push("Custom");
+    lines.push(msg!(Custom, "Custom").text());
     lines
 }
 
@@ -173,32 +182,41 @@ pub fn items(copying: &Copying, folder: &str, params: &CopyParams) -> Vec<Dialog
         }
         items.extend([DialogItem::text(&prompt(copying)), target]);
     }
-    items.push(titled(" Transfer settings "));
+    items.push(titled(
+        msg!(TransferSettings3, " Transfer settings ").text(),
+    ));
     let attrs = copying.attrs();
     items.extend((info_lines(params, attrs).iter()).map(|line| DialogItem::text(line)));
     items.extend([
         DialogItem::separator(),
-        DialogItem::text("Preset"),
+        DialogItem::text(msg!(Preset, "Preset").text()),
         DialogItem::list(&preset_lines(), 0),
         DialogItem::separator(),
     ]);
     if !copying.temporary {
         items.push(DialogItem::check(
-            "&New and updated file(s) only",
+            msg!(NewAndUpdatedFileS, "&New and updated file(s) only").text(),
             params.newer_only,
         ));
         // NetBox's `NB_TRANSFER_QUEUE` (its "No confirmations" is the program's questions' own).
         items.push(DialogItem::check(
-            "Transfer on background (add to &queue)",
+            msg!(
+                TransferOnBackgroundAddTo,
+                "Transfer on background (add to &queue)"
+            )
+            .text(),
             params.queue,
         ));
     }
     items.extend([
-        DialogItem::check("Use &same settings next time", false),
+        DialogItem::check(
+            msg!(UseSameSettingsNextTime, "Use &same settings next time").text(),
+            false,
+        ),
         DialogItem::separator(),
-        DialogItem::button("Transfer settin&gs...").no_close(),
-        DialogItem::button("&Ok").default_button(),
-        DialogItem::button("&Cancel"),
+        DialogItem::button(msg!(TransferSettings4, "Transfer settin&gs...").text()).no_close(),
+        DialogItem::button(msg!(Ok3, "&Ok").text()).default_button(),
+        DialogItem::button(msg!(Cancel2, "&Cancel").text()),
     ]);
     items
 }
@@ -257,9 +275,13 @@ fn choose_preset(host: &Host, chosen: usize, params: &mut CopyParams, copying: &
 /// NetBox's `CustomCopyParam`: the transfer settings' dialog.
 fn custom(host: &Host, params: &mut CopyParams, copying: &Copying) {
     let attrs = copying.attrs();
-    if let Some(changed) =
-        transfer_settings::ask(host, SETTINGS_TITLE, params, attrs, copying.temporary)
-    {
+    if let Some(changed) = transfer_settings::ask(
+        host,
+        SETTINGS_TITLE.text(),
+        params,
+        attrs,
+        copying.temporary,
+    ) {
         *params = changed;
     }
 }
@@ -344,14 +366,23 @@ fn folder_made(host: &Host, controls: &Controls, target: usize, base: Option<&Pa
         return true;
     }
     let shown = typed.trim_end_matches(['\\', '/']);
-    let question = format!("Directory '{shown}' doesn't exist. Create?");
-    let message = Message::new("Confirmation", &[&question]).buttons(&["&Ok", "&Cancel"]);
+    let question = msg!(
+        DirectoryDoesnTExist,
+        "Directory '{0}' doesn't exist. Create?"
+    )
+    .fill(&[&shown]);
+    let message = Message::new(msg!(Confirmation, "Confirmation").text(), &[&question])
+        .buttons(&[msg!(Ok3, "&Ok").text(), msg!(Cancel2, "&Cancel").text()]);
     if host.show(&message) != Some(0) {
         return false;
     }
     if std::fs::create_dir_all(&folder).is_err() {
-        let text = format!("Can't create folder '{shown}'.");
-        let _ = host.show(&Message::new("Error", &[&text]).warning().buttons(&["&Ok"]));
+        let text = msg!(CanTCreateFolder, "Can't create folder '{0}'.").fill(&[&shown]);
+        let _ = host.show(
+            &Message::new(msg!(Error, "Error").text(), &[&text])
+                .warning()
+                .buttons(&[msg!(Ok3, "&Ok").text()]),
+        );
         return false;
     }
     true

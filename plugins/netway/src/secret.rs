@@ -1,5 +1,6 @@
 //! Passwords as a session's file keeps them (ADR-0023 §3): protected for the user by the system (Windows'
-//! DPAPI through the SDK, the plugin's own entropy), written as hex. NetBox keeps WinSCP's reversible
+//! DPAPI through the SDK, the plugin's own entropy; on Linux far2l's NetRocks' obfuscation, the file the
+//! user's alone: ADR-0023 addendum S7.5e), written as hex. NetBox keeps WinSCP's reversible
 //! obfuscation instead (a documented difference: only the user who saved it reads it, on that computer).
 
 use std::io;
@@ -10,8 +11,8 @@ use nc_plugin_sdk::system;
 // The program's first name (Voyager Commander), kept: the passwords stored under it open still.
 const ENTROPY: &[u8] = b"voyager-commander NetWay session";
 
-/// `password` as kept: the system's protected bytes as hex. An error where the system keeps no secrets
-/// (off Windows, until the port's keyring): the password is not kept then.
+/// `password` as kept: the system's protected bytes as hex. An error where the system keeps no secrets:
+/// the password is not kept then.
 pub fn keep(password: &str) -> io::Result<String> {
     system::protect(password.as_bytes(), ENTROPY).map(|bytes| hex(&bytes))
 }

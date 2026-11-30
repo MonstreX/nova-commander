@@ -4,6 +4,7 @@
 //! next listing of that resource's. A resource is asked once at a time: while its listing goes on, it
 //! does not answer yet. The other calls are quick and asked as they are.
 
+use nc_plugin_sdk::msg;
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -106,7 +107,11 @@ impl Timed {
             let listed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 inner.enumerate(asked.as_ref())
             }));
-            listed.unwrap_or_else(|_| Err(io::Error::other("The network's listing broke")))
+            listed.unwrap_or_else(|_| {
+                Err(io::Error::other(
+                    msg!(ListingBroke, "The network's listing broke").text(),
+                ))
+            })
         };
         match nc_plugin_sdk::system::waited(wait, call, late) {
             Waited::Answered(answer) => {
@@ -117,7 +122,9 @@ impl Timed {
             // No thread could start: nothing listing it, so it is asked again next time.
             Waited::Failed => {
                 lock(&self.state).asked.remove(&key);
-                Err(io::Error::other("The network's listing could not start"))
+                Err(io::Error::other(
+                    msg!(ListingNoStart, "The network's listing could not start").text(),
+                ))
             }
         }
     }

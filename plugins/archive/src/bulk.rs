@@ -6,7 +6,7 @@
 
 use std::path::{Path, PathBuf};
 
-use nc_plugin_sdk::{Error, ErrorKind, Host, PanelKind, PanelState, Which};
+use nc_plugin_sdk::{Error, ErrorKind, Host, PanelKind, PanelState, Which, msg};
 
 use crate::asking::HostAsks;
 use crate::extract::{Abort, Fault, extract_noting};
@@ -21,7 +21,7 @@ use crate::testing::{TEST_OK, Untested, test};
 pub type Load<'a> = dyn Fn(&Path) -> Result<Option<Opened>, Error> + 'a;
 
 fn stopped() -> Error {
-    Error::new(ErrorKind::Cancelled, "Stopped")
+    Error::new(ErrorKind::Cancelled, msg!(Stopped, "Stopped"))
 }
 
 /// The active panel's selected files (the one under the cursor when none is), folders passed over,
@@ -211,7 +211,7 @@ pub fn test_all(host: Host, archives: &[PathBuf], load: &Load) -> Result<(), Err
     }
     if log.is_empty() {
         host.reread(Which::Active, false);
-        host.message(TITLE, &[TEST_OK]);
+        host.message(TITLE, &[TEST_OK.text()]);
     } else {
         HostAsks::new(host, Path::new("")).show_log(&log);
     }
@@ -226,14 +226,17 @@ pub fn test_entries(
     (path, names): (&str, &[String]),
 ) -> Result<bool, Error> {
     let folder = (opened.tree.find_dir(path))
-        .ok_or_else(|| Error::new(ErrorKind::NotFound, format!("{path} is not there")))?;
+        .ok_or_else(|| Error::new(ErrorKind::NotFound, crate::not_there(&path)))?;
     // Every name the panel handed is the archive's (arclite's items cannot miss): one not there now
     // (a panel not read again) is not passed over as tested.
     let nodes = (names.iter())
         .filter(|name| name.as_str() != "..")
         .map(|name| {
             crate::extraction::child(opened, folder, name).ok_or_else(|| {
-                Error::new(ErrorKind::NotFound, format!("{name} is not in the archive"))
+                Error::new(
+                    ErrorKind::NotFound,
+                    nc_plugin_sdk::msg!(NotInArchive, "{0} is not in the archive").fill(&[&name]),
+                )
             })
         })
         .collect::<Result<Vec<usize>, Error>>()?;
@@ -241,7 +244,7 @@ pub fn test_entries(
     let mut asks = HostAsks::new(host, &archive);
     match test(opened, &nodes, &mut asks) {
         Ok(()) => {
-            host.message(TITLE, &[TEST_OK]);
+            host.message(TITLE, &[TEST_OK.text()]);
             Ok(true)
         }
         Err(Untested::Stopped) => Ok(false),

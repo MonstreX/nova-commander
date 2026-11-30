@@ -287,6 +287,8 @@ fn what_a_dismissed_task_finished_is_still_read() {
     );
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn a_change_of_attributes_runs_at_once_beside_a_copy_waiting_on_its_disk() {
     let temp = tempfile::tempdir().unwrap();
@@ -311,6 +313,7 @@ fn a_change_of_attributes_runs_at_once_beside_a_copy_waiting_on_its_disk() {
         format: attributes::times::TimeFormat::current(),
         subfolders: false,
         link_target: None,
+        unix: None,
     };
     let id = tasks.add_attributes(request);
     assert_eq!(tasks.get(id).map(|task| task.kind), Some(Kind::Attributes));

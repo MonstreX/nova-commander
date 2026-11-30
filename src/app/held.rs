@@ -5,6 +5,7 @@
 //! cannot, or does not stop within [`STOP_WAIT`], is let go: "It does not answer" - Enter waits more, Esc
 //! abandons it (its late end thrown away, the app as it was before it).
 
+use crate::lang::{Msg, msg};
 use std::time::{Duration, Instant};
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
@@ -16,14 +17,16 @@ pub(in crate::app) const QUICK: Duration = Duration::from_millis(300);
 pub(in crate::app) const STOP_WAIT: Duration = Duration::from_secs(3);
 
 /// Under every waiting window.
-pub(in crate::app) const ESC_STOPS: &str = "Esc: stop waiting";
+pub(in crate::app) const ESC_STOPS: Msg = msg!(ScrEscStopWaiting, "Esc: stop waiting");
 
 /// Under the window once the work was asked to stop.
-pub(in crate::app) const STOPPING: &str = "Stopping\u{2026}";
+pub(in crate::app) const STOPPING: Msg = msg!(ScrStopping, "Stopping\u{2026}");
 
 /// Under the window once the work asked to stop has not, within [`STOP_WAIT`].
-pub(in crate::app) const NOT_ANSWERING: [&str; 2] =
-    ["It does not answer.", "Enter: wait more, Esc: abandon"];
+pub(in crate::app) const NOT_ANSWERING: [Msg; 2] = [
+    msg!(ScrItDoesNotAnswer, "It does not answer."),
+    msg!(ScrEnterWaitMoreEscAbandon, "Enter: wait more, Esc: abandon"),
+];
 
 /// Asks the work to stop; its end comes as usual, saying how far it got.
 pub(in crate::app) type Cancel = Box<dyn FnOnce() + Send>;
@@ -145,9 +148,9 @@ impl Held {
     pub(in crate::app) fn window(&self, lines: &[String]) -> Option<Vec<String>> {
         let tail: &[&str] = match self.stage() {
             Stage::Quick => return None,
-            Stage::Running => &[ESC_STOPS],
-            Stage::Stopping => &[STOPPING],
-            Stage::Asking => &NOT_ANSWERING,
+            Stage::Running => &[ESC_STOPS.text()],
+            Stage::Stopping => &[STOPPING.text()],
+            Stage::Asking => &[NOT_ANSWERING[0].text(), NOT_ANSWERING[1].text()],
         };
         Some(
             lines

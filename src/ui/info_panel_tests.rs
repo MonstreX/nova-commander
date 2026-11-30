@@ -28,14 +28,15 @@ fn info() -> Info {
                     total: 8 * GIB,
                     available: 2 * GIB,
                 },
-                addressable: Amount {
+                addressable: Some(Amount {
                     total: 128 * GIB,
                     available: 128 * GIB,
-                },
+                }),
                 physical: Amount {
                     total: 4 * GIB,
                     available: GIB,
                 },
+                swap: None,
                 installed: Some(4 * GIB),
             }),
             power: Some(PowerFacts {

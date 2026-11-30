@@ -114,12 +114,8 @@ fn run_job(loaded: &Loaded, plugin: &str, job: Job) -> Option<Event> {
             None
         }
         Job::EditorKey { key, serial } => Some(editor_key(loaded, plugin, &key, serial)),
-        Job::Synchro(param) => {
-            loaded.synchro(param);
-            None
-        }
-        Job::Items { reply } => {
-            let _ = reply.send(items(loaded));
+        job @ (Job::Synchro(_) | Job::Items { .. } | Job::Language(_)) => {
+            told(loaded, job);
             None
         }
         Job::File {
@@ -161,6 +157,23 @@ fn run_job(loaded: &Loaded, plugin: &str, job: Job) -> Option<Event> {
             (&path, &purpose, folder.as_deref()),
             (side, serial),
         )),
+    }
+}
+
+/// What the program tells the plugin, nobody waiting on it: its synchro (FAR's
+/// `ProcessSynchroEventW`), its items asked again, the language changed (FAR's `ReloadLanguage`).
+fn told(loaded: &Loaded, job: Job) {
+    match job {
+        Job::Synchro(param) => loaded.synchro(param),
+        Job::Items { reply } => {
+            let _ = reply.send(Told {
+                info: loaded.quiet_info(),
+                items: items(loaded),
+            });
+        }
+        Job::Language(name) => loaded.language(&name),
+        // `run_job` hands it only the three above.
+        other => debug_assert!(false, "not a told job: {other:?}"),
     }
 }
 
@@ -390,7 +403,11 @@ fn ran(
 /// Why the plugin's panel `instance` cannot be opened: a name with `/` or `\` is not one part of a path.
 pub fn bad_instance(instance: &str) -> Option<String> {
     instance.contains(['/', '\\']).then(|| {
-        format!("The plugin named its panel \"{instance}\": a name with / or \\ cannot be opened")
+        crate::lang::msg!(
+            PlgPanelNameSlash,
+            "The plugin named its panel \"{0}\": a name with / or \\ cannot be opened"
+        )
+        .fill(&[&instance])
     })
 }
 

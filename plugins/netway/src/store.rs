@@ -3,6 +3,7 @@
 //! the folders and its name joined by `/` (`Work/Prod/db`), as NetBox names them; names are the disk's,
 //! so they compare as the disk does (on Windows whatever their case, as NetBox's).
 
+use nc_plugin_sdk::msg;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -53,12 +54,19 @@ pub fn split(name: &str) -> (&str, &str) {
 fn taken(name: &str) -> io::Error {
     io::Error::new(
         io::ErrorKind::AlreadyExists,
-        format!("Session named '{name}' already exists."),
+        msg!(
+            SessionNamedAlreadyExists,
+            "Session named '{0}' already exists."
+        )
+        .fill(&[&name]),
     )
 }
 
 fn not_found(what: &str) -> io::Error {
-    io::Error::new(io::ErrorKind::NotFound, format!("{what} is not there"))
+    io::Error::new(
+        io::ErrorKind::NotFound,
+        msg!(IsNotThere, "{0} is not there").fill(&[&what]),
+    )
 }
 
 impl Store {
@@ -137,7 +145,7 @@ impl Store {
         }
         // Written beside it, then put in its place: a failure leaves the old file whole.
         let temporary = file.with_extension(format!("{EXTENSION}.new"));
-        fs::write(&temporary, text)?;
+        write_own(&temporary, text)?;
         fs::rename(&temporary, &file).inspect_err(|_| {
             let _ = fs::remove_file(&temporary);
         })
@@ -272,6 +280,16 @@ fn has_session(folder: &Path) -> bool {
         Some(Item::Folder(_)) => has_session(&entry.path()),
         None => false,
     })
+}
+
+/// `text` written as a new file the user's alone on Unix (far2l's sites file: a password kept there is
+/// only obfuscated, ADR-0023 addendum S7.5e); Windows' ACL of the folder elsewhere.
+fn write_own(path: &Path, text: &str) -> io::Result<()> {
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    io::Write::write_all(&mut options.open(path)?, text.as_bytes())
 }
 
 #[cfg(test)]

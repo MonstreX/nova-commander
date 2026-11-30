@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.0-alpha.3 - 2026-11-30
+
+- **Linux**, following far2l where Linux differs from Windows: the panels with permissions, owners and
+  groups, links, change times and folders watched by inotify; the terminal behind the panels and the
+  guest shells; far2l's Location menu instead of the drive menu (mounts,
+  its options and templates); Unix attributes in the attributes dialog; the freedesktop Trash; the
+  process list (Ctrl+W); elevation through `sudo` with the program asking for the password; the shipped
+  plugins, archives through the system's 7-Zip (`7z.so`). Packaged as a `.tar.gz` folder.
+- **Languages**: the interface in English or Russian (Options > Languages), the plugins' texts too, in
+  FAR's `.lng` files beside the program; other languages are added as files of their own.
+- **Help (F1)** as FAR's help window: its files beside the program in English and Russian, links,
+  Alt+F1 / BS back, F7's search, F5's full screen; the first topics are the keyboard reference, the
+  command line, the service commands, fast find and the sort modes, and F1 in fast find, the sort menu
+  and on a failed command opens their own. The other topics come next.
+- Fixes found by a review of the Linux port and by daily use.
+
 ## 0.1.0-alpha.2 - 2026-11-22
 
 - The program's own icon and version information in its executable.

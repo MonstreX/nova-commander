@@ -32,6 +32,8 @@ impl UpdateAsks for Quiet {
 }
 
 /// arclite's `get_temp_file_name`: `{GUID}.tmp` in the archive's folder, a new one each time.
+/// Windows only: Windows' paths (`C:\a`).
+#[cfg(windows)]
 #[test]
 fn temporary_names_are_new_guids_beside_the_archive() {
     let archive = Path::new(r"C:\a\b.7z");
@@ -46,6 +48,8 @@ fn temporary_names_are_new_guids_beside_the_archive() {
 
 /// The new file in the old one's place, the old one's creation time kept; a failure leaves the old one
 /// whole and the new one where it was.
+/// Windows only: a file's creation time is set (Linux keeps none to set).
+#[cfg(windows)]
 #[test]
 fn the_new_file_takes_the_old_ones_place() {
     let temp = tempfile::tempdir().unwrap();

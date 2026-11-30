@@ -8,9 +8,10 @@ use super::form::{Control, Form, Item as FormItem};
 use super::line_input::LineInput;
 use super::user_menu::{Look, UserMenu, function_key};
 use super::{App, Overlay};
+use crate::lang::{Msg, msg};
 use crate::settings::user_menu::{self, Item};
 
-const TITLE: &str = "User menu";
+const TITLE: Msg = msg!(UserMenuTitle, "User menu");
 /// FAR's dialog: 76 columns, commands in ten lines.
 const DIALOG_WIDTH: u16 = 76;
 const FIELD_WIDTH: u16 = 66;
@@ -50,15 +51,15 @@ fn button(label: &str, default: bool) -> Control {
 /// FAR's "Edit user menu" or "Edit submenu label" with `item`'s values.
 fn item_form(item: &Item, submenu: bool) -> Form {
     let mut items = vec![
-        text(5, 2, "&Hot key:"),
+        text(5, 2, msg!(EditMenuHotKey, "&Hot key:").text()),
         edit(3, &item.hotkey, 3),
-        text(5, 4, "&Label:"),
+        text(5, 4, msg!(EditMenuLabel, "&Label:").text()),
         edit(5, &item.label, FIELD_WIDTH),
     ];
     let mut y = 6;
     if !submenu {
         items.push(FormItem::new(0, 6, Control::Separator));
-        items.push(text(5, 7, "&Commands:"));
+        items.push(text(5, 7, msg!(EditMenuCommands, "&Commands:").text()));
         for line in 0..COMMAND_LINES {
             let command = item
                 .commands
@@ -69,12 +70,16 @@ fn item_form(item: &Item, submenu: bool) -> Form {
         y = 8 + COMMAND_LINES;
     }
     items.push(FormItem::new(0, y, Control::Separator));
-    items.push(FormItem::new(0, y + 1, button("OK", true)));
-    items.push(FormItem::new(0, y + 1, button("Cancel", false)));
+    items.push(FormItem::new(0, y + 1, button(msg!(Ok, "OK").text(), true)));
+    items.push(FormItem::new(
+        0,
+        y + 1,
+        button(msg!(Cancel, "Cancel").text(), false),
+    ));
     let title = if submenu {
-        "Edit submenu label"
+        msg!(EditSubmenuTitle, "Edit submenu label").text()
     } else {
-        "Edit user menu"
+        msg!(EditMenuTitle, "Edit user menu").text()
     };
     Form::new(title, DIALOG_WIDTH, y + 4, items)
 }
@@ -100,10 +105,17 @@ fn problem_of(hotkey: &str, label: &str) -> Option<&'static str> {
         return None;
     }
     if label.is_empty() {
-        return Some("Invalid format for UserMenu Label");
+        return Some(
+            msg!(
+                UserMenuInvalidInputLabel,
+                "Invalid format for UserMenu Label"
+            )
+            .text(),
+        );
     }
     let chars = hotkey.chars().count();
-    (chars > 1 && function_key(hotkey).is_none()).then_some("Invalid format for Hot Key")
+    (chars > 1 && function_key(hotkey).is_none())
+        .then_some(msg!(UserMenuInvalidInputHotKey, "Invalid format for Hot Key").text())
 }
 
 impl App {
@@ -113,8 +125,17 @@ impl App {
             self.user_menu.behind = Some(menu);
             self.show_dialog(Dialog::Confirm {
                 title: TITLE.to_string(),
-                lines: vec!["Do you wish to insert a new command or a new menu?".to_string()],
-                buttons: vec!["Insert command", "Insert menu"],
+                lines: vec![
+                    msg!(
+                        AskInsertMenuOrCommand,
+                        "Do you wish to insert a new command or a new menu?"
+                    )
+                    .to_string(),
+                ],
+                buttons: vec![
+                    msg!(MenuInsertCommand, "Insert command").text(),
+                    msg!(MenuInsertMenu, "Insert menu").text(),
+                ],
                 focused: 0,
                 danger: false,
                 action: ConfirmAction::InsertMenuItem,
@@ -162,8 +183,12 @@ impl App {
                 self.user_menu.form = Some(Box::new((form.clone(), edit)));
                 self.show_dialog(Dialog::Confirm {
                     title: TITLE.to_string(),
-                    lines: vec!["Save changes?".to_string()],
-                    buttons: vec!["&Yes", "&No", "&Cancel"],
+                    lines: vec![msg!(EditMenuConfirmation, "Save changes?").to_string()],
+                    buttons: vec![
+                        msg!(HYes, "&Yes").text(),
+                        msg!(HNo, "&No").text(),
+                        msg!(HCancel, "&Cancel").text(),
+                    ],
                     focused: 0,
                     danger: true,
                     action: ConfirmAction::SaveMenuItem,
@@ -175,7 +200,7 @@ impl App {
         let label = form.edit_text(LABEL).to_string();
         if let Some(problem) = problem_of(&hotkey, &label) {
             self.user_menu.form = Some(Box::new((form.clone(), edit)));
-            self.show_dialog(Dialog::error(TITLE, vec![problem.to_string()]));
+            self.show_dialog(Dialog::error(TITLE.text(), vec![problem.to_string()]));
             return;
         }
         let Some(mut menu) = self.user_menu.behind.take() else {
@@ -230,15 +255,18 @@ impl App {
             return;
         };
         let what = if item.submenu.is_some() {
-            "Do you wish to delete the submenu"
+            msg!(AskDeleteSubMenuItem, "Do you wish to delete the submenu").text()
         } else {
-            "Do you wish to delete the menu item"
+            msg!(AskDeleteMenuItem, "Do you wish to delete the menu item").text()
         };
         self.user_menu.behind = Some(menu);
         self.show_dialog(Dialog::Confirm {
             title: TITLE.to_string(),
             lines: vec![what.to_string(), format!("\"{}\"", item.label)],
-            buttons: vec!["&Delete", "Cancel"],
+            buttons: vec![
+                msg!(HDelete, "&Delete").text(),
+                msg!(Cancel, "Cancel").text(),
+            ],
             focused: 0,
             danger: true,
             action: ConfirmAction::RemoveMenuItem,
@@ -289,11 +317,11 @@ impl App {
             let saved = user_menu::save(&menu.file, &menu.items);
             Box::new(move |app: &mut App| {
                 if let Err(error) = saved {
-                    app.show_error(TITLE, &error);
+                    app.show_error(TITLE.text(), &error);
                 }
             })
         });
-        self.label_waiting("Saving the user menu…");
+        self.label_waiting(msg!(UserSavingTheUserMenu, "Saving the user menu…").text());
     }
 
     /// Alt+F4: the menu's file in the editor; the menu is read again from it afterwards.
@@ -326,10 +354,10 @@ impl App {
                     app.user_menu.reread = Some(Look::File(place, file.clone()));
                     app.edit_file(&file, false);
                 }
-                Err(error) => app.show_error(TITLE, &error),
+                Err(error) => app.show_error(TITLE.text(), &error),
             })
         });
-        self.label_waiting("Opening the menu file…");
+        self.label_waiting(msg!(UserOpeningTheMenuFile, "Opening the menu file…").text());
     }
 
     /// The menu's file after the editor: the menu read again.

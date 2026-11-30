@@ -6,6 +6,7 @@
 //! with their sessions after NetBox's question. After each the panel goes to the session's folder with the
 //! cursor on it. Enter connects to the session (S6.5a: its panel over the sessions, ".." at its root back).
 
+use nc_plugin_sdk::msg;
 use nc_plugin_sdk::{
     Error, ErrorKind, GetMode, InputOptions, KeyAnswer, KeyGo, KeyPress, Message, Which,
 };
@@ -57,12 +58,16 @@ impl NetWay {
     /// NetBox's error message.
     pub(crate) fn error(&self, text: &str) {
         let lines: Vec<&str> = text.split('\n').collect();
-        let message = Message::new("Error", &lines).warning().buttons(&["&Ok"]);
+        let message = Message::new(msg!(Error, "Error").text(), &lines)
+            .warning()
+            .buttons(&[msg!(Ok3, "&Ok").text()]);
         self.host.show(&message);
     }
 
     fn warning(&self, text: &str) {
-        let message = Message::new("Warning", &[text]).warning().buttons(&["&Ok"]);
+        let message = Message::new(msg!(Warning, "Warning").text(), &[text])
+            .warning()
+            .buttons(&[msg!(Ok3, "&Ok").text()]);
         self.host.show(&message);
     }
 
@@ -82,10 +87,11 @@ impl NetWay {
             return self.connect_answer(address);
         }
         let suggested = joined(folder, &session.default_name());
-        let Some(typed) = self
-            .host
-            .input("Save session as", "Save session as:", &suggested)
-        else {
+        let Some(typed) = self.host.input(
+            msg!(SaveSessionAs, "Save session as").text(),
+            msg!(SaveSessionAs2, "Save session as:").text(),
+            &suggested,
+        ) else {
             return KeyAnswer::default();
         };
         let name = typed_name(&typed);
@@ -94,7 +100,13 @@ impl NetWay {
             return KeyAnswer::default();
         }
         if self.store.exists(&name) {
-            self.error(&format!("Session named '{name}' already exists."));
+            self.error(
+                &msg!(
+                    SessionNamedAlreadyExists,
+                    "Session named '{0}' already exists."
+                )
+                .fill(&[&name]),
+            );
             return KeyAnswer::default();
         }
         self.save(&name, &session);
@@ -106,12 +118,18 @@ impl NetWay {
         let loaded = match self.store.load(name) {
             Ok(loaded) => loaded,
             Err(error) => {
-                self.error(&format!("Cannot initialize session '{name}'.\n{error}"));
+                self.error(
+                    &msg!(
+                        CannotInitializeSession,
+                        "Cannot initialize session '{0}'.\n{1}"
+                    )
+                    .fill(&[&name, &error]),
+                );
                 return KeyAnswer::default();
             }
         };
         if loaded.password_lost {
-            self.warning("The session's password was saved by another user or on another computer: type it again.");
+            self.warning(msg!(TheSessionSPasswordWas, "The session's password was saved by another user or on another computer: type it again.").text());
         }
         match session_dialog::edit(&self.host, &loaded.session, Action::Edit) {
             Some(edited) if edited.connect => {
@@ -129,10 +147,16 @@ impl NetWay {
     /// The session written; a failure or a password the system could not keep told.
     fn save(&self, name: &str, session: &Session) {
         match self.store.save(name, session) {
-            Err(error) => self.error(&format!("Cannot save session '{name}'.\n{error}")),
+            Err(error) => self.error(
+                &msg!(CannotSaveSession, "Cannot save session '{0}'.\n{1}").fill(&[&name, &error]),
+            ),
             Ok(false) if !session.password.is_empty() => {
                 self.warning(
-                    "The password was not saved: this system keeps no secrets for NetWay.",
+                    msg!(
+                        ThePasswordWasNotSaved,
+                        "The password was not saved: this system keeps no secrets for NetWay."
+                    )
+                    .text(),
                 );
             }
             Ok(_) => {}
@@ -143,11 +167,15 @@ impl NetWay {
     /// name.
     fn duplicate_or_rename(&mut self, name: &str, duplicate: bool) -> KeyAnswer {
         let title = if duplicate {
-            "Duplicate session"
+            msg!(DuplicateSession, "Duplicate session")
         } else {
-            "Rename session"
+            msg!(RenameSession, "Rename session")
         };
-        let Some(typed) = self.host.input(title, "New session name:", name) else {
+        let Some(typed) = self.host.input(
+            title.text(),
+            msg!(NewSessionName, "New session name:").text(),
+            name,
+        ) else {
             return KeyAnswer::default();
         };
         let to = typed_name(&typed);
@@ -202,13 +230,13 @@ impl NetWay {
                 ..InputOptions::default()
             };
             let asked = (self.host).input_history(
-                "Make folder",
-                "New folder name:",
+                msg!(MakeFolder, "Make folder").text(),
+                msg!(NewFolderName2, "New folder name:").text(),
                 "",
                 FOLDER_HISTORY,
                 options,
             );
-            asked.ok_or_else(|| Error::new(ErrorKind::Cancelled, "Cancelled"))?
+            asked.ok_or_else(|| Error::new(ErrorKind::Cancelled, msg!(Cancelled, "Cancelled")))?
         } else {
             name.to_string()
         };
@@ -220,7 +248,7 @@ impl NetWay {
         (self.store.make_folder(&folder)).map_err(|error| {
             Error::new(
                 ErrorKind::Other,
-                format!("Can't create folder '{name}'.\n{error}"),
+                msg!(CanTCreateFolder2, "Can't create folder '{0}'.\n{1}").fill(&[&name, &error]),
             )
         })?;
         Ok(name)
@@ -234,15 +262,26 @@ impl NetWay {
         names: &[String],
         mode: GetMode,
     ) -> Result<(), Error> {
-        let asks = !mode.silent && self.host.confirms("Delete").unwrap_or(true);
+        let asks = !mode.silent
+            && self
+                .host
+                .confirms(msg!(Delete2, "Delete").text())
+                .unwrap_or(true);
         if asks {
             let message = Message::new(
-                "Confirmation",
-                &["Do you wish to delete selected session(s)"],
+                msg!(Confirmation, "Confirmation").text(),
+                &[msg!(
+                    DoYouWishToDelete3,
+                    "Do you wish to delete selected session(s)"
+                )
+                .text()],
             )
-            .buttons(&["&Ok", "&Cancel"]);
+            .buttons(&[msg!(Ok3, "&Ok").text(), msg!(Cancel2, "&Cancel").text()]);
             if self.host.show(&message) != Some(0) {
-                return Err(Error::new(ErrorKind::Cancelled, "Cancelled"));
+                return Err(Error::new(
+                    ErrorKind::Cancelled,
+                    msg!(Cancelled, "Cancelled"),
+                ));
             }
         }
         let folder = folder_of(path);

@@ -1,5 +1,6 @@
 //! Conversion between the application state and the portable settings file.
 
+use crate::platform::files::AsText as _;
 use std::path::Path;
 
 use super::command::Side;
@@ -20,6 +21,12 @@ impl App {
         settings.viewer.clone_from(&self.viewer_settings);
         settings.editor.clone_from(&self.editor_settings);
         settings.highlight = self.panels[0].options.highlight;
+        // The process's (`lang`): Options > Languages changes it.
+        let languages = crate::lang::chosen();
+        settings.language = crate::settings::LanguageSettings {
+            main: languages.main,
+            help: languages.help,
+        };
         settings.other = self.plugins.kept_settings.clone();
         settings.select_folders = self.panels[0].options.select_folders;
         settings.allow_reverse_sort = self.panels[0].options.allow_reverse;
@@ -101,6 +108,7 @@ impl App {
             delete_show_total: self.config.delete_settings.show_total,
             delete_show_selected: self.config.delete_settings.show_selected,
             drive_menu: super::drive_menu::column_ids(&self.config.drive_columns),
+            location_menu: self.config.location_menu.clone(),
             active_panel: match self.active {
                 Side::Left => "left",
                 Side::Right => "right",
@@ -127,8 +135,8 @@ impl App {
 
 /// The highlighting groups as saved (none: FAR's), to be made with the groups of file masks.
 pub fn highlighting(settings: &Settings) -> super::Highlighting {
-    let kept = (settings.highlighting.clone())
-        .unwrap_or_else(crate::settings::HighlightGroups::far_defaults);
+    let kept =
+        (settings.highlighting.clone()).unwrap_or_else(crate::settings::HighlightGroups::defaults);
     super::Highlighting::make(&kept, &|_| None)
 }
 
@@ -310,7 +318,7 @@ fn user_shell_settings(shells: &[Shell]) -> Vec<crate::settings::UserShell> {
     (shells.iter())
         .map(|shell| crate::settings::UserShell {
             name: shell.title().to_string(),
-            program: shell.program().display().to_string(),
+            program: shell.program().text().into_owned(),
             arguments: shell.arguments().to_string(),
             kind: shell.dialect().id().to_string(),
         })
@@ -422,7 +430,7 @@ mod tests {
         let saved = Settings {
             height_decrement: 4,
             active_panel: "right".to_string(),
-            right_path: other.path().display().to_string(),
+            right_path: other.path().text().into_owned(),
             right_sort: "size".to_string(),
             right_sort_reverse: Some(true),
             right_selected_first: true,
@@ -438,7 +446,7 @@ mod tests {
         assert_eq!(restored.height_decrement, 4);
         assert_eq!(restored.left_sort, "name");
         assert_eq!(restored.active_panel, "right");
-        assert_eq!(restored.left_path, temp.path().display().to_string());
+        assert_eq!(restored.left_path, temp.path().text().into_owned());
         assert_eq!(restored.right_path, saved.right_path);
         assert_eq!(restored.right_sort, "size");
         assert_eq!(restored.right_sort_reverse, Some(true));
@@ -447,7 +455,9 @@ mod tests {
         assert!(restored.left_directories_first);
         assert_eq!(restored.left_view, "brief");
         assert_eq!(restored.right_view, "detailed");
-        assert_eq!(restored.shell, "cmd");
+        // cmd where it is (the default one there); a system without it takes its default shell.
+        let shell = crate::terminal::Shell::default_shell();
+        assert_eq!(restored.shell, shell.id());
     }
 
     /// The start's look at one saved folder.
@@ -460,10 +470,7 @@ mod tests {
     fn vanished_directory_falls_back_to_start_dir() {
         let temp = tempfile::tempdir().unwrap();
         let missing = temp.path().join("gone");
-        assert_eq!(
-            panel_path(&missing.display().to_string(), temp.path()),
-            temp.path()
-        );
+        assert_eq!(panel_path(&missing.text(), temp.path()), temp.path());
         assert_eq!(panel_path("", temp.path()), temp.path());
     }
 
@@ -480,8 +487,8 @@ mod tests {
         }
         let temp = tempfile::tempdir().unwrap();
         let limit = std::time::Duration::from_millis(50);
-        let dead = temp.path().join("dead").display().to_string();
-        let alive = temp.path().join("alive").display().to_string();
+        let dead = temp.path().join("dead").text().into_owned();
+        let alive = temp.path().join("alive").text().into_owned();
         let start = VfsPath::local(temp.path());
         let both = panel_paths([&dead, &dead], temp.path(), limit, never);
         assert_eq!(both, [start.clone(), start.clone()]);

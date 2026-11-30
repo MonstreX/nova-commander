@@ -31,8 +31,13 @@ pub struct Signals {
 
 impl Signals {
     pub fn new() -> Self {
+        let original = platform::process::console_title();
+        // A title that cannot be read is kept on the terminal's own stack (review E15).
+        if original.is_none() {
+            platform::process::remember_title();
+        }
         Self {
-            original: platform::process::console_title(),
+            original,
             user: None,
             screen: None,
             shown: None,
@@ -114,6 +119,9 @@ impl Signals {
 
     /// The console's own title back and no progress on the taskbar button.
     pub fn restore(&self) -> io::Result<()> {
+        if self.original.is_none() {
+            platform::process::put_back_title();
+        }
         if self.shown.is_none() && self.user.is_none() && self.screen.is_none() {
             return Ok(());
         }

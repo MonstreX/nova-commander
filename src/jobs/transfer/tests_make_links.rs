@@ -1,6 +1,5 @@
-//! Making links (Alt+F6) in temporary folders.
-
-#![cfg(windows)]
+//! Making links (Alt+F6) in temporary folders (a "junction" a symbolic link on Unix: review of the Linux
+//! implementation E10).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -148,7 +147,8 @@ fn a_junction_may_stand_inside_its_folder_and_a_hard_link_walk_may_not() {
         &mut Script::default(),
     ));
     assert!(is_link(&tree.join("tree")));
-    fs::remove_dir(tree.join("tree")).unwrap();
+    // A junction is a folder to remove on Windows, a symbolic link a name on Unix.
+    crate::platform::files::remove_empty_dir(&tree.join("tree")).unwrap();
 
     let report = run(
         &linking(std::slice::from_ref(&tree), &tree, NewLink::Hard),
@@ -217,6 +217,8 @@ fn behind_a_provider_nothing_is_made_and_nothing_is_asked() {
     assert!(names(temp.path()).is_empty(), "no empty folders are left");
 }
 
+/// Windows' sharing keeps a held file from being replaced; Unix has no such lock.
+#[cfg(windows)]
 #[test]
 fn a_hard_link_that_cannot_take_the_old_files_place_leaves_it_and_no_temporary_file() {
     use std::os::windows::fs::OpenOptionsExt;

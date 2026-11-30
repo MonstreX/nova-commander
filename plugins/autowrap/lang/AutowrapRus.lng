@@ -1,0 +1,12 @@
+﻿.Language=Russian,Russian (Русский)
+
+// The autowrap plugin's Russian texts (ADR-0033), by key as FAR's language files; FAR's own
+// plugin's Russian where the English is FAR's.
+
+AutoWrap="Автосвёртка"
+Cancel="Отменить"
+EnableAutoWrap="Включить &автосвёртку"
+NoWrapMasks="Разделённые запятыми маски файлов для &запрета автосвёртки"
+Ok="Продолжить"
+RightMargin="&Отступ справа"
+WrapMasks="Разделённые запятыми маски файлов для &использования автосвёртки"

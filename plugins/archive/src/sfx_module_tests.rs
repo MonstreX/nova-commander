@@ -1,4 +1,6 @@
 //! A module made from the installed 7-Zip's `7z.sfx`; a 7z turned into a self-extracting archive.
+//! Windows only: 7-Zip's Linux build has no SFX module.
+#![cfg(windows)]
 
 use super::*;
 use crate::test_archives::{make, opened};
@@ -6,7 +8,7 @@ use crate::test_archives::{make, opened};
 /// The installed 7-Zip's `7z.sfx`.
 fn module() -> PathBuf {
     let empty = tempfile::tempdir().unwrap();
-    let modules = nc_plugin_sdk::sevenzip::Library::find(empty.path()).sfx_modules();
+    let modules = crate::test_archives::library_in(empty.path()).sfx_modules();
     (modules.into_iter())
         .find(|path| path.ends_with("7z.sfx"))
         .expect("7-Zip's 7z.sfx installed")
@@ -37,6 +39,8 @@ impl ConvertAsks for Told {
 }
 
 /// The module copied as it is; with the install configuration asked, the configuration after it.
+/// Windows only: 7-Zip's Windows SFX module (`7z.sfx`), which its Linux build has not.
+#[cfg(windows)]
 #[test]
 fn a_module_is_the_sfx_with_its_configuration() {
     let temp = tempfile::tempdir().unwrap();
@@ -69,6 +73,8 @@ fn a_module_is_the_sfx_with_its_configuration() {
 
 /// A 7z turned into `name.7z.exe`: the module then the 7z, its time kept, the 7z gone, the progress
 /// counting its bytes; the new file opens as the 7z after its stub.
+/// Windows only: 7-Zip's Windows SFX module (`7z.sfx`), which its Linux build has not.
+#[cfg(windows)]
 #[test]
 fn a_pure_7z_becomes_self_extracting() {
     let temp = tempfile::tempdir().unwrap();
@@ -102,6 +108,8 @@ fn a_pure_7z_becomes_self_extracting() {
 
 /// Not a pure 7z (a zip, or a 7z after a stub): refused in arclite's words, nothing made; Esc: the new
 /// file deleted, the 7z kept.
+/// Windows only: 7-Zip's Windows SFX module (`7z.sfx`), which its Linux build has not.
+#[cfg(windows)]
 #[test]
 fn only_a_pure_7z_is_converted() {
     let temp = tempfile::tempdir().unwrap();

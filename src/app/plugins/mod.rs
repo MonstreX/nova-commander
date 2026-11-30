@@ -5,6 +5,8 @@
 //! one that could not be loaded. One window at a time: what comes while another is up waits for it; a
 //! plugin's window without buttons gives way to the next.
 
+use crate::lang::msg;
+use crate::platform::files::AsText as _;
 use std::collections::VecDeque;
 use std::sync::mpsc::Sender;
 
@@ -35,7 +37,7 @@ pub(in crate::app) use opening::CLICK_PREFIX;
 mod info;
 
 pub(in crate::app) use getting::GetView;
-pub(in crate::app) use hotkeys::DRIVE_MENU_HOTKEYS;
+pub(in crate::app) use hotkeys::{DRIVE_MENU_HOTKEYS, hotkey_form, hotkey_typed};
 pub use hotkeys::{HotkeyEdit, HotkeyMenu};
 
 mod manager;
@@ -207,8 +209,8 @@ impl App {
     }
 
     /// F11's command `index` of plugin `plugin` run for the panel `target`, as the menu does (tests;
-    /// the plugins load on Windows only).
-    #[cfg(all(test, windows))]
+    /// the plugins load on Windows and Linux).
+    #[cfg(all(test, any(windows, target_os = "linux")))]
     pub(in crate::app) fn run_command_for_test(
         &mut self,
         plugin: usize,
@@ -341,12 +343,12 @@ impl App {
             Pending::Event(event) => event,
             Pending::Failure(failure) => {
                 let lines = vec![
-                    "Error loading plugin".to_string(),
-                    failure.path.display().to_string(),
+                    msg!(PlgLoadPluginError, "Error loading plugin").to_string(),
+                    failure.path.text().into_owned(),
                     failure.reason,
                 ];
                 self.plugins.busy = None;
-                self.show_dialog(Dialog::error("Error", lines));
+                self.show_dialog(Dialog::error(msg!(Error, "Error").text(), lines));
                 return true;
             }
             Pending::MenuBack(menu, selected) => return self.plugin_menu_back(menu, selected),
@@ -558,6 +560,9 @@ impl App {
         }
         if menu.tasks.is_some() {
             return self.task_list_menu_key(menu, key);
+        }
+        if menu.processes.is_some() {
+            return self.process_list_key(menu, key);
         }
         match menu.handle_key(key) {
             MenuOutcome::Stay => self.overlay = Some(Overlay::PluginMenu(menu)),

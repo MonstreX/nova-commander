@@ -106,6 +106,15 @@ impl Run<'_> {
         if let Err(error) = kept.rights {
             self.not_kept(written, RIGHTS, error);
         }
+        // Only what the folder passes on: a Unix copy would keep its source's mode otherwise (review of
+        // the Linux implementation E10's twin found it); Windows' copy inherits by itself (FAR resets
+        // only after a rename).
+        if self.request.keep.rights == Rights::Inherit
+            && !files::COPY_INHERITS_RIGHTS
+            && let Err(error) = files::reset_security(&to)
+        {
+            self.not_kept(written, RIGHTS, error);
+        }
         if let Err(error) = kept.times {
             self.not_kept(written, TIMES, error);
         }
@@ -141,7 +150,11 @@ impl Run<'_> {
             if let Err(error) = files::copy_folder_attributes(&from, &to) {
                 self.not_kept(created, ATTRIBUTES, error);
             }
-            self.apply_on_disk(source, created, None);
+            // The source's own rights at the end, as far2l's: a folder its owner may not write (0555)
+            // would take nothing in.
+            if keep.rights == Rights::Copy {
+                (self.new_folder_rights).push((source.clone(), created.clone()));
+            }
             return;
         }
         let marked = (entry.attributes.is_read_only() || entry.attributes.is_hidden())
@@ -154,8 +167,12 @@ impl Run<'_> {
         }
     }
 
-    /// FAR's last step: the folders made get the times of their sources.
+    /// FAR's last step: the folders made get the times of their sources, and with "Copy" their rights
+    /// before them (far2l's: the mode last, once nothing more goes in).
     pub(super) fn keep_folder_times(&mut self) {
+        for (source, folder) in std::mem::take(&mut self.new_folder_rights) {
+            self.apply_on_disk(&source, &folder, None);
+        }
         for (folder, times, attributes) in std::mem::take(&mut self.new_folders) {
             self.give_times(&folder, &times, attributes);
         }

@@ -29,9 +29,14 @@ fn rows(found: &mut FolderTree, width: u16, height: u16) -> (Vec<String>, Option
     (shown, cursor)
 }
 
+/// The tree's root as this system writes one: `R:\`, `/`.
+const ROOT: &str = if cfg!(windows) { "R:\\" } else { "/" };
+
 fn found() -> FolderTree {
-    let folders = [r"R:\a", r"R:\a\b", r"R:\d"].map(PathBuf::from);
-    let tree = TreePanel::showing(Side::Left, Path::new("R:\\"), folders.to_vec());
+    let at =
+        |folder: &str| (folder.split('/')).fold(PathBuf::from(ROOT), |path, name| path.join(name));
+    let folders = ["a", "a/b", "d"].map(at);
+    let tree = TreePanel::showing(Side::Left, Path::new(ROOT), folders.to_vec());
     FolderTree::showing(tree, "b")
 }
 
@@ -44,10 +49,12 @@ fn the_window_has_the_tree_the_separator_a_row_up_and_the_search_line() {
     assert!(line(2).starts_with('╔'), "{shown:#?}");
     assert!(line(2).contains(" Find folder "), "{shown:#?}");
     assert!(shown[1].chars().all(|ch| ch == ' '), "nothing above it");
-    assert!(line(3).starts_with("║ \\"), "{shown:#?}");
+    let root_line = format!("║ {}", std::path::MAIN_SEPARATOR);
+    assert!(line(3).starts_with(&root_line), "{shown:#?}");
     assert!(line(8).starts_with("╟───"), "the separator: {shown:#?}");
     assert!(line(9).starts_with("║Search:  b"), "{shown:#?}");
-    assert!(line(10).starts_with("║R:\\"), "the path: {shown:#?}");
+    let path_line = format!("║{ROOT}");
+    assert!(line(10).starts_with(&path_line), "the path: {shown:#?}");
     assert!(line(11).starts_with('╚'), "{shown:#?}");
     assert_eq!(found.tree.rows, 5);
     assert_eq!(cursor, Some(Position::new(15, 9)), "after the b typed");

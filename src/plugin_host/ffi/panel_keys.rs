@@ -64,12 +64,13 @@ impl Loaded {
         press: &KeyPress,
     ) -> Result<KeyAnswer, String> {
         let table = self.table();
-        let selected: Vec<NcStr> = (press.selected.iter())
-            .map(|name| NcStr::new(name))
-            .collect();
+        use crate::plugin_host::names::plain;
+        let selected: Vec<_> = press.selected.iter().map(|name| plain(name)).collect();
+        let selected: Vec<NcStr> = selected.iter().map(|name| NcStr::new(name)).collect();
+        let current = plain(&press.current);
         let event = NcKeyEvent {
             key: NcStr::new(&press.key),
-            current: NcStr::new(&press.current),
+            current: NcStr::new(&current),
             selected: if selected.is_empty() {
                 std::ptr::null()
             } else {
@@ -85,7 +86,7 @@ impl Loaded {
             (table.panel_key)(
                 table.state,
                 NcStr::new(instance),
-                NcStr::new(path),
+                NcStr::new(&plain(path)),
                 &raw const event,
                 &raw mut answer,
             )

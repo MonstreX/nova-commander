@@ -9,7 +9,9 @@
 
 use std::path::PathBuf;
 
-use nc_plugin_sdk::{Dialog, DialogEvent, DialogItem, Host, Info, Plugin, Which, export_plugin};
+use nc_plugin_sdk::{
+    Dialog, DialogEvent, DialogItem, Host, Info, Msg, Plugin, Which, export_plugin, msg,
+};
 
 pub mod case;
 pub mod walk;
@@ -17,7 +19,7 @@ pub mod walk;
 use case::{DELIMITERS, Mode, Rules};
 
 /// Its item in the plugin commands and its dialog's title.
-const ITEM: &str = "Case conversion";
+const ITEM: Msg = msg!(CaseConversion, "Case conversion");
 /// The dialog's items that matter.
 pub const NAME_MODES: usize = 1;
 pub const EXTENSION_MODES: usize = 7;
@@ -66,11 +68,11 @@ impl Options {
 
 /// The five radio buttons of a part from row 3 at column `x`, `chosen` on; the first of the names'
 /// group has the focus where it is chosen (FAR's `FocusOnSelected`).
-fn modes(labels: [&str; 5], x: i32, chosen: Mode, focus: bool) -> Vec<DialogItem> {
+fn modes(labels: [Msg; 5], x: i32, chosen: Mode, focus: bool) -> Vec<DialogItem> {
     (labels.into_iter().zip(0..))
         .map(|(label, row)| {
             let on = i64::from(row) == chosen.index();
-            let radio = DialogItem::radio(label, on).at(x, 3 + row, x + 18, 3 + row);
+            let radio = DialogItem::radio(&label, on).at(x, 3 + row, x + 18, 3 + row);
             let radio = if row == 0 { radio.group() } else { radio };
             if on && focus { radio.focus() } else { radio }
         })
@@ -83,41 +85,66 @@ pub fn dialog(options: &Options) -> Dialog {
     let line = |y: i32| DialogItem::separator().at(-1, y, -1, y);
     let check = |label: &str, on: bool, y: i32| DialogItem::check(label, on).at(5, y, 5, y);
     let names = [
-        "&1. lower case",
-        "&2. UPPER CASE",
-        "&3. First capital",
-        "&4. Title Case",
-        "&5. None",
+        msg!(NameLower, "&1. lower case"),
+        msg!(NameUpper, "&2. UPPER CASE"),
+        msg!(NameFirst, "&3. First capital"),
+        msg!(NameTitle, "&4. Title Case"),
+        msg!(NameNone, "&5. None"),
     ];
     let extensions = [
-        "&6. lower case",
-        "&7. UPPER CASE",
-        "&8. First capital",
-        "&9. Title Case",
-        "&0. None",
+        msg!(ExtLower, "&6. lower case"),
+        msg!(ExtUpper, "&7. UPPER CASE"),
+        msg!(ExtFirst, "&8. First capital"),
+        msg!(ExtTitle, "&9. Title Case"),
+        msg!(ExtNone, "&0. None"),
     ];
-    let mut items = vec![DialogItem::text("Name").at(5, 2, 8, 2)];
+    // FAR's builder puts the second column after the first's widest label (28 for the English).
+    let widest = (names.iter())
+        .map(|label| nc_plugin_sdk::shown_width(label))
+        .max()
+        .unwrap_or(0);
+    let second = (5 + 4 + widest + 3).max(28);
+    let mut items = vec![DialogItem::text(msg!(Name, "Name").text()).at(5, 2, 8, 2)];
     items.extend(modes(names, 5, rules.name, true));
-    items.push(DialogItem::text("Extension").at(28, 2, 36, 2));
-    items.extend(modes(extensions, 28, rules.extension, false));
+    items.push(DialogItem::text(msg!(Extension, "Extension").text()).at(second, 2, second + 8, 2));
+    items.extend(modes(extensions, second, rules.extension, false));
     items.extend([
         line(8),
-        check("Do not process mi&xed case files", rules.skip_mixed, 9),
-        check("Process &subfolders", options.subfolders, 10),
-        check("Process &folder names", rules.folder_names, 11),
+        check(
+            msg!(SkipMixed, "Do not process mi&xed case files").text(),
+            rules.skip_mixed,
+            9,
+        ),
+        check(
+            msg!(Subfolders, "Process &subfolders").text(),
+            options.subfolders,
+            10,
+        ),
+        check(
+            msg!(FolderNames, "Process &folder names").text(),
+            rules.folder_names,
+            11,
+        ),
         line(12),
-        check("C&urrent run only", false, 13),
+        check(msg!(RunOnly, "C&urrent run only").text(), false, 13),
         line(14),
-        DialogItem::text("&Word delimiters:").at(5, 15, 21, 15),
+        DialogItem::text(msg!(WordDelimiters, "&Word delimiters:").text()).at(5, 15, 21, 15),
         DialogItem::edit(&rules.delimiters)
             .history("FileCase_WordDiv", false)
             .at(5, 16, 24, 16),
-        DialogItem::button("&Reset").no_close().at(26, 16, 35, 16),
+        DialogItem::button(msg!(Reset, "&Reset").text())
+            .no_close()
+            .at(26, 16, 35, 16),
         line(17),
-        DialogItem::button("Ok").default_button().at(18, 18, 23, 18),
-        DialogItem::button("Cancel").at(25, 18, 34, 18),
+        DialogItem::button(msg!(Ok, "Ok").text())
+            .default_button()
+            .at(18, 18, 23, 18)
+            .center_group(),
+        DialogItem::button(msg!(Cancel, "Cancel").text())
+            .at(25, 18, 34, 18)
+            .center_group(),
     ]);
-    Dialog::new(ITEM, items).size(53, 21)
+    Dialog::new(ITEM.text(), items).size(53, 21).fit_texts()
 }
 
 /// The options the dialog's OK left (`values` one per item) and whether they are for this run only.
@@ -184,7 +211,10 @@ impl FileCase {
         };
         let rules = &options.rules;
         if rules.name != Mode::None || rules.extension != Mode::None {
-            self.host.busy(ITEM, &["Converting files case"]);
+            self.host.busy(
+                ITEM.text(),
+                &[msg!(Converting, "Converting files case").text()],
+            );
             let stop = || self.host.cancelled();
             for (path, folder) in self.files() {
                 walk::convert(&path, folder, rules, options.subfolders, &stop);

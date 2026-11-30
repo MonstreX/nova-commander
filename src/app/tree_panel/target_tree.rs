@@ -6,6 +6,8 @@
 //! its end, added to what is there after a `;` when several destinations are on (quoted when it has `,`
 //! or `;`), and the line takes the focus. Nothing with the tree turned off.
 
+use crate::lang::msg;
+use crate::platform::files::AsText as _;
 use std::path::{MAIN_SEPARATOR, Path, PathBuf};
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -74,7 +76,7 @@ pub(super) fn put_target(dialog: &mut Dialog, folder: &Path) {
     else {
         return;
     };
-    let mut target = folder.display().to_string();
+    let mut target = folder.text().into_owned();
     if !target.ends_with(MAIN_SEPARATOR) {
         target.push(MAIN_SEPARATOR);
     }
@@ -133,7 +135,7 @@ impl App {
                 }
             })
         });
-        self.label_waiting("Reading the folder tree…");
+        self.label_waiting(msg!(MiscReadingTheFolderTree, "Reading the folder tree…").text());
     }
 
     fn target_tree_folder(&self, dialog: &Dialog, mode: TreeMode) -> Option<PathBuf> {

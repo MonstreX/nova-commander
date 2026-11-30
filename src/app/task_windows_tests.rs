@@ -28,7 +28,10 @@ fn ctrl_w(app: &mut App) {
 
 fn task_menu(app: &App) -> Option<&PluginMenu> {
     match &app.overlay {
-        Some(Overlay::PluginMenu(menu)) if menu.tasks.is_some() => Some(menu),
+        // far2l's list of processes on Linux.
+        Some(Overlay::PluginMenu(menu)) if menu.tasks.is_some() || menu.processes.is_some() => {
+            Some(menu)
+        }
         _ => None,
     }
 }
@@ -136,6 +139,8 @@ fn a_running_program_keeps_ctrl_w() {
 }
 
 /// Past the end after the windows changed: on the last line (FAR's `SetSelectPos` without a direction).
+/// FAR's list of windows: Windows' own (Linux's is far2l's, `process_list`).
+#[cfg(windows)]
 #[test]
 fn the_cursor_stays_within_the_windows() {
     assert_eq!(kept(1, 5), 1);
@@ -149,6 +154,8 @@ fn the_cursor_stays_within_the_windows() {
 
 /// Esc on the question brings the list back; the window Ctrl+W stood over survives the question and
 /// comes back once the list closes.
+/// FAR's list of windows: Windows' own (Linux's is far2l's, `process_list`).
+#[cfg(windows)]
 #[test]
 fn the_question_and_what_was_under_come_back() {
     let (_temp, mut app) = app();
@@ -177,6 +184,8 @@ fn the_question_and_what_was_under_come_back() {
 }
 
 /// F2 shows the images and keeps the cursor's line; Ctrl+R reads the windows again from the first.
+/// FAR's list of windows: Windows' own (Linux's is far2l's, `process_list`).
+#[cfg(windows)]
 #[test]
 fn f2_and_ctrl_r_list_anew() {
     let (_temp, mut app) = app();
@@ -200,6 +209,8 @@ fn f2_and_ctrl_r_list_anew() {
 
 /// Del asks FAR's question with the window's title; Kill ends the process (the test's own) and the list
 /// comes back; a process that cannot be ended is told.
+/// FAR's list of windows: Windows' own (Linux's is far2l's, `process_list`).
+#[cfg(windows)]
 #[test]
 fn del_asks_and_kills() {
     let (_temp, mut app) = app();

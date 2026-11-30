@@ -3,6 +3,7 @@
 //! its bytes and bar, all the bytes at the speed with the time left, what was read against what was
 //! written, the whole bar; shown as the extraction's is (`progress`).
 
+use nc_plugin_sdk::msg;
 use std::time::Duration;
 
 use crate::layout::fit;
@@ -65,9 +66,9 @@ pub fn text(
         bar(percent(at.done, at.total)),
     ];
     let what = if new_arc {
-        "Creating archive..."
+        msg!(CreatingArchive, "Creating archive...")
     } else {
-        "Updating archive..."
+        msg!(UpdatingArchive, "Updating archive...")
     };
     (format!("{{{}%}} {what}", percent(at.done, at.total)), lines)
 }
@@ -97,7 +98,8 @@ pub fn delete_text(at: &UpdateAt<'_>, elapsed: Duration) -> (String, Vec<String>
         ),
         bar(rounded),
     ];
-    (format!("{{{rounded}%}} Updating archive..."), lines)
+    let updating = msg!(UpdatingArchive, "Updating archive...");
+    (format!("{{{rounded}%}} {updating}"), lines)
 }
 
 #[cfg(test)]

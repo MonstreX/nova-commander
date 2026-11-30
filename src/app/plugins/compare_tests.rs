@@ -1,6 +1,6 @@
 //! Advanced compare (FAR's compare, P6.4) through the program, the plugin's library as it is shipped: the
 //! two panels' files compared, the different ones and those without a pair selected; only two file panels.
-#![cfg(windows)]
+#![cfg(any(windows, target_os = "linux"))]
 
 use std::time::{Duration, Instant};
 

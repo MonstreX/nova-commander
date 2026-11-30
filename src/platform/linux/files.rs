@@ -53,6 +53,7 @@ pub fn read_directory(
 /// What `stat` tells of an entry; its name is the caller's.
 fn record_of(path: &Path, metadata: &Metadata) -> DirectoryRecord {
     let attributes = attributes(path, metadata);
+    let (owner, group) = super::accounts::owner_names(metadata.uid(), metadata.gid());
     DirectoryRecord {
         attributes,
         size: metadata.len(),
@@ -63,12 +64,19 @@ fn record_of(path: &Path, metadata: &Metadata) -> DirectoryRecord {
         modified: metadata.modified().ok(),
         changed: changed(metadata),
         link: attributes.is_link().then_some(LinkKind::Symlink),
+        owner: Some(owner),
+        group: Some(group),
         ..DirectoryRecord::default()
     }
 }
 
+/// The names of the owner and the group of what `metadata` tells (the panels' `O` and `U`).
+pub fn owner_names(metadata: &Metadata) -> Option<(String, String)> {
+    Some(super::accounts::owner_names(metadata.uid(), metadata.gid()))
+}
+
 /// The inode's last change (`st_ctime`): its data, its mode, its owner or its names.
-fn changed(metadata: &Metadata) -> Option<SystemTime> {
+pub(super) fn changed(metadata: &Metadata) -> Option<SystemTime> {
     let nanos = u32::try_from(metadata.ctime_nsec()).ok()?;
     match u64::try_from(metadata.ctime()) {
         Ok(after) => UNIX_EPOCH.checked_add(Duration::new(after, nanos)),
@@ -117,10 +125,123 @@ pub fn name_count(path: &Path) -> io::Result<u32> {
     Ok(u32::try_from(links).unwrap_or(u32::MAX))
 }
 
+/// Whether the folder `path` (itself, not a link to it) is where a file system is mounted: the
+/// kernel's `STATX_ATTR_MOUNT_ROOT` (Linux 5.8, bind mounts too), else a device other than its
+/// parent's. A walk that deletes or moves stops there: what is mounted is not the folder's.
+pub fn is_mount_point(path: &Path) -> bool {
+    use rustix::fs::{AtFlags, StatxAttributes, StatxFlags};
+    let told = rustix::fs::statx(
+        rustix::fs::CWD,
+        path,
+        AtFlags::SYMLINK_NOFOLLOW | AtFlags::NO_AUTOMOUNT,
+        StatxFlags::BASIC_STATS,
+    );
+    if let Ok(told) = told
+        && told
+            .stx_attributes_mask
+            .contains(StatxAttributes::MOUNT_ROOT)
+    {
+        return told.stx_attributes.contains(StatxAttributes::MOUNT_ROOT);
+    }
+    let (Ok(own), Some(parent)) = (fs::symlink_metadata(path), path.parent()) else {
+        return false;
+    };
+    own.is_dir() && fs::metadata(parent).is_ok_and(|parent| parent.dev() != own.dev())
+}
+
+/// A folder description file found as far2l finds it (`infolist.cpp`: `apiGetFindDataEx` with
+/// `FIND_FILE_FLAG_CASE_INSENSITIVE`): a file, not a folder, in `folder` (or the folder `pattern` names in
+/// it) whose name the last part of `pattern` takes, `*` and `?` wildcards, case aside. The name itself
+/// first; of several matches the first by name (far2l's: the first the folder lists).
+pub fn first_file_like(folder: &Path, pattern: &str) -> Option<std::ffi::OsString> {
+    let full = folder.join(pattern);
+    let (dir, wanted) = (full.parent()?, full.file_name()?);
+    let is_file = |path: &Path| fs::metadata(path).is_ok_and(|metadata| !metadata.is_dir());
+    let wild = wanted.to_string_lossy().contains(['*', '?']);
+    if !wild && is_file(&full) {
+        return Some(wanted.to_os_string());
+    }
+    let wanted: Vec<char> = wanted.to_string_lossy().to_lowercase().chars().collect();
+    let mut found: Vec<std::ffi::OsString> = (fs::read_dir(dir).ok()?)
+        .filter_map(Result::ok)
+        .filter(|entry| {
+            let name = entry.file_name().to_string_lossy().to_lowercase();
+            let name: Vec<char> = name.chars().collect();
+            wildcard_takes(&wanted, &name) && is_file(&entry.path())
+        })
+        .map(|entry| entry.file_name())
+        .collect();
+    found.sort();
+    found.into_iter().next()
+}
+
+/// Whether `pattern` (`*` any run, `?` one character) takes all of `name`.
+fn wildcard_takes(pattern: &[char], name: &[char]) -> bool {
+    let (mut at, mut from) = (0, 0);
+    // The last `*` seen and the name's place it was tried at.
+    let mut star: Option<(usize, usize)> = None;
+    while from < name.len() {
+        match pattern.get(at) {
+            Some('*') => {
+                star = Some((at, from));
+                at += 1;
+            }
+            Some(&ch) if ch == '?' || ch == name[from] => {
+                at += 1;
+                from += 1;
+            }
+            _ => match star {
+                Some((star_at, star_from)) => {
+                    star = Some((star_at, star_from + 1));
+                    at = star_at + 1;
+                    from = star_from + 1;
+                }
+                None => return false,
+            },
+        }
+    }
+    pattern[at.min(pattern.len())..].iter().all(|&ch| ch == '*')
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::os::unix::fs::{PermissionsExt, symlink};
+
+    #[test]
+    fn a_description_file_is_found_by_its_mask_case_aside_and_never_a_folder() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        fs::create_dir(root.join("readme.d")).unwrap();
+        fs::write(root.join("README.md"), "r").unwrap();
+        fs::write(root.join("readme.txt"), "r").unwrap();
+        fs::write(root.join("descript.ion"), "d").unwrap();
+        fs::create_dir_all(root.join("doc")).unwrap();
+        fs::write(root.join("doc").join("Info.TXT"), "i").unwrap();
+        let found = |pattern: &str| first_file_like(root, pattern).map(|name| name.into_string());
+        assert_eq!(found("Descript.ion"), Some(Ok("descript.ion".into())));
+        assert_eq!(found("ReadMe.*"), Some(Ok("README.md".into())));
+        assert_eq!(found("read?e.t*t"), Some(Ok("readme.txt".into())));
+        assert_eq!(found("doc/info.txt"), Some(Ok("Info.TXT".into())));
+        assert_eq!(found("Read.Me"), None);
+        assert_eq!(found("readme.d"), None, "a folder is no description");
+        assert_eq!(found("nowhere/x"), None);
+    }
+
+    #[test]
+    fn wildcards_take_runs_and_single_characters() {
+        let takes = |pattern: &str, name: &str| {
+            let chars = |text: &str| text.chars().collect::<Vec<char>>();
+            wildcard_takes(&chars(pattern), &chars(name))
+        };
+        assert!(takes("*", ""));
+        assert!(takes("a*b*c", "aXbYbZc"));
+        assert!(takes("*.*", "file.tar.gz"));
+        assert!(takes("??.txt", "ab.txt"));
+        assert!(!takes("??.txt", "abc.txt"));
+        assert!(!takes("a*b", "acbd"));
+        assert!(!takes("file", "files"));
+    }
 
     fn listed(dir: &Path) -> Vec<DirectoryRecord> {
         let mut records = Vec::new();
@@ -216,5 +337,19 @@ mod tests {
         assert_eq!(change_time(&link, true), change_time(&file, false));
         assert!(own <= SystemTime::now());
         assert_eq!(change_time(&temp.path().join("gone"), false), None);
+    }
+
+    /// `/proc` is where procfs is mounted; a folder of the temporary one, or a link to `/proc`, is not.
+    #[test]
+    fn a_mount_point_is_told_from_a_folder_and_a_link() {
+        let temp = tempfile::tempdir().unwrap();
+        let folder = temp.path().join("folder");
+        fs::create_dir(&folder).unwrap();
+        let link = temp.path().join("proc");
+        symlink("/proc", &link).unwrap();
+        assert!(is_mount_point(Path::new("/proc")));
+        assert!(!is_mount_point(&folder));
+        assert!(!is_mount_point(&link), "the link itself");
+        assert!(!is_mount_point(&temp.path().join("gone")));
     }
 }

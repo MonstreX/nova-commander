@@ -46,7 +46,7 @@ impl App {
         if let Some(text) = viewer.found_text()
             && let Err(error) = self.clipboard.set_text(&text)
         {
-            self.show_error("Viewer", &error);
+            self.show_error(crate::lang::msg!(ViewerTitle, "Viewer").text(), &error);
         }
     }
 

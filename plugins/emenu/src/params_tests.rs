@@ -17,6 +17,8 @@ fn names_split_at_spaces_out_of_quotes_and_at_quotes() {
     assert!(names("   ").is_empty());
 }
 
+/// EMenu's objects are Explorer's: drive letters, names without case (no menu off Windows).
+#[cfg(windows)]
 #[test]
 fn a_name_without_a_folder_is_in_the_current_one() {
     let current = Path::new(r"E:\work");
@@ -29,6 +31,7 @@ fn a_name_without_a_folder_is_in_the_current_one() {
     assert_eq!(drive_root("ab"), None);
 }
 
+#[cfg(windows)]
 fn target(path: &str, folder: bool) -> Target {
     Target {
         path: PathBuf::from(path),
@@ -36,6 +39,8 @@ fn target(path: &str, folder: bool) -> Target {
     }
 }
 
+/// EMenu's objects are Explorer's: drive letters, names without case (no menu off Windows).
+#[cfg(windows)]
 #[test]
 fn files_of_two_folders_are_refused() {
     let same = [target(r"E:\w\a.txt", false), target(r"e:\W\sub", true)];
@@ -52,6 +57,8 @@ fn files_of_two_folders_are_refused() {
     );
 }
 
+/// EMenu's objects are Explorer's: drive letters, names without case (no menu off Windows).
+#[cfg(windows)]
 #[test]
 fn the_title_is_the_one_name_or_the_counts() {
     assert_eq!(title(&[target(r"E:\w\a.txt", false)]), "a.txt");

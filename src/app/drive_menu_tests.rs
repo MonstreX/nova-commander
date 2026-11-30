@@ -1,14 +1,23 @@
 //! The drive menu: opened at the panel's drive, keys that move, switch columns and choose, the F9
 //! dialog, the folder a drive is entered at, the columns in the settings file.
 
+#[cfg(windows)]
 use std::path::PathBuf;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
+use super::options::{LABEL, SIZE};
 use super::*;
+use crate::app::dialog::Dialog;
+#[cfg(windows)]
 use crate::app::dialog::DialogOutcome;
-use crate::app::fileops::tests::{app_in, submit_dialog};
+use crate::app::fileops::tests::app_in;
+#[cfg(windows)]
+use crate::app::fileops::tests::submit_dialog;
+use crate::app::form::Form;
 use crate::app::waiting::finish_waiting;
+#[cfg(windows)]
+use {super::options::OK_BUTTON, crate::app::form::Control};
 
 fn menu(app: &App) -> &DriveMenu {
     match &app.overlay {
@@ -25,10 +34,21 @@ fn press(app: &mut App, code: KeyCode, modifiers: KeyModifiers) {
     finish_waiting(app);
 }
 
+#[cfg(windows)]
 fn letter_of(path: &std::path::Path) -> char {
     crate::platform::files::paths::volume_letter(path).unwrap()
 }
 
+#[test]
+fn with_nothing_to_choose_no_menu_opens() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut app = app_in(temp.path());
+    app.show_drive_menu(Side::Left, Vec::new(), 0);
+    assert!(app.overlay.is_none(), "no empty menu holding the keys");
+}
+
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn the_menu_opens_at_the_panels_drive_and_wraps() {
     let temp = tempfile::tempdir().unwrap();
@@ -101,6 +121,8 @@ fn ctrl_keys_switch_columns_as_far_does_and_keep_the_line() {
     assert!(app.overlay.is_some(), "other keys leave the menu open");
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn a_letter_or_enter_goes_to_the_drive() {
     let temp = tempfile::tempdir().unwrap();
@@ -123,6 +145,8 @@ fn a_letter_or_enter_goes_to_the_drive() {
     assert_eq!(app.panels[0].path, inner);
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn a_drive_is_entered_where_the_panels_last_were_on_it() {
     let temp = tempfile::tempdir().unwrap();
@@ -153,6 +177,8 @@ fn a_drive_is_entered_where_the_panels_last_were_on_it() {
     );
 }
 
+/// FAR's drive menu's F9: Windows' own (Linux's location menu has far2l's, `location_options`).
+#[cfg(windows)]
 #[test]
 fn f9_sets_the_columns_and_brings_the_menu_back() {
     let temp = tempfile::tempdir().unwrap();
@@ -208,6 +234,8 @@ fn the_settings_keep_the_columns() {
     assert_eq!(latin_letter('d'), Some('D'));
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn choosing_the_panels_own_drive_keeps_its_folder() {
     let temp = tempfile::tempdir().unwrap();
@@ -271,6 +299,8 @@ fn a_drive_is_keyed_by_its_root_case_aside() {
     assert_eq!(root_key(Path::new("\\\\?\\Volume{0}\\a")), volume);
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn enter_on_the_panels_own_drive_keeps_the_cursor_and_the_selection() {
     let temp = tempfile::tempdir().unwrap();
@@ -386,6 +416,8 @@ fn a_device_that_comes_while_work_runs_reads_the_menu_after_it() {
     );
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn a_panel_on_a_drive_that_came_or_left_reads_its_folder_again() {
     let temp = tempfile::tempdir().unwrap();
@@ -411,6 +443,8 @@ fn a_panel_on_a_drive_that_came_or_left_reads_its_folder_again() {
     assert!(listed(&app));
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn esc_while_f4_reads_a_roots_properties_brings_the_menu_back() {
     // ADR-0019: the menu under the wait (review of 19-5).

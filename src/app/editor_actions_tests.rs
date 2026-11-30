@@ -51,6 +51,8 @@ fn opened(text: &str) -> (tempfile::TempDir, App, PathBuf) {
     let path = temp.path().join("e.txt");
     std::fs::write(&path, text).unwrap();
     let mut app = crate::app::fileops::tests::app_in(temp.path());
+    // A file nothing tells in the ANSI page (Windows' default; far2l's is UTF-8).
+    app.editor_settings.default_page = 0;
     app.edit_file(&path, false);
     settle(&mut app);
     (temp, app, path)

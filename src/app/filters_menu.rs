@@ -9,6 +9,7 @@
 //! read again through them.
 
 use crate::app::text_cut::{fit_to_left, truncate_right};
+use crate::lang::{Msg, msg};
 use std::cell::Cell;
 use std::collections::BTreeMap;
 
@@ -22,7 +23,7 @@ use crate::platform::files::Attributes;
 use crate::settings::{Filter, FilterMarks, TypeFilter};
 use crate::vfs::filter::{DIRECTORY, Mark};
 
-pub const FILTERS_TITLE: &str = "Filters menu";
+pub const FILTERS_TITLE: Msg = msg!(FilterTitle, "Filters menu");
 /// FAR's `KeysToLocalizedText` of the menu.
 pub const FILTERS_KEYS: &str =
     "+, -, Space, I, X, BS, Shift+BS, Ins, Del, F4, F5, Ctrl+Up, Ctrl+Down";
@@ -228,7 +229,13 @@ impl App {
         });
         let folders = kept(&FilterItem::Folders, mark_of(&self.filters.folders, area));
         lines.push(FilterLine {
-            text: fixed_line(Some('0'), "Folders", DIRECTORY, 0, ""),
+            text: fixed_line(
+                Some('0'),
+                msg!(FolderFileType, "Folders").text(),
+                DIRECTORY,
+                0,
+                "",
+            ),
             check: folders,
             item: FilterItem::Folders,
         });
@@ -236,7 +243,13 @@ impl App {
             let item = FilterItem::Type(mask.clone());
             let check = marks.map_or(check, |_| kept(&item, Mark::None));
             lines.push(FilterLine {
-                text: fixed_line(type_hotkey(index), "Panel file type", 0, DIRECTORY, &mask),
+                text: fixed_line(
+                    type_hotkey(index),
+                    msg!(PanelFileType, "Panel file type").text(),
+                    0,
+                    DIRECTORY,
+                    &mask,
+                ),
                 check,
                 item,
             });
@@ -292,8 +305,11 @@ impl App {
                 if !matches!(item, Some(FilterItem::User(_))) {
                     self.filters.behind = Some(menu);
                     return self.show_dialog(Dialog::error(
-                        FILTERS_TITLE,
-                        vec!["Only custom filter can be edited".to_string()],
+                        FILTERS_TITLE.text(),
+                        vec![
+                            msg!(CanEditCustomFilterOnly, "Only custom filter can be edited")
+                                .to_string(),
+                        ],
                     ));
                 }
                 return self.edit_filter_line(menu, false, true);
@@ -308,10 +324,10 @@ impl App {
                 self.move_filter(&mut menu, key.code == KeyCode::Up)
             }
             KeyCode::Char(ch) if typed || key.modifiers == KeyModifiers::ALT => {
-                let hotkey = ch.to_ascii_lowercase();
-                if let Some(line) = (menu.lines.iter())
-                    .position(|line| vmenu_keys::marked_hotkey(&line.text) == Some(hotkey))
-                {
+                let hotkeys: Vec<Option<char>> = (menu.lines.iter())
+                    .map(|line| vmenu_keys::marked_hotkey(&line.text))
+                    .collect();
+                if let Some(line) = vmenu_keys::hotkey_at(&hotkeys, ch) {
                     menu.selected = line;
                 }
             }
@@ -366,8 +382,14 @@ impl App {
         let Some(FilterItem::User(at)) = item else {
             self.filters.behind = Some(menu);
             return self.show_dialog(Dialog::error(
-                FILTERS_TITLE,
-                vec!["Only custom filter can be deleted".to_string()],
+                FILTERS_TITLE.text(),
+                vec![
+                    msg!(
+                        CanDeleteCustomFilterOnly,
+                        "Only custom filter can be deleted"
+                    )
+                    .to_string(),
+                ],
             ));
         };
         let title = self.filters.list[at].title.clone();
@@ -375,10 +397,10 @@ impl App {
         self.show_dialog(Dialog::Confirm {
             title: FILTERS_TITLE.to_string(),
             lines: vec![
-                "Do you wish to delete the filter".to_string(),
+                msg!(AskDeleteFilter, "Do you wish to delete the filter").to_string(),
                 format!("\"{title}\""),
             ],
-            buttons: vec!["Delete", "Cancel"],
+            buttons: vec![msg!(Delete, "Delete").text(), msg!(Cancel, "Cancel").text()],
             focused: 0,
             danger: false,
             action: ConfirmAction::RemoveFilter(at),

@@ -124,7 +124,10 @@ where
             Err(error) => (
                 None,
                 Some(Report {
-                    failures: vec![format!("the operation could not start: {error}")],
+                    failures: vec![
+                        crate::lang::msg!(JobNotStarted, "the operation could not start: {0}")
+                            .fill(&[&error]),
+                    ],
                     cancelled: true,
                     ..Report::default()
                 }),

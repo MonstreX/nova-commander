@@ -26,14 +26,8 @@ fn local_item(path: &Path) -> Item {
 }
 
 fn junction(link: &Path, target: &Path) {
-    let status = std::process::Command::new("cmd")
-        .args(["/C", "mklink", "/J"])
-        .arg(link)
-        .arg(target)
-        .output()
-        .unwrap()
-        .status;
-    assert!(status.success());
+    crate::platform::files::make_link(crate::platform::files::NewLink::Junction, target, link)
+        .unwrap();
 }
 
 #[test]
@@ -118,4 +112,32 @@ fn the_job_runs_on_its_own_thread_and_asks_through_the_ui() {
         job.progress().total <= 2,
         "what was deleted first is not counted"
     );
+}
+
+/// Review of the Linux implementation C1: a folder another file system is mounted on (`/proc` here, a
+/// USB disk for the user) is neither walked nor sent to the bin; the error says to unmount it. Safe as a
+/// test: without the check the folder's question would come next, answered Skip.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_mount_point_is_never_walked_nor_sent_to_the_bin() {
+    for mode in [Mode::Remove, Mode::Trash] {
+        let mut host = Script::answering(&[once(Answer::Skip)]);
+        let item = local_item(Path::new("/proc"));
+        let request = Request {
+            items: vec![item],
+            mode,
+            ask_folders: true,
+            ask_read_only: true,
+            count_totals: false,
+        };
+
+        let report = run(&request, &mut host);
+
+        assert!(
+            matches!(&host.asked[..], [Question::Error { message, .. }] if message.contains("unmount")),
+            "{mode:?}: {:?}",
+            host.asked
+        );
+        assert_eq!(report.failures.len(), 1, "{report:?}");
+    }
 }

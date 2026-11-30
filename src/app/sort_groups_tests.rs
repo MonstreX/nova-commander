@@ -96,7 +96,7 @@ fn the_sort_menu_shows_and_turns_the_option() {
     let at = (SORT_MENU.iter())
         .position(|(_, _, entry)| *entry == Some(SortEntry::SortGroups))
         .unwrap();
-    assert_eq!(SORT_MENU[at].0, "Use sort groups");
+    assert_eq!(SORT_MENU[at].0.text(), "Use sort groups");
     assert_eq!(SORT_MENU[at].1, "Shift+F11");
     assert_eq!(
         SORT_MENU[at - 1].2,

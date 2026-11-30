@@ -3,10 +3,10 @@
 //! two single boxes as titled lines: the plugins' dialogs have no boxes), "Show message" off while silent,
 //! "Hide if the same" off while nothing is added (FAR turns it on only by the other two choices).
 
-use nc_plugin_sdk::{Closed, Controls, Dialog, DialogEvent, DialogItem, Host};
+use nc_plugin_sdk::{Closed, Controls, Dialog, DialogEvent, DialogItem, Host, Msg, msg};
 
 /// The plugin's title, its items' and its messages'.
-pub const TITLE: &str = "EMenu";
+pub const TITLE: Msg = msg!(Title, "EMenu");
 
 /// How the menu shows: FAR's `UseGUI` (`[ ]`, `[x]`, `[?]`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -128,51 +128,82 @@ impl Options {
 
     /// FAR's configuration dialog, 52 x 21: the boxes from row 2 at column 5, the boxes' contents at 7.
     pub fn dialog(&self) -> Dialog {
-        let check = |label: &str, on: bool, y: i32| {
-            let x2 = 5 + i32::try_from(label.len()).unwrap_or(0) + 4;
-            DialogItem::check(label, on).at(5, y, x2, y)
-        };
-        let radio = |label: &str, on: bool, y: i32| {
-            let x2 = 7 + i32::try_from(label.len()).unwrap_or(0) + 4;
-            DialogItem::radio(label, on).at(7, y, x2, y)
-        };
-        let titled = |title: &str, y: i32| DialogItem {
-            text: title.to_string(),
-            ..DialogItem::separator().at(5, y, 46, y)
-        };
         let gui = match self.gui {
             Gui::Text => Some(false),
             Gui::Gui => Some(true),
             Gui::Ask => None,
         };
-        let nothing = self.extra == Extra::Nothing;
-        let items = vec![
-            check("Show &message after execution", self.wait, 2).disabled(self.silent),
-            DialogItem::check3("Display &GUI menu", gui).at(5, 3, 26, 3),
-            check("&Delete using F8", self.delete_with_f8, 4),
+        let mut items = vec![
             check(
-                "&Clear selection if command executed",
+                msg!(Wait, "Show &message after execution").text(),
+                self.wait,
+                2,
+            )
+            .disabled(self.silent),
+            DialogItem::check3(msg!(Gui, "Display &GUI menu").text(), gui).at(5, 3, 26, 3),
+            check(
+                msg!(DeleteWithF8, "&Delete using F8").text(),
+                self.delete_with_f8,
+                4,
+            ),
+            check(
+                msg!(ClearSelection, "&Clear selection if command executed").text(),
                 self.clear_selection,
                 5,
             ),
-            check("&Silent mode (never show messages)", self.silent, 6),
-            titled("Additional information in text menu", 7),
-            radio("&None", nothing, 8).group(),
-            radio("Show &helptext", self.extra == Extra::Help, 9),
-            radio("Show c&ommands", self.extra == Extra::Verb, 10),
-            DialogItem::check("H&ide if the same", self.different_only)
-                .at(7, 11, 28, 11)
-                .disabled(nothing),
-            titled("Menu position", 13),
-            radio("&At the mouse cursor", self.at_mouse, 14).group(),
-            radio("In the center of the &window", !self.at_mouse, 15),
-            DialogItem::separator().at(-1, 17, -1, 17),
-            DialogItem::button("Save")
-                .default_button()
-                .at(16, 18, 23, 18),
-            DialogItem::button("Cancel").at(25, 18, 34, 18),
+            check(
+                msg!(Silent, "&Silent mode (never show messages)").text(),
+                self.silent,
+                6,
+            ),
         ];
-        Dialog::new(TITLE, items).size(52, 21)
+        items.extend(self.menu_items());
+        Dialog::new(TITLE.text(), items).size(52, 21).fit_texts()
+    }
+
+    /// The text menu's extra information, the menu's place and the buttons.
+    fn menu_items(&self) -> Vec<DialogItem> {
+        let nothing = self.extra == Extra::Nothing;
+        vec![
+            titled(msg!(Extra, "Additional information in text menu").text(), 7),
+            radio(msg!(ExtraNone, "&None").text(), nothing, 8).group(),
+            radio(
+                msg!(ExtraHelp, "Show &helptext").text(),
+                self.extra == Extra::Help,
+                9,
+            ),
+            radio(
+                msg!(ExtraVerb, "Show c&ommands").text(),
+                self.extra == Extra::Verb,
+                10,
+            ),
+            DialogItem::check(
+                msg!(DifferentOnly, "H&ide if the same").text(),
+                self.different_only,
+            )
+            .at(7, 11, 28, 11)
+            .disabled(nothing),
+            titled(msg!(Position, "Menu position").text(), 13),
+            radio(
+                msg!(AtMouse, "&At the mouse cursor").text(),
+                self.at_mouse,
+                14,
+            )
+            .group(),
+            radio(
+                msg!(AtCenter, "In the center of the &window").text(),
+                !self.at_mouse,
+                15,
+            ),
+            DialogItem::separator().at(-1, 17, -1, 17),
+            DialogItem::button(msg!(Save, "Save").text())
+                .default_button()
+                .at(16, 18, 23, 18)
+                .center_group(),
+            DialogItem::button(msg!(Cancel, "Cancel").text())
+                .at(25, 18, 34, 18)
+                .center_group(),
+        ]
     }
 
     /// The dialog's live rules: "Show message" off while silent, "Hide if the same" off with no extra.
@@ -218,6 +249,26 @@ impl Options {
             different_only: on(DIFFERENT_ITEM),
             at_mouse: on(MOUSE_ITEM),
         })
+    }
+}
+
+/// A check box at column 5 of row `y` (its last column after its label).
+fn check(label: &str, on: bool, y: i32) -> DialogItem {
+    let x2 = 5 + i32::try_from(label.chars().count()).unwrap_or(0) + 4;
+    DialogItem::check(label, on).at(5, y, x2, y)
+}
+
+/// A radio button at column 7 of row `y`.
+fn radio(label: &str, on: bool, y: i32) -> DialogItem {
+    let x2 = 7 + i32::try_from(label.chars().count()).unwrap_or(0) + 4;
+    DialogItem::radio(label, on).at(7, y, x2, y)
+}
+
+/// A line across with its title (FAR's separator with a text).
+fn titled(title: &str, y: i32) -> DialogItem {
+    DialogItem {
+        text: title.to_string(),
+        ..DialogItem::separator().at(5, y, 46, y)
     }
 }
 

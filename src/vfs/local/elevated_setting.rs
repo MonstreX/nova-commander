@@ -17,6 +17,10 @@ const SPARSE: u8 = 4;
 const REMOVE_REPARSE_POINT: u8 = 5;
 const ATTRIBUTES: u8 = 6;
 const TIMES: u8 = 7;
+const GROUP: u8 = 8;
+const MODE: u8 = 9;
+const IMMUTABLE: u8 = 10;
+const APPEND: u8 = 11;
 
 /// A link's new target the helper may write: a relative one, or a full path of a file or folder as
 /// every path it takes (`is_plain_absolute`); never a device or the kernel's namespace in any spelling.
@@ -81,6 +85,16 @@ pub(super) fn put_setting(fields: &mut Vec<u8>, setting: &Setting) -> io::Result
                 put_time(fields, time);
             }
         }
+        Setting::Group(name) => {
+            fields.push(GROUP);
+            put_text(fields, name)?;
+        }
+        Setting::Mode(mode) => {
+            fields.push(MODE);
+            fields.extend_from_slice(&mode.to_le_bytes());
+        }
+        Setting::Immutable(on) => fields.extend([IMMUTABLE, u8::from(*on)]),
+        Setting::Append(on) => fields.extend([APPEND, u8::from(*on)]),
     }
     Ok(())
 }
@@ -133,6 +147,13 @@ impl Fields<'_> {
                 modified: self.time()?,
                 changed: self.time()?,
             }),
+            GROUP => Setting::Group(self.text()?),
+            MODE => {
+                let bits: [u8; 4] = self.bytes(4)?.try_into().map_err(|_| malformed())?;
+                Setting::Mode(u32::from_le_bytes(bits))
+            }
+            IMMUTABLE => Setting::Immutable(self.flag()?),
+            APPEND => Setting::Append(self.flag()?),
             _ => return Err(malformed()),
         })
     }

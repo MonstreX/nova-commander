@@ -69,8 +69,8 @@ pub(super) fn list_key(
         }
         KeyCode::Enter => return choose(lines, *cursor, chosen),
         KeyCode::Char(ch) => {
-            let ch = ch.to_ascii_lowercase();
-            if let Some(at) = lines.iter().position(|line| line_hotkey(line) == Some(ch)) {
+            let hotkeys: Vec<Option<char>> = lines.iter().map(line_hotkey).collect();
+            if let Some(at) = crate::app::vmenu_keys::hotkey_at(&hotkeys, ch) {
                 *cursor = at;
                 return choose(lines, at, chosen);
             }

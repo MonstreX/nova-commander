@@ -4,6 +4,7 @@
 //! waits; the first panel opened is the search's, closed (`Job::Close`) when the search is done with it.
 //! A stop of the search stops the wait at once, the plugin hearing it (`cancelled()`).
 
+use crate::platform::files::AsText as _;
 use std::io;
 use std::path::Path;
 use std::sync::Arc;
@@ -50,7 +51,7 @@ impl PluginHost {
 
 impl FileOpener for PluginOpener {
     fn open(&self, file: &Path, stop: &AtomicBool) -> Option<OpenedFile> {
-        let name = file.file_name()?.to_string_lossy().into_owned();
+        let name = file.file_name()?.text().into_owned();
         for taker in &self.takers {
             if !taker.masks.iter().any(|mask| mask.matches(&name)) {
                 continue;

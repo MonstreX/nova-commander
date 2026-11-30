@@ -165,7 +165,7 @@ fn a_size_that_cannot_be_read_is_fars_warning() {
     form.set_edit_text(SIZE_TO, "1x");
     assert_eq!(
         read_filter(&form, &Filter::default(), &[], format()),
-        Err(BAD_SIZE)
+        Err(BAD_SIZE.text())
     );
     form.set_edit_text(SIZE_TO, "2m");
     let read = read_filter(&form, &Filter::default(), &[], format()).unwrap();
@@ -194,8 +194,8 @@ fn the_name_mask_and_switches_read_back_over_the_marks() {
         *chosen = 3;
     }
     let mut states = vec![None; FILTER_ATTRIBUTES.len()];
-    states[0] = Some(true);
-    states[7] = Some(false);
+    states[at(0x1)] = Some(true);
+    states[at(DIRECTORY)] = Some(false);
     let read = read_filter(&form, &base, &states, format()).unwrap();
     assert_eq!(
         (read.title.as_str(), read.mask.as_str()),
@@ -233,7 +233,7 @@ fn reset_gives_fars_defaults() {
     assert!(!form.items[DATE_BEFORE].hidden);
     let states = reset_states();
     assert_eq!(states.iter().filter(|state| state.is_some()).count(), 1);
-    assert_eq!(states[7], Some(false), "folders left out");
+    assert_eq!(states[at(DIRECTORY)], Some(false), "folders left out");
 }
 
 #[test]
@@ -245,7 +245,7 @@ fn the_attributes_dialog_has_a_three_state_box_for_each() {
     };
     let states = attribute_states(&filter);
     assert_eq!(
-        (states[2], states[7], states[0]),
+        (states[at(0x2)], states[at(DIRECTORY)], states[at(0x1)]),
         (Some(true), Some(false), None)
     );
     let mut form = attributes_form(&states);
@@ -281,7 +281,19 @@ fn the_attributes_dialog_keeps_its_buttons_inside_the_box() {
         ok.y < form.height - 2,
         "the box's bottom line is at height - 2"
     );
-    assert_eq!((form.width, form.height), (35, 27), "FAR's DialogBuilder");
+    // FAR's DialogBuilder: its 21 boxes on Windows, far2l's 10 on Unix (review D3).
+    let size = match crate::platform::files::WINDOWS_ATTRIBUTES {
+        true => (35, 27),
+        false => (30, 16),
+    };
+    assert_eq!((form.width, form.height), size, "FAR's DialogBuilder");
+}
+
+/// The place of `bit`'s box in the attributes dialog (Windows' list or far2l's).
+fn at(bit: u32) -> usize {
+    (FILTER_ATTRIBUTES.iter())
+        .position(|&(own, _)| own == bit)
+        .unwrap()
 }
 
 #[test]

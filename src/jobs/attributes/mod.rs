@@ -15,6 +15,8 @@ mod plan;
 mod tests;
 #[cfg(test)]
 mod tests_elevation;
+#[cfg(test)]
+mod tests_unix;
 pub mod times;
 
 use std::path::PathBuf;
@@ -23,7 +25,7 @@ use std::time::SystemTime;
 pub use super::work::Report;
 pub use engine::run;
 pub use job::Job;
-pub use plan::{Change, changes, failure, verb};
+pub use plan::{Change, changes, failure, unix_changes, verb};
 
 use self::times::TimeFormat;
 use crate::jobs::elevation::Verb;
@@ -56,10 +58,28 @@ pub struct Request {
     pub utc: bool,
     pub format: TimeFormat,
     /// FAR's "Process subfolders": everything inside the selected folders too, links to folders followed
-    /// (FAR's default `ScanJunction`), each place once.
+    /// (FAR's default `ScanJunction`), each place once. On Unix, where a change reaches what a link
+    /// leads to, the links inside are left and not walked (`chmod -R`'s way).
     pub subfolders: bool,
     /// The one selected link's new target, environment variables expanded (FAR's `ModifyReparsePoint`).
     pub link_target: Option<String>,
+    /// far2l's dialog on Unix: what it changes besides the owner and the times (`wanted` is unused
+    /// then); `None` for FAR's.
+    pub unix: Option<UnixRequest>,
+}
+
+/// What far2l's dialog changes on Unix (`far2l/src/setattr.cpp`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct UnixRequest {
+    /// The permission bits to set and to clear (far2l's `SetMode`, `ClearMode`); the others stay each
+    /// object's own.
+    pub set_mode: u32,
+    pub clear_mode: u32,
+    /// The group to give; blank leaves it.
+    pub group: String,
+    /// chattr's flags: on, off, or `None` to leave as each object has it.
+    pub immutable: Option<bool>,
+    pub append: Option<bool>,
 }
 
 impl Request {

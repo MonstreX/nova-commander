@@ -3,10 +3,9 @@
 //! and closed, the end as `Event::Created` (or the put's failure, ending the press `serial`); a path
 //! that cannot be handed over exactly sending nothing.
 
-use std::ffi::OsString;
-use std::os::windows::ffi::OsStringExt;
 use std::path::{Path, PathBuf};
 
+use crate::platform::files::paths::not_unicode;
 use crate::plugin_host::tests::{install_shipped, load, next_event, plugins_with_probe};
 use crate::plugin_host::windows::{DialogMessage, DialogRequest, ItemValue};
 use crate::plugin_host::{Event, PluginHost};
@@ -108,8 +107,7 @@ fn a_plugin_or_a_path_that_cannot_be_handed_over_sends_nothing() {
     let plugins = plugins_with_probe(|_| {});
     let host = load(plugins.path(), &|_| true);
     let (folder, file) = one_file();
-    // An unpaired surrogate: no Unicode text names it.
-    let broken = PathBuf::from(OsString::from_wide(&[u16::from(b'x'), 0xD800]));
+    let broken = not_unicode("x");
     assert!(!host.create(5, (std::slice::from_ref(&file), folder.path()), (0, 1)));
     let some = [file.clone(), folder.path().join(&broken)];
     assert!(!host.create(0, (&some, folder.path()), (0, 2)), "a source");

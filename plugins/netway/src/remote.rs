@@ -5,7 +5,7 @@
 
 use std::time::{Duration, SystemTime};
 
-use nc_plugin_sdk::{FileEntry, PanelMode};
+use nc_plugin_sdk::{FileEntry, PanelMode, msg};
 
 use crate::sftp::RemoteEntry;
 use crate::ssh::Connection;
@@ -223,9 +223,9 @@ pub fn modes() -> Vec<Option<PanelMode>> {
             None,
             None,
             None,
-            Some("Owner".to_string()),
-            Some("Group".to_string()),
-            Some("Rights".to_string()),
+            Some(msg!(Owner, "Owner").to_string()),
+            Some(msg!(Group, "Group").to_string()),
+            Some(msg!(Rights, "Rights").to_string()),
         ],
         status_columns: "NR".to_string(),
         status_widths: "0".to_string(),

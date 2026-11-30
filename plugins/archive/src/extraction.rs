@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-use nc_plugin_sdk::{Error, ErrorKind, GetMode, Host, Which};
+use nc_plugin_sdk::{Error, ErrorKind, GetMode, Host, Which, msg};
 
 use crate::asking::HostAsks;
 use crate::extract::{Abort, extract_noting};
@@ -37,7 +37,7 @@ pub enum After {
 }
 
 fn stopped() -> Error {
-    Error::new(ErrorKind::Cancelled, "Stopped")
+    Error::new(ErrorKind::Cancelled, msg!(Stopped, "Stopped"))
 }
 
 /// arclite's `get_separate_dir_path`: the archive's name without its extension in `folder`, a new name
@@ -134,12 +134,8 @@ pub fn run(
     request: &Request,
     batch: &mut Option<Batch>,
 ) -> Result<After, Error> {
-    let folder = (opened.tree.find_dir(request.path)).ok_or_else(|| {
-        Error::new(
-            ErrorKind::NotFound,
-            format!("{} is not there", request.path),
-        )
-    })?;
+    let folder = (opened.tree.find_dir(request.path))
+        .ok_or_else(|| Error::new(ErrorKind::NotFound, crate::not_there(&request.path)))?;
     // F6 deletes what it extracts: an entry it cannot tell from another is refused first.
     if request.moving && crate::updating::changeable(opened).is_ok() {
         crate::deleting::refuse_twins(opened, folder, request.names)?;
@@ -229,6 +225,8 @@ pub fn delete_archive(host: Host, archive: &Path) {
 mod tests {
     use super::*;
 
+    /// Windows only: Windows' paths (`C:\base`, `D:\x`).
+    #[cfg(windows)]
     #[test]
     fn a_folder_is_made_whole_and_a_separate_one_named_after_the_archive() {
         let base = Path::new(r"C:\base");
@@ -252,6 +250,8 @@ mod tests {
     }
 
     /// The separate folder is the name without its last extension only; a name without one as it is.
+    /// Windows only: Windows' paths (`C:\a`).
+    #[cfg(windows)]
     #[test]
     fn a_separate_folder_drops_the_last_extension_only() {
         let temp = tempfile::tempdir().unwrap();

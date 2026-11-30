@@ -5,6 +5,7 @@
 //! and deleting it; "Duplicate" of a file is the server's copy. Virtual-host addresses (`bucket.host`), or
 //! path-style ones for an address or when the session asks. Times and rights are not set.
 
+use nc_plugin_sdk::msg;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -338,7 +339,7 @@ impl S3 {
         };
         match self.entry(&path).await?.is_dir {
             true => Ok(path),
-            false => Err(format!("{path}: not a folder")),
+            false => Err(msg!(NotAFolder, "{0}: not a folder").fill(&[&path])),
         }
     }
 
@@ -390,7 +391,7 @@ impl S3 {
     /// A file renamed: copied, then deleted.
     pub async fn rename(&self, from: &str, to: &str) -> Result<(), String> {
         if self.entry(from).await?.is_dir {
-            return Err("Operation not supported.".to_string());
+            return Err(msg!(OperationNotSupported, "Operation not supported.").to_string());
         }
         self.copy(from, to).await?;
         self.remove(from).await
@@ -509,7 +510,11 @@ impl S3File {
                 .await
                 .map_err(io)?;
             if self.offset > 0 && response.status() != StatusCode::PARTIAL_CONTENT {
-                return Err(io("The server cannot resume the transfer.".to_string()));
+                return Err(io(msg!(
+                    TheServerCannotResumeThe,
+                    "The server cannot resume the transfer."
+                )
+                .to_string()));
             }
             self.reading = Some(response);
         }
@@ -551,7 +556,7 @@ impl S3File {
             _ if offset == 0 => Ok(0),
             _ => Err(std::io::Error::new(
                 std::io::ErrorKind::Unsupported,
-                "Operation not supported.",
+                msg!(OperationNotSupported, "Operation not supported.").text(),
             )),
         }
     }

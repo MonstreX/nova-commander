@@ -3,6 +3,7 @@
 //! kept in the plugin's data folder; the menu lists the session's last folders (its path history, the 40
 //! last) and, after a separator, the bookmarks sorted, the cursor on the current folder's bookmark.
 
+use nc_plugin_sdk::{Msg, msg};
 use std::path::Path;
 
 /// The bookmarks' file in the plugin's data folder: `key<TAB>remote[<TAB>local<TAB>name]` lines (the
@@ -33,9 +34,12 @@ pub const MAX_HISTORY: usize = 40;
 
 /// NetBox's `NB_OPEN_DIRECTORY_BROWSE_CAPTION`, `NB_OPEN_DIRECTORY_ADD_BOOKMARK_ACTION`,
 /// `NB_OPEN_DIRECTORY_HELP`.
-pub const OPEN_TITLE: &str = "Open directory";
-pub const ADD_TITLE: &str = "Manage bookmarks";
-pub const HELP: &str = "Del - remove, Ctrl-Enter - command line, Ctrl-Ins - clipboard";
+pub const OPEN_TITLE: Msg = msg!(OpenDirectory, "Open directory");
+pub const ADD_TITLE: Msg = msg!(ManageBookmarks, "Manage bookmarks");
+pub const HELP: Msg = msg!(
+    DelRemoveCtrlEnterCommand,
+    "Del - remove, Ctrl-Enter - command line, Ctrl-Ins - clipboard"
+);
 
 /// A field as kept in the file: its tabs, line ends and `%` as `%09`, `%0A`, `%0D`, `%25` (a name or
 /// a folder may hold them; a raw one would move the fields or split the line).

@@ -46,14 +46,14 @@ pub struct PanelModes {
 
 impl Default for PanelModes {
     fn default() -> Self {
-        Self::far_defaults()
+        Self::defaults()
     }
 }
 
 impl<'de> Deserialize<'de> for PanelModes {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let given = Value::deserialize(deserializer)?;
-        let defaults = Self::far_defaults();
+        let defaults = Self::defaults();
         let mode = |key: &str, default: PanelMode| -> PanelMode {
             let (Some(Value::Object(fields)), Ok(Value::Object(mut merged))) =
                 (given.get(key), serde_json::to_value(&default))
@@ -98,7 +98,42 @@ fn mode(columns: (&str, &str), status: (&str, &str), align: bool, full_screen: b
     }
 }
 
+/// far2l's status line of Brief, Medium (`flmodes.cpp`'s `ViewSettingsRef`): the owner and the group.
+const FAR2L_STATUS: (&str, &str) = ("NR,O,U,S,D,T", "0,6,6,6,0,5");
+
 impl PanelModes {
+    /// The modes a first start has: FAR's on Windows, far2l's on Unix.
+    pub fn defaults() -> Self {
+        if crate::platform::files::OWNER_COLUMNS {
+            Self::far2l_defaults()
+        } else {
+            Self::far_defaults()
+        }
+    }
+
+    /// far2l's `ViewSettingsRef` (review of the Linux implementation D8): FAR's columns, the owner and
+    /// the group in the status lines and in Detailed (`O`, `U`).
+    pub fn far2l_defaults() -> Self {
+        Self {
+            brief: mode(("N,N,N", "0,0,0"), FAR2L_STATUS, true, false),
+            medium: mode(("N,N", "0,0"), FAR2L_STATUS, false, false),
+            full: mode(("N,S,D,T", "0,6,0,5"), ("NR,O,U", "0,6,6"), true, false),
+            wide: mode(
+                ("N,S", "0,6"),
+                ("NR,S,O,U,D,T", "0,6,6,6,0,5"),
+                false,
+                false,
+            ),
+            detailed: mode(
+                ("N,S,P,DM,DC,DA,O,U,A", "0,6,6,14,14,14,6,6,0"),
+                STATUS_NAME,
+                true,
+                true,
+            ),
+            ..Self::far_defaults()
+        }
+    }
+
     /// FAR's `InitialModes`.
     pub fn far_defaults() -> Self {
         Self {
@@ -126,7 +161,8 @@ mod tests {
     fn what_a_mode_does_not_say_is_its_far_default() {
         let read: PanelModes =
             serde_json::from_str(r#"{"full": {"columns": "N,S"}, "brief": 7}"#).unwrap();
-        let far = PanelModes::far_defaults();
+        // FAR's on Windows, far2l's on Unix (review D8).
+        let far = PanelModes::defaults();
         assert_eq!(read.full.columns, "N,S");
         assert_eq!(read.full.status_columns, far.full.status_columns);
         assert!(read.full.align_extensions);

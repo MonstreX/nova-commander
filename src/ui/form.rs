@@ -294,7 +294,7 @@ fn draw_item(
             let cursor = u16::try_from(input.cursor()).unwrap_or(0);
             Some(Position::new(at.x + cursor, at.y))
         }
-        Control::VRule(_) | Control::HRule(_) => {
+        Control::VRule(_) | Control::VLine(_) | Control::HRule(_) => {
             draw_rule(buffer, &item.control, at, theme::dialog(warning));
             None
         }
@@ -405,6 +405,12 @@ fn draw_rule(buffer: &mut Buffer, control: &Control, at: Position, style: Style)
                     _ => line,
                 };
                 buffer.set_string(at.x, at.y + row, ch.to_string(), style);
+            }
+        }
+        Control::VLine(rows) => {
+            let (_, line, _) = frame.inner_vertical();
+            for row in 0..*rows {
+                buffer.set_string(at.x, at.y + row, line.to_string(), style);
             }
         }
         Control::HRule(columns) => {

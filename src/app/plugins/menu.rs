@@ -33,6 +33,8 @@ pub struct PluginMenu {
     pub editor: bool,
     /// Ctrl+W's task list (the program's own menu): its windows.
     pub tasks: Option<crate::app::task_windows::TaskWindows>,
+    /// Ctrl+W's task list as far2l's (Linux): its processes.
+    pub processes: Option<Box<crate::app::task_windows::ProcessList>>,
     /// The viewer's Shift+F4 "View mode" (the program's own menu): its line is the mode chosen.
     pub viewer_mode: bool,
     /// The viewer's Shift+F8 "Code pages" (the program's own menu, `app::code_page_menu`).
@@ -117,6 +119,7 @@ impl PluginMenu {
             config: false,
             editor: false,
             tasks: None,
+            processes: None,
             viewer_mode: false,
             code_pages: false,
             colorer: None,
@@ -167,10 +170,12 @@ impl PluginMenu {
             KeyCode::Esc | KeyCode::F(10) => MenuOutcome::Esc,
             KeyCode::Enter => self.choose(Some(self.selected)),
             KeyCode::Char(ch) if plain || key.modifiers == KeyModifiers::ALT => {
-                let hotkey = ch.to_lowercase().next().unwrap_or(ch);
-                let line = (self.lines.iter().enumerate()).position(|(index, line)| {
-                    self.choosable(index) && vmenu_keys::marked_hotkey(&line.text) == Some(hotkey)
-                });
+                let hotkeys: Vec<Option<char>> = (self.lines.iter().enumerate())
+                    .map(|(index, line)| {
+                        (self.choosable(index)).then(|| vmenu_keys::marked_hotkey(&line.text))?
+                    })
+                    .collect();
+                let line = vmenu_keys::hotkey_at(&hotkeys, ch);
                 match line {
                     // FAR: a hotkey chooses its line at once (a grey one only gets the cursor).
                     Some(line) => {

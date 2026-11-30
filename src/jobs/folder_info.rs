@@ -6,6 +6,7 @@
 //! them (`folder_size`): the place a link leads to only once. A folder that is a link tells what it is
 //! and where it leads first.
 
+use crate::platform::files::AsText as _;
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -127,11 +128,11 @@ impl Drop for InfoCount {
     }
 }
 
-/// The disk's cluster of a folder on a disk (FAR's `GetDiskFreeSpace` of its root).
+/// The disk's cluster of a folder on a disk (FAR's `GetDiskFreeSpace` of its root, far2l's of the
+/// folder: its mount's).
 fn cluster_of(folder: &VfsPath) -> Option<u64> {
     let local = folder.as_local()?;
-    let root = local.ancestors().last()?;
-    platform::volumes::cluster_size(&root.to_string_lossy())
+    platform::volumes::cluster_size(&local.text())
 }
 
 /// What a folder on a disk is when it is a link (FAR's `GetReparsePointInfo`).
@@ -141,7 +142,7 @@ fn link_of(folder: &VfsPath) -> Option<FolderLink> {
     let target = matches!(kind, LinkKind::Junction | LinkKind::Symlink)
         .then(|| platform::files::link_target(local).ok())
         .flatten()
-        .map(|target| target.display().to_string());
+        .map(|target| target.text().into_owned());
     Some(FolderLink { kind, target })
 }
 

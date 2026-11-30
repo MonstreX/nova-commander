@@ -174,6 +174,7 @@ fn with_host<T>(fake: Fake, act: impl FnOnce(Host) -> T) -> (T, Vec<String>) {
         data_folder: NcStr::new(r"C:\nc\settings\Plugins\fake"),
         transfer: crate::program::tests::no_transfer,
         editor: crate::editor::tests::fake_editor,
+        texts: crate::lang::tests::no_texts,
     };
     let result = act(Host {
         table: &raw const table,

@@ -10,6 +10,7 @@
 //! Panel (`FD_BUTTON_PANEL`) hands the found files to a plugin that takes them (TmpPanel's panel).
 
 use crate::app::associations::AssocMode;
+use crate::lang::msg;
 use std::time::{Duration, Instant};
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -115,12 +116,12 @@ impl FindResults {
             Item::new(5, 0, Control::Label("\u{2026}".to_string())),
             Item::new(0, 0, Control::Label(String::new())).hidden(text.is_none()),
             Item::new(0, 0, Control::Separator),
-            button("&New search", true, false),
-            button("&Go to", false, true),
-            button("&View", false, true),
-            button("&Panel", false, true),
-            button("&Background", false, false),
-            button("&Stop", false, false),
+            button(msg!(FindFileNewSearch, "&New search").text(), true, false),
+            button(msg!(FindFileGoTo, "&Go to").text(), false, true),
+            button(msg!(FindFileView, "&View").text(), false, true),
+            button(msg!(FindFilePanel, "&Panel").text(), false, true),
+            button(msg!(FindBackground, "&Background").text(), false, false),
+            button(msg!(FindFileStop, "&Stop").text(), false, false),
         ];
         let mut form = Form::new(&title, 80, 25, items);
         form.focus = NEW_SEARCH;
@@ -235,16 +236,14 @@ impl FindResults {
         self.set_status(done);
         self.form.items[PERCENT].hidden = true;
         if let Control::Button { label, .. } = &mut self.form.items[STOP].control {
-            *label = "&Cancel".to_string();
+            *label = msg!(FindFileCancel, "&Cancel").to_string();
         }
         self.no_background();
     }
 
     fn done_text(&self) -> String {
-        format!(
-            "Search done. Found files: {}, folders: {}",
-            self.files, self.folders
-        )
+        msg!(FindFileDone, "Search done. Found files: {0}, folders: {1}")
+            .fill(&[&self.files, &self.folders])
     }
 
     /// The console's title once the search is over (FAR's `SetFarTitle` of `MFindFileDone`).
@@ -297,7 +296,7 @@ impl FindResults {
         let text = match &self.text {
             Some(text) => {
                 let shown = crate::app::text_cut::truncate_right(text, TEXT_SHOWN);
-                format!("Searching \"{shown}\" in {place}")
+                msg!(FindSearchingTextIn, "Searching \"{0}\" in {1}").fill(&[&shown, &place])
             }
             None => place,
         };
@@ -331,7 +330,9 @@ impl FindResults {
 
     /// The count on the line above the status while it searches.
     pub fn count_text(&self) -> Option<String> {
-        (!self.finalized).then(|| format!("Files: {}, folders: {}", self.files, self.folders))
+        (!self.finalized).then(|| {
+            msg!(FindFileFound, "Files: {0}, folders: {1}").fill(&[&self.files, &self.folders])
+        })
     }
 
     /// FAR's question is up: the search waits for the answer.

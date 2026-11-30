@@ -12,6 +12,7 @@ use super::viewer::search::{SearchParams, pattern};
 use super::{App, Screen};
 use crate::editor::view::edit_view::Step;
 use crate::editor::view::search::{self, Range};
+use crate::lang::msg;
 use crate::vfs::RandomRead;
 
 /// The dialog's items.
@@ -47,20 +48,51 @@ fn form(params: &SearchParams) -> Form {
             .with_history(EditHistory::new(history).use_last())
     };
     let items = vec![
-        Item::new(5, 2, Control::Text("&Search for".to_string())),
+        Item::new(
+            5,
+            2,
+            Control::Text(msg!(SearchReplaceSearchFor, "&Search for").to_string()),
+        ),
         edit(text, 3, "SearchText"),
-        Item::new(5, 4, Control::Text("&Replace with".to_string())),
+        Item::new(
+            5,
+            4,
+            Control::Text(msg!(SearchReplaceReplaceWith, "&Replace with").to_string()),
+        ),
         edit(LineInput::with_text(&params.replace), 5, "ReplaceText"),
         Item::new(0, 6, Control::Separator),
-        check(5, 7, "&Case sensitive", params.case_sensitive),
-        check(5, 8, "&Whole words", params.whole_words),
-        check(39, 7, "R&egular expressions", params.regex),
+        check(
+            5,
+            7,
+            msg!(FindFileCase, "&Case sensitive").text(),
+            params.case_sensitive,
+        ),
+        check(
+            5,
+            8,
+            msg!(FindFileWholeWords, "&Whole words").text(),
+            params.whole_words,
+        ),
+        check(
+            39,
+            7,
+            msg!(SearchReplaceRegexp, "R&egular expressions").text(),
+            params.regex,
+        ),
         Item::new(0, 10, Control::Separator),
-        button("Replace pre&vious", false),
-        button("Replace next", true),
-        button("Cancel", false),
+        button(
+            msg!(SearchReplaceReplacePrev, "Replace pre&vious").text(),
+            false,
+        ),
+        button(msg!(SearchReplaceReplaceNext, "Replace next").text(), true),
+        button(msg!(Cancel, "Cancel").text(), false),
     ];
-    let mut form = Form::new("Replace", 76, 14, items);
+    let mut form = Form::new(
+        msg!(SearchReplaceReplaceTitle, "Replace").text(),
+        76,
+        14,
+        items,
+    );
     form.focus_item(TEXT);
     form
 }
@@ -201,7 +233,7 @@ impl App {
             to: if backward { 0 } else { u64::MAX },
             backward,
         };
-        let line = format!("Replacing {shown}");
+        let line = msg!(EditReplacingFor, "Replacing {0}").fill(&[&shown]);
         self.wait_for_stoppable(vec![line], move || {
             let found = run_all(&source, file, &pattern, range);
             Box::new(move |app: &mut App| match found {
@@ -212,7 +244,9 @@ impl App {
                         editor.text.press(Step::ReplaceAll(found, with, backward));
                     }
                 }
-                Err(error) => app.show_error("Replace", &error),
+                Err(error) => {
+                    app.show_error(msg!(SearchReplaceReplaceTitle, "Replace").text(), &error)
+                }
             })
         });
     }
@@ -239,7 +273,8 @@ impl App {
             to: if backward { 0 } else { u64::MAX },
             backward,
         };
-        self.wait_for_stoppable(vec![format!("Searching for {shown}")], move || {
+        let line = msg!(EditSearchingFor, "Searching for {0}").fill(&[&shown]);
+        self.wait_for_stoppable(vec![line], move || {
             let found = run(&source, file, &pattern, range);
             let stopped = crate::vfs::stop::current().load(std::sync::atomic::Ordering::Relaxed);
             Box::new(move |app: &mut App| {
@@ -266,24 +301,41 @@ impl App {
                 let with = self.viewer_search.replace.clone();
                 let lines = [quote(&text), quote(&with)];
                 let lines = [
-                    Line::Centered("Replace".to_string()),
+                    Line::Centered(msg!(SearchReplaceReplaceTitle, "Replace").to_string()),
                     Line::Centered(lines[0].clone()),
                     Line::Centered("with".to_string()),
                     Line::Centered(lines[1].clone()),
                 ];
-                let buttons = ["&Replace", "&All", "&Skip", "&Cancel"];
-                let form = message_form("Replace", &lines, &buttons);
+                let buttons = [
+                    msg!(EditReplace, "&Replace").text(),
+                    msg!(EditReplaceAll, "&All").text(),
+                    msg!(EditSkip, "&Skip").text(),
+                    msg!(EditCancel, "&Cancel").text(),
+                ];
+                let form = message_form(
+                    msg!(SearchReplaceReplaceTitle, "Replace").text(),
+                    &lines,
+                    &buttons,
+                );
                 self.show_dialog(Dialog::Form {
                     form,
                     action: FormAction::EditorReplaceAsk { at, size, backward },
                 });
             }
             Ok(None) if first => {
-                let lines = vec!["Could not find the string".to_string(), shown.to_string()];
-                self.show_dialog(Dialog::error("Search", lines));
+                let lines = vec![
+                    msg!(EditNotFound, "Could not find the string").to_string(),
+                    shown.to_string(),
+                ];
+                self.show_dialog(Dialog::error(
+                    msg!(SearchReplaceSearchTitle, "Search").text(),
+                    lines,
+                ));
             }
             Ok(None) => {}
-            Err(error) => self.show_error("Replace", &error),
+            Err(error) => {
+                self.show_error(msg!(SearchReplaceReplaceTitle, "Replace").text(), &error)
+            }
         }
     }
 

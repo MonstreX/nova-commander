@@ -43,6 +43,30 @@ fn a_local_commands_way_ends_its_command_and_pumps_when_dropped() {
     );
 }
 
+/// Review of the Linux implementation B12: what the proxy command started (here a `sleep` holding its
+/// output) ends with it, so the pumps' join does not wait for it.
+#[cfg(unix)]
+#[test]
+fn a_local_commands_own_programs_end_with_it() {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let link = Link {
+        local_command: "sleep 30 & cat".to_string(),
+        ..Link::default()
+    };
+    let started = std::time::Instant::now();
+    runtime.block_on(async {
+        let mut way = local_command("h", 1, &link).unwrap();
+        way.write_all(b"hi\n").await.unwrap();
+        let mut echoed = [0u8; 2];
+        way.read_exact(&mut echoed).await.unwrap();
+        drop(way);
+    });
+    assert!(
+        started.elapsed() < Duration::from_secs(10),
+        "the drop waited for the sleep"
+    );
+}
+
 #[test]
 fn the_local_commands_fields_are_put_in() {
     let link = Link {

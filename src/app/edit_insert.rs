@@ -160,7 +160,8 @@ mod tests {
             Some(left_folder)
         );
         let right_folder = insertion(&app, key(KeyCode::Char(']'), ctrl)).unwrap();
-        assert!(right_folder.starts_with('"') && right_folder.ends_with("\\\""));
+        let quoted_end = format!("{}\"", std::path::MAIN_SEPARATOR);
+        assert!(right_folder.starts_with('"') && right_folder.ends_with(&quoted_end));
         assert_eq!(
             insertion(&app, key(KeyCode::Char(']'), ctrl | KeyModifiers::SHIFT)),
             Some(right_folder),

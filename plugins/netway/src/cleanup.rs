@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use nc_plugin_sdk::{Controls, Dialog, DialogEvent, DialogItem, Host, Message};
+use nc_plugin_sdk::{Controls, Dialog, DialogEvent, DialogItem, Host, Message, msg};
 
 /// A part the plugin keeps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,18 +20,26 @@ impl Part {
     /// NetBox's `NB_CLEANUP_CONFIG`, `NB_CLEANUP_SESSIONS`, `NB_CLEANUP_CACHES`.
     pub fn label(self) -> &'static str {
         match self {
-            Self::Configuration => "&Configuration",
-            Self::Sessions => "&Stored sessions",
-            Self::Caches => "&Caches",
+            Self::Configuration => msg!(Configuration, "&Configuration").text(),
+            Self::Sessions => msg!(StoredSessions, "&Stored sessions").text(),
+            Self::Caches => msg!(Caches, "&Caches").text(),
         }
     }
 
     /// WinSCP's `CLEANUP_CONFIG_ERROR`, `CLEANUP_SESSIONS_ERROR`, `CLEANUP_CACHES_ERROR`.
     fn failure(self) -> &'static str {
         match self {
-            Self::Configuration => "Error cleaning up general configuration.",
-            Self::Sessions => "Error cleaning up stored sessions.",
-            Self::Caches => "Error cleaning up caches.",
+            Self::Configuration => msg!(
+                ErrorCleaningUpGeneralConfiguration,
+                "Error cleaning up general configuration."
+            )
+            .text(),
+            Self::Sessions => msg!(
+                ErrorCleaningUpStoredSessions,
+                "Error cleaning up stored sessions."
+            )
+            .text(),
+            Self::Caches => msg!(ErrorCleaningUpCaches, "Error cleaning up caches.").text(),
         }
     }
 }
@@ -58,11 +66,13 @@ pub fn items(parts: &[Part]) -> Vec<DialogItem> {
         .collect();
     items.extend([
         DialogItem::separator(),
-        DialogItem::button("Select &all").no_close(),
-        DialogItem::button("&Deselect all").same_row().no_close(),
+        DialogItem::button(msg!(SelectAll, "Select &all").text()).no_close(),
+        DialogItem::button(msg!(DeselectAll, "&Deselect all").text())
+            .same_row()
+            .no_close(),
         DialogItem::separator(),
         DialogItem::button("OK").default_button().disabled(true),
-        DialogItem::button("Cancel").same_row(),
+        DialogItem::button(msg!(Cancel, "Cancel").text()).same_row(),
     ]);
     items
 }
@@ -100,7 +110,10 @@ pub fn cleanup(host: &Host) {
     let parts = present(&data);
     let count = parts.len();
     let ok = count + 4;
-    let dialog = Dialog::new("Cleanup Configuration", items(&parts));
+    let dialog = Dialog::new(
+        msg!(CleanupConfiguration, "Cleanup Configuration").text(),
+        items(&parts),
+    );
     let closed = host.dialog_with(&dialog, |event, controls| {
         match event {
             DialogEvent::Button(button) if button == count + 1 => check_all(controls, count, true),
@@ -120,9 +133,9 @@ pub fn cleanup(host: &Host) {
         let checked = closed.values.get(at).is_some_and(|value| value.checked());
         if checked && clean(host, &data, *part).is_err() {
             host.show(
-                &Message::new("Error", &[part.failure()])
+                &Message::new(msg!(Error, "Error").text(), &[part.failure()])
                     .warning()
-                    .buttons(&["&OK"]),
+                    .buttons(&[msg!(Ok, "&OK").text()]),
             );
         }
     }

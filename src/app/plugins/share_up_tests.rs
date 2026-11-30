@@ -30,6 +30,8 @@ fn drive_menu_up(app: &App) -> bool {
 
 /// Enter on ".." at a share's root with no plugin going up from it: the drive menu, the panel where it
 /// was; Ctrl+PgUp there too, and nothing with "Use Ctrl+PgUp to change drive" off.
+/// A share's root (`\\server\share`) is Windows' own.
+#[cfg(windows)]
 #[test]
 fn without_the_plugin_a_shares_root_goes_to_the_drive_menu() {
     let share = r"\\server\share\";
@@ -53,6 +55,7 @@ fn without_the_plugin_a_shares_root_goes_to_the_drive_menu() {
 
 /// The shipped network plugin loaded: the panels show ".." at a share's root from then on; unloaded,
 /// no more.
+/// Windows only: the network plugin is.
 #[cfg(windows)]
 #[test]
 fn the_network_plugin_loaded_gives_a_shares_root_its_parent() {
@@ -134,6 +137,8 @@ fn a_drives_root_with_the_third_state_still_opens_the_drive_menu() {
 
 /// FAR's `NetRoot`: a share's root, a slash at its end or not; a folder in it, a drive, a long path's
 /// drive are none.
+/// A share's root (`\\server\share`) is Windows' own.
+#[cfg(windows)]
 #[test]
 fn a_shares_root_is_named_as_far_names_it() {
     let share = |path: &str| crate::vfs::local::share_of(Path::new(path));

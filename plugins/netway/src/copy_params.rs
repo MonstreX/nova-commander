@@ -7,6 +7,7 @@
 
 use crate::copy_names::{mask_file_name, restore_chars, valid_local_file_name, walks_out};
 use crate::file_masks::{FileMasks, Params};
+use nc_plugin_sdk::msg;
 
 /// WinSCP's `TTransferMode`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -180,17 +181,26 @@ pub fn octal(rights: u16) -> String {
 /// WinSCP's `TRights::SetOctal`: three or four octal digits; WinSCP's message when not.
 pub fn rights_of_octal(text: &str) -> Result<u16, String> {
     let text = text.trim();
-    let wrong = || format!("'{text}' is not valid permission in octal format.");
+    let wrong = || {
+        msg!(
+            IsNotValidPermission,
+            "'{0}' is not valid permission in octal format."
+        )
+        .fill(&[&text])
+    };
     if !(3..=4).contains(&text.len()) || !text.chars().all(|ch| ('0'..='7').contains(&ch)) {
         return Err(wrong());
     }
     u16::from_str_radix(text, 8).map_err(|_| wrong())
 }
 
+/// "Unlimited" in the shipped languages, in lower case (NetwayRus.lng's `Unlimited`).
+const UNLIMITED_WORDS: [&str; 2] = ["unlimited", "без предела"];
+
 /// WinSCP's `SetSpeedLimit`: "Unlimited" or KB/s.
 pub fn speed_text(limit: u32) -> String {
     match limit {
-        0 => "Unlimited".to_string(),
+        0 => msg!(Unlimited, "Unlimited").to_string(),
         limit => (limit / 1024).to_string(),
     }
 }
@@ -198,12 +208,16 @@ pub fn speed_text(limit: u32) -> String {
 /// WinSCP's `GetSpeedLimit`: bytes a second of "Unlimited" or KB/s; its message when neither.
 pub fn speed_of_text(text: &str) -> Result<u32, String> {
     let text = text.trim();
-    if text.eq_ignore_ascii_case("Unlimited") {
+    // The word of the language shown, WinSCP's English one, or a shipped language's (a speed kept in
+    // the history in another language); in any case (`to_lowercase`: Cyrillic too).
+    let typed = text.to_lowercase();
+    let shown = msg!(Unlimited, "Unlimited").text().to_lowercase();
+    if typed == shown || UNLIMITED_WORDS.contains(&typed.as_str()) {
         return Ok(0);
     }
     (text.parse::<u32>().ok())
         .and_then(|kb| kb.checked_mul(1024))
-        .ok_or_else(|| format!("'{text}' is not a valid speed limit."))
+        .ok_or_else(|| msg!(IsNotAValid, "'{0}' is not a valid speed limit.").fill(&[&text]))
 }
 
 /// WinSCP's `ChangeFileName` case: `ncLowerCaseShort` lowers an upper case 8.3 name only.
@@ -291,29 +305,35 @@ impl CopyParams {
         let mut items = vec![self.transfer_type()];
         if self.name_case != defaults.name_case {
             let case = [
-                "No change",
-                "Upper case",
-                "Lower case",
-                "First upper case",
-                "Lower case 8.3",
+                msg!(NoChange, "No change"),
+                msg!(UpperCase, "Upper case"),
+                msg!(LowerCase, "Lower case"),
+                msg!(FirstUpperCase, "First upper case"),
+                msg!(LowerCase83, "Lower case 8.3"),
             ];
-            items.push(format!(
-                "Filename modification: {}",
-                case[self.name_case as usize]
-            ));
+            items.push(
+                msg!(FilenameModification, "Filename modification: {0}")
+                    .fill(&[&case[self.name_case as usize]]),
+            );
         }
         if !self.replace_invalid {
-            items.push("Do not replace invalid characters".to_string());
+            items.push(
+                msg!(
+                    DoNotReplaceInvalidCharacters,
+                    "Do not replace invalid characters"
+                )
+                .to_string(),
+            );
         }
         if self.preserve_rights && !attrs.no_rights {
             let mut rights = rights_text(self.rights);
             if self.add_x_to_dirs {
-                rights.push_str(", Add X to directories");
+                rights.push_str(msg!(AddXToDirectories, ", Add X to directories").text());
             }
-            items.push(format!("Set permissions: {rights}"));
+            items.push(msg!(SetPermissions3, "Set permissions: {0}").fill(&[&rights]));
         }
         if !self.preserve_time {
-            items.push("Do not preserve timestamp".to_string());
+            items.push(msg!(DoNotPreserveTimestamp, "Do not preserve timestamp").to_string());
         }
         self.push_others(&mut items, attrs);
         items.join("; ")
@@ -322,14 +342,14 @@ impl CopyParams {
     /// `COPY_INFO_TRANSFER_TYPE2`: the automatic mode with its masks when they are not the defaults.
     fn transfer_type(&self) -> String {
         let kind = match self.transfer_mode {
-            TransferMode::Binary => "Binary".to_string(),
-            TransferMode::Text => "Text".to_string(),
+            TransferMode::Binary => msg!(Binary, "Binary").to_string(),
+            TransferMode::Text => msg!(Text2, "Text").to_string(),
             TransferMode::Automatic if self.ascii_mask != ASCII_MASK => {
-                format!("Automatic ({})", self.ascii_mask)
+                msg!(Automatic, "Automatic ({0})").fill(&[&self.ascii_mask])
             }
-            TransferMode::Automatic => "Automatic".to_string(),
+            TransferMode::Automatic => msg!(Automatic2, "Automatic").to_string(),
         };
-        format!("Transfer type: {kind}")
+        msg!(TransferType, "Transfer type: {0}").fill(&[&kind])
     }
 
     fn push_others(&self, items: &mut Vec<String>, attrs: Attrs) {
@@ -337,29 +357,33 @@ impl CopyParams {
         let others = [
             (
                 rights_or_time && self.ignore_perm_errors && !attrs.no_ignore_perm_errors,
-                "Ignore permission errors".to_string(),
+                msg!(IgnorePermissionErrors, "Ignore permission errors").to_string(),
             ),
             (
                 self.preserve_read_only && !attrs.no_preserve_read_only,
-                "Preserve read-only".to_string(),
+                msg!(PreserveReadOnly, "Preserve read-only").to_string(),
             ),
             (
                 !self.calculate_size,
-                "Do not calculate transfer size".to_string(),
+                msg!(DoNotCalculateTransferSize, "Do not calculate transfer size").to_string(),
             ),
             (
                 self.clear_archive && !attrs.no_clear_archive,
-                "Clear 'Archive' attribute".to_string(),
+                msg!(ClearArchiveAttribute, "Clear 'Archive' attribute").to_string(),
             ),
             (
                 !self.include_mask.is_empty(),
-                format!("File mask: {}", self.include_mask),
+                msg!(FileMask, "File mask: {0}").fill(&[&self.include_mask]),
             ),
             (
                 self.speed_limit > 0,
-                format!("Transfer speed limit: {} KB/s", self.speed_limit / 1024),
+                msg!(TransferSpeedLimitKb, "Transfer speed limit: {0} KB/s")
+                    .fill(&[&(self.speed_limit / 1024)]),
             ),
-            (self.newer_only, "New and updated files only".to_string()),
+            (
+                self.newer_only,
+                msg!(NewAndUpdatedFilesOnly, "New and updated files only").to_string(),
+            ),
         ];
         items.extend((others.into_iter()).filter_map(|(shown, text)| shown.then_some(text)));
     }

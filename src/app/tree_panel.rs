@@ -9,6 +9,8 @@
 //! depth), Enter (the other panel goes there; a folder that is gone leaves the tree) and Ctrl+R (every
 //! folder read again); "Auto change folder" makes each move an Enter.
 
+use crate::lang::msg;
+use crate::platform::files::AsText as _;
 use std::path::{Path, PathBuf};
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventState, KeyModifiers};
@@ -386,10 +388,10 @@ impl App {
         if let Some(mut snapshot) = tree.worker.as_ref().and_then(TreeWorker::latest) {
             if let Some(unsaved) = snapshot.unsaved.take() {
                 self.show_dialog(super::Dialog::error(
-                    "Error",
+                    msg!(Error, "Error").text(),
                     vec![
-                        "Cannot save folders tree to file".to_string(),
-                        unsaved.file.display().to_string(),
+                        msg!(CannotSaveTree, "Cannot save folders tree to file").to_string(),
+                        unsaved.file.text().into_owned(),
                         unsaved.error,
                     ],
                 ));
@@ -446,7 +448,7 @@ impl App {
             let there = path.is_dir();
             Box::new(move |app: &mut App| app.tree_enter_on(path, there))
         });
-        self.label_waiting("Reading the folder…");
+        self.label_waiting(msg!(MiscReadingTheFolder, "Reading the folder…").text());
     }
 
     /// Enter on the tree's `path`, which its disk says is `there` or gone.
@@ -463,7 +465,10 @@ impl App {
         tree.waiting = None;
         let side = tree.side.other();
         if let Err(error) = self.panels[side.index()].change_dir(&VfsPath::local(&path), None) {
-            self.show_error("Change directory", &error);
+            self.show_error(
+                msg!(DriveChangeDirectory, "Change directory").text(),
+                &error,
+            );
         }
     }
 

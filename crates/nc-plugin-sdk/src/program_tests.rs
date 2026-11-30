@@ -278,7 +278,10 @@ impl Plugin for Keeper {
 /// host's table goes with it); one of a host never loaded asks nothing.
 #[test]
 fn a_synchro_kept_past_release_asks_nothing() {
-    let table = host(API_VERSION);
+    // An address no other test's table ever had: a test that leaves its plugin loaded keeps its table's
+    // stack address in the loaded list, and this thread may have run it (the "never loaded" check
+    // below then found that plugin and asked).
+    let table: &'static NcHost = Box::leak(Box::new(host(API_VERSION)));
     let heard_of = |param: u64| {
         let heard = HEARD
             .lock()
@@ -286,7 +289,7 @@ fn a_synchro_kept_past_release_asks_nothing() {
         heard.contains(&format!("synchro {param}"))
     };
     // SAFETY: the host's table outlives the plugin; released once.
-    let plugin = unsafe { &*entry::<Keeper>(&table) };
+    let plugin = unsafe { &*entry::<Keeper>(table) };
     let synchro = KEPT.lock().unwrap().take().unwrap();
     synchro.ask(70_001);
     assert!(heard_of(70_001), "loaded: asked");
@@ -295,7 +298,7 @@ fn a_synchro_kept_past_release_asks_nothing() {
     synchro.ask(70_002);
     assert!(!heard_of(70_002), "released: nothing");
     let never = Host {
-        table: &raw const table,
+        table: std::ptr::from_ref(table),
     };
     never.synchro().ask(70_003);
     assert!(!heard_of(70_003), "never loaded: nothing");

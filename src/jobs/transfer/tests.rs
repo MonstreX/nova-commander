@@ -80,7 +80,9 @@ impl Host for Script {
             return Err(std::io::Error::from(std::io::ErrorKind::CrossesDevices));
         }
         if self.deny_moves {
-            return Err(std::io::Error::from_raw_os_error(5));
+            return Err(std::io::Error::from_raw_os_error(
+                crate::platform::elevation::ACCESS_DENIED,
+            ));
         }
         crate::platform::files::move_file(from, to, replace)
     }
@@ -506,14 +508,8 @@ fn a_cancelled_job_waiting_for_an_answer_ends() {
 
 /// Directory junctions need no special privileges, unlike symbolic links.
 pub(super) fn make_junction(link: &Path, target: &Path) {
-    let status = std::process::Command::new("cmd")
-        .args(["/C", "mklink", "/J"])
-        .arg(link)
-        .arg(target)
-        .output()
-        .unwrap()
-        .status;
-    assert!(status.success());
+    crate::platform::files::make_link(crate::platform::files::NewLink::Junction, target, link)
+        .unwrap();
 }
 
 #[test]

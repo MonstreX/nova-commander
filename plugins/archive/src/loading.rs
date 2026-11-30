@@ -19,7 +19,9 @@ impl ArchivePlugin {
     /// (arclite's `ArcAPI::get` with `Patch7zCP::SetCP`).
     pub(crate) fn library(&self) -> &Library {
         self.library.get_or_init(|| {
-            let library = Library::find(&self.host.folder());
+            let preferred = &self.options.preferred_7zip_path;
+            let preferred = (!preferred.is_empty()).then(|| Path::new(preferred.as_str()));
+            let library = Library::find_preferring(preferred, &self.host.folder());
             library.set_code_pages(self.options.oem_cp, self.options.ansi_cp);
             library
         })

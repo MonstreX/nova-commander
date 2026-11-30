@@ -195,13 +195,10 @@ pub(super) fn aligned_name(name: &str, width: usize) -> Option<String> {
 }
 
 /// A path's last name, a folder's without its ending separator (FAR's `PointToFolderNameIfFolder`): a
-/// name column's `O` on a provider's whole paths.
+/// name column's `O` on a provider's whole paths, a plugin's `/` its stand-in here.
 pub(super) fn last_name(path: &str) -> &str {
-    let trimmed = path.trim_end_matches(std::path::is_separator);
-    trimmed
-        .rsplit(std::path::is_separator)
-        .next()
-        .unwrap_or(trimmed)
+    let separates = |ch: char| std::path::is_separator(ch) || ch == crate::vfs::SLASH_STAND_IN;
+    crate::vfs::last_name(path.trim_end_matches(separates))
 }
 
 #[cfg(test)]

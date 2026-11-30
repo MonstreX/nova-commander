@@ -8,7 +8,7 @@
 use nc_plugin_sdk::system::network::{
     DISPLAY_DOMAIN, DISPLAY_SERVER, ERROR_CANCELLED, NetResource,
 };
-use nc_plugin_sdk::{KeyAnswer, KeyGo, KeyPress, PanelKey, Which};
+use nc_plugin_sdk::{KeyAnswer, KeyGo, KeyPress, PanelKey, Which, msg};
 
 use crate::NetworkPlugin;
 use crate::asking::{SystemConnections, Windows};
@@ -28,17 +28,20 @@ pub fn connection_keys(display: Option<u32>, favorites: bool) -> Vec<PanelKey> {
     let mut keys = vec![
         PanelKey::new(
             "F4",
-            label("ManCon", server || display == Some(DISPLAY_DOMAIN)),
+            label(
+                msg!(ManCon, "ManCon").text(),
+                server || display == Some(DISPLAY_DOMAIN),
+            ),
         ),
-        PanelKey::new("F5", label("Map", server)),
-        PanelKey::new("F6", label("MapTo", server)),
-        PanelKey::new("Shift+F5", label("TMap", server)),
-        PanelKey::new("Shift+F6", label("TMapTo", server)),
+        PanelKey::new("F5", label(msg!(Map, "Map").text(), server)),
+        PanelKey::new("F6", label(msg!(MapTo, "MapTo").text(), server)),
+        PanelKey::new("Shift+F5", label(msg!(TMap, "TMap").text(), server)),
+        PanelKey::new("Shift+F6", label(msg!(TMapTo, "TMapTo").text(), server)),
     ];
     keys.extend(UNMAP_KEYS.iter().map(|key| {
         let label = match *key {
-            "F8" if favorites => "Remove",
-            "F8" => label("Unmap", server),
+            "F8" if favorites => msg!(Remove, "Remove").text(),
+            "F8" => label(msg!(Unmap, "Unmap").text(), server),
             _ => "",
         };
         PanelKey::new(key, label)

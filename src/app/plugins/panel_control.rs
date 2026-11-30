@@ -6,6 +6,7 @@
 //! a title) the plugin reads the panels as the last tick saw them, without the program
 //! (`publish_panels`): the screen may be waiting for that call.
 
+use crate::platform::files::AsText as _;
 use std::sync::mpsc::Sender;
 
 use super::super::{App, Side};
@@ -26,7 +27,7 @@ pub(in crate::app) struct PanelAsk {
     pub(super) started: Option<Option<VfsPath>>,
 }
 
-#[cfg(all(test, windows))]
+#[cfg(all(test, any(windows, target_os = "linux")))]
 impl PanelAsk {
     /// A request of `plugin` about the left panel, as it comes.
     pub(super) fn for_test(
@@ -179,7 +180,7 @@ impl App {
         };
         let provider = panel.path.provider().map(str::to_string);
         let folder = match &panel.path {
-            VfsPath::Local(path) => path.display().to_string(),
+            VfsPath::Local(path) => path.text().into_owned(),
             mounted => {
                 (mounted.session_path()).map_or_else(String::new, |(_, path)| path.to_string())
             }
@@ -198,7 +199,7 @@ impl App {
             kind,
             folder,
             disk_folder: (panel.local_folder())
-                .map_or_else(String::new, |dir| dir.display().to_string()),
+                .map_or_else(String::new, |dir| dir.text().into_owned()),
             items: panel.entries.len(),
             selected: self.selected_count(side),
             current: panel.cursor,
@@ -237,7 +238,7 @@ impl App {
             accessed: entry.accessed,
             changed: entry.changed,
             links: 0,
-            path: (panel.item_path(entry).as_local()).map(|path| path.display().to_string()),
+            path: (panel.item_path(entry).as_local()).map(|path| path.text().into_owned()),
             description: (entry.texts.as_ref())
                 .map_or_else(String::new, |texts| texts.description.clone()),
             owner: String::new(),

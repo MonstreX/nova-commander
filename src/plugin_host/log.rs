@@ -142,8 +142,8 @@ mod tests {
         assert!(!temp.path().join("probe.old.log").exists());
     }
 
-    /// 2001-02-05 12:03:07 UTC: in any time zone the month and the day have one digit, the seconds 07.
-    #[cfg(windows)]
+    /// 2001-02-05 12:03:07 UTC: in any time zone the month and the day have one digit, the seconds 07
+    /// (Linux's local time too since S7: review of the Linux implementation E10).
     #[test]
     fn each_part_of_the_time_has_its_digits() {
         let time = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(981_374_587);
@@ -164,10 +164,8 @@ mod tests {
     #[test]
     fn the_time_is_written_in_full() {
         let text = stamp(SystemTime::now());
-        if cfg!(windows) {
-            assert_eq!(text.len(), "2026-11-12 09:05:03".len(), "{text}");
-            assert_eq!(&text[4..5], "-");
-            assert_eq!(&text[10..11], " ");
-        }
+        assert_eq!(text.len(), "2026-11-12 09:05:03".len(), "{text}");
+        assert_eq!(&text[4..5], "-");
+        assert_eq!(&text[10..11], " ");
     }
 }

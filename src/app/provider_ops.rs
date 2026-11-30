@@ -2,6 +2,7 @@
 //! made through its provider on a worker (a plugin answers on its own thread), the panel read again on
 //! the new folder. Copying, moving and deleting go through the jobs, which already work by provider.
 
+use crate::lang::msg;
 use std::io;
 
 use super::App;
@@ -31,7 +32,7 @@ impl App {
                     io::ErrorKind::InvalidInput,
                     format!("{wrong} cannot be one folder's name here"),
                 );
-                return self.show_error("Make directory", &error);
+                return self.show_error(msg!(TrMakeDirectory, "Make directory").text(), &error);
             }
             if !parts.is_empty() {
                 all.push((base, parts));
@@ -55,17 +56,17 @@ impl App {
                         && base == folder
                         && let Err(error) = panel.change_dir(&folder, Some(&first))
                     {
-                        app.show_error("Make directory", &error);
+                        app.show_error(msg!(TrMakeDirectory, "Make directory").text(), &error);
                     }
                 }
                 Err(error) => {
                     // The folders made before the failure shown (FAR's `Update` after its loop).
                     app.reread_panels();
-                    app.show_error("Make directory", &error);
+                    app.show_error(msg!(TrMakeDirectory, "Make directory").text(), &error);
                 }
             })
         });
-        self.label_waiting("Making the folder…");
+        self.label_waiting(msg!(TrMakingTheFolder, "Making the folder…").text());
     }
 }
 

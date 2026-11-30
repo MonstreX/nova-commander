@@ -3,6 +3,7 @@
 //! it asks; the first item that fails ends the test in the tester's words (an unsupported method, a data
 //! or CRC error told apart for an encrypted archive, else "Unknown extraction error").
 
+use nc_plugin_sdk::msg;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -16,12 +17,22 @@ use crate::testing::{TestAsks, Untested};
 pub(crate) fn tester_words(outcome: Outcome, encrypted: bool) -> Option<&'static str> {
     Some(match outcome {
         Outcome::Ok => return None,
-        Outcome::UnsupportedMethod => "Unsupported compression method",
-        Outcome::DataError if encrypted => "Wrong password or data error",
-        Outcome::DataError => "Data error",
-        Outcome::CrcError if encrypted => "Wrong password or CRC check failure",
-        Outcome::CrcError => "CRC check failed",
-        _ => "Unknown extraction error",
+        Outcome::UnsupportedMethod => msg!(
+            UnsupportedCompressionMethod,
+            "Unsupported compression method"
+        )
+        .text(),
+        Outcome::DataError if encrypted => {
+            msg!(WrongPasswordOrDataError, "Wrong password or data error").text()
+        }
+        Outcome::DataError => msg!(DataError, "Data error").text(),
+        Outcome::CrcError if encrypted => msg!(
+            WrongPasswordOrCrcCheck,
+            "Wrong password or CRC check failure"
+        )
+        .text(),
+        Outcome::CrcError => msg!(CrcCheckFailed, "CRC check failed").text(),
+        _ => msg!(UnknownExtractionError, "Unknown extraction error").text(),
     })
 }
 
@@ -54,7 +65,15 @@ impl Extracting for Tester<'_> {
     fn item(&mut self, index: u32, _mode: AskMode) -> Option<bool> {
         let item = index as usize;
         self.at = (self.paths.get(&item).cloned())
-            .or_else(|| Some(self.opened.items.get(item)?.path.join("\\")))
+            .or_else(|| {
+                Some(
+                    self.opened
+                        .items
+                        .get(item)?
+                        .path
+                        .join(std::path::MAIN_SEPARATOR_STR),
+                )
+            })
             .unwrap_or_default();
         self.asks.testing(&self.at, self.done, self.total);
         (!self.asks.stopped()).then_some(false)

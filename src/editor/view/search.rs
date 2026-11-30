@@ -173,6 +173,33 @@ fn window_matches(
         .collect())
 }
 
+/// Whether `line` has a match of `pattern` as the search finds one in a file (the help's F7, FAR's
+/// `SearchString` on a line); bytes are never in a line of text.
+pub fn line_has(line: &str, pattern: &Pattern, fold: &dyn Fn(char) -> char) -> bool {
+    let chars: Vec<(char, u64)> = line.chars().zip(0..).collect();
+    let (ranges, words) = match pattern {
+        Pattern::Text {
+            text,
+            case_sensitive,
+            fuzzy,
+            whole_words,
+        } => {
+            let needle: Vec<char> = text.chars().collect();
+            let plain = |ch: char| ch;
+            let fold = if *fuzzy { fold } else { &plain };
+            let found = text_matches(&chars, &needle, *case_sensitive, fold);
+            (found, *whole_words)
+        }
+        Pattern::Regex(regex) => (regex_matches(&chars, regex), false),
+        Pattern::Bytes(_) => return false,
+    };
+    ranges.into_iter().any(|(first, past)| {
+        let before = first.checked_sub(1).map(|at| chars[at].0);
+        let after = chars.get(past).map(|(ch, _)| *ch);
+        !words || (before.is_none_or(divider) && after.is_none_or(divider))
+    })
+}
+
 fn read_all(file: &mut dyn RandomRead, at: u64, buffer: &mut [u8]) -> io::Result<usize> {
     let mut done = 0;
     while done < buffer.len() {

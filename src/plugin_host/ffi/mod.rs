@@ -3,6 +3,7 @@
 //! the library is unloaded. Everything here runs on the plugin's own thread (`Loaded` holds raw pointers:
 //! it is neither `Send` nor `Sync`).
 
+use crate::platform::files::AsText as _;
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::ffi::c_void;
@@ -27,6 +28,7 @@ mod calls;
 mod dialog_calls;
 mod editor_calls;
 mod get_calls;
+mod language_calls;
 mod open_calls;
 mod panel_calls;
 mod panel_control_calls;
@@ -79,6 +81,8 @@ pub struct HostContext {
     /// The plugin's own values (FAR's `PluginSettings`), as the program's settings had them at the start
     /// and the plugin set them since.
     settings: RefCell<BTreeMap<String, String>>,
+    /// The language its texts are read in (API 12).
+    language: language_calls::Language,
     /// The call running: whether it was asked to stop, what it told of its progress (ADR-0019 §5).
     calls: Arc<super::calls::CallState>,
     /// The plugin's own thread, once it runs there: the host's functions that use the cells above answer
@@ -91,7 +95,7 @@ impl HostContext {
         Self {
             plugin: plugin.to_string(),
             events,
-            folder: folder.display().to_string(),
+            folder: folder.text().into_owned(),
             data_folder: String::new(),
             log,
             started: AtomicBool::new(false),
@@ -104,6 +108,7 @@ impl HostContext {
             panels_seen: super::panel_requests::PanelsSeen::default(),
             handlers: RefCell::new(Vec::new()),
             settings: RefCell::new(BTreeMap::new()),
+            language: language_calls::Language::default(),
             calls: Arc::default(),
             thread: std::sync::OnceLock::new(),
         }
@@ -133,7 +138,15 @@ impl HostContext {
     /// With the plugin's data folder (API 7).
     #[must_use]
     pub fn with_data_folder(mut self, folder: &Path) -> Self {
-        self.data_folder = folder.display().to_string();
+        self.data_folder = folder.text().into_owned();
+        self
+    }
+
+    /// With the language chosen (`chosen`, its name) and the settings' folder, where the user's
+    /// `.custom` files of the plugin's texts are (API 12).
+    #[must_use]
+    pub fn with_language(mut self, chosen: &str, settings: &Path) -> Self {
+        self.language = language_calls::Language::new(chosen, settings);
         self
     }
 
@@ -224,6 +237,7 @@ impl Loaded {
             data_folder,
             transfer: program_calls::transfer,
             editor: editor_calls::editor,
+            texts: language_calls::texts,
         }));
         // SAFETY: the exported entry has the ABI's signature (the plugin was built against it); a function
         // pointer and a data pointer have one size on the systems the program runs on.
@@ -317,6 +331,11 @@ impl Loaded {
         }
     }
 
+    /// Its information asked in a quiet call: no windows.
+    pub fn quiet_info(&self) -> PluginInfo {
+        self.quietly(|| self.info())
+    }
+
     /// Its items in the program's menu `place`, asked in a quiet call: no windows.
     pub fn quiet_items(&self, place: u32) -> Vec<String> {
         self.quietly(|| self.items(place))
@@ -342,6 +361,15 @@ impl Loaded {
             return Ok(Some(text(panel)).filter(|instance| !instance.is_empty()));
         }
         Err(self.last_error())
+    }
+
+    /// The language chosen changed to `name` (FAR's `ReloadLanguage`): the plugin reads its texts again.
+    pub fn language(&self, name: &str) {
+        // SAFETY: the context lives as long as the plugin; only this thread uses its cells.
+        unsafe { (*self.context).language.choose(name) };
+        let table = self.table();
+        // SAFETY: as in `info`.
+        unsafe { (table.language)(table.state) };
     }
 
     pub(super) fn last_error(&self) -> String {

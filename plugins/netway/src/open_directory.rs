@@ -3,7 +3,7 @@
 //! folder, Del or F8 removes a bookmark (on the history: clears it), Ctrl+Enter puts the folder on the
 //! command line, Ctrl+Ins or Ctrl+C copies it.
 
-use nc_plugin_sdk::{KeyAnswer, KeyGo, Menu, MenuItem, Which};
+use nc_plugin_sdk::{KeyAnswer, KeyGo, Menu, MenuItem, Which, msg};
 
 use crate::NetWay;
 use crate::bookmarks::{self, Line};
@@ -53,8 +53,8 @@ fn menu_of(lines: &[Line], focused: usize, add: bool) -> Menu {
         true => bookmarks::ADD_TITLE,
         false => bookmarks::OPEN_TITLE,
     };
-    let mut menu = Menu::new(title, items)
-        .bottom(bookmarks::HELP)
+    let mut menu = Menu::new(title.text(), items)
+        .bottom(bookmarks::HELP.text())
         .selected(focused)
         .break_keys(&BREAK_KEYS)
         .show_ampersand()
@@ -129,7 +129,7 @@ pub fn edit_history_menu(edits: &[(String, String)]) -> Menu {
         .map(|(folder, name)| MenuItem::new(&crate::sftp::child(folder, name)))
         .collect();
     items.push(MenuItem::new(""));
-    let mut menu = Menu::new("Edit history", items)
+    let mut menu = Menu::new(msg!(EditHistory, "Edit history").text(), items)
         .selected(edits.len())
         .break_keys(&["F4"])
         .show_ampersand()

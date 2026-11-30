@@ -2,6 +2,7 @@
 //! Retry and Cancel (`ChooseDisk`'s `FarChDir` loop, `diskmenu.cpp`). The panel stays where it was;
 //! Retry tries the drive again, or the one whose letter was typed over it.
 
+use crate::lang::{Msg, msg};
 use std::io;
 
 use super::App;
@@ -13,7 +14,7 @@ use crate::platform;
 use crate::vfs::VfsPath;
 
 /// FAR's `MChangeDriveCannotReadDisk`.
-const CANNOT_READ: &str = "Cannot read the disk in drive";
+const CANNOT_READ: Msg = msg!(ChangeDriveCannotReadDisk, "Cannot read the disk in drive");
 /// The dialog's width and the width of its error lines.
 const WIDTH: u16 = 56;
 const TEXT_WIDTH: usize = 46;
@@ -73,7 +74,10 @@ impl App {
             y += 1;
         }
         items.push(Item::new(0, y, Control::Separator));
-        for (label, default) in [("&Retry", true), ("&Cancel", false)] {
+        for (label, default) in [
+            (msg!(HRetry, "&Retry").text(), true),
+            (msg!(HCancel, "&Cancel").text(), false),
+        ] {
             let button = Control::Button {
                 label: label.to_string(),
                 default,
@@ -81,7 +85,7 @@ impl App {
             items.push(Item::new(0, y + 1, button));
         }
         self.show_dialog(Dialog::Form {
-            form: Form::new("Error", WIDTH, y + 3, items).warning(),
+            form: Form::new(msg!(Error, "Error").text(), WIDTH, y + 3, items).warning(),
             action: FormAction::DriveRetry { side, root },
         });
     }

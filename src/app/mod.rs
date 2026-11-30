@@ -23,6 +23,8 @@ mod dialog_history;
 mod dialog_move;
 pub use dialog_move::DialogPlace;
 mod drive_actions;
+mod drive_location_keys;
+mod drive_locations;
 mod drive_menu;
 mod drive_retry;
 mod edit_insert;
@@ -54,7 +56,7 @@ mod find;
 pub mod form;
 mod guest_link;
 mod held;
-mod help;
+pub mod help;
 mod highlighting;
 mod history;
 mod history_menu;
@@ -62,6 +64,7 @@ mod info_description;
 mod info_panel;
 mod keyboard;
 mod keys;
+mod languages;
 mod layout;
 mod line_edit;
 mod line_input;
@@ -164,7 +167,7 @@ pub use completion::{Completion, Item as CompletionItem};
 pub use dialog::{
     Dialog, FolderCount, FormAction, ListAction, PluginRow, PluginState, WaitBar, WaitWindow,
 };
-pub use drive_menu::{DiskItem, DriveMenu};
+pub use drive_menu::{BOOKMARKS_TITLE, DiskItem, DriveMenu};
 #[cfg(test)]
 pub use edit_list::EditListKind;
 pub use edit_list::{EDIT_LIST_KEYS, EditList};
@@ -263,8 +266,7 @@ pub struct App {
     syntax_types: crate::settings::SyntaxTypeSettings,
     viewer_settings: crate::settings::ViewerSettings,
     editor_settings: crate::settings::EditorSettings,
-    /// Ctrl+O in the viewer or the editor: the user screen shown until a key (FAR's
-    /// `ShowBackground`).
+    /// Ctrl+O in the viewer or the editor: the user screen until a key (FAR's `ShowBackground`).
     pub backdrop: bool,
     /// The viewer's places kept between runs (`settings::positions`); none in the tests.
     pub positions: Option<std::path::PathBuf>,

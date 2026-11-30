@@ -91,6 +91,8 @@ fn registered(_name: &str) -> Option<PathBuf> {
 mod tests {
     use super::*;
 
+    /// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+    #[cfg(windows)]
     #[test]
     fn the_current_folder_comes_first_then_the_extensions() {
         let temp = tempfile::tempdir().unwrap();

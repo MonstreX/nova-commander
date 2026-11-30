@@ -261,7 +261,8 @@ fn memory() -> Option<MemoryFacts> {
     let amount = |total, available| Amount { total, available };
     Some(MemoryFacts {
         committable: amount(status.ullTotalPageFile, status.ullAvailPageFile),
-        addressable: amount(status.ullTotalVirtual, status.ullAvailVirtual),
+        addressable: Some(amount(status.ullTotalVirtual, status.ullAvailVirtual)),
+        swap: None,
         physical: amount(status.ullTotalPhys, status.ullAvailPhys),
         installed,
     })

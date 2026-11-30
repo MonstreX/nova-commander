@@ -344,6 +344,7 @@ unsafe fn dialog_item(item: &NcDialogItem) -> Option<DialogItem> {
         use_last_history: flag(ITEM_USE_LAST_HISTORY),
         edit_path: flag(ITEM_EDIT_PATH),
         read_only: flag(nc_plugin_api::ITEM_READ_ONLY),
+        center_group: flag(nc_plugin_api::ITEM_CENTER_GROUP),
         mask: text(item.mask),
         height: u16::try_from(item.height).unwrap_or(u16::MAX),
         place: (item.x1, item.y1, item.x2, item.y2),

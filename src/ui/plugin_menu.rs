@@ -39,9 +39,9 @@ pub fn draw(frame: &mut Frame, area: Rect, menu: &PluginMenu) -> Option<MenuArea
             rows: &menu.rows,
             title: &menu.title,
             bottom_title: &menu.bottom,
-            rows_left: match menu.tasks {
-                Some(_) => crate::app::TASK_LIST_ROWS_LEFT,
-                None => PLUGIN_MENU_ROWS_LEFT,
+            rows_left: match menu.tasks.is_some() || menu.processes.is_some() {
+                true => crate::app::TASK_LIST_ROWS_LEFT,
+                false => PLUGIN_MENU_ROWS_LEFT,
             },
         },
         place,

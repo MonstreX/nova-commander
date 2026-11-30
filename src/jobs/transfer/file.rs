@@ -45,6 +45,9 @@ impl Run<'_> {
             }
         };
         let base = self.start_file(source, destination, size);
+        // The room the copy takes: a sparse file's holes stay holes.
+        let needed =
+            sides::disk(source).map_or(size, |path| platform::files::space_needed(&path, size));
         // Appended to, the file stays what it was.
         let written = match &action {
             Action::New(path) | Action::Replace(path) => Some(path.clone()),
@@ -52,8 +55,8 @@ impl Run<'_> {
         };
         let done = match action {
             Action::Skip => Done::Skipped,
-            Action::New(path) => self.copy_new(source, &path, size)?,
-            Action::Replace(path) => self.replace(source, &path, size)?,
+            Action::New(path) => self.copy_new(source, &path, needed)?,
+            Action::Replace(path) => self.replace(source, &path, needed)?,
             Action::Append(path) => self.append(source, &path)?,
         };
         self.incomplete |= matches!(done, Done::Skipped);
@@ -91,7 +94,11 @@ impl Run<'_> {
     /// A copy under a name that is free; the free space is looked at first.
     fn copy_new(&mut self, source: &VfsPath, path: &VfsPath, size: u64) -> Result<Done, Stopped> {
         while let Some(free) = self.free_space_for(path).filter(|&free| free < size) {
-            let message = format!("not enough free space: {size} bytes needed, {free} free");
+            let message = crate::lang::msg!(
+                JobNoFreeSpace,
+                "not enough free space: {0} bytes needed, {1} free"
+            )
+            .fill(&[&size, &free]);
             if !self.ask_after_error(path, &message, true)? {
                 return Ok(Done::Skipped);
             }
@@ -115,7 +122,8 @@ impl Run<'_> {
             && let Err(kept) = self.remove_made(path)
             && kept.kind() != io::ErrorKind::NotFound
         {
-            let what = format!("the copy could not be removed: {kept}");
+            let what = crate::lang::msg!(JobCopyNotRemoved, "the copy could not be removed: {0}")
+                .fill(&[&kept]);
             return Err(self.left_behind(path, error, &what));
         }
         checked
@@ -168,7 +176,11 @@ impl Run<'_> {
             && let Err(kept) = crate::vfs::stop::unstopped(|| target.remove(path, Removal::File))
             && kept.kind() != io::ErrorKind::NotFound
         {
-            let what = format!("the unfinished file {path} could not be removed: {kept}");
+            let what = crate::lang::msg!(
+                JobUnfinishedNotRemoved,
+                "the unfinished file {0} could not be removed: {1}"
+            )
+            .fill(&[&path, &kept]);
             return Err(self.left_behind(path, error, &what));
         }
         result
@@ -250,6 +262,10 @@ impl Run<'_> {
             // A failed or cancelled copy removed itself; the old file was never touched.
             return Ok(copied?.map_or(Done::Skipped, |()| Done::Copied));
         }
+        if sides::has_other_names(target) {
+            return self.over_names(&temp, target);
+        }
+        sides::keep_owner(target, &temp);
         let replaced = if self.no_rename {
             Ok(Some(false))
         } else {
@@ -272,6 +288,27 @@ impl Run<'_> {
             other => {
                 self.discard(&temp, false);
                 other?;
+                Ok(Done::Skipped)
+            }
+        }
+    }
+
+    /// A target with other names (hard links): the complete copy `temp` written over it in place, so
+    /// each name sees it, as FAR's and far2l's overwrite of the file itself; then `temp` goes. A write
+    /// that broke off after the target was cut keeps `temp`, named in the error.
+    fn over_names(&mut self, temp: &VfsPath, target: &VfsPath) -> Result<Done, Stopped> {
+        let written = match disks(temp, target) {
+            Some((saved, on_disk)) => crate::vfs::local::ops::write_over(&on_disk, &saved),
+            None => Err((io::ErrorKind::Unsupported.into(), false)),
+        };
+        let cut = matches!(written, Err((_, true)));
+        if !cut {
+            self.discard(temp, false);
+        }
+        match written {
+            Ok(()) => Ok(Done::Copied),
+            Err((error, _)) => {
+                self.ask_after_error(target, &error.to_string(), false)?;
                 Ok(Done::Skipped)
             }
         }
@@ -358,7 +395,11 @@ impl Run<'_> {
         if let Err(error) = &result
             && let Err(cut) = output.set_len(old_length)
         {
-            let what = format!("the appended part could not be removed: {cut}");
+            let what = crate::lang::msg!(
+                JobAppendedNotRemoved,
+                "the appended part could not be removed: {0}"
+            )
+            .fill(&[&cut]);
             return Err(self.left_behind(target, error, &what));
         }
         result

@@ -2,29 +2,46 @@
 
 use super::*;
 
+/// The tree's root as this system writes one: `R:\`, `/r`.
+fn root() -> PathBuf {
+    PathBuf::from(if cfg!(windows) { "R:\\" } else { "/r" })
+}
+
+/// A folder under [`root`], written `a/b`.
+fn at(folder: &str) -> PathBuf {
+    folder.split('/').fold(root(), |path, name| path.join(name))
+}
+
 #[test]
 fn the_lines_know_which_folder_is_the_last_of_its_parent() {
-    let root = Path::new("R:\\");
-    let folders = ["R:\\d", "R:\\a\\c", "R:\\a", "R:\\a\\b", "R:\\a\\b"].map(PathBuf::from);
-    let shown: Vec<(String, usize, Vec<bool>)> = (make_items(root, folders.to_vec()).iter())
-        .map(|item| {
-            let path = item.path.to_string_lossy().into_owned();
-            (path, item.depth, item.last.clone())
-        })
+    let folders = ["d", "a/c", "a", "a/b", "a/b"].map(at);
+    let shown: Vec<(PathBuf, usize, Vec<bool>)> = (make_items(&root(), folders.to_vec()).iter())
+        .map(|item| (item.path.clone(), item.depth, item.last.clone()))
         .collect();
     assert_eq!(
         shown,
         [
-            ("R:\\".to_string(), 0, vec![]),
-            ("R:\\a".to_string(), 1, vec![false]),
-            ("R:\\a\\b".to_string(), 2, vec![false, false]),
-            ("R:\\a\\c".to_string(), 2, vec![false, true]),
-            ("R:\\d".to_string(), 1, vec![true]),
+            (root(), 0, vec![]),
+            (at("a"), 1, vec![false]),
+            (at("a/b"), 2, vec![false, false]),
+            (at("a/c"), 2, vec![false, true]),
+            (at("d"), 1, vec![true]),
         ],
         "each once, a folder before what is in it"
     );
 }
 
+/// Where names differ by case, two folders so written are two: `A` before `a` (far2l's tie break).
+#[cfg(unix)]
+#[test]
+fn folders_differing_by_case_are_two_and_numbers_written_apart_stay_apart() {
+    let folders = ["a/x", "A/y", "a", "A", "01", "1"].map(at);
+    let items = make_items(&root(), folders.to_vec());
+    let paths: Vec<PathBuf> = items.iter().skip(1).map(|item| item.path.clone()).collect();
+    assert_eq!(paths, ["01", "1", "A", "A/y", "a", "a/x"].map(at));
+}
+
+#[cfg(windows)]
 #[test]
 fn one_folder_in_two_cases_is_one_and_numbers_written_apart_stay_apart() {
     let root = Path::new("R:\\");

@@ -15,6 +15,7 @@ use crate::editor::syntax::highlight::Wait;
 use crate::editor::syntax::outline::{OutlineItem, tree_level};
 use crate::editor::view::edit_view::{EditView, Place, Step};
 use crate::editor::view::{LineSource, Missing};
+use crate::lang::msg;
 use crate::plugin_host::windows::{MenuLine, MenuRequest};
 
 /// FarColorer's `FILTER_SIZE`.
@@ -203,7 +204,10 @@ impl App {
             Some(None) => {}
             Some(Some(Ok(Some(place)))) => editor.text.press(Step::Place(place)),
             Some(Some(Ok(None))) => {
-                self.show_dialog(Dialog::message("Nothing found", Vec::new()));
+                self.show_dialog(Dialog::message(
+                    msg!(ScrNothingFound, "Nothing found").text(),
+                    Vec::new(),
+                ));
             }
             Some(Some(Err((outlines, cursor_line, back)))) => {
                 let items = match action {
@@ -244,7 +248,7 @@ impl App {
             caption.extend(auto.chars().skip(menu.filter.chars().count()));
         }
         let request = MenuRequest {
-            title: format!("Outliner [{caption}]"),
+            title: msg!(ScrOutliner, "Outliner [{0}]").fill(&[&caption]),
             bottom: "[Ctrl]Enter, Tab, Ctrl-Cursor, [0-9a-z;:-_]".to_string(),
             lines: texts.iter().map(|text| plain(text)).collect(),
             selected,

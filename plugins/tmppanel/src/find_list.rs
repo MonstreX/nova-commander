@@ -4,7 +4,7 @@
 //! (`FindSearchResultsPanel`, `Opt.LastSearchResultsPanel`), and it becomes the current one; without the
 //! option the current one; without the common panel a panel of its own.
 
-use nc_plugin_sdk::{Error, FileEntry, KeyAnswer, KeyGo};
+use nc_plugin_sdk::{Error, FileEntry, KeyAnswer, KeyGo, msg};
 
 use crate::{ITEM, Options, PANELS, TmpPanel};
 
@@ -25,7 +25,10 @@ impl TmpPanel {
     pub(crate) fn take_find_list(&mut self, found: &[FileEntry]) -> Result<KeyAnswer, Error> {
         self.options = Options::read(&self.host);
         // `BeginPutFiles`: its message while they go in.
-        self.host.busy(ITEM, &["Sending files to temporary panel"]);
+        self.host.busy(
+            ITEM.text(),
+            &[msg!(Sending, "Sending files to temporary panel").text()],
+        );
         if self.options.common_panel && self.options.new_panel_for_search_results {
             let empty: Vec<bool> = self
                 .panels

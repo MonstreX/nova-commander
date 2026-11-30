@@ -27,6 +27,8 @@ fn app_on_tree(session: &str, names: &[&str], cursor: &str) -> (App, VfsPath) {
     }
     let temp = tempfile::tempdir().unwrap();
     let mut app = app_in(temp.path());
+    // The Recycle Bin on, as FAR starts (far2l starts with it off: `TRASH_BY_DEFAULT`).
+    app.config.delete_settings.to_recycle_bin = true;
     let panel = app.active_panel_mut();
     panel.change_dir(&root, Some(cursor)).unwrap();
     (app, root)
@@ -85,7 +87,10 @@ fn f8_where_there_is_a_recycle_bin_asks_fars_question_and_moves_to_it() {
     assert_eq!(
         labels(question),
         [
-            "Do you wish to move the file to the Recycle Bin?",
+            &format!(
+                "Do you wish to move the file to the {}?",
+                crate::platform::files::TRASH_NAME
+            ),
             "a.txt",
             "0 bytes"
         ]
@@ -205,7 +210,10 @@ fn several_objects_are_listed_as_far_does() {
     let shown = labels(form(&app));
     assert_eq!(
         shown[0],
-        "Do you wish to move the objects to the Recycle Bin?"
+        format!(
+            "Do you wish to move the objects to the {}?",
+            crate::platform::files::TRASH_NAME
+        )
     );
     // The question, the count, ten names, the rest.
     assert_eq!(shown.len(), 1 + 1 + 10 + 1);
@@ -241,6 +249,7 @@ fn app_on_folder(session: &str) -> (App, VfsPath) {
     file(&inner.join("deep.txt"));
     let temp = tempfile::tempdir().unwrap();
     let mut app = app_in(temp.path());
+    app.config.delete_settings.to_recycle_bin = true;
     app.active_panel_mut()
         .change_dir(&root, Some("folder"))
         .unwrap();
@@ -442,13 +451,12 @@ fn deleting_a_folder_link_names_its_target_and_keeps_it() {
     let target = temp.path().join("target");
     std::fs::create_dir(&target).unwrap();
     std::fs::write(target.join("kept.txt"), "x").unwrap();
-    let status = std::process::Command::new("cmd")
-        .args(["/C", "mklink", "/J", "link", "target"])
-        .current_dir(temp.path())
-        .output()
-        .unwrap()
-        .status;
-    assert!(status.success());
+    crate::platform::files::make_link(
+        crate::platform::files::NewLink::Junction,
+        &temp.path().join("target"),
+        &temp.path().join("link"),
+    )
+    .unwrap();
     let mut app = app_in(temp.path());
     app.config.delete_settings.to_recycle_bin = false;
     app.active_panel_mut().cursor = 1;
@@ -523,74 +531,4 @@ fn the_error_question_shows_who_holds_the_file() {
         position("a.exe (PID 1)") < position("in use"),
         "the system's text last: {shown:?}"
     );
-}
-
-#[test]
-fn the_recycle_bin_is_asked_for_every_item_not_the_first() {
-    let item = |path: VfsPath| crate::jobs::delete::Item {
-        path,
-        entry: crate::vfs::Entry::default(),
-    };
-    let session = tree::root("trashall");
-    let (a, b) = (file(&session.join("a")), file(&session.join("b")));
-    assert!(super::all_can_trash(&[item(a.clone()), item(b)]));
-    let nowhere = VfsPath::in_session("nowhereplugin", "x", "/c");
-    assert!(
-        !super::all_can_trash(&[item(a.clone()), item(nowhere.clone())]),
-        "one with no bin: none goes there"
-    );
-    assert!(!super::all_can_trash(&[item(nowhere), item(a)]));
-    assert!(!super::all_can_trash(&[]), "nothing: no bin");
-}
-
-#[test]
-fn the_shell_is_asked_of_the_first_item_on_a_disk_only() {
-    // FAR's `can_recycle` probe before the question (review R1): a file on a disk is the shell's to
-    // answer, and the probe leaves it in place; nothing else is asked.
-    let item = |path: VfsPath| crate::jobs::delete::Item {
-        path,
-        entry: crate::vfs::Entry::default(),
-    };
-    let temp = tempfile::tempdir().unwrap();
-    let file = temp.path().join("first.txt");
-    std::fs::write(&file, "stay").unwrap();
-    let asked = super::first_recyclable(&[item(VfsPath::local(&file))]);
-    assert!(asked.is_some(), "the shell answered");
-    assert!(file.exists(), "the probe deletes nothing");
-    let plugin = VfsPath::in_session("nowhereplugin", "x", "/c");
-    assert_eq!(super::first_recyclable(&[item(plugin)]), None);
-    assert_eq!(super::first_recyclable(&[]), None);
-}
-
-#[test]
-fn a_file_bigger_than_its_disks_bin_is_not_recycled() {
-    // Review R1, over FAR: the shell says it would recycle such a file and deletes it for good (seen on a
-    // 64 MB test disk), so the question says "delete". A folder's size is not known before it.
-    let item = |path: &std::path::Path, size: u64, is_dir: bool| crate::jobs::delete::Item {
-        path: VfsPath::local(path),
-        entry: crate::vfs::Entry {
-            size,
-            is_dir,
-            ..crate::vfs::Entry::default()
-        },
-    };
-    let temp = tempfile::tempdir().unwrap();
-    let file = temp.path().join("first.txt");
-    std::fs::write(&file, "stay").unwrap();
-    let probe = super::first_recyclable(&[item(&file, 4, false)]) != Some(false);
-    assert_eq!(
-        super::recyclable(&[item(&file, 4, false)]),
-        probe,
-        "a small file: the probe's"
-    );
-    assert!(!super::recyclable(&[
-        item(&file, 4, false),
-        item(&file, u64::MAX, false)
-    ]));
-    assert_eq!(
-        super::recyclable(&[item(&file, 4, false), item(temp.path(), u64::MAX, true)]),
-        probe,
-        "a folder's size is not asked"
-    );
-    assert!(file.exists(), "nothing deleted");
 }

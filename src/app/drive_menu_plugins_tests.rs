@@ -19,6 +19,7 @@ fn drive(letter: char) -> Drive {
         size: None,
         associated_path: None,
         volume_read: true,
+        location: None,
     }
 }
 
@@ -39,7 +40,7 @@ fn items_without_the_users_key_get_free_ones_digits_first() {
     items[5].hotkey = Some('2');
     items[6].hotkey = Some('a');
     let far_key = |item: &DiskItem| (item.index == 3).then_some('7');
-    give_free_hotkeys(&mut items, &[drive('C'), drive('D')], far_key);
+    give_free_hotkeys(&mut items, &['C', 'D'], far_key);
     let keys: Vec<char> = items.iter().map(|item| item.hotkey.unwrap()).collect();
     assert_eq!(
         keys,
@@ -78,6 +79,7 @@ fn menu(plugins: Vec<DiskItem>) -> DriveMenu {
     DriveMenu {
         side: Side::Left,
         drives: vec![drive('C'), drive('D')],
+        bookmarks: Vec::new(),
         plugins,
         selected: 0,
         columns: DriveColumns::default(),
@@ -172,7 +174,7 @@ mod with_the_probe {
     use crate::plugin_host::tests::{install_probe, load as load_plugins};
 
     fn manifest(name: &str) -> String {
-        format!(r#"{{"name": "{name}", "version": "0.1.0", "api": 11, "library": "probe"}}"#)
+        format!(r#"{{"name": "{name}", "version": "0.1.0", "api": 12, "library": "probe"}}"#)
     }
 
     /// Plugins `one` and `two` (folders `a` and `b`) with their drive menu items.
@@ -197,12 +199,36 @@ mod with_the_probe {
             .collect()
     }
 
-    /// The hotkey the user gave plugin `name`'s drive menu item `label` (F4's dialog keeps it so).
+    /// The hotkey the user gave plugin `name`'s drive menu item `label`, kept by its text as before L4
+    /// (F4's dialog keeps it by the item's place now).
     fn give_hotkey(app: &mut App, name: &str, label: &str, key: char) {
         let setting = format!("plugins.{name}.hotkeys.disks.{label}");
         app.plugins
             .kept_settings
             .insert(setting, key.to_string().into());
+    }
+
+    /// L4: a hotkey is kept by the item's place in its menu, the item's text being the language's; one
+    /// kept by an earlier text is read still - by that text, and in a menu of one item by any (its text
+    /// in the language it was given in); the place's own first.
+    #[test]
+    fn a_hotkey_kept_by_an_earlier_text_is_read_by_the_items_place() {
+        let plugins = two_probes("Список процессов", "Mid\nZ01");
+        let mut app = app_with(&plugins);
+        give_hotkey(&mut app, "one", "Process list", '7');
+        give_hotkey(&mut app, "two", "Z01", '8');
+        give_hotkey(&mut app, "two", "Gone", '9');
+        let keys = labels_and_keys(&app.disk_items(&[]));
+        let has = |label: &str, key: char| keys.contains(&(label.to_string(), Some(key)));
+        assert!(has("Список процессов", '7'), "one item: {keys:?}");
+        assert!(has("Z01", '8'), "by its text: {keys:?}");
+        assert!(!has("Mid", '9'), "two items: no guess");
+        (app.plugins.kept_settings).insert("plugins.one.hotkeys.disks.0".into(), "6".into());
+        let keys = labels_and_keys(&app.disk_items(&[]));
+        assert!(
+            keys.contains(&("Список процессов".to_string(), Some('6'))),
+            "its place's first: {keys:?}"
+        );
     }
 
     #[test]
@@ -347,6 +373,10 @@ mod with_the_probe {
 New",
         )
         .unwrap();
+        // The plugins asked and waited for as long as a loaded machine needs; a menu waits 100 ms
+        // only and takes the last answers when a plugin is late.
+        let patient = std::time::Duration::from_secs(10);
+        app.plugins.host.refresh_items(patient);
         let menu = open_menu(&mut app);
         let labels: Vec<&str> = menu
             .plugins
@@ -360,6 +390,7 @@ New",
         );
         std::fs::write(plugins.path().join("a").join("commands.txt"), "Fresh").unwrap();
         app.overlay = None;
+        app.plugins.host.refresh_items(patient);
         app.open_plugin_commands();
         let Some(Overlay::PluginMenu(commands)) = &app.overlay else {
             panic!("F11's menu");

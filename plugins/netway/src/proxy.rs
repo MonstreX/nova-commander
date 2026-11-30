@@ -3,12 +3,14 @@
 //! `CONNECT` with Basic authentication, Telnet's command (PuTTY's `format_telnet_command`). Each
 //! handshake runs over the proxy's connection, which then carries the session.
 
+use nc_plugin_sdk::{Msg, msg};
 use std::net::{IpAddr, Ipv4Addr};
 
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 /// WinSCP's `MSG_PROXY_AUTHENTICATION_FAILED`.
-pub const AUTHENTICATION_FAILED: &str = "Proxy authentication failed.";
+pub const AUTHENTICATION_FAILED: Msg =
+    msg!(ProxyAuthenticationFailed, "Proxy authentication failed.");
 
 /// Where the proxy is to connect: an address it is given, or a name it looks up.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,7 +24,9 @@ pub fn socks4_request(target: &Target, user: &str) -> Result<Vec<u8>, String> {
     let (address, port, name) = match target {
         Target::Address(IpAddr::V4(address), port) => (*address, *port, None),
         Target::Address(IpAddr::V6(_), _) => {
-            return Err("SOCKS4 cannot connect to IPv6".to_string());
+            return Err(
+                msg!(Socks4CannotConnectToIpv6, "SOCKS4 cannot connect to IPv6").to_string(),
+            );
         }
         Target::Name(name, port) => (Ipv4Addr::new(0, 0, 0, 1), *port, Some(name)),
     };
@@ -121,11 +125,11 @@ pub fn http_status(head: &str) -> Result<(), String> {
     let line = head.lines().next().unwrap_or_default();
     let code: u16 = (line.split_whitespace().nth(1))
         .and_then(|code| code.parse().ok())
-        .ok_or_else(|| format!("Proxy error: {line}"))?;
+        .ok_or_else(|| msg!(ProxyError, "Proxy error: {0}").fill(&[&line]))?;
     match code {
         200..=299 => Ok(()),
         407 => Err(AUTHENTICATION_FAILED.to_string()),
-        _ => Err(format!("Proxy error: {line}")),
+        _ => Err(msg!(ProxyError, "Proxy error: {0}").fill(&[&line])),
     }
 }
 
@@ -244,13 +248,23 @@ pub async fn socks5<S: AsyncRead + AsyncWrite + Unpin>(
     let mut head = [0u8; 4];
     stream.read_exact(&mut head).await.map_err(io)?;
     if head[1] != 0 {
-        return Err(format!("SOCKS proxy refused the connection ({}).", head[1]));
+        return Err(msg!(
+            SocksProxyRefusedThe,
+            "SOCKS proxy refused the connection ({0})."
+        )
+        .fill(&[&head[1]]));
     }
     let rest = match head[3] {
         1 => 4 + 2,
         4 => 16 + 2,
         3 => usize::from(stream.read_u8().await.map_err(io)?) + 2,
-        _ => return Err("SOCKS proxy answered an unknown address.".to_string()),
+        _ => {
+            return Err(msg!(
+                SocksProxyAnsweredAnUnknown,
+                "SOCKS proxy answered an unknown address."
+            )
+            .to_string());
+        }
     };
     let mut bound = vec![0u8; rest];
     stream.read_exact(&mut bound).await.map_err(io).map(drop)
@@ -268,7 +282,11 @@ pub async fn http<S: AsyncRead + AsyncWrite + Unpin>(
     let mut head = Vec::new();
     while !head.ends_with(b"\r\n\r\n") {
         if head.len() > 64 * 1024 {
-            return Err("Proxy error: the answer is too long.".to_string());
+            return Err(msg!(
+                ProxyErrorTheAnswerIs,
+                "Proxy error: the answer is too long."
+            )
+            .to_string());
         }
         head.push(stream.read_u8().await.map_err(io)?);
     }

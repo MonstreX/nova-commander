@@ -1,3 +1,4 @@
+use crate::lang::msg;
 use std::path::PathBuf;
 
 use crate::jobs::transfer::Request;
@@ -25,6 +26,8 @@ pub enum ConfirmAction {
     EditNewPath(PathBuf, Option<u32>),
     /// Ctrl+W's Del: Kill ends this process.
     KillTask(u32),
+    /// far2l's Ctrl+W's Del and Shift+Del: Kill sends the process the signal.
+    EndProcess(u32, crate::platform::process::EndSignal),
     /// Buttons: Save, Discard, Cancel; `EditorToViewer` the same at F6.
     CloseEditor,
     EditorToViewer,
@@ -63,6 +66,9 @@ pub enum ConfirmAction {
     BackToDriveMenu(MenuPlace),
     /// The report of a copy or move: the second button tries again what errors left out.
     RetrySkipped(Box<Request>),
+    /// far2l's question on a link whose new target does not exist (`SetAttrSymlinkWarn`): Skip (and Esc)
+    /// sets all but the target, Change all.
+    LinkTargetMissing(Box<crate::jobs::attributes::Request>, Option<MenuPlace>),
     /// F7 with the rights missing: the first button makes the folder through the helper, the second
     /// shows why it could not be made.
     MakeDirElevated {
@@ -113,6 +119,9 @@ pub enum ListAction {
     Shell(Vec<Shell>),
     /// Options > Themes: moving over a theme shows it, Enter keeps it.
     Theme,
+    /// Options > Languages: the interface's (then the help's menu) and the help's, each line's name.
+    Language(Vec<String>),
+    HelpLanguage(Vec<String>),
     /// F12: the panels (`None`) and the tasks; Del removes an ended task.
     Screens(Vec<super::screens::ScreenEntry>),
     /// The user's shells: Ins adds (a button past the end), F4 changes, Del removes (a button).
@@ -150,16 +159,27 @@ impl PluginState {
     /// The word the list shows.
     pub fn word(self) -> &'static str {
         match self {
-            Self::Loaded => "loaded",
-            Self::Starting => "starting",
-            Self::Disabled => "disabled",
-            Self::NotLoaded => "not loaded",
+            Self::Loaded => msg!(PlLoaded, "loaded").text(),
+            Self::Starting => msg!(PlStarting, "starting").text(),
+            Self::Disabled => msg!(PlDisabled, "disabled").text(),
+            Self::NotLoaded => msg!(ScrNotLoaded, "not loaded").text(),
         }
     }
 
-    /// The word in brackets, centred in the longest one's width (`[  loaded  ]`): one even column.
+    /// The word in brackets, centred in the longest one's width of the language shown (`[  loaded  ]`):
+    /// one even column.
     pub fn shown(self) -> String {
-        format!("[{:^10}]", self.word())
+        let width = ([
+            Self::Loaded,
+            Self::Starting,
+            Self::Disabled,
+            Self::NotLoaded,
+        ]
+        .iter())
+        .map(|state| state.word().chars().count())
+        .max()
+        .unwrap_or(0);
+        format!("[{:^width$}]", self.word())
     }
 }
 
@@ -196,6 +216,8 @@ pub enum Dialog {
         title: String,
         lines: Vec<String>,
         error: bool,
+        /// F1's topic (FAR's `Message`'s `HelpTopic`), none for most.
+        topic: Option<super::help::topics::Topic>,
     },
     /// F3's count: no buttons, Esc breaks it (`panel_sizes`).
     Counting(FolderCount),
@@ -228,6 +250,10 @@ pub enum Dialog {
 /// What a form's buttons do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FormAction {
+    /// `sudo`'s password for the helper (Linux, `sudo_password`).
+    SudoPassword,
+    /// F9 in far2l's location menu (`location_options`), the menu's place to come back to.
+    LocationOptions(super::drive_actions::MenuPlace),
     /// Shift+F4's "Editor" (FAR's `dlgOpenEditor`).
     EditNew,
     /// The editor's Shift+F2: "Save file as" (FAR's `dlgSaveFileAs`).
@@ -285,6 +311,8 @@ pub enum FormAction {
     DriveColumns { side: Side, selected: usize },
     /// Ctrl+A: FAR's "Attributes" dialog and what it keeps between keys.
     Attributes(Box<super::attributes::Session>),
+    /// Ctrl+A on Unix: far2l's "Attributes" dialog.
+    UnixAttributes(Box<super::attributes::unix::UnixSession>),
     /// Its "More" dialog; the main dialog waits under it.
     AttributesMore {
         session: Box<super::attributes::Session>,
@@ -325,6 +353,12 @@ pub enum FormAction {
     Plugin(super::plugins::PluginForm),
     /// F4 in F11's menu or the drive menu: FAR's "Assign plugin hot key" for this item.
     PluginHotkey(Box<super::plugins::HotkeyEdit>),
+    /// F4 on a place of far2l's location menu: "Assign location hot key" for the place kept as `name`.
+    LocationHotkey {
+        name: String,
+        side: Side,
+        selected: usize,
+    },
     /// F3 in F11's menu, "Plugins configuration" or the drive menu (of the side): FAR's "Plugin
     /// information"; the menu back at its line.
     PluginInfo(super::plugins::HotkeyMenu, usize, Side),
@@ -353,6 +387,7 @@ impl Dialog {
             title: title.to_string(),
             lines,
             error: false,
+            topic: None,
         }
     }
 
@@ -361,7 +396,16 @@ impl Dialog {
             title: title.to_string(),
             lines,
             error: true,
+            topic: None,
         }
+    }
+
+    /// A message with F1's topic.
+    pub fn with_topic(mut self, topic: super::help::topics::Topic) -> Self {
+        if let Self::Message { topic: own, .. } = &mut self {
+            *own = Some(topic);
+        }
+        self
     }
 }
 
@@ -505,9 +549,9 @@ impl super::App {
     /// FAR's `ConfirmAbort` after Esc: "Do you really want to cancel it?", Yes doing `action`.
     pub(super) fn ask_interrupt(&mut self, action: ConfirmAction) {
         self.show_dialog(Dialog::Confirm {
-            title: "Operation has been interrupted".to_string(),
-            lines: vec!["Do you really want to cancel it?".to_string()],
-            buttons: vec!["Yes", "No"],
+            title: msg!(KeyESCWasPressed, "Operation has been interrupted").to_string(),
+            lines: vec![msg!(DoYouWantToCancel, "Do you really want to cancel it?").to_string()],
+            buttons: vec![msg!(Yes, "Yes").text(), msg!(No, "No").text()],
             focused: 0,
             danger: true,
             action,

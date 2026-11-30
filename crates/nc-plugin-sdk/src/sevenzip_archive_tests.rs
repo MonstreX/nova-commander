@@ -4,13 +4,20 @@
 
 use super::*;
 
+/// `docs\readme.txt` as the library names it here: with the system's separator.
+const README: &str = if cfg!(windows) {
+    r"docs\readme.txt"
+} else {
+    "docs/readme.txt"
+};
+
 const SEVEN: &[u8] = include_bytes!("../testdata/a.7z");
 const TAR_GZ: &[u8] = include_bytes!("../testdata/a.tar.gz");
 const LOCKED: &[u8] = include_bytes!("../testdata/locked.7z");
 const NESTED: &[u8] = include_bytes!("../testdata/nested.tar");
 
 fn library() -> Library {
-    Library::find(tempfile::tempdir().unwrap().path())
+    crate::sevenzip::test_library(tempfile::tempdir().unwrap().path())
 }
 
 fn format(library: &Library, name: &str) -> usize {
@@ -69,7 +76,7 @@ fn a_7z_is_opened_and_its_items_read() {
     ))
     .unwrap()
     .unwrap();
-    assert_eq!(paths(&archive), ["docs", r"docs\readme.txt", "top.txt"]);
+    assert_eq!(paths(&archive), ["docs", README, "top.txt"]);
     let index = (0..archive.count())
         .find(|&index| archive.property(index, prop::PATH).text() == Some("top.txt"))
         .unwrap();
@@ -154,7 +161,7 @@ fn an_items_stream_opens_as_an_archive() {
     ))
     .unwrap()
     .unwrap();
-    assert_eq!(paths(&seven), ["docs", r"docs\readme.txt", "top.txt"]);
+    assert_eq!(paths(&seven), ["docs", README, "top.txt"]);
     assert!(tar.stream(tar.count()).is_none());
 }
 

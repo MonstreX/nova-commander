@@ -335,6 +335,8 @@ fn a_target_typed_with_an_end_space_is_that_name_not_its_sibling() {
     assert_eq!(read(&spaced), "spaced");
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn ctrl_bracket_in_the_copy_dialog_replaces_the_untouched_target_with_a_panel_folder() {
     let (temp, mut app, _) = setup();

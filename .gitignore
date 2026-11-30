@@ -4,6 +4,9 @@ far-source/
 # NetBox's sources for its behaviour only (GPL: none of its code is taken; S6.4-S6.6):
 # git clone --depth 1 https://github.com/michaellukashov/Far-NetBox netbox-source
 netbox-source/
+# far2l's sources, the reference on Linux and other Unix systems (GPL: its behaviour and texts are
+# followed, none of its code is taken; S7): git clone --depth 1 https://github.com/elfmz/far2l far2l-source
+far2l-source/
 # Colorer's sources (MIT: its engine is ported, ADR-0024) and its schemes (LGPL: shipped as data):
 # git clone --depth 1 https://github.com/colorer/Colorer-library colorer-source
 # git clone --depth 1 https://github.com/colorer/FarColorer farcolorer-source

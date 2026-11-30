@@ -68,10 +68,10 @@ fn options_are_kept_under_arclites_names() {
 #[test]
 fn modules_are_known_by_name() {
     let modules = Modules(vec![
-        PathBuf::from(r"C:\7\7z.sfx"),
-        PathBuf::from(r"C:\7\7ZSD.SFX"),
-        PathBuf::from(r"C:\7\7zS2con.sfx"),
-        PathBuf::from(r"C:\7\mine.sfx"),
+        PathBuf::from("7").join("7z.sfx"),
+        PathBuf::from("7").join("7ZSD.SFX"),
+        PathBuf::from("7").join("7zS2con.sfx"),
+        PathBuf::from("7").join("mine.sfx"),
     ]);
     assert_eq!(modules.description(0), "Standard GUI");
     assert!(modules.all_codecs(0) && !modules.install_config(0));

@@ -26,7 +26,8 @@ fn the_dialog_is_at_fars_places() {
     assert_eq!(place(3), (5, 5, 42, 5));
     assert_eq!(place(6), (5, 8, 42, 8));
     assert_eq!(place(9), (9, 11, 36, 11), "the unnamed handles indented");
-    assert_eq!(place(OK), (15, 13, 20, 13));
+    // FAR's `DIF_CENTERGROUP`: on its row, centred with Cancel whatever the labels' language.
+    assert_eq!((place(OK).1, dialog.items[OK].center_group), (13, true));
     assert!(dialog.items[OK].default);
     assert_eq!(dialog.items[CHECKS[4]].state, 0, "module versions off");
     assert_eq!(dialog.items[CHECKS[5]].state, 1, "performance on");
@@ -73,7 +74,8 @@ fn the_view_dialog_is_the_configurations_parts() {
         (9, 8, 36, 8),
         "the unnamed handles indented"
     );
-    assert_eq!(view.items[VIEW_OK].place, (15, 10, 20, 10));
+    let ok = &view.items[VIEW_OK];
+    assert_eq!((ok.place.1, ok.center_group), (10, true));
     assert!(view.items[VIEW_OK].default);
 }
 

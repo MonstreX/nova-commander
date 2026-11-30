@@ -1,6 +1,7 @@
 //! The shells the guest can be (ADR-0006): the system's (`platform::process::shells`, Git Bash where
 //! Git for Windows is), and the user's own, each a program with its arguments and the dialect it speaks.
 
+use crate::platform::files::AsText as _;
 use std::env;
 use std::path::{Path, PathBuf};
 
@@ -52,8 +53,27 @@ impl Shell {
         })
     }
 
-    /// The system's default shell.
+    /// A POSIX shell of the system's (`platform::process::posix_shells`), by its file: `posix:<path>`,
+    /// named by the file with its path.
+    pub fn posix(program: &Path) -> Self {
+        let name = program
+            .file_name()
+            .map_or_else(String::new, |name| name.text().into_owned());
+        Self {
+            id: format!("posix:{}", program.display()),
+            title: format!("{name} ({})", program.display()),
+            program: program.to_path_buf(),
+            args: Vec::new(),
+            dialect: Dialect::Posix,
+            arguments: String::new(),
+        }
+    }
+
+    /// The system's default shell: the user's login shell where the system has POSIX shells (far2l's).
     pub fn default_shell() -> Self {
+        if let Some(login) = platform::process::posix_shells().first() {
+            return Self::posix(login);
+        }
         Self::system(platform::process::DEFAULT_SHELL).unwrap_or_else(|| Self {
             id: platform::process::DEFAULT_SHELL.id().to_string(),
             title: platform::process::DEFAULT_SHELL.title().to_string(),
@@ -140,8 +160,9 @@ pub fn available_shells(user: &[Shell]) -> Vec<Shell> {
 fn system_shells() -> &'static [Shell] {
     static FOUND: std::sync::OnceLock<Vec<Shell>> = std::sync::OnceLock::new();
     FOUND.get_or_init(|| {
-        (platform::process::shells().iter())
-            .filter_map(|kind| Shell::system(*kind))
+        let posix = platform::process::posix_shells();
+        (posix.iter().map(|program| Shell::posix(program)))
+            .chain((platform::process::shells().iter()).filter_map(|kind| Shell::system(*kind)))
             .collect()
     })
 }
@@ -205,6 +226,25 @@ mod tests {
         assert_eq!(shells.last(), Some(&mine));
         assert_eq!(mine.id(), "user:cmd", "not the system's cmd");
         assert_eq!(mine.args(), ["--login", "-i"]);
+    }
+
+    #[test]
+    fn a_posix_shell_is_known_by_its_file() {
+        let bash = Shell::posix(Path::new("/usr/bin/bash"));
+        assert_eq!(bash.id(), "posix:/usr/bin/bash");
+        assert_eq!(bash.title(), "bash (/usr/bin/bash)");
+        assert_eq!(bash.dialect(), Dialect::Posix);
+        assert!(
+            bash.args().is_empty(),
+            "a pseudo terminal makes it interactive"
+        );
+        assert_eq!(
+            bash.change_dir(Path::new("/tmp/it's")),
+            "cd '/tmp/it'\\''s'"
+        );
+        assert!(bash.is_prompt("me@host:~$ "));
+        assert!(bash.is_prompt("host% "), "zsh's");
+        assert!(!bash.prompt_shows_dir());
     }
 
     #[test]

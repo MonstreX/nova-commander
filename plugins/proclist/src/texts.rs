@@ -8,7 +8,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use nc_plugin_sdk::{Error, ErrorKind, FileEntry, KeyAnswer, KeyPress, Message, Which};
+use nc_plugin_sdk::{Error, ErrorKind, FileEntry, KeyAnswer, KeyPress, Message, Which, msg};
 
 use crate::ProcList;
 use crate::entries::{View, entry};
@@ -23,7 +23,10 @@ const FRESH: Duration = Duration::from_secs(1);
 const KEPT: Duration = Duration::from_secs(30);
 
 fn not_there(key: &str) -> Error {
-    Error::new(ErrorKind::NotFound, format!("{key} is not there"))
+    Error::new(
+        ErrorKind::NotFound,
+        nc_plugin_sdk::msg!(NotThere, "{0} is not there").fill(&[&key]),
+    )
 }
 
 impl ProcList {
@@ -142,11 +145,13 @@ impl ProcList {
 
     fn cannot_write(&self, path: &Path, error: &std::io::Error) {
         let lines = [
-            format!("Cannot write {}", path.display()),
+            nc_plugin_sdk::msg!(CannotWrite, "Cannot write {0}").fill(&[&path.display()]),
             crate::keys::system_text(error),
         ];
         let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-        let message = Message::new("Error", &lines).warning().buttons(&["Ok"]);
+        let message = Message::new(msg!(Error, "Error").text(), &lines)
+            .warning()
+            .buttons(&[msg!(Ok, "Ok").text()]);
         let _ = self.host.show(&message);
     }
 

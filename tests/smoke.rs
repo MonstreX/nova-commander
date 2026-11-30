@@ -1,6 +1,9 @@
 //! End-to-end smoke test of the portable program: copy the executable into an empty folder (that is the
 //! whole installation), start it in a pseudo console as Windows Terminal would, check the classic screen,
 //! quit with F10 + Enter, expect a clean exit and the settings file next to the copied executable.
+//! Windows' own (`.exe`, cmd, Windows Terminal's win32-input-mode); Linux's are the tmux stands in
+//! tmp/e2e (linux_*.sh).
+#![cfg(windows)]
 
 use std::io::{self, Read, Write};
 use std::num::NonZeroU16;

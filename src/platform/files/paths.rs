@@ -55,6 +55,24 @@ pub fn ends_folder_part(ch: char) -> bool {
     std::path::is_separator(ch) || (cfg!(windows) && ch == ':')
 }
 
+/// For tests: `text` and then what no Unicode text names - an unpaired surrogate on Windows, a byte that
+/// is no UTF-8 on Unix (review R49: such a path is never handed over as another name).
+#[cfg(test)]
+pub fn not_unicode(text: &str) -> PathBuf {
+    #[cfg(windows)]
+    let name = {
+        use std::os::windows::ffi::OsStringExt;
+        let wide: Vec<u16> = text.encode_utf16().chain([0xD800]).collect();
+        std::ffi::OsString::from_wide(&wide)
+    };
+    #[cfg(unix)]
+    let name = {
+        use std::os::unix::ffi::OsStringExt;
+        std::ffi::OsString::from_vec([text.as_bytes(), &[0xFF]].concat())
+    };
+    PathBuf::from(name)
+}
+
 #[cfg(all(test, windows))]
 mod tests {
     use super::*;

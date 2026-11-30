@@ -122,12 +122,18 @@ impl ArchivePlugin {
         };
         let folder = folder.display().to_string();
         let name = name.to_string_lossy();
+        // One folder: its closing separator aside, and its case where names have none (Windows).
+        let key = |path: &str| {
+            let path = path.trim_end_matches(std::path::is_separator);
+            if cfg!(windows) {
+                path.to_lowercase()
+            } else {
+                path.to_string()
+            }
+        };
         for &which in panels {
-            let there = self.host.panel(which).is_some_and(|state| {
-                state.plugin.is_none()
-                    && state.folder.trim_end_matches('\\').to_lowercase()
-                        == folder.trim_end_matches('\\').to_lowercase()
-            });
+            let there = (self.host.panel(which))
+                .is_some_and(|state| state.plugin.is_none() && key(&state.folder) == key(&folder));
             if there {
                 self.host.set_folder(which, &folder, Some(&name));
             }

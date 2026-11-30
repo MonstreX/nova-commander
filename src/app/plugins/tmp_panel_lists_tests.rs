@@ -17,8 +17,10 @@ fn list(files: &tempfile::TempDir, name: &str, lines: &str) -> std::path::PathBu
     path
 }
 
+/// The whole path of `name` (`/`-separated) in the files' folder, as the system writes it.
 fn whole(files: &tempfile::TempDir, name: &str) -> String {
-    files.path().join(name).display().to_string()
+    let path = (name.split('/')).fold(files.path().to_path_buf(), |path, part| path.join(part));
+    path.display().to_string()
 }
 
 fn title(app: &App, side: Side) -> Option<String> {
@@ -28,9 +30,11 @@ fn title(app: &App, side: Side) -> Option<String> {
 #[test]
 fn tmp_with_a_list_file_opens_the_panel_with_its_paths() {
     let (_temp, files, mut app) = opened("tmplistone");
-    list(&files, "list.temp", "a.txt\r\n\r\nsub\\b.txt\nnot there\n");
+    let separator = std::path::MAIN_SEPARATOR;
+    let lines = format!("a.txt\r\n\r\nsub{separator}b.txt\nnot there\n");
+    list(&files, "list.temp", &lines);
     run_line(&mut app, "tmp:list.temp");
-    let wanted = vec![whole(&files, "a.txt"), whole(&files, r"sub\b.txt")];
+    let wanted = vec![whole(&files, "a.txt"), whole(&files, "sub/b.txt")];
     tick_until(&mut app, |app| names(app, Side::Right) == wanted);
     assert_eq!(
         title(&app, Side::Right).as_deref(),
@@ -90,12 +94,17 @@ fn plus_a_digit_opens_that_common_panel_and_a_list_not_found_does_nothing() {
     assert!(app.overlay.is_none());
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn a_commands_output_is_the_list() {
     let (_temp, files, mut app) = opened("tmplistfour");
-    run_line(&mut app, "tmp:<dir /b /s *.txt");
-    let wanted = vec![whole(&files, "a.txt"), whole(&files, r"sub\b.txt")];
+    let command = if cfg!(windows) {
+        "tmp:<dir /b /s *.txt"
+    } else {
+        "tmp:<find \"$PWD\" -name '*.txt' | sort"
+    };
+    run_line(&mut app, command);
+    let wanted = vec![whole(&files, "a.txt"), whole(&files, "sub/b.txt")];
     tick_until(&mut app, |app| {
         names(app, Side::Right) == wanted && app.overlay.is_none()
     });
@@ -214,7 +223,8 @@ fn a_list_file_on_the_temporary_panel_opens_another_over_it() {
         app.panels[0].path == under && app.panels[0].reading().is_none()
     });
     assert_eq!(
-        app.panels[0].current().map(|entry| entry.name.clone()),
+        (app.panels[0].current())
+            .map(|entry| crate::plugin_host::names::plain(&entry.name).into_owned()),
         Some(whole_list),
         "back on the list file, named by its whole path"
     );

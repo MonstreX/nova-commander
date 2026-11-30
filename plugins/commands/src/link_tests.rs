@@ -36,6 +36,8 @@ fn the_kind_follows_the_source() {
     }
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn a_destination_ending_in_a_separator_takes_the_sources_name() {
     let folder = Path::new(r"C:\work");
@@ -56,6 +58,8 @@ fn a_destination_ending_in_a_separator_takes_the_sources_name() {
     );
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn a_hard_link_and_a_junction_are_made_on_the_way_never_over_anything() {
     let temp = tempfile::tempdir().unwrap();

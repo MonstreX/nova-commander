@@ -6,7 +6,9 @@ use std::sync::mpsc::{Receiver, channel};
 
 use super::*;
 use crate::plugin_host::Event;
-use crate::plugin_host::panel_requests::{PanelAction, Which};
+#[cfg(windows)]
+use crate::plugin_host::panel_requests::PanelAction;
+use crate::plugin_host::panel_requests::Which;
 use crate::vfs::Entry;
 
 fn app() -> (tempfile::TempDir, App) {
@@ -121,6 +123,8 @@ fn masks_are_matched_as_the_programs() {
     assert_eq!(asked(&mut app, "/(/", "a.zip"), PanelAnswer::Confirms(None));
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn a_command_runs_as_the_command_line_runs_it_leaving_the_line_typed() {
     let (temp, mut app) = app();
@@ -141,10 +145,10 @@ fn a_command_runs_as_the_command_line_runs_it_leaving_the_line_typed() {
 }
 
 #[test]
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 fn a_synchro_asked_by_a_plugins_own_thread_comes_back_on_the_plugins_thread() {
     let temp = tempfile::tempdir().unwrap();
-    let manifest = r#"{"name": "synchroone", "version": "1", "api": 11, "library": "probe"}"#;
+    let manifest = r#"{"name": "synchroone", "version": "1", "api": 12, "library": "probe"}"#;
     let place = crate::plugin_host::tests::install_probe(temp.path(), "synchroone", manifest);
     std::fs::write(place.join("synchro"), "").unwrap();
     let mut app = crate::app::fileops::tests::app_in(temp.path());

@@ -1,7 +1,7 @@
 //! Plugins loaded, unloaded and started anew while the program runs, on the probe: its library loaded
 //! from a copy (the installed file free to be replaced), its paths gone with it, one hanging in a call
 //! left there while a new one answers, the plugins' folder looked at again.
-#![cfg(windows)]
+#![cfg(any(windows, target_os = "linux"))]
 
 use std::time::{Duration, Instant};
 
@@ -10,7 +10,7 @@ use crate::plugin_host::tests::{install_probe, load};
 use crate::vfs::VfsPath;
 
 fn manifest(name: &str) -> String {
-    format!(r#"{{"name": "{name}", "version": "1", "api": 11, "library": "probe"}}"#)
+    format!(r#"{{"name": "{name}", "version": "1", "api": 12, "library": "probe"}}"#)
 }
 
 /// The starts told, waited for (at most 10 s) until one is.
@@ -96,12 +96,7 @@ fn a_plugin_hanging_in_a_call_is_started_anew_and_the_new_one_answers() {
     // line is not written: a plugin let go is heard no more.
     let copies = || {
         (std::fs::read_dir(&place).unwrap().flatten())
-            .filter(|entry| {
-                entry
-                    .file_name()
-                    .to_string_lossy()
-                    .starts_with(".probe.vc-")
-            })
+            .filter(|entry| entry.file_name().to_string_lossy().contains("probe.vc-"))
             .count()
     };
     let deadline = Instant::now() + Duration::from_secs(10);

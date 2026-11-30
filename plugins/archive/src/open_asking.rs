@@ -43,7 +43,8 @@ pub fn window(volume: &str, counts: Counts) -> (String, Vec<String>) {
         ),
         bar(bytes),
     ];
-    (format!("{{{done}%}} Reading archive..."), lines)
+    let reading = nc_plugin_sdk::msg!(ReadingArchive, "Reading archive...");
+    (format!("{{{done}%}} {reading}"), lines)
 }
 
 /// The host's answers for one archive's opening.

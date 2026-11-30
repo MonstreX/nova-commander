@@ -180,7 +180,13 @@ fn the_folders_variables_are_replaced_on_the_way() {
         .set("NC_SHORTCUT", &temp.path().display().to_string());
     app.shortcuts.lists[0].push(FolderShortcut {
         name: String::new(),
-        folder: r"%NC_SHORTCUT%\two".to_string(),
+        // The system's words: cmd's on Windows, far2l's (the shell's) elsewhere.
+        folder: if cfg!(windows) {
+            r"%NC_SHORTCUT%\two"
+        } else {
+            "$NC_SHORTCUT/two"
+        }
+        .to_string(),
     });
     app.handle_key(right_ctrl('0'));
     wait_in(&mut app, 0, &temp.path().join("two"));

@@ -202,12 +202,18 @@ fn the_attributes_go_through_their_own_dialog() {
     dialog(&mut app).focus_item(fd::ATTRIBUTES);
     plain(&mut app, KeyCode::Enter);
     assert_eq!(dialog(&mut app).title, "Attributes");
+    let at = |bit: u32| {
+        (fd::FILTER_ATTRIBUTES.iter())
+            .position(|&(own, _)| own == bit)
+            .unwrap()
+    };
+    let (hidden, folder) = (at(0x2), at(DIRECTORY));
     assert_eq!(
-        dialog(&mut app).tristate(7),
+        dialog(&mut app).tristate(folder),
         Some(false),
         "folders left out"
     );
-    dialog(&mut app).set_tristate(2, Some(true));
+    dialog(&mut app).set_tristate(hidden, Some(true));
     dialog(&mut app).focus_item(fd::FILTER_ATTRIBUTES.len() + 1);
     plain(&mut app, KeyCode::Enter);
     assert_eq!(dialog(&mut app).title, "Filter");
@@ -221,11 +227,11 @@ fn the_attributes_go_through_their_own_dialog() {
     dialog(&mut app).focus_item(fd::ATTRIBUTES);
     plain(&mut app, KeyCode::Enter);
     assert_eq!(
-        dialog(&mut app).tristate(2),
+        dialog(&mut app).tristate(hidden),
         None,
         "Reset took the hidden one off"
     );
-    dialog(&mut app).set_tristate(2, Some(true));
+    dialog(&mut app).set_tristate(hidden, Some(true));
     dialog(&mut app).focus_item(fd::FILTER_ATTRIBUTES.len() + 1);
     plain(&mut app, KeyCode::Enter);
     dialog(&mut app).focus_item(fd::OK);

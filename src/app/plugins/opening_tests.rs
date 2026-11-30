@@ -2,7 +2,7 @@
 //! `tmp_panel_lists_tests` (`tmp:`, Enter and Ctrl+PgDn on a list file, a menu from a list) and the waits in
 //! `plugin_keys_tests` (answers after a window, a file passed on where the panel moved). Here: which
 //! plugins a file's name is offered to.
-#![cfg(windows)]
+#![cfg(any(windows, target_os = "linux"))]
 
 use std::time::{Duration, Instant};
 

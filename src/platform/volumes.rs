@@ -2,6 +2,7 @@
 //! a volume with no letter, a mount point on Unix), what they are, and what FAR's drive menu does to
 //! them. Every call takes a root, never a letter.
 
+pub use super::os::{LOCATION_MENU, favorite_lines, mount_points, unmount_line};
 pub use super::os::{
     cd_type, cluster_size, connect_network_drive, credentials_refused, detach_virtual_disk,
     device_name, disconnect_network_drive, disk_size, drive_kind, eject_media, free_space,
@@ -11,6 +12,89 @@ pub use super::os::{
     universal_name, unmounted_volumes, virtual_disk_file, volume_facts, volume_id, volume_of,
     volume_roots,
 };
+
+/// The root of the file system `path` is on, found without asking it (a disk that does not answer
+/// cannot hold the call): on Linux its mount point by the mounts table, elsewhere the path's own
+/// drive or share root.
+pub fn mount_root(path: &std::path::Path) -> std::path::PathBuf {
+    #[cfg(target_os = "linux")]
+    {
+        super::os::mount_root(path)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        path.ancestors()
+            .last()
+            .map_or_else(std::path::PathBuf::new, std::path::Path::to_path_buf)
+    }
+}
+
+/// The places Find's "In all non-removable drives" (`network`) or "In all local drives" searches, and
+/// the folders under them it leaves out: on Linux `/` as far2l, less the pseudo file systems (and the
+/// network's without `network`); elsewhere FAR's fixed drives and RAM disks, with or without the
+/// network's, those with a letter and those without.
+pub fn search_roots(network: bool) -> (Vec<std::path::PathBuf>, Vec<std::path::PathBuf>) {
+    #[cfg(target_os = "linux")]
+    {
+        super::os::search_roots(network)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let takes = |root: &String| match drive_kind(root) {
+            DriveKind::Fixed | DriveKind::RamDisk => true,
+            DriveKind::Remote => network,
+            _ => false,
+        };
+        let lettered = volume_roots().into_iter().map(|root| root.path);
+        let roots = (lettered.chain(unmounted_volumes()))
+            .filter(takes)
+            .map(std::path::PathBuf::from)
+            .collect();
+        (roots, Vec::new())
+    }
+}
+
+/// The process's own folder off `path` before it is unmounted (far2l's `FarChDir` in
+/// `Mounts::Unmount`): to the root when it is on it (review of the Linux implementation E13).
+pub fn leave_mount(path: &str) {
+    let root = std::path::Path::new("/");
+    if std::env::current_dir().is_ok_and(|dir| dir.starts_with(path)) {
+        // Only a better chance for the unmount; nothing to report when it fails.
+        let _ = std::env::set_current_dir(root);
+    }
+}
+
+/// A file system mounted somewhere, as far2l's location menu lists it (`MountInfo`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MountPoint {
+    pub path: String,
+    /// What is mounted: `/dev/sda1`, `tmpfs`, `server:/share`.
+    pub device: String,
+    pub file_system: String,
+    /// `None` when the file system did not answer in time (far2l's "bad", shown `?`).
+    pub space: Option<MountSpace>,
+}
+
+/// A line of far2l's `favorites` file (beside the settings): a place of the location menu after the
+/// mounts, its second and third columns as written; `-` for the path is a separator, its title the
+/// third.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FavoritePlace {
+    pub path: String,
+    pub column2: String,
+    pub column3: String,
+}
+
+/// A mount's room, as `statvfs` tells it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MountSpace {
+    pub total: u64,
+    /// Free for anyone, the administrator's reserve too.
+    pub free: u64,
+    /// Free for the user.
+    pub available: u64,
+    pub read_only: bool,
+}
 
 /// Which volume a path is on, for the per-volume task queue: two paths on one disk are one volume (a
 /// SUBST drive and its folder, a network drive and its UNC path, a mount point and its drive letter).

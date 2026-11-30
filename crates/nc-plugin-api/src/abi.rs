@@ -54,4 +54,5 @@ pub const ABI: u64 = layouts!(
     NcPanelAction,
     NcGet,
     NcPut,
+    NcText,
 );

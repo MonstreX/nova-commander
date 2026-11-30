@@ -1,12 +1,13 @@
-//! Times off Windows: a moment in 100 ns units since 1601 read as UTC (the Linux port takes the local zone
-//! and the user's formats: ADR-0017), its date and time written as ISO 8601; the moment now.
+//! Times off Windows: a moment in 100 ns units since 1601 in the local zone as the system's rules give it
+//! (`localtime_r`, review of the Linux implementation: they were UTC), its date and time written as ISO
+//! 8601; an MS-DOS time with the zone's offset now, as 7-Zip's on Windows; the moment now.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Seconds from 1601-01-01 to 1970-01-01.
 const EPOCH_1601: i64 = 11_644_473_600;
 
-/// A moment in the local time (here UTC).
+/// A moment in the local time.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LocalTime {
     pub year: u16,
@@ -18,9 +19,37 @@ pub struct LocalTime {
     pub time: String,
 }
 
-/// `ticks` (100 ns units since 1601, UTC) as a date and time; `None` before 1970 or past the year 30827.
+/// Ticks in a second.
+const TICKS: i64 = 10_000_000;
+
+/// The local zone's offset from UTC in seconds at `seconds` after 1970, by the system's rules
+/// (`localtime_r`'s `tm_gmtoff`: summer time where it is in force then); 0 where it cannot tell.
+#[cfg(unix)]
+fn zone_offset(seconds: i64) -> i64 {
+    // 64 bits on the systems the program is built for.
+    let moment: libc::time_t = seconds;
+    // SAFETY: `tm` is plain data (numbers and a pointer) for which all zeroes is a valid value.
+    let mut parts: libc::tm = unsafe { std::mem::zeroed() };
+    // SAFETY: both pointers are valid for the call; `localtime_r` writes only `parts`.
+    let told = unsafe { libc::localtime_r(&raw const moment, &raw mut parts) };
+    if told.is_null() { 0 } else { parts.tm_gmtoff }
+}
+
+#[cfg(not(unix))]
+fn zone_offset(_seconds: i64) -> i64 {
+    0
+}
+
+/// The zone's offset now, in ticks.
+fn offset_now() -> i64 {
+    zone_offset(now_ticks() / TICKS - EPOCH_1601) * TICKS
+}
+
+/// `ticks` (100 ns units since 1601, UTC) as a local date and time; `None` before 1970 or past the year
+/// 30827.
 pub fn local_time(ticks: i64) -> Option<LocalTime> {
-    let ([year, month, day], [hour, minute, second]) = dos_time_of(ticks)?;
+    let offset = zone_offset(ticks / TICKS - EPOCH_1601) * TICKS;
+    let ([year, month, day], [hour, minute, second]) = utc_parts(ticks.checked_add(offset)?)?;
     Some(LocalTime {
         year,
         month,
@@ -30,8 +59,14 @@ pub fn local_time(ticks: i64) -> Option<LocalTime> {
     })
 }
 
-/// A date and time as a moment in 100 ns units since 1601, read as UTC; `None` for an impossible date.
+/// A local date and time (an archive's MS-DOS time) as a moment in 100 ns units since 1601 (UTC), with the
+/// zone's offset now as 7-Zip reads it on Windows; `None` for an impossible date.
 pub fn dos_time_ticks(date: [u16; 3], time: [u16; 3]) -> Option<i64> {
+    utc_ticks(date, time)?.checked_sub(offset_now())
+}
+
+/// A UTC date and time as a moment in 100 ns units since 1601; `None` for an impossible date.
+fn utc_ticks(date: [u16; 3], time: [u16; 3]) -> Option<i64> {
     let [year, month, day] = date.map(i64::from);
     let [hour, minute, second] = time.map(i64::from);
     if !(1..=12).contains(&month) || !(1..=31).contains(&day) || hour > 23 || minute > 59 {
@@ -51,9 +86,15 @@ pub fn dos_time_ticks(date: [u16; 3], time: [u16; 3]) -> Option<i64> {
 /// The last year Windows' `SYSTEMTIME` converts: past it a moment is none on every system.
 const LAST_YEAR: i64 = 30_827;
 
-/// A moment in 100 ns units since 1601 as a date and time, read as UTC (as [`dos_time_ticks`] here);
-/// `None` before 1970 or past the year 30827 (as Windows).
+/// A moment (100 ns units since 1601, UTC) as an archive's local date and time with the zone's offset now,
+/// as 7-Zip writes an MS-DOS time on Windows; [`dos_time_ticks`] reads it back. `None` before 1970 or past
+/// the year 30827 (as Windows).
 pub fn dos_time_of(ticks: i64) -> Option<([u16; 3], [u16; 3])> {
+    utc_parts(ticks.checked_add(offset_now())?)
+}
+
+/// A moment in 100 ns units since 1601 as its UTC date and time; `None` before 1970 or past the year 30827.
+fn utc_parts(ticks: i64) -> Option<([u16; 3], [u16; 3])> {
     let seconds = ticks / 10_000_000 - EPOCH_1601;
     if seconds < 0 {
         return None;

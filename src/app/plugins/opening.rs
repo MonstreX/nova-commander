@@ -7,6 +7,8 @@
 //! panel opened (over the file's panel, ".." at its root back to the file, for a file), the active panel to
 //! a folder, the command line, a file opened by the system.
 
+use crate::lang::msg;
+use crate::platform::files::AsText as _;
 use std::path::{Path, PathBuf};
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -137,10 +139,9 @@ impl App {
             return false;
         };
         let entry_name = entry.name.clone();
-        let name = path.file_name().map_or_else(
-            || entry_name.clone(),
-            |name| name.to_string_lossy().into_owned(),
-        );
+        let name = path
+            .file_name()
+            .map_or_else(|| entry_name.clone(), |name| name.text().into_owned());
         let plugins = self.plugins_for(&name);
         self.ask_file_plugin(plugins, (path, entry_name, None), alternative)
     }
@@ -178,7 +179,7 @@ impl App {
         temp: PathBuf,
         alternative: bool,
     ) {
-        let file_name = (path.file_name()).map_or_else(String::new, |n| n.to_string_lossy().into());
+        let file_name = (path.file_name()).map_or_else(String::new, |n| n.text().into());
         let mode = if alternative {
             super::super::associations::AssocMode::AltExecute
         } else {
@@ -192,7 +193,7 @@ impl App {
         if self.open_target_by_association(target, mode) {
             return;
         }
-        let program = crate::platform::process::program_start(&file_name, Default::default());
+        let program = crate::platform::process::program_start(&path, Default::default());
         let plugins = match program {
             Some(_) => Vec::new(),
             None => self.plugins_for(&file_name),
@@ -212,7 +213,7 @@ impl App {
         if alternative {
             super::super::panel::forget_copy(temp.to_path_buf());
         } else {
-            self.open_by_system(path, "Open");
+            self.open_by_system(path, msg!(UserOpen, "Open").text());
         }
     }
 
@@ -359,7 +360,7 @@ impl App {
         let Some(name) = archive.file_name() else {
             return;
         };
-        let name = name.to_string_lossy().into_owned();
+        let name = name.text().into_owned();
         let plugin_name = hosted[index].name.clone();
         let side = self.active;
         let far_folder = self.far_folder(side);

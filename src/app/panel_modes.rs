@@ -2,6 +2,7 @@
 //! mode's columns read from FAR's types and widths, its flags, and the mode a panel's view shows - a
 //! provider's own over the program's (FAR's `PrepareViewSettings` of a plugin's panel).
 
+use crate::lang::msg;
 use std::borrow::Cow;
 
 use super::ViewMode;
@@ -26,6 +27,9 @@ pub enum ColumnKind {
     Custom(u8),
     /// An entry's description (`Z`): a provider's (file descriptions come later).
     Description,
+    /// Its owner (`O`) and its group (`U`): far2l's, Unix's (review of the Linux implementation D8).
+    Owner,
+    Group,
 }
 
 impl ColumnKind {
@@ -33,7 +37,7 @@ impl ColumnKind {
     fn base_width(self) -> usize {
         match self {
             Self::Name | Self::Extension | Self::Custom(_) | Self::Description => 0,
-            Self::Size | Self::Allocated => 6,
+            Self::Size | Self::Allocated | Self::Owner | Self::Group => 6,
             Self::Attributes => crate::platform::files::Attributes::COLUMN_WIDTH,
             Self::Date => 8,
             Self::Time => 5,
@@ -52,19 +56,22 @@ impl ColumnKind {
     /// Column title (`MColumn*` in `far/farlang.templ.m4`).
     pub fn title(self) -> &'static str {
         match self {
-            Self::Name => "Name",
-            Self::Size => "Size",
-            Self::Allocated => "Allocated",
-            Self::Date => "Date",
-            Self::Time => "Time",
-            Self::WriteTime => "Write",
-            Self::CreationTime => "Created",
-            Self::AccessTime => "Accessed",
-            Self::ChangeTime => "Change",
-            Self::Attributes => "Attr",
-            Self::Extension => "Extension",
+            Self::Name => msg!(ColumnName, "Name").text(),
+            Self::Size => msg!(ColumnSize, "Size").text(),
+            Self::Allocated => msg!(ColumnAlocatedSize, "Allocated").text(),
+            Self::Date => msg!(ColumnDate, "Date").text(),
+            Self::Time => msg!(ColumnTime, "Time").text(),
+            Self::WriteTime => msg!(ColumnWrited, "Write").text(),
+            Self::CreationTime => msg!(ColumnCreated, "Created").text(),
+            Self::AccessTime => msg!(ColumnAccessed, "Accessed").text(),
+            Self::ChangeTime => msg!(ColumnChanged, "Change").text(),
+            Self::Attributes => msg!(ColumnAttr, "Attr").text(),
+            Self::Extension => msg!(ColumnExtension, "Extension").text(),
             Self::Custom(_) => "",
-            Self::Description => "Description",
+            Self::Description => msg!(ColumnDescription, "Description").text(),
+            // far2l's `ColumnOwner`, `ColumnGroup`.
+            Self::Owner => msg!(ColumnOwner, "Owner").text(),
+            Self::Group => msg!(ColumnGroup, "Group").text(),
         }
     }
 }
@@ -307,6 +314,8 @@ fn parse_type(text: &str) -> Parsed {
         "T" => plain(ColumnKind::Time),
         "A" => plain(ColumnKind::Attributes),
         "Z" => plain(ColumnKind::Description),
+        "O" if crate::platform::files::OWNER_COLUMNS => plain(ColumnKind::Owner),
+        "U" if crate::platform::files::OWNER_COLUMNS => plain(ColumnKind::Group),
         _ if text.starts_with('G') || text.starts_with('O') => Parsed::NotDrawn,
         "LN" | "F" => Parsed::NotDrawn,
         _ if custom => Parsed::NotDrawn,
@@ -411,15 +420,15 @@ fn slot_of(modes: &settings::PanelModes, at: usize) -> &settings::PanelMode {
     ][at]
 }
 
-/// FAR's `ResetViewModes` of a mode: its `InitialModes` (a user's mode: an empty one).
+/// FAR's `ResetViewModes` of a mode: its `InitialModes` (far2l's on Unix; a user's mode: an empty one).
 pub fn far_default(mode: ViewMode) -> settings::PanelMode {
-    let far = settings::PanelModes::far_defaults();
+    let far = settings::PanelModes::defaults();
     slot(mode).map_or_else(settings::PanelMode::default, |at| slot_of(&far, at).clone())
 }
 
 impl Default for PanelModes {
     fn default() -> Self {
-        Self::make(settings::PanelModes::far_defaults())
+        Self::make(settings::PanelModes::defaults())
     }
 }
 

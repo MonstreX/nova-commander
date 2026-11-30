@@ -65,8 +65,14 @@ pub mod update_progress;
 pub mod update_props;
 pub mod update_volumes;
 pub mod update_write;
+
+/// arclite's "not there" for an entry `path` of a panel's.
+pub(crate) fn not_there(path: &dyn std::fmt::Display) -> String {
+    nc_plugin_sdk::msg!(NotThere, "{0} is not there").fill(&[path])
+}
 pub mod updating;
 
+use nc_plugin_sdk::{Msg, msg};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
@@ -80,7 +86,8 @@ use opened::Opened;
 use options::{Options, TITLE};
 
 /// arclite's word for a file that is not an archive it reads (`MSG_ERROR_NOT_ARCHIVE`).
-pub(crate) const NOT_ARCHIVE: &str = "File is not recognized as archive";
+pub(crate) const NOT_ARCHIVE: Msg =
+    msg!(FileIsNotRecognizedAs, "File is not recognized as archive");
 
 pub struct ArchivePlugin {
     host: Host,
@@ -98,8 +105,12 @@ pub struct ArchivePlugin {
 
 impl ArchivePlugin {
     fn archive(&self, instance: &str) -> Result<&Opened, Error> {
-        (self.panels.get(instance))
-            .ok_or_else(|| Error::new(ErrorKind::NotFound, "The archive is not open"))
+        (self.panels.get(instance)).ok_or_else(|| {
+            Error::new(
+                ErrorKind::NotFound,
+                msg!(TheArchiveIsNotOpen, "The archive is not open"),
+            )
+        })
     }
 
     /// The archive written anew (`temp`) put in its place (arclite's `close`, `MoveFileEx`, `reopen`):
@@ -141,8 +152,12 @@ impl ArchivePlugin {
     /// deleted after when asked (closed first: its panel gone), or (F6) written anew without them.
     fn extract(&mut self, instance: &str, request: &extraction::Request) -> Result<(), Error> {
         let host = self.host;
-        let opened = (self.panels.get_mut(instance))
-            .ok_or_else(|| Error::new(ErrorKind::NotFound, "The archive is not open"))?;
+        let opened = (self.panels.get_mut(instance)).ok_or_else(|| {
+            Error::new(
+                ErrorKind::NotFound,
+                msg!(TheArchiveIsNotOpen, "The archive is not open"),
+            )
+        })?;
         let archive = opened.path.clone();
         match extraction::run(host, opened, request, &mut self.batch)? {
             extraction::After::Nothing => Ok(()),
@@ -258,12 +273,12 @@ impl nc_plugin_sdk::Plugin for ArchivePlugin {
     /// "Create archive", "Extract archive(s)", "Test archive(s)", "Convert archive into SFX".
     fn run_command(&mut self, _index: usize) -> Result<Option<String>, String> {
         let items = vec![
-            MenuItem::new("&Open archive"),
-            MenuItem::new("Open (&format menu)"),
-            MenuItem::new("&Create archive"),
-            MenuItem::new("&Extract archive(s)"),
-            MenuItem::new("&Test archive(s)"),
-            MenuItem::new("C&onvert archive into SFX"),
+            MenuItem::new(msg!(OpenArchive, "&Open archive").text()),
+            MenuItem::new(msg!(OpenFormatMenu, "Open (&format menu)").text()),
+            MenuItem::new(msg!(CreateArchive2, "&Create archive").text()),
+            MenuItem::new(msg!(ExtractArchiveS, "&Extract archive(s)").text()),
+            MenuItem::new(msg!(TestArchiveS, "&Test archive(s)").text()),
+            MenuItem::new(msg!(ConvertArchiveIntoSfx, "C&onvert archive into SFX").text()),
         ];
         let chosen = self.host.menu(&Menu::new(TITLE, items));
         match chosen.and_then(|chosen| chosen.item) {
@@ -299,7 +314,12 @@ impl nc_plugin_sdk::Plugin for ArchivePlugin {
         options.save(&self.host);
         // arclite's `Patch7zCP::SetCP` after its settings dialog.
         library.set_code_pages(options.oem_cp, options.ansi_cp);
+        // far2l's "Reload": another preferred folder, the library found again at its next use.
+        let reload = options.preferred_7zip_path != self.options.preferred_7zip_path;
         self.options = options;
+        if reload {
+            self.library = std::cell::OnceCell::new();
+        }
         true
     }
 
@@ -356,7 +376,7 @@ impl nc_plugin_sdk::Plugin for ArchivePlugin {
     fn list(&mut self, instance: &str, path: &str) -> Result<Vec<FileEntry>, Error> {
         let opened = self.archive(instance)?;
         panel::entries(opened, path)
-            .ok_or_else(|| Error::new(ErrorKind::NotFound, format!("{path} is not there")))
+            .ok_or_else(|| Error::new(ErrorKind::NotFound, not_there(&path)))
     }
 
     fn stat(&mut self, instance: &str, path: &str) -> Result<FileEntry, Error> {
@@ -365,7 +385,7 @@ impl nc_plugin_sdk::Plugin for ArchivePlugin {
             return Ok(FileEntry::folder(""));
         }
         let node = (opened.tree.find(path))
-            .ok_or_else(|| Error::new(ErrorKind::NotFound, format!("{path} is not there")))?;
+            .ok_or_else(|| Error::new(ErrorKind::NotFound, not_there(&path)))?;
         Ok(panel::entry(opened, node))
     }
 
@@ -486,13 +506,22 @@ impl nc_plugin_sdk::Plugin for ArchivePlugin {
         names: &[String],
         mode: GetMode,
     ) -> Result<HostFileDone, Error> {
-        let menu = Menu::new(TITLE, vec![MenuItem::new("Test archive files")]);
+        let menu = Menu::new(
+            TITLE,
+            vec![MenuItem::new(
+                msg!(TestArchiveFiles, "Test archive files").text(),
+            )],
+        );
         if self.host.menu(&menu).and_then(|chosen| chosen.item) != Some(0) {
             return Ok(HostFileDone::default());
         }
         let host = self.host;
-        let opened = (self.panels.get_mut(instance))
-            .ok_or_else(|| Error::new(ErrorKind::NotFound, "The archive is not open"))?;
+        let opened = (self.panels.get_mut(instance)).ok_or_else(|| {
+            Error::new(
+                ErrorKind::NotFound,
+                msg!(TheArchiveIsNotOpen, "The archive is not open"),
+            )
+        })?;
         if !bulk::test_entries(host, opened, (path, names))? {
             return Ok(HostFileDone::default());
         }
@@ -552,12 +581,16 @@ impl nc_plugin_sdk::Plugin for ArchivePlugin {
         offset: u64,
         buffer: &mut [u8],
     ) -> Result<usize, Error> {
-        let opened = (self.panels.get_mut(instance))
-            .ok_or_else(|| Error::new(ErrorKind::NotFound, "The archive is not open"))?;
+        let opened = (self.panels.get_mut(instance)).ok_or_else(|| {
+            Error::new(
+                ErrorKind::NotFound,
+                msg!(TheArchiveIsNotOpen, "The archive is not open"),
+            )
+        })?;
         let item = (opened.tree.find(path))
             .filter(|&node| !opened.tree.nodes[node].is_dir)
             .and_then(|node| opened.tree.nodes[node].item)
-            .ok_or_else(|| Error::new(ErrorKind::NotFound, format!("{path} is not there")))?;
+            .ok_or_else(|| Error::new(ErrorKind::NotFound, not_there(&path)))?;
         opened
             .read(item, offset, buffer)
             .map_err(|error| io_error(&error))

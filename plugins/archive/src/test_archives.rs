@@ -17,9 +17,21 @@ pub const TIME: u64 = 133_486_550_450_000_000;
 /// One entry: its path (`/` or `\` between parts), its data (none: a folder).
 pub type Entry<'a> = (&'a str, Option<&'a [u8]>);
 
+/// `path` (written with `\`) as the library names an item here: with the system's separator.
+pub fn native(path: &str) -> String {
+    path.replace('\\', std::path::MAIN_SEPARATOR_STR)
+}
+
 /// The library as the plugin finds it (7-Zip's installed one).
 pub fn library() -> Library {
-    Library::find(Path::new("."))
+    library_in(Path::new("."))
+}
+
+/// The library as the plugin finds it with `folder` its own: on Linux `NC_TEST_7Z`'s folder preferred
+/// when set (7-Zip 23+'s own build; else the system's, p7zip): one interface per test process.
+pub fn library_in(folder: &Path) -> Library {
+    let preferred = std::env::var_os("NC_TEST_7Z").map(std::path::PathBuf::from);
+    Library::find_preferring(preferred.as_deref(), folder)
 }
 
 struct Maker<'a> {
@@ -43,7 +55,7 @@ impl Updating for Maker<'_> {
     fn property(&mut self, index: u32, id: u32) -> Prop {
         let (path, data) = self.entries[index as usize];
         match id {
-            prop::PATH => Prop::Text(path.replace('/', "\\")),
+            prop::PATH => Prop::Text(path.replace(['/', '\\'], std::path::MAIN_SEPARATOR_STR)),
             prop::IS_DIR => Prop::Bool(data.is_none()),
             prop::SIZE => Prop::U64(data.map_or(0, |data| data.len() as u64)),
             prop::ATTRIBUTES => Prop::U32(

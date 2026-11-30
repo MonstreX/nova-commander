@@ -10,9 +10,14 @@ use super::{App, Overlay};
 use crate::app::text_cut::truncate_center;
 use crate::jobs::delete::{Answer, Counter, Mode, Question, Reply, Request, Tally};
 use crate::jobs::tasks::TaskId;
+use crate::lang::{Msg, msg, plural};
 use crate::platform;
+use crate::platform::files::AsText as _;
 use crate::vfs::{Entry, VfsPath};
 
+#[path = "delete_questions.rs"]
+mod questions;
+use questions::{BYTE_FORMS, FILE_FORMS, FOLDER_FORMS, bin_name, question_dialog};
 #[path = "delete_disks.rs"]
 mod disks;
 #[cfg(test)]
@@ -102,7 +107,7 @@ impl App {
             let trash = to_bin && can_trash && recyclable(&items);
             Box::new(move |app: &mut App| app.ask_delete_of(items, trash))
         });
-        self.label_waiting("Looking at the disks…");
+        self.label_waiting(msg!(DeleteLookingAtTheDisks, "Looking at the disks…").text());
     }
 
     /// FAR's question for `items` (to the Recycle Bin when `trash`), then the task.
@@ -223,14 +228,14 @@ fn confirmation(
 ) -> (Form, usize, Option<usize>) {
     let trash = request.mode == Mode::Trash;
     let what = match request.items.as_slice() {
-        [item] if item.entry.is_dir => "the folder",
-        [_] => "the file",
-        _ => "the objects",
+        [item] if item.entry.is_dir => msg!(AskDeleteFolder, "the folder"),
+        [_] => msg!(AskDeleteFile, "the file"),
+        _ => msg!(AskDeleteObjects, "the objects"),
     };
     let question = if trash {
-        format!("Do you wish to move {what} to the Recycle Bin?")
+        msg!(AskDeleteToBin, "Do you wish to move {0} to the {1}?").fill(&[&what, &bin_name()])
     } else {
-        format!("Do you wish to delete {what}?")
+        msg!(AskDelete, "Do you wish to delete {0}?").fill(&[&what])
     };
     let mut lines = vec![Line::Centered(question)];
     let mut count_line = None;
@@ -248,7 +253,7 @@ fn confirmation(
         if item.entry.points_elsewhere()
             && let Some(target) = link_target(&item.path, item.entry.link_target.as_deref())
         {
-            lines.push(Line::Centered("a link to".to_string()));
+            lines.push(Line::Centered(msg!(AskDeleteLink, "a link to").to_string()));
             lines.push(Line::Centered(target));
         }
     } else {
@@ -263,8 +268,16 @@ fn confirmation(
         );
         names = first..lines.len();
     }
-    let button = if trash { "Move" } else { "Delete" };
-    let mut form = message_form("Delete", &lines, &[button, "Cancel"]);
+    let button = if trash {
+        msg!(DeleteRecycle, "Move")
+    } else {
+        msg!(Delete, "Delete")
+    };
+    let mut form = message_form(
+        &msg!(DeleteTitle, "Delete"),
+        &lines,
+        &[&button, &msg!(Cancel, "Cancel")],
+    );
     if highlight {
         for item in form.items.iter_mut().take(names.end).skip(names.start) {
             item.highlighted = true;
@@ -279,22 +292,22 @@ fn confirmation(
 /// counted). The size is the owner's addition.
 fn tally_text((tally, known): (Tally, bool)) -> String {
     if tally.objects() == 0 && !known {
-        return "Counting…".to_string();
+        return msg!(DeleteCounting, "Counting…").to_string();
     }
     let separator = platform::locale::number_format().thousands_separator;
-    let amount = |count: u64, one: &str, many: &str| {
-        let unit = if count == 1 { one } else { many };
+    let amount = |count: u64, forms: [Msg; 3]| {
+        let unit = plural(count, forms);
         format!(
             "{} {unit}",
             platform::locale::group_digits(count, separator)
         )
     };
-    let files = amount(tally.files, "file", "files");
-    let folders = amount(tally.folders, "folder", "folders");
+    let files = amount(tally.files, FILE_FORMS);
+    let folders = amount(tally.folders, FOLDER_FORMS);
     let text = match (tally.files, tally.folders) {
         (_, 0) => files,
         (0, _) => folders,
-        _ => format!("{files} and {folders}"),
+        _ => msg!(DeleteFilesAndFolders, "{0} and {1}").fill(&[&files, &folders]),
     };
     let more = if known { "" } else { "…" };
     if tally.files == 0 {
@@ -307,10 +320,16 @@ fn tally_text((tally, known): (Tally, bool)) -> String {
 /// A size as people read it, three digits at most as Explorer shows it: "512 bytes", "12.5 KB",
 /// "1.25 GB" (the decimal separator of the locale).
 fn readable_size(bytes: u64) -> String {
-    const UNITS: [&str; 6] = ["KB", "MB", "GB", "TB", "PB", "EB"];
+    const UNITS: [Msg; 6] = [
+        msg!(SizeKb, "KB"),
+        msg!(SizeMb, "MB"),
+        msg!(SizeGb, "GB"),
+        msg!(SizeTb, "TB"),
+        msg!(SizePb, "PB"),
+        msg!(SizeEb, "EB"),
+    ];
     if bytes < 1024 {
-        let unit = if bytes == 1 { "byte" } else { "bytes" };
-        return format!("{bytes} {unit}");
+        return format!("{bytes} {}", plural(bytes, BYTE_FORMS));
     }
     let mut value = bytes as f64 / 1024.0;
     let mut unit = 0;
@@ -350,7 +369,7 @@ fn file_facts(entry: &Entry) -> Option<String> {
     }
     let separator = platform::locale::number_format().thousands_separator;
     let size = platform::locale::group_digits(entry.size, separator);
-    let unit = if entry.size == 1 { "byte" } else { "bytes" };
+    let unit = plural(entry.size, BYTE_FORMS);
     let Some((date, time)) = entry
         .modified
         .map(|modified| platform::locale::date_time(modified, false, 5))
@@ -372,137 +391,10 @@ fn listed_names(request: &Request, show_selected: usize) -> Vec<String> {
         .map(|item| quote_outer_space(&item.entry.name));
     if more > 1 {
         let mut lines: Vec<String> = names.take(shown).collect();
-        lines.push(format!("…and {more} more"));
+        lines.push(msg!(AskDeleteAndMore, "…and {0} more").fill(&[&more]));
         lines
     } else {
         names.collect()
-    }
-}
-
-/// FAR's questions during a deletion, as its warning messages; each button's reply in order.
-fn question_dialog(question: &Question) -> (Form, Vec<Reply>) {
-    if let Question::Elevate { path, verb } = question {
-        return (
-            elevation_question::form(path, *verb),
-            vec![Reply::once(Answer::Elevate), Reply::once(Answer::Skip)],
-        );
-    }
-    let (title, text, error) = question_text(question);
-    // As FAR's `Message` with an error: the system's text last, under a separator.
-    let mut lines: Vec<Line> = text.into_iter().map(Line::Centered).collect();
-    if let Some(error) = error {
-        lines.extend([Line::Separator, Line::Centered(error)]);
-    }
-    let buttons = question_buttons(question);
-    let labels: Vec<&str> = buttons.iter().map(|(label, _)| *label).collect();
-    let form = message_form(title, &lines, &labels).warning();
-    (form, buttons.into_iter().map(|(_, reply)| reply).collect())
-}
-
-/// The title, the lines and the system's error text of a question.
-fn question_text(question: &Question) -> (&'static str, Vec<String>, Option<String>) {
-    match question {
-        Question::NotEmpty { path, mode } => {
-            let text = if *mode == Mode::Trash {
-                "The following folder will be moved to the Recycle Bin:"
-            } else {
-                "The following folder will be deleted:"
-            };
-            (
-                "Delete folder",
-                vec![text.to_string(), path.to_string()],
-                None,
-            )
-        }
-        Question::Elevate { .. } => ("Access denied", Vec::new(), None),
-        Question::ReadOnly { path } => (
-            "Warning",
-            vec![
-                "The file is read only".to_string(),
-                path.to_string(),
-                "Do you wish to delete it?".to_string(),
-            ],
-            None,
-        ),
-        Question::CannotTrash {
-            path,
-            folder,
-            message,
-        } => (
-            "Error",
-            vec![
-                cannot("move", *folder, " to the Recycle Bin"),
-                quote_outer_space(&path.to_string()),
-                "Try to delete it permanently?".to_string(),
-            ],
-            Some(message.clone()),
-        ),
-        Question::Error {
-            path,
-            folder,
-            message,
-            held,
-            ..
-        } => {
-            let mut lines = vec![cannot("delete", *folder, ""), path.to_string()];
-            lines.extend(held.iter().cloned());
-            ("Error", lines, Some(message.clone()))
-        }
-    }
-}
-
-/// FAR's buttons of a question, each with its reply.
-fn question_buttons(question: &Question) -> Vec<(&'static str, Reply)> {
-    let delete = Reply::once(Answer::Delete);
-    let all = Reply::always(Answer::Delete);
-    let skip = Reply::once(Answer::Skip);
-    let skip_all = Reply::always(Answer::Skip);
-    let cancel = Reply::once(Answer::Cancel);
-    match question {
-        Question::NotEmpty { mode, .. } => {
-            let first = if *mode == Mode::Trash {
-                "Move"
-            } else {
-                "&Delete"
-            };
-            vec![
-                (first, delete),
-                ("&All", all),
-                ("&Skip", skip),
-                ("&Cancel", cancel),
-            ]
-        }
-        // `question_dialog` makes this one's form itself.
-        Question::Elevate { .. } => Vec::new(),
-        Question::ReadOnly { .. } => vec![
-            ("&Delete", delete),
-            ("&All", all),
-            ("&Skip", skip),
-            ("S&kip all", skip_all),
-            ("&Cancel", cancel),
-        ],
-        Question::CannotTrash { .. } => vec![
-            ("&Delete", delete),
-            ("&Skip", skip),
-            ("S&kip all", skip_all),
-            ("&Cancel", cancel),
-        ],
-        Question::Error { .. } => vec![
-            ("&Retry", Reply::once(Answer::Retry)),
-            ("&Skip", skip),
-            ("S&kip all", skip_all),
-            ("&Cancel", cancel),
-        ],
-    }
-}
-
-/// "Cannot delete the file", "Cannot move folder to the Recycle Bin" (FAR's wording).
-fn cannot(verb: &str, folder: bool, rest: &str) -> String {
-    match (verb, folder) {
-        ("delete", true) => "Cannot delete the folder".to_string(),
-        ("delete", false) => "Cannot delete the file".to_string(),
-        (_, true) => format!("Cannot {verb} folder{rest}"),
-        (_, false) => format!("Cannot {verb} file{rest}"),
     }
 }
 
@@ -516,14 +408,16 @@ pub(super) enum Line {
 /// FAR's `Message` / `DialogBuilder` look: the lines, a separator, the buttons in a centred row; as
 /// wide as the longest line within FAR's limits, long lines cut in the middle.
 pub(super) fn message_form(title: &str, lines: &[Line], buttons: &[&str]) -> Form {
-    let buttons_width: usize = buttons.iter().map(|label| label.len() + 5).sum();
+    let buttons_width: usize = (buttons.iter())
+        .map(|label| label.chars().count() + 5)
+        .sum();
     let longest = lines
         .iter()
         .map(|line| match line {
             Line::Centered(text) | Line::Left(text) => text.chars().count(),
             Line::Separator => 0,
         })
-        .chain([buttons_width, title.len() + 4])
+        .chain([buttons_width, title.chars().count() + 4])
         .max()
         .unwrap_or(0);
     let width = u16::try_from(longest + 10)
@@ -579,12 +473,16 @@ fn link_target(path: &VfsPath, listed: Option<&str>) -> Option<String> {
     let local = path.as_local()?;
     platform::files::link_target(local)
         .ok()
-        .map(|target| target.display().to_string())
+        .map(|target| target.text().into_owned())
 }
 
 #[cfg(test)]
 #[path = "delete_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "delete_bin_tests.rs"]
+mod bin_tests;
 
 #[cfg(test)]
 #[path = "delete_names_tests.rs"]

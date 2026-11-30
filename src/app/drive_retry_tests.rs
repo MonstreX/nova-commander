@@ -2,12 +2,18 @@
 
 use super::*;
 use crate::app::Overlay;
+#[cfg(windows)]
 use crate::app::dialog::DialogOutcome;
-use crate::app::fileops::tests::{app_in, submit_dialog};
+use crate::app::fileops::tests::app_in;
+#[cfg(windows)]
+use crate::app::fileops::tests::submit_dialog;
+#[cfg(windows)]
 use crate::app::waiting::finish_waiting;
+#[cfg(windows)]
 use crate::platform::volumes::DriveKind;
 
 /// A letter with no drive on this machine.
+#[cfg(windows)]
 fn free_letter() -> char {
     ('B'..='Z')
         .find(|letter| platform::volumes::drive_kind(&format!("{letter}:\\")) == DriveKind::NoRoot)
@@ -30,6 +36,8 @@ fn texts(form: &Form) -> Vec<String> {
         .collect()
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn a_drive_that_cannot_be_read_asks_and_retry_takes_the_letter_typed() {
     let temp = tempfile::tempdir().unwrap();
@@ -88,6 +96,8 @@ fn a_root_without_a_letter_is_named_whole() {
     assert!(!(form.items.iter()).any(|item| matches!(item.control, Control::Edit(_))));
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn reachable_falls_back_to_the_root_and_gives_its_error() {
     let temp = tempfile::tempdir().unwrap();

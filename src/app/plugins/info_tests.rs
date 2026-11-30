@@ -43,7 +43,8 @@ fn f3_shows_the_plugins_information_and_ok_brings_the_menu_back() {
     let loaded = &app.plugins.host.plugins[0];
     assert_eq!(texts[0], loaded.info.title, "Title");
     assert_eq!(texts[3], loaded.info.version, "Version");
-    assert!(texts[4].ends_with("probe.dll"), "Module path: {}", texts[4]);
+    let library = crate::platform::libraries::file_name("probe");
+    assert!(texts[4].ends_with(&library), "Module path: {}", texts[4]);
     assert_eq!(texts[5], "probe", "the plugin's name for FAR's UUID");
     assert!(
         label.contains(&texts[6]),

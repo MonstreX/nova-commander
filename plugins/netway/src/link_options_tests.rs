@@ -62,8 +62,7 @@ fn winscps_values_are_read_and_written_back() {
     );
 }
 
-/// The passwords are kept protected, never as typed (Windows: DPAPI; elsewhere not kept yet).
-#[cfg(windows)]
+/// The passwords are kept protected, never as typed (Windows: DPAPI; elsewhere far2l's obfuscation).
 #[test]
 fn passwords_are_kept_protected() {
     let link = Link {

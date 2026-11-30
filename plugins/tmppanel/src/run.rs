@@ -6,14 +6,16 @@
 //! `|dir|` is not handed to the command interpreter, which would take its bars for pipes; the command gets
 //! no keyboard (its input is empty) and no window of the console, so it cannot draw over the program's
 //! screen; while it runs a message names it instead of the console's title, and Esc on it stops the command
-//! with all it started (ADR-0019 §5): nothing is taken then.
+//! with all it started (ADR-0019 §5): nothing is taken then. Off Windows (far2l's TmpPanel) the command
+//! runs by `/bin/sh -c` in a process group of its own, and its output is the locale's UTF-8.
 
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::Stdio;
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::Duration;
 
 use nc_plugin_sdk::CodePage;
+use nc_plugin_sdk::system::Job;
 
 use crate::{ITEM, TmpPanel, listfile};
 
@@ -28,24 +30,23 @@ pub fn work_folder(command: &str, folder: Option<&Path>) -> (Option<PathBuf>, St
     }
 }
 
-/// The command interpreter (`%COMSPEC%`, `cmd.exe` without it).
-fn interpreter() -> String {
-    std::env::var("COMSPEC").unwrap_or_else(|_| "cmd.exe".to_string())
-}
-
 impl TmpPanel {
     /// The lines `command` wrote; none when it could not run.
     pub(crate) fn run_output(&self, command: &str, folder: Option<&Path>) -> Option<Vec<String>> {
         let (dir, command) = work_folder(command, folder);
         let line = listfile::expand_env(&command);
-        self.host.busy(ITEM, &[&line]);
+        self.host.busy(ITEM.text(), &[&line]);
         let host = self.host;
         let bytes = output(&line, dir.as_deref(), &|| host.cancelled())?;
-        let oem = move |line: &[u8]| {
-            host.decode(CodePage::Oem, line)
-                .unwrap_or_else(|| String::from_utf8_lossy(line).into_owned())
+        let console = move |line: &[u8]| {
+            let decoded = if cfg!(windows) {
+                host.decode(CodePage::Oem, line)
+            } else {
+                None
+            };
+            decoded.unwrap_or_else(|| String::from_utf8_lossy(line).into_owned())
         };
-        Some(listfile::lines(&bytes, &oem))
+        Some(listfile::lines(&bytes, &console))
     }
 }
 
@@ -54,23 +55,21 @@ const LOOK: Duration = Duration::from_millis(50);
 
 /// What `line` writes to its output and its errors, in their order; none when it cannot start (in `dir`, a
 /// folder that is not there included) or `stopped` says so while it runs (the command and what it started
-/// are ended then).
+/// are ended then: the SDK's `Job`, review of the Linux implementation E14).
 pub fn output(line: &str, dir: Option<&Path>, stopped: &dyn Fn() -> bool) -> Option<Vec<u8>> {
     let (mut reader, writer) = std::io::pipe().ok()?;
-    let mut process = Command::new(interpreter());
+    let mut process = nc_plugin_sdk::system::shell_command(line);
     process
-        .arg("/c")
         .stdin(Stdio::null())
         .stdout(writer.try_clone().ok()?)
         .stderr(writer);
-    hand_over(&mut process, line);
     if let Some(dir) = dir {
         if !dir.is_dir() {
             return None;
         }
         process.current_dir(dir);
     }
-    let mut child = process.spawn().ok()?;
+    let mut job = Job::start(&mut process).ok()?;
     // The pipe's other ends are the command's alone now: its end ends the reading.
     drop(process);
     let (read, came) = channel();
@@ -82,54 +81,17 @@ pub fn output(line: &str, dir: Option<&Path>, stopped: &dyn Fn() -> bool) -> Opt
     loop {
         match came.recv_timeout(LOOK) {
             Ok(bytes) => {
-                child.wait().ok()?;
+                while job.wait_for(LOOK).ok()?.is_none() {}
                 return bytes;
             }
             Err(RecvTimeoutError::Timeout) if stopped() => {
-                end_tree(&mut child);
+                job.end();
                 return None;
             }
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return None,
         }
     }
-}
-
-/// The command ended with every process it started (the interpreter's children keep the pipe open).
-#[cfg(windows)]
-fn end_tree(child: &mut Child) {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let _ = Command::new("taskkill")
-        .args(["/T", "/F", "/PID", &child.id().to_string()])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .creation_flags(CREATE_NO_WINDOW)
-        .status();
-    let _ = child.kill();
-    let _ = child.wait();
-}
-
-#[cfg(not(windows))]
-fn end_tree(child: &mut Child) {
-    let _ = child.kill();
-    let _ = child.wait();
-}
-
-/// The command line as the interpreter reads it (`cmd /c` takes the rest as it is written), with no
-/// window of the console.
-#[cfg(windows)]
-fn hand_over(process: &mut Command, line: &str) {
-    use std::os::windows::process::CommandExt;
-    /// `CREATE_NO_WINDOW`: the command never draws on the program's console.
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    process.raw_arg(line).creation_flags(CREATE_NO_WINDOW);
-}
-
-#[cfg(not(windows))]
-fn hand_over(process: &mut Command, line: &str) {
-    process.arg(line);
 }
 
 #[cfg(test)]

@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime};
 
-use nc_plugin_sdk::{ButtonSet, DialogItem, Host, ItemKind, Message};
+use nc_plugin_sdk::{ButtonSet, DialogItem, Host, ItemKind, Message, Msg, msg};
 
 use crate::extract::{Asks, Choice, Fault, FileInfo};
 use crate::extract_options::Overwrite;
@@ -16,23 +16,23 @@ use crate::progress::Progress;
 use crate::update::{UpdateAsks, UpdateAt};
 
 /// The overwrite dialog's buttons, in their order, and the answers they give.
-const OVERWRITE_BUTTONS: [(&str, Option<Overwrite>); 5] = [
-    ("&Overwrite", Some(Overwrite::Overwrite)),
-    ("&Skip", Some(Overwrite::Skip)),
-    ("R&ename", Some(Overwrite::Rename)),
-    ("A&ppend", Some(Overwrite::Append)),
-    ("&Cancel", None),
+const OVERWRITE_BUTTONS: [(Msg, Option<Overwrite>); 5] = [
+    (msg!(Overwrite, "&Overwrite"), Some(Overwrite::Overwrite)),
+    (msg!(Skip, "&Skip"), Some(Overwrite::Skip)),
+    (msg!(Rename, "R&ename"), Some(Overwrite::Rename)),
+    (msg!(Append, "A&ppend"), Some(Overwrite::Append)),
+    (msg!(Cancel, "&Cancel"), None),
 ];
 
 /// Its buttons as an update asks (arclite's `odkUpdate`): no Rename, no Append.
-const UPDATE_BUTTONS: [(&str, Option<Overwrite>); 3] = [
-    ("&Overwrite", Some(Overwrite::Overwrite)),
-    ("&Skip", Some(Overwrite::Skip)),
-    ("&Cancel", None),
+const UPDATE_BUTTONS: [(Msg, Option<Overwrite>); 3] = [
+    (msg!(Overwrite, "&Overwrite"), Some(Overwrite::Overwrite)),
+    (msg!(Skip, "&Skip"), Some(Overwrite::Skip)),
+    (msg!(Cancel, "&Cancel"), None),
 ];
 
 /// The buttons of the overwrite dialog of an extraction or (`update`) an update.
-fn overwrite_buttons(update: bool) -> &'static [(&'static str, Option<Overwrite>)] {
+fn overwrite_buttons(update: bool) -> &'static [(Msg, Option<Overwrite>)] {
     if update {
         &UPDATE_BUTTONS
     } else {
@@ -65,14 +65,21 @@ pub fn overwrite_dialog_of(
     (source, destination): (&FileInfo, &FileInfo),
     update: bool,
 ) -> nc_plugin_sdk::Dialog {
-    let mut layout = Layout::new("Overwrite file", 60);
+    let mut layout = Layout::new(msg!(OverwriteFile, "Overwrite file").text(), 60);
     layout.label(&fit(&path.display().to_string(), 60).replace('&', "&&"));
     layout.new_line();
-    layout.label("Destination file already exists. Overwrite?");
+    layout.label(
+        msg!(
+            DestinationFileAlreadyExistsOverwrite,
+            "Destination file already exists. Overwrite?"
+        )
+        .text(),
+    );
     layout.new_line();
     layout.separator();
     layout.new_line();
-    let (source_label, destination_label) = ("Source:", "Destination:");
+    let (source_label, destination_label) =
+        (msg!(Source, "Source:"), msg!(Destination, "Destination:"));
     let label_pad = 1 + i32::try_from(source_label.len().max(destination_label.len())).unwrap_or(0);
     let (source_size, destination_size) = (source.size.to_string(), destination.size.to_string());
     let widest = source_size.len().max(destination_size.len());
@@ -95,7 +102,7 @@ pub fn overwrite_dialog_of(
         ),
     ];
     for (label, info, size, is_newer) in rows {
-        layout.label(label);
+        layout.label(label.text());
         layout.pad(label_pad);
         if !info.is_dir {
             layout.label(size);
@@ -104,13 +111,16 @@ pub fn overwrite_dialog_of(
         layout.label(&time_text(info.modified));
         if is_newer {
             layout.spacer(1);
-            layout.label("(newer)");
+            layout.label(msg!(Newer, "(newer)").text());
         }
         layout.new_line();
     }
     layout.separator();
     layout.new_line();
-    layout.boxed(DialogItem::check("&Remember choice", false));
+    layout.boxed(DialogItem::check(
+        msg!(RememberChoice, "&Remember choice").text(),
+        false,
+    ));
     layout.new_line();
     layout.separator();
     layout.new_line();
@@ -157,27 +167,27 @@ pub fn overwrite_answer_of(
 
 /// arclite's `PasswordDialog`: the archive's path, "Password:" and its line, OK and Cancel.
 pub fn password_dialog(archive: &Path) -> nc_plugin_sdk::Dialog {
-    let mut layout = Layout::new("Enter password", 60);
+    let mut layout = Layout::new(msg!(EnterPassword, "Enter password").text(), 60);
     layout.label(&fit(&archive.display().to_string(), 60).replace('&', "&&"));
     layout.new_line();
-    layout.label("Password:");
+    layout.label(msg!(Password, "Password:").text());
     layout.edit(DialogItem::password(""), 0);
     layout.new_line();
     layout.separator();
     layout.new_line();
     layout.buttons(vec![
-        DialogItem::button("OK").default_button(),
-        DialogItem::button("Cancel"),
+        DialogItem::button(msg!(Ok, "OK").text()).default_button(),
+        DialogItem::button(msg!(Cancel2, "Cancel").text()),
     ]);
     layout.new_line();
     layout.dialog()
 }
 
 /// arclite's `MSG_KPID_ERRORFLAGS`: the heading of a failure's lines after what it is about.
-const ERRORS: &str = "Errors:";
+const ERRORS: Msg = msg!(Errors, "Errors:");
 
 /// arclite's `MSG_KPID_WARNINGFLAGS` heading the warnings.
-const WARNINGS: &str = "Warnings:";
+const WARNINGS: Msg = msg!(Warnings, "Warnings:");
 
 /// A failure's lines as arclite's `error_dlg` writes them, its own lines after `indent`: the system's
 /// words, what it is about, "Errors:" when it is about something, its lines.
@@ -259,10 +269,17 @@ impl HostAsks {
     /// viewer (a file of its own, UTF-16 with its mark, gone as the viewer closes).
     pub fn show_log(&self, log: &[Fault]) {
         let message = Message::new(
-            "Operation log",
-            &["Operation completed with errors. Do you want to review log file?"],
+            msg!(OperationLog, "Operation log").text(),
+            &[msg!(
+                OperationCompletedWithErrorsDo,
+                "Operation completed with errors. Do you want to review log file?"
+            )
+            .text()],
         )
-        .buttons(&["&Close", "Show &log"])
+        .buttons(&[
+            msg!(Close, "&Close").text(),
+            msg!(ShowLog, "Show &log").text(),
+        ])
         .warning();
         if self.host.show(&message) != Some(1) {
             return;
@@ -307,14 +324,14 @@ impl Asks for HostAsks {
         let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
         let mut buttons = Vec::new();
         if can_retry {
-            buttons.push(("&Retry", Choice::Retry));
+            buttons.push((msg!(Retry, "&Retry"), Choice::Retry));
         }
         buttons.extend([
-            ("&Ignore", Choice::Ignore),
-            ("Ignore &All", Choice::IgnoreAll),
-            ("Cancel", Choice::Cancel),
+            (msg!(Ignore, "&Ignore"), Choice::Ignore),
+            (msg!(IgnoreAll, "Ignore &All"), Choice::IgnoreAll),
+            (msg!(Cancel2, "Cancel"), Choice::Cancel),
         ]);
-        let labels: Vec<&str> = buttons.iter().map(|(label, _)| *label).collect();
+        let labels: Vec<&str> = buttons.iter().map(|(label, _)| label.text()).collect();
         let message = Message::new(TITLE, &lines).buttons(&labels).warning();
         let since = Instant::now();
         let pressed = self.host.show(&message);
@@ -350,8 +367,15 @@ pub fn interrupted(host: &Host, progress: &mut Progress) -> bool {
     if host.confirms("Esc") == Some(false) {
         return true;
     }
-    let question = Message::new(TITLE, &["Do you want to interrupt current operation?"])
-        .button_set(ButtonSet::YesNo);
+    let question = Message::new(
+        TITLE,
+        &[msg!(
+            DoYouWantToInterrupt,
+            "Do you want to interrupt current operation?"
+        )
+        .text()],
+    )
+    .button_set(ButtonSet::YesNo);
     let since = Instant::now();
     let yes = host.show(&question) == Some(0);
     if !yes {
@@ -366,7 +390,11 @@ pub fn interrupted(host: &Host, progress: &mut Progress) -> bool {
 pub fn show_fault(host: &Host, fault: &Fault) {
     let lines = fault_lines(fault);
     let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-    let _ = host.show(&Message::new(TITLE, &lines).buttons(&["OK"]).warning());
+    let _ = host.show(
+        &Message::new(TITLE, &lines)
+            .buttons(&[msg!(Ok, "OK").text()])
+            .warning(),
+    );
 }
 
 /// A test's windows through the program: the extraction's password and Esc, the tester's progress.

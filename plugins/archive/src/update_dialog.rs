@@ -5,14 +5,43 @@
 //! keeps the answers without closing it. Its handler keeps the items enabled and shown as arclite's
 //! `set_control_state` does, and OK checks the password as its `read_controls` does.
 
-use nc_plugin_sdk::{Closed, Controls, Dialog, DialogEvent, DialogItem, Host};
+use nc_plugin_sdk::{Closed, Controls, Dialog, DialogEvent, DialogItem, Host, Msg, msg};
 
 use crate::extract_options::Overwrite;
 use crate::layout::Layout;
 use crate::update_options::{LEVELS, UpdateOptions, UpdateSettings};
 use crate::update_props::{COPY, fit_level, methods_of};
 
-pub const TITLE: &str = "Add files to archive";
+const T_ADVANCED_PARAMETERS: Msg = msg!(AdvancedParameters, "Advan&ced parameters:");
+const T_ARCHIVE_FILES_OPEN_FOR_WRITING: Msg = msg!(
+    ArchiveFilesOpenForWriting,
+    "Archive files open for w&riting"
+);
+const T_ASK: Msg = msg!(Ask, "As&k");
+const T_CANCEL2: Msg = msg!(Cancel2, "Cancel");
+const T_COMPRESSION_LEVEL: Msg = msg!(CompressionLevel, "Compression &level:");
+const T_DELETE_FILES_AFTER_ARCHIVING: Msg =
+    msg!(DeleteFilesAfterArchiving, "&Delete files after archiving");
+const T_ENCRYPT_ARCHIVE: Msg = msg!(EncryptArchive, "&Encrypt archive");
+const T_ENCRYPT_HEADER: Msg = msg!(EncryptHeader, "Encrypt header");
+const T_IGNORE_ERRORS: Msg = msg!(UpdateIgnoreErrors, "&Ignore errors");
+const T_METHOD: Msg = msg!(Method, "&Method:");
+const T_OK: Msg = msg!(Ok, "OK");
+const T_OVERWRITE2: Msg = msg!(Overwrite2, "O&verwrite");
+const T_PASSWORD2: Msg = msg!(UpdatePassword, "Pass&word:");
+const T_PASSWORDS_DON_TMATCH: Msg = msg!(PasswordsDonTMatch, "Passwords don't match");
+const T_PASSWORD_IS_EMPTY: Msg = msg!(PasswordIsEmpty, "Password is empty");
+const T_REPEAT: Msg = msg!(Repeat, "Repeat:");
+const T_SAVE_SETTINGS: Msg = msg!(SaveSettings, "Save settings");
+const T_SETTINGS_SAVED: Msg = msg!(SettingsSaved, "Settings saved");
+const T_SHOW_PASSWORD: Msg = msg!(ShowPassword, "Show password");
+const T_SKIP2: Msg = msg!(Skip2, "Ski&p");
+const T_SOLID: Msg = msg!(Solid, "S&olid");
+const T_USE_FILTER: Msg = msg!(UseFilter, "Use &filter");
+const T_WHEN_DESTINATION_FILE_EXISTS: Msg =
+    msg!(WhenDestinationFileExists, "When destination file exists:");
+
+pub const TITLE: Msg = msg!(AddFilesToArchive, "Add files to archive");
 
 /// The dialog's items by index (as `dialog` lays them out).
 const LEVEL: usize = 1;
@@ -41,72 +70,78 @@ const SAVE: usize = 30;
 const ANSWERS: [Overwrite; 3] = [Overwrite::Ask, Overwrite::Overwrite, Overwrite::Skip];
 
 /// The lines of a list.
-fn names<const N: usize>(table: &[(&'static str, u32); N]) -> Vec<&'static str> {
-    table.iter().map(|(name, _)| *name).collect()
+fn names<const N: usize>(table: &[(Msg, u32); N]) -> Vec<&'static str> {
+    table.iter().map(|(name, _)| name.text()).collect()
 }
 
 /// arclite's `UpdateDialog::show` for an archive that is there.
 pub fn dialog(options: &UpdateOptions) -> Dialog {
-    let mut layout = Layout::new(TITLE, 68);
-    layout.label("Compression &level:");
+    let mut layout = Layout::new(TITLE.text(), 68);
+    layout.label(T_COMPRESSION_LEVEL.text());
     let level = (LEVELS.iter())
         .position(|(_, value)| *value == options.level)
         .unwrap_or(0);
     layout.combo(&names(&LEVELS), level);
     layout.spacer(2);
-    layout.label("&Method:");
+    layout.label(T_METHOD.text());
     let methods = methods_of(&options.kind.format);
     let method = (methods.iter())
         .position(|method| method.eq_ignore_ascii_case(&options.method))
         .unwrap_or(0);
     layout.combo(methods, method);
     layout.spacer(2);
-    layout.boxed(DialogItem::check("S&olid", options.kind.solid));
+    layout.boxed(DialogItem::check(T_SOLID.text(), options.kind.solid));
     layout.new_line();
-    layout.label("Advan&ced parameters:");
+    layout.label(T_ADVANCED_PARAMETERS.text());
     let advanced = DialogItem::edit(&options.advanced).history("arclite.advanced", false);
     layout.edit(advanced, 0);
     layout.new_line();
     layout.separator();
     layout.new_line();
-    layout.boxed(DialogItem::check("&Encrypt archive", options.encrypt));
+    layout.boxed(DialogItem::check(T_ENCRYPT_ARCHIVE.text(), options.encrypt));
     layout.spacer(2);
     layout.boxed(DialogItem::check3(
-        "Encrypt header",
+        T_ENCRYPT_HEADER.text(),
         options.kind.encrypt_header,
     ));
     layout.spacer(2);
-    layout.boxed(DialogItem::check("Show password", options.show_password));
+    layout.boxed(DialogItem::check(
+        T_SHOW_PASSWORD.text(),
+        options.show_password,
+    ));
     layout.new_line();
-    layout.label("Pass&word:");
+    layout.label(T_PASSWORD2.text());
     layout.edit(DialogItem::password(&options.password), 20);
     layout.spacer(2);
-    layout.label("Repeat:");
+    layout.label(T_REPEAT.text());
     layout.edit(DialogItem::password(&options.password), 20);
     layout.reset_line();
-    layout.label("Pass&word:");
+    layout.label(T_PASSWORD2.text());
     layout.edit(DialogItem::edit(&options.password), 20);
     layout.new_line();
     layout.separator();
     layout.new_line();
     answer_rows(&mut layout, options.overwrite);
-    let moving = DialogItem::check("&Delete files after archiving", options.move_files);
+    let moving = DialogItem::check(T_DELETE_FILES_AFTER_ARCHIVING.text(), options.move_files);
     layout.boxed(moving);
     layout.spacer(2);
-    layout.boxed(DialogItem::check("&Ignore errors", options.ignore_errors));
+    layout.boxed(DialogItem::check(
+        T_IGNORE_ERRORS.text(),
+        options.ignore_errors,
+    ));
     layout.new_line();
-    let shared = DialogItem::check("Archive files open for w&riting", options.open_shared);
+    let shared = DialogItem::check(T_ARCHIVE_FILES_OPEN_FOR_WRITING.text(), options.open_shared);
     layout.boxed(shared);
     layout.spacer(2);
     // FAR's custom filter menu is not the plugins' yet (far-parity §14).
-    layout.boxed(DialogItem::check("Use &filter", false).disabled(true));
+    layout.boxed(DialogItem::check(T_USE_FILTER.text(), false).disabled(true));
     layout.new_line();
     layout.separator();
     layout.new_line();
     layout.buttons(vec![
-        DialogItem::button("OK").default_button(),
-        DialogItem::button("Cancel"),
-        DialogItem::button("Save settings").no_close(),
+        DialogItem::button(T_OK.text()).default_button(),
+        DialogItem::button(T_CANCEL2.text()),
+        DialogItem::button(T_SAVE_SETTINGS.text()).no_close(),
     ]);
     layout.new_line();
     let mut dialog = layout.dialog();
@@ -121,9 +156,9 @@ pub fn dialog(options: &UpdateOptions) -> Dialog {
 
 /// "When destination file exists:" and its answers, the one given chosen (Overwrite for its case's too).
 fn answer_rows(layout: &mut Layout, given: Overwrite) {
-    layout.label("When destination file exists:");
+    layout.label(T_WHEN_DESTINATION_FILE_EXISTS.text());
     layout.new_line();
-    let labels = ["As&k", "O&verwrite", "Ski&p"];
+    let labels = [T_ASK, T_OVERWRITE2, T_SKIP2];
     for (index, (label, answer)) in labels.iter().zip(ANSWERS).enumerate() {
         layout.spacer(2);
         let on = given == answer
@@ -238,12 +273,12 @@ pub(crate) fn read_password(
     } else {
         let password = text(hidden);
         if password != text(repeat) {
-            return Err("Passwords don't match");
+            return Err(T_PASSWORDS_DON_TMATCH.text());
         }
         password
     };
     if encrypt && password.is_empty() {
-        return Err("Password is empty");
+        return Err(T_PASSWORD_IS_EMPTY.text());
     }
     Ok(password)
 }
@@ -284,13 +319,13 @@ pub fn handle(
         DialogEvent::Button(SAVE) => {
             if let Ok(read) = read(options, &|item| value(controls, item)) {
                 settings_of(&read).save(host);
-                host.message(TITLE, &["Settings saved"]);
+                host.message(TITLE.text(), &[T_SETTINGS_SAVED.text()]);
             }
             controls.focus(OK);
         }
         DialogEvent::Close(Some(button)) if button != CANCEL => {
             if let Err(why) = read(options, &|item| value(controls, item)) {
-                host.message(TITLE, &[why]);
+                host.message(TITLE.text(), &[why]);
                 return false;
             }
         }

@@ -3,6 +3,7 @@
 //! the program's windows and sends the answer back. Statuses ("Connecting to host...") go the same way
 //! with no answer waited for.
 
+use nc_plugin_sdk::msg;
 use tokio::sync::{mpsc, oneshot};
 
 use crate::copy_questions::{TransferQuestion, TransferReply};
@@ -108,7 +109,7 @@ impl Asker {
 
 /// WinSCP's "&Passphrase for key '%s':".
 pub fn passphrase_prompt(key: &std::path::Path) -> String {
-    format!("&Passphrase for key '{}':", key.display())
+    msg!(PassphraseForKey, "&Passphrase for key '{0}':").fill(&[&key.display()])
 }
 
 #[cfg(test)]

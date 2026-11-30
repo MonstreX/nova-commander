@@ -1,51 +1,43 @@
-//! FAR's user screen (ADR-0006): one pseudo console for the program's whole life. Every command line
-//! runs in it as a new runner process started in the panel's folder, so the output of all commands is
-//! one continuous screen, a command's end is its process's exit, and no process stays in a folder.
+//! FAR's user screen (ADR-0006): one pseudo console for the program's whole life, the output of all
+//! commands one continuous screen. On Windows every command line runs in it as a new runner process
+//! started in the panel's folder, so a command's end is its process's exit and no process stays in a
+//! folder (`runners`); where the system's shell keeps the command line (Linux, far2l's model:
+//! `platform::process::COMMANDS_IN_SHELL`), one shell runs every line (`back_shell`).
 
-use std::collections::VecDeque;
+use crate::platform::files::AsText as _;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use portable_pty::{Child, CommandBuilder, SlavePty};
-
-use super::pty::{Pty, to_io};
+use super::back_shell::{self, BackShell};
+use super::pty::Pty;
 use super::runner::StartMode;
 use super::{Environment, ShellView, runner};
 use crate::platform::process::ExecuteFailure;
 
+mod runners;
+
+use runners::Runners;
+
 pub struct UserScreen {
     pty: Pty,
-    /// Kept open: every runner is started on it.
-    slave: Box<dyn SlavePty + Send>,
-    running: Option<Running>,
-    /// Runners waiting for the running one to end (a line entered while the previous one is shown).
-    waiting: VecDeque<Start>,
-    /// What could not be started, with its line, until someone reports it.
-    failures: VecDeque<(String, ExecuteFailure)>,
+    engine: Engine,
 }
 
-struct Start {
-    command: CommandBuilder,
-    show_only: bool,
-    line: String,
-}
-
-struct Running {
-    child: Box<dyn Child + Send + Sync>,
-    show_only: bool,
-    line: String,
+/// Who runs the lines.
+enum Engine {
+    Runners(Runners),
+    Shell(Box<BackShell>),
 }
 
 impl UserScreen {
     pub fn new(rows: u16, cols: u16) -> io::Result<Self> {
         let (pty, slave) = Pty::open(rows, cols)?;
-        Ok(Self {
-            pty,
-            slave,
-            running: None,
-            waiting: VecDeque::new(),
-            failures: VecDeque::new(),
-        })
+        let engine = if crate::platform::process::COMMANDS_IN_SHELL {
+            Engine::Shell(Box::new(BackShell::new(slave)))
+        } else {
+            Engine::Runners(Runners::new(slave))
+        };
+        Ok(Self { pty, engine })
     }
 
     pub fn screen(&self) -> &vt100::Screen {
@@ -62,9 +54,16 @@ impl UserScreen {
     }
 
     /// Runs `line` in `dir` with the program's environment changes: shows the prompt line, then the
-    /// command's output. Starts after the commands already given.
+    /// command's output. Starts after the commands already given. The back shell keeps its own
+    /// environment.
     pub fn run(&mut self, dir: &Path, line: &str, environment: &Environment) -> io::Result<()> {
-        self.start(dir, line, environment, false, StartMode::default())
+        match &mut self.engine {
+            Engine::Runners(_) => self.start(dir, line, environment, false, StartMode::default()),
+            Engine::Shell(shell) => {
+                shell.run(&mut self.pty, dir, line, line);
+                Ok(())
+            }
+        }
     }
 
     /// Runs the file `path` as it is, nothing in its name meaning anything (Enter on a program).
@@ -74,15 +73,23 @@ impl UserScreen {
         path: &Path,
         environment: &Environment,
     ) -> io::Result<()> {
+        if let Engine::Shell(shell) = &mut self.engine {
+            let (line, shown) = back_shell::file_line(dir, path);
+            shell.run(&mut self.pty, dir, &line, &shown);
+            return Ok(());
+        }
         let mode = StartMode {
             file: true,
             ..StartMode::default()
         };
-        self.start(dir, &path.to_string_lossy(), environment, false, mode)
+        self.start(dir, &path.text(), environment, false, mode)
     }
 
     /// Only shows the prompt line with `line`, for a command the program carried out itself.
     pub fn show(&mut self, dir: &Path, line: &str) -> io::Result<()> {
+        if let Engine::Shell(_) = self.engine {
+            return back_shell::show_prompt(&mut self.pty, dir, line);
+        }
         self.start(
             dir,
             line,
@@ -94,22 +101,27 @@ impl UserScreen {
 
     /// The command line that runs, or waits to run.
     pub fn running_line(&self) -> Option<&str> {
-        self.running
-            .iter()
-            .filter(|running| !running.show_only)
-            .map(|running| running.line.as_str())
-            .chain(
-                self.waiting
-                    .iter()
-                    .filter(|start| !start.show_only)
-                    .map(|start| start.line.as_str()),
-            )
-            .next()
+        match &self.engine {
+            Engine::Runners(runners) => runners.running_line(),
+            Engine::Shell(shell) => shell.running_line(),
+        }
     }
 
     /// A line that could not be started, and why.
     pub fn take_failure(&mut self) -> Option<(String, ExecuteFailure)> {
-        self.failures.pop_front()
+        match &mut self.engine {
+            Engine::Runners(runners) => runners.take_failure(),
+            Engine::Shell(shell) => shell.take_failure(),
+        }
+    }
+
+    /// The folder the back shell's last line ended in, once (far2l's panel follows it); never for the
+    /// runners, whose `cd` the program carries out itself.
+    pub fn take_folder(&mut self) -> Option<PathBuf> {
+        match &mut self.engine {
+            Engine::Runners(_) => None,
+            Engine::Shell(shell) => shell.take_folder(),
+        }
     }
 
     fn start(
@@ -121,57 +133,27 @@ impl UserScreen {
         mode: StartMode,
     ) -> io::Result<()> {
         let command = runner::command(dir, line, show_only, mode, environment)?;
-        self.waiting.push_back(Start {
-            command,
-            show_only,
-            line: line.to_string(),
-        });
-        self.start_next()
-    }
-
-    fn start_next(&mut self) -> io::Result<()> {
-        if self.running.is_some() {
-            return Ok(());
+        match &mut self.engine {
+            Engine::Runners(runners) => runners.start(command, show_only, line),
+            Engine::Shell(_) => Ok(()),
         }
-        let Some(start) = self.waiting.pop_front() else {
-            return Ok(());
-        };
-        let child = self.slave.spawn_command(start.command).map_err(to_io)?;
-        self.running = Some(Running {
-            child,
-            show_only: start.show_only,
-            line: start.line,
-        });
-        Ok(())
     }
 
-    /// Feeds output into the screen and starts the next runner when one ended. Returns whether
-    /// anything changed.
+    /// Feeds output into the screen and moves the lines on. Returns whether anything changed.
     pub fn pump(&mut self) -> io::Result<bool> {
-        let received = self.pty.pump()?;
-        let status = match &mut self.running {
-            Some(running) => running.child.try_wait()?,
-            None => None,
-        };
-        let ended = status.is_some();
-        if let Some(status) = status {
-            if let Some(running) = self.running.take()
-                && let Some(failure) = runner::failure_of(status.exit_code())
-            {
-                self.failures.push_back((running.line, failure));
-            }
-            self.start_next()?;
+        match &mut self.engine {
+            Engine::Runners(runners) => runners.pump(&mut self.pty),
+            Engine::Shell(shell) => shell.pump(&mut self.pty),
         }
-        Ok(received || ended)
     }
 
     /// True while a command (not only a shown line) runs or waits to run: its output is on screen and
     /// keys go to it.
     pub fn has_command(&self) -> bool {
-        self.running
-            .as_ref()
-            .is_some_and(|running| !running.show_only)
-            || self.waiting.iter().any(|start| !start.show_only)
+        match &self.engine {
+            Engine::Runners(runners) => runners.has_command(),
+            Engine::Shell(shell) => shell.has_command(),
+        }
     }
 
     /// Keys for the running command (Ctrl+C is byte 3).
@@ -183,23 +165,30 @@ impl UserScreen {
         self.pty.resize(rows, cols)
     }
 
-    #[cfg(test)]
+    // For Windows' tests (review E9: unused elsewhere).
+    #[cfg(all(test, windows))]
+    fn has_failure(&self) -> bool {
+        match &self.engine {
+            Engine::Runners(runners) => runners.has_failure(),
+            Engine::Shell(shell) => shell.has_failure(),
+        }
+    }
+
+    #[cfg(all(test, windows))]
     pub(crate) fn push_failure(&mut self, line: &str, failure: ExecuteFailure) {
-        self.failures.push_back((line.to_string(), failure));
+        if let Engine::Runners(runners) = &mut self.engine {
+            runners.push_failure(line, failure);
+        }
     }
 
     #[cfg(test)]
     pub(crate) fn pump_waiting(&mut self, timeout: std::time::Duration) -> io::Result<bool> {
-        let received = self.pty.pump_waiting(timeout)?;
-        Ok(self.pump()? || received)
-    }
-}
-
-impl Drop for UserScreen {
-    fn drop(&mut self) {
-        // The command may already have ended; there is nothing useful to do with a kill error here.
-        if let Some(running) = &mut self.running {
-            let _ = running.child.kill();
+        match &mut self.engine {
+            Engine::Runners(_) => {
+                let received = self.pty.pump_waiting(timeout)?;
+                Ok(self.pump()? || received)
+            }
+            Engine::Shell(shell) => shell.pump_waiting(&mut self.pty, timeout),
         }
     }
 }
@@ -225,6 +214,8 @@ mod tests {
         screen.screen().contents()
     }
 
+    /// The runners' engine with cmd (Windows'); Linux's back shell has back_shell/tests.rs.
+    #[cfg(windows)]
     #[test]
     fn commands_run_one_after_another_in_their_folders() {
         let temp = tempfile::tempdir().unwrap();
@@ -267,6 +258,8 @@ mod tests {
         super::super::rename_soon(&folder, &temp.path().join("moved")).unwrap();
     }
 
+    /// The runners' engine with cmd (Windows'); Linux's back shell has back_shell/tests.rs.
+    #[cfg(windows)]
     #[test]
     fn a_shown_line_runs_nothing_and_quotes_reach_the_interpreter_intact() {
         let temp = tempfile::tempdir().unwrap();
@@ -290,6 +283,8 @@ mod tests {
         assert!(shown.contains("\n\"a b\" \n") || shown.contains("\n\"a b\"\n"));
     }
 
+    /// The runners' engine with cmd (Windows'); Linux's back shell has back_shell/tests.rs.
+    #[cfg(windows)]
     #[test]
     fn environment_changes_reach_the_command() {
         let temp = tempfile::tempdir().unwrap();
@@ -311,6 +306,8 @@ mod tests {
             .contains("[value-77] [%NC_SCREEN_GONE%]")));
     }
 
+    /// The runners' engine with cmd (Windows'); Linux's back shell has back_shell/tests.rs.
+    #[cfg(windows)]
     #[test]
     fn ctrl_c_stops_a_command_and_the_next_one_runs() {
         let temp = tempfile::tempdir().unwrap();
@@ -334,6 +331,8 @@ mod tests {
         assert!(text(&screen).lines().any(|line| line == prompt));
     }
 
+    /// The runners' engine with cmd (Windows'); Linux's back shell has back_shell/tests.rs.
+    #[cfg(windows)]
     #[test]
     fn nothing_runs_in_a_folder_that_is_gone() {
         let temp = tempfile::tempdir().unwrap();
@@ -355,6 +354,8 @@ mod tests {
         assert!(!text(&screen).contains("ran-7b2"));
     }
 
+    /// The runners' engine with cmd (Windows'); Linux's back shell has back_shell/tests.rs.
+    #[cfg(windows)]
     #[test]
     fn a_batch_files_name_may_hold_what_the_interpreter_would_take_for_syntax() {
         let temp = tempfile::tempdir().unwrap();
@@ -372,6 +373,8 @@ mod tests {
         assert!(screen.take_failure().is_none());
     }
 
+    /// The runners' engine with cmd (Windows'); Linux's back shell has back_shell/tests.rs.
+    #[cfg(windows)]
     #[test]
     fn a_programs_name_means_nothing() {
         let temp = tempfile::tempdir().unwrap();
@@ -410,6 +413,8 @@ mod tests {
     }
 
     /// Not a file of an unknown type: Windows would bring up its "Open with" window for that.
+    /// The runners' engine with cmd (Windows'); Linux's back shell has back_shell/tests.rs.
+    #[cfg(windows)]
     #[test]
     fn a_program_that_cannot_start_is_reported_with_its_line() {
         let temp = tempfile::tempdir().unwrap();
@@ -421,7 +426,7 @@ mod tests {
             .unwrap();
 
         assert!(drive(&mut screen, |screen| !screen.has_command()
-            && !screen.failures.is_empty()));
+            && screen.has_failure()));
         let (line, failure) = screen.take_failure().unwrap();
         assert_eq!(line, "broken.exe");
         assert!(matches!(
@@ -448,6 +453,8 @@ mod tests {
         assert!(screen.take_failure().is_none());
     }
 
+    /// The runners' engine with cmd (Windows'); Linux's back shell has back_shell/tests.rs.
+    #[cfg(windows)]
     #[test]
     fn a_gui_program_is_not_waited_for() {
         let temp = tempfile::tempdir().unwrap();

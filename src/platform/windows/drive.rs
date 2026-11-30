@@ -18,6 +18,24 @@ use windows_sys::Win32::UI::Shell::{SHFILEINFOW, SHGFI_DISPLAYNAME, SHGetFileInf
 use super::{drive_letter, wide};
 use crate::platform::volumes::{DriveKind, VolumeFacts, VolumeRoot};
 
+/// FAR's drive menu, not far2l's locations.
+pub const LOCATION_MENU: bool = false;
+
+/// No location menu here: nothing to unmount from it.
+pub fn unmount_line(_path: &str, _force: bool) -> String {
+    String::new()
+}
+
+/// Windows' drive menu lists its drives ([`volume_roots`]), not mount points.
+pub fn mount_points(_keep: &dyn Fn(&str) -> bool) -> Vec<crate::platform::volumes::MountPoint> {
+    Vec::new()
+}
+
+/// far2l's `favorites` file belongs to its location menu: none here.
+pub fn favorite_lines(_file: &std::path::Path) -> Vec<String> {
+    Vec::new()
+}
+
 /// The drive roots in use and the remembered network drives, A to Z (FAR's drive menu).
 pub fn volume_roots() -> Vec<VolumeRoot> {
     let remembered = remembered_network_drives();
@@ -160,9 +178,11 @@ pub fn volume_facts(root: &str) -> Option<VolumeFacts> {
     })
 }
 
-/// The size of the volume's cluster, in bytes (FAR's `GetDirInfo`: `GetDiskFreeSpace` of the root).
-pub fn cluster_size(root: &str) -> Option<u64> {
-    let name = wide(root);
+/// The size of the cluster of the volume `path` is on, in bytes (FAR's `GetDirInfo`:
+/// `GetDiskFreeSpace` of its root).
+pub fn cluster_size(path: &str) -> Option<u64> {
+    let root = std::path::Path::new(path).ancestors().last()?;
+    let name = wide(&root.to_string_lossy());
     let (mut sectors, mut bytes, mut free, mut total) = (0u32, 0u32, 0u32, 0u32);
     // SAFETY: `name` is NUL-terminated; the four outputs are valid for the call.
     let ok = unsafe {

@@ -5,7 +5,7 @@ use super::*;
 
 /// FAR's `CmpName(Mask, Src)` with its defaults (legacy mode), the mask folded as the masks are.
 fn far(mask: &str, name: &str) -> bool {
-    let pattern: Vec<char> = mask.chars().map(fold).collect();
+    let pattern: Vec<char> = mask.chars().map(upper).collect();
     cmp_name(&pattern, name, MASKS)
 }
 
@@ -212,10 +212,7 @@ const NO_EXTENSION: &[(&str, bool)] = &[
 
 #[test]
 fn far_s_own_cmp_name_table_holds() {
-    if NAMES_DIFFER_BY_CASE {
-        // FAR's table compares without case (Windows); elsewhere names keep their case.
-        return;
-    }
+    // Without case on every system: far2l's `CmpName` too.
     assert_eq!(TABLE.len(), 20, "FAR's 20 masks");
     for (mask, group) in TABLE {
         for (name, expected) in *group {
@@ -230,7 +227,7 @@ fn a_mask_and_a_name_written_alike_match_whatever_their_letters() {
     let mask = |text: &str| FileMask::parse(text).unwrap();
     assert!(mask("İ*").matches("İstanbul.txt"));
     assert!(mask("ΟΔΟΣ.*").matches("ΟΔΟΣ.txt"));
-    assert!(mask("οδος.*").matches("ΟΔΟΣ.txt") != NAMES_DIFFER_BY_CASE);
+    assert!(mask("οδος.*").matches("ΟΔΟΣ.txt"));
 }
 
 #[test]

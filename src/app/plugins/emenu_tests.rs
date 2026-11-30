@@ -1,6 +1,7 @@
 //! EMenu (FAR's emenu, P6.3) through the program, the plugin's library as it is shipped: Apps on a panel
 //! shows the file's text menu, `rclk_cmd:rename` is Shift+F6, an unknown command and files of two folders
-//! are told, F11 shows its main menu. No command of Explorer's is run.
+//! are told, F11 shows its main menu. No command of Explorer's is run. Windows only: the menu is
+//! Explorer's (emenu builds elsewhere with it left out).
 #![cfg(windows)]
 
 use std::time::{Duration, Instant};

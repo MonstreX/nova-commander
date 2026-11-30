@@ -7,7 +7,7 @@
 //! session saved first); the "..." browse, "Display Public Key" and PuTTYgen's "Generate Key" are put off
 //! (ADR-0023 §6).
 
-use nc_plugin_sdk::{Controls, Dialog, DialogEvent, DialogItem, Host, Message, Value};
+use nc_plugin_sdk::{Controls, Dialog, DialogEvent, DialogItem, Host, Message, Msg, Value, msg};
 
 use crate::placed::{at, heading, line};
 use crate::session::{Encryption, Protocol, S3_HOST, Session};
@@ -27,8 +27,8 @@ pub enum Action {
 impl Action {
     fn title(self) -> &'static str {
         match self {
-            Self::Add => "Add session",
-            Self::Edit => "Edit session",
+            Self::Add => msg!(AddSession, "Add session").text(),
+            Self::Edit => msg!(EditSession, "Edit session").text(),
         }
     }
 }
@@ -104,17 +104,17 @@ pub fn shown(protocol: Protocol, encryption: Encryption) -> Shown {
 
 fn user_label(access_keys: bool) -> &'static str {
     if access_keys {
-        "&Access key ID:"
+        msg!(AccessKeyId2, "&Access key ID:").text()
     } else {
-        "&User name:"
+        msg!(UserName, "&User name:").text()
     }
 }
 
 fn password_label(access_keys: bool) -> &'static str {
     if access_keys {
-        "&Secret access key:"
+        msg!(SecretAccessKey2, "&Secret access key:").text()
     } else {
-        "&Password:"
+        msg!(Password, "&Password:").text()
     }
 }
 
@@ -140,7 +140,12 @@ type Kind = (Protocol, bool);
 
 /// The tab bar for `kind` with `tab` shown.
 fn bar((protocol, encrypted): Kind, tab: usize) -> Row {
-    tab_bar::row(&NAMES, &session_tabs::there(protocol, encrypted), tab, BAR)
+    tab_bar::row(
+        &NAMES.map(Msg::text),
+        &session_tabs::there(protocol, encrypted),
+        tab,
+        BAR,
+    )
 }
 
 /// The Session tab's items.
@@ -150,9 +155,13 @@ fn session_items(session: &Session) -> Vec<DialogItem> {
     let encryptions = encryption_lines(session.protocol);
     let encryption = index_of(&Encryption::ALL, &session.encryption);
     let keys = show.access_keys;
-    vec![
-        heading("Session", LEFT - 1, 3, WIDTH + 2),
-        at(DialogItem::text("&File protocol:"), LEFT, 4),
+    let mut items = vec![
+        heading(msg!(Session, "Session").text(), LEFT - 1, 3, WIDTH + 2),
+        at(
+            DialogItem::text(msg!(FileProtocol, "&File protocol:").text()),
+            LEFT,
+            4,
+        ),
         line(
             DialogItem::list(&protocols, index_of(&Protocol::ALL, &session.protocol)),
             21,
@@ -160,13 +169,21 @@ fn session_items(session: &Session) -> Vec<DialogItem> {
             10,
         ),
         at(
-            DialogItem::check("Allow &SCP fallback", session.scp_fallback),
+            DialogItem::check(
+                msg!(AllowScpFallback, "Allow &SCP fallback").text(),
+                session.scp_fallback,
+            ),
             33,
             4,
         )
         .hidden(!show.fallback),
-        at(DialogItem::text("Insecure"), 33, 4).hidden(!show.insecure),
-        at(DialogItem::text("&Encryption:"), LEFT, 5).hidden(!show.encryption),
+        at(DialogItem::text(msg!(Insecure, "Insecure").text()), 33, 4).hidden(!show.insecure),
+        at(
+            DialogItem::text(msg!(Encryption2, "&Encryption:").text()),
+            LEFT,
+            5,
+        )
+        .hidden(!show.encryption),
         line(
             DialogItem::list(&encryptions, encryption.min(encryptions.len() - 1)),
             21,
@@ -175,9 +192,17 @@ fn session_items(session: &Session) -> Vec<DialogItem> {
         )
         .hidden(!show.encryption),
         heading("", LEFT - 1, 6, WIDTH + 2),
-        at(DialogItem::text("&Host name:"), LEFT, 7),
+        at(
+            DialogItem::text(msg!(HostName, "&Host name:").text()),
+            LEFT,
+            7,
+        ),
         line(DialogItem::edit(&session.host).focus(), LEFT, 8, 45),
-        at(DialogItem::text("Po&rt number:"), 52, 7),
+        at(
+            DialogItem::text(msg!(PortNumber, "Po&rt number:").text()),
+            52,
+            7,
+        ),
         line(
             DialogItem::fixed("999999", &session.port.to_string()),
             52,
@@ -188,16 +213,42 @@ fn session_items(session: &Session) -> Vec<DialogItem> {
         line(DialogItem::edit(&session.user), LEFT, 10, 28),
         at(DialogItem::text(password_label(keys)), 35, 9),
         line(DialogItem::password(&session.password), 35, 10, 29),
+    ];
+    items.extend(key_items(session));
+    items
+}
+
+/// The Session tab's private key and the tabs' hint.
+fn key_items(session: &Session) -> Vec<DialogItem> {
+    let show = shown(session.protocol, session.encryption);
+    vec![
         heading("", LEFT - 1, 11, WIDTH + 2),
-        at(DialogItem::text("Private &key file:"), LEFT, 12).disabled(!show.key),
+        at(
+            DialogItem::text(msg!(PrivateKeyFile, "Private &key file:").text()),
+            LEFT,
+            12,
+        )
+        .disabled(!show.key),
         line(DialogItem::edit(&session.private_key), LEFT, 13, WIDTH).disabled(!show.key),
         at(
-            DialogItem::text("Click the tabs on top or use Ctrl+PgUp and Ctrl+PgDn keys to"),
+            DialogItem::text(
+                msg!(
+                    ClickTheTabsOnTop,
+                    "Click the tabs on top or use Ctrl+PgUp and Ctrl+PgDn keys to"
+                )
+                .text(),
+            ),
             LEFT,
             18,
         ),
         at(
-            DialogItem::text("display additional session options."),
+            DialogItem::text(
+                msg!(
+                    DisplayAdditionalSessionOptions,
+                    "display additional session options."
+                )
+                .text(),
+            ),
             LEFT,
             19,
         ),
@@ -213,9 +264,17 @@ pub fn items(session: &Session) -> Vec<DialogItem> {
     items.extend(session_tabs::items(&session.options()));
     items.extend([
         DialogItem::separator().at(-1, 21, -1, 21),
-        at(DialogItem::button("OK").default_button(), 19, 22),
-        at(DialogItem::button("Co&nnect"), 26, 22),
-        at(DialogItem::button("Cancel"), 38, 22),
+        // Centred together (NetBox's buttons panel), so a longer language's labels keep apart.
+        DialogItem::button("OK")
+            .default_button()
+            .at(0, 22, 0, 22)
+            .center_group(),
+        DialogItem::button(msg!(Connect, "Co&nnect").text())
+            .at(0, 22, 0, 22)
+            .center_group(),
+        DialogItem::button(msg!(Cancel, "Cancel").text())
+            .at(0, 22, 0, 22)
+            .center_group(),
     ]);
     items
 }
@@ -254,7 +313,10 @@ pub fn session_of(values: &[Value], base: &Session) -> Session {
 
 /// NetBox's question before a password typed is stored (`CloseQuery`'s `NB_SAVE_PASSWORD`), in the
 /// program's words for DPAPI (WinSCP's "can easily be recovered" is not so here).
-pub const SAVE_PASSWORD: &str = "You are about to store session with filled password.\n \nThe password is kept protected by Windows for your user account: only you, signed in on this computer, can use it, but any program you run can too.\n \nIf you do not save password along with other session options, you will be prompted for it once you attempt to open the stored session.\n \nSave the password anyway?";
+pub const SAVE_PASSWORD: Msg = msg!(
+    YouAreAboutToStore,
+    "You are about to store session with filled password.\n \nThe password is kept protected by Windows for your user account: only you, signed in on this computer, can use it, but any program you run can too.\n \nIf you do not save password along with other session options, you will be prompted for it once you attempt to open the stored session.\n \nSave the password anyway?"
+);
 
 /// The dialog closed by OK or Connect: the session as the user left it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -293,6 +355,7 @@ pub fn tab_asked(event: &DialogEvent, kind: Kind, tab: usize) -> Option<usize> {
 pub fn edit(host: &Host, session: &Session, action: Action) -> Option<Edited> {
     let dialog = Dialog::new(action.title(), items(session))
         .size(69, 25)
+        .fit_texts()
         .hear_keys();
     let mut tab = 0;
     let mut order = Order::of(&session.options().ssh);
@@ -369,7 +432,13 @@ fn passive_told(host: &Host, controls: &mut Controls, protocol: Protocol) {
     let proxied = controls.value(session_link_tabs::PROXY).state != 0;
     if session_protocol_tabs::passive_made(controls, protocol, proxied) {
         let lines = [session_protocol_tabs::PASSIVE_REQUIRED];
-        host.show(&Message::new("Information", &lines).buttons(&["&OK"]));
+        host.show(
+            &Message::new(
+                msg!(Information, "Information").text(),
+                &lines.map(nc_plugin_sdk::Msg::text),
+            )
+            .buttons(&[msg!(Ok, "&OK").text()]),
+        );
     }
 }
 
@@ -397,9 +466,9 @@ fn password_agreed(host: &Host, controls: &Controls, session: &Session) -> bool 
         return true;
     }
     let lines: Vec<&str> = SAVE_PASSWORD.split('\n').collect();
-    let message = Message::new("Warning", &lines)
+    let message = Message::new(msg!(Warning, "Warning").text(), &lines)
         .warning()
-        .buttons(&["&Ok", "&Cancel"]);
+        .buttons(&[msg!(Ok3, "&Ok").text(), msg!(Cancel2, "&Cancel").text()]);
     host.show(&message) == Some(0)
 }
 

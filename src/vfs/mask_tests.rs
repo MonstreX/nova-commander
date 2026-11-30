@@ -75,8 +75,8 @@ fn groups_stand_for_their_masks_once_and_pathext_for_the_programs() {
 
 #[test]
 fn far_cmp_name_reads_the_name_in_place() {
-    // FAR's `CmpName`: each character compared as the system compares names, no copy of the name.
-    assert_eq!(mask("файл*.TXT").matches("ФАЙЛ-1.txt"), cfg!(windows));
+    // FAR's `CmpName`: each character compared without case (far2l's on Linux too), no copy of the name.
+    assert!(mask("файл*.TXT").matches("ФАЙЛ-1.txt"));
     assert!(mask("файл*.txt").matches("файл-1.txt"));
     assert!(mask("*a*b*c*.rs").matches("xxaYYbZZc_main.rs"));
     assert!(!mask("*a*b*c*.rs").matches("xxaYYcZZb_main.rs"));
@@ -98,6 +98,16 @@ fn quick_search_is_a_prefix_with_literal_brackets() {
     assert!(!matches_prefix("me", "readme"));
     assert!(matches_prefix("[1]", "[1] notes.txt"));
     assert!(!matches_prefix("[1]", "1 notes.txt"));
+}
+
+#[test]
+fn quick_search_takes_the_name_after_a_whole_paths_last_part() {
+    // FAR's `skippath` on TmpPanel's `C:\dir\a.txt`; far2l's `/tmp/a.txt` is kept with stand-ins.
+    let linux = "\u{2215}tmp\u{2215}a.txt";
+    assert!(matches_prefix("a.", linux));
+    assert!(!matches_prefix("tmp", linux));
+    #[cfg(windows)]
+    assert!(matches_prefix("a", r"C:\dir\a.txt"));
 }
 
 #[test]

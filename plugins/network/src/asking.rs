@@ -6,7 +6,7 @@ use std::cell::RefCell;
 use std::io;
 
 use nc_plugin_sdk::system::network::{self, Logon, NetResource, SCOPE_CONNECTED, TYPE_ANY};
-use nc_plugin_sdk::{Dialog, DialogItem, Host, Menu, MenuItem, Message};
+use nc_plugin_sdk::{Dialog, DialogItem, Host, Menu, MenuItem, Message, msg};
 
 use crate::favorites::{self, Favorites};
 use crate::keys::system_text;
@@ -43,44 +43,61 @@ const YES: usize = 5;
 /// password" (off at first, as FAR's `bSelected`).
 pub fn logon_dialog(remote: &str, last: &LastLogon) -> Dialog {
     let items = vec![
-        DialogItem::text("User &name").at(5, 2, 64, 2),
+        DialogItem::text(msg!(UserName, "User &name").text()).at(5, 2, 64, 2),
         DialogItem::edit(&last.user)
             .history("NetworkUser", true)
             .at(5, 3, 64, 3),
-        DialogItem::text("User &password").at(5, 4, 64, 4),
+        DialogItem::text(msg!(UserPassword, "User &password").text()).at(5, 4, 64, 4),
         DialogItem::password(&last.password).at(5, 5, 64, 5),
         DialogItem::separator().at(-1, 6, -1, 6),
-        DialogItem::check("&Remember password", false).at(5, 7, 26, 7),
+        DialogItem::check(msg!(RememberPassword, "&Remember password").text(), false)
+            .at(5, 7, 26, 7),
         DialogItem::separator().at(-1, 8, -1, 8),
-        DialogItem::button("&Ok").default_button().at(24, 9, 31, 9),
-        DialogItem::button("&Cancel").at(33, 9, 44, 9),
+        DialogItem::button(msg!(Ok, "&Ok").text())
+            .default_button()
+            .at(24, 9, 31, 9)
+            .center_group(),
+        DialogItem::button(msg!(Cancel, "&Cancel").text())
+            .at(33, 9, 44, 9)
+            .center_group(),
     ];
-    Dialog::new(remote, items).size(70, 12)
+    Dialog::new(remote, items).size(70, 12).fit_texts()
 }
 
 /// FAR's `ConfirmCancelConnection`: the question, the share, "Reconnect at Logon" (disabled for a disk
 /// not restored at logon), "Yes" and "Cancel".
 pub fn disconnect_dialog(local: &str, remote: &str, remembered: bool, reconnect: bool) -> Dialog {
-    let question = format!("Do you want to disconnect from the drive {local}?");
+    let question = nc_plugin_sdk::msg!(
+        ConfirmDisconnect,
+        "Do you want to disconnect from the drive {0}?"
+    )
+    .fill(&[&local]);
     let width = question.chars().count().max(remote.chars().count()).max(30);
     let right = i32::try_from(width).unwrap_or(60) + 4;
-    // "[ Yes ]" and "[ Cancel ]" centred, as FAR's builder puts its buttons.
-    let yes = (right + 6 - 22) / 2;
     let items = vec![
         DialogItem::text(&question).at(5, 2, right, 2),
         DialogItem::text(remote).at(5, 3, right, 3),
         DialogItem::separator().at(-1, 4, -1, 4),
-        DialogItem::check("&Reconnect at Logon", reconnect)
+        DialogItem::check(msg!(Reconnect, "&Reconnect at Logon").text(), reconnect)
             .disabled(!remembered)
             .at(5, 5, 28, 5),
         DialogItem::separator().at(-1, 6, -1, 6),
-        DialogItem::button("&Yes")
+        // "[ Yes ]" and "[ Cancel ]" centred, as FAR's builder puts its buttons.
+        DialogItem::button(msg!(Yes, "&Yes").text())
             .default_button()
-            .at(yes, 7, yes + 8, 7),
-        DialogItem::button("&Cancel").at(yes + 10, 7, yes + 21, 7),
+            .at(0, 7, 0, 7)
+            .center_group(),
+        DialogItem::button(msg!(Cancel, "&Cancel").text())
+            .at(0, 7, 0, 7)
+            .center_group(),
     ];
     let width = u32::try_from(width).unwrap_or(60) + 10;
-    Dialog::new("Disconnect network drive", items).size(width, 10)
+    Dialog::new(
+        msg!(DisconnectTitle, "Disconnect network drive").text(),
+        items,
+    )
+    .size(width, 10)
+    .fit_texts()
 }
 
 /// FAR's `AskMapDrive` menu: the free letters, its title and bottom the connection's kind.
@@ -89,12 +106,18 @@ pub fn letter_menu(free: &[char], permanent: bool, selected: usize) -> Menu {
         .map(|letter| MenuItem::new(&format!("&{letter}:")))
         .collect();
     let (title, bottom) = if permanent {
-        ("Permanent connection to", "F6 - temporary")
+        (
+            msg!(Permanent, "Permanent connection to"),
+            msg!(ToTemporary, "F6 - temporary"),
+        )
     } else {
-        ("Temporary connection to", "F6 - permanent")
+        (
+            msg!(Temporary, "Temporary connection to"),
+            msg!(ToPermanent, "F6 - permanent"),
+        )
     };
-    Menu::new(title, items)
-        .bottom(bottom)
+    Menu::new(title.text(), items)
+        .bottom(bottom.text())
         .selected(selected)
         .break_keys(&["F6"])
 }
@@ -159,24 +182,40 @@ impl Asker for Windows<'_> {
     }
 
     fn which_local(&self, remote: &str, locals: &[String]) -> Option<usize> {
-        let mapped = format!("The drive {remote} is mapped to multiple drive letters");
-        let lines = [mapped.as_str(), "Which one do you want to disconnect?"];
+        let mapped = nc_plugin_sdk::msg!(
+            MappedToMany,
+            "The drive {0} is mapped to multiple drive letters"
+        )
+        .fill(&[&remote]);
+        let lines = [
+            mapped.as_str(),
+            msg!(WhichOne, "Which one do you want to disconnect?").text(),
+        ];
         let buttons: Vec<&str> = locals.iter().map(String::as_str).collect();
-        let message = Message::new("Disconnect network drive", &lines).buttons(&buttons);
+        let message = Message::new(
+            msg!(DisconnectTitle, "Disconnect network drive").text(),
+            &lines,
+        )
+        .buttons(&buttons);
         self.host.show(&message)
     }
 
     fn force(&self, local: &str) -> bool {
-        let cannot = format!("Cannot disconnect from {local}");
+        let cannot =
+            nc_plugin_sdk::msg!(CannotDisconnect, "Cannot disconnect from {0}").fill(&[&local]);
         let lines = [
             cannot.as_str(),
             Message::SEPARATOR,
-            "If you do not close the open files, data may be lost.",
-            "Do you want to disconnect the device anyway?",
+            msg!(
+                OpenFiles,
+                "If you do not close the open files, data may be lost."
+            )
+            .text(),
+            msg!(Anyway, "Do you want to disconnect the device anyway?").text(),
         ];
-        let message = Message::new("Error", &lines)
+        let message = Message::new(msg!(Error, "Error").text(), &lines)
             .warning()
-            .buttons(&["&Ok", "&Cancel"]);
+            .buttons(&[msg!(Ok, "&Ok").text(), msg!(Cancel, "&Cancel").text()]);
         self.host.show(&message) == Some(0)
     }
 
@@ -184,7 +223,9 @@ impl Asker for Windows<'_> {
         let mut all: Vec<String> = lines.to_vec();
         all.extend(error.map(system_text));
         let all: Vec<&str> = all.iter().map(String::as_str).collect();
-        let message = Message::new("Error", &all).warning().buttons(&["&Ok"]);
+        let message = Message::new(msg!(Error, "Error").text(), &all)
+            .warning()
+            .buttons(&[msg!(Ok, "&Ok").text()]);
         self.host.show(&message);
     }
 }

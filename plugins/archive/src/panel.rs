@@ -54,8 +54,10 @@ pub fn title(opened: &Opened, path: &str) -> String {
     }
     let folder = path.trim_matches('/');
     if !folder.is_empty() {
-        title.push_str(":\\");
-        title.push_str(&folder.replace('/', "\\"));
+        // arclite's `:\dir`, far2l's `:/dir`: the system's separator.
+        title.push(':');
+        title.push_str(std::path::MAIN_SEPARATOR_STR);
+        title.push_str(&folder.replace('/', std::path::MAIN_SEPARATOR_STR));
     }
     title
 }
@@ -81,7 +83,7 @@ pub fn size_text(value: u64) -> String {
 
 /// arclite's `format_data_size` with its suffixes (none for bytes, KB, MB, GB, TB).
 fn short_size(value: u64) -> String {
-    format_data_size(value, &["", "KB", "MB", "GB", "TB"])
+    format_data_size(value, &crate::progress::SIZES.map(nc_plugin_sdk::Msg::text))
 }
 
 /// arclite's `format_data_size`: by 1024 past 1000, three digits, `suffixes` for bytes to terabytes (an

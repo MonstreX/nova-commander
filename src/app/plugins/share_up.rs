@@ -6,6 +6,7 @@
 //! such plugin: the drive menu (FAR's `ChangeDisk`). The listing shows ".." at a share's root only while
 //! that plugin is there (FAR's `NetRoot` with the Network plugin found).
 
+use crate::platform::files::AsText as _;
 use std::path::Path;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -31,7 +32,7 @@ impl App {
         };
         let mapped = || {
             (self.prefs.ctrl_pg_up_changes_drive == 2)
-                .then(|| platform::volumes::network_name(&root.to_string_lossy()))
+                .then(|| platform::volumes::network_name(&root.text()))
                 .flatten()
         };
         let share = share_of(&root).or_else(mapped);

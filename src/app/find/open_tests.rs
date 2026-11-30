@@ -45,16 +45,25 @@ fn f3_runs_the_found_files_association_with_its_whole_name_and_the_results_come_
     settle(&mut app);
     let b = temp.path().join("sub").join("b.txt");
     assert_eq!(
-        app.environment.get("NC_ASSOC"),
+        app.environment.value_set("NC_ASSOC"),
         Some(b.display().to_string())
     );
     assert!(matches!(app.screen, Screen::Panels), "no viewer");
+    // Back once the command ended (at once where the program carries out `set`; the shell's own
+    // elsewhere).
+    until(&mut app, |app| {
+        matches!(app.overlay, Some(Overlay::FindResults(_)))
+    });
     assert_eq!(found_names(&app), ["a.txt", "b.txt"], "the results back");
     // Alt+F3's command speaks of the found file's folder, not the panel's.
     press(&mut app, KeyCode::F(3), KeyModifiers::ALT);
     settle(&mut app);
-    let folder = format!("{}\\", temp.path().join("sub").display());
-    assert_eq!(app.environment.get("NC_DIR"), Some(folder));
+    let folder = format!(
+        "{}{}",
+        temp.path().join("sub").display(),
+        std::path::MAIN_SEPARATOR
+    );
+    assert_eq!(app.environment.value_set("NC_DIR"), Some(folder));
 }
 
 #[test]
@@ -69,7 +78,7 @@ fn ctrl_shift_f3_and_a_file_without_an_association_open_the_viewer() {
         panic!("no viewer");
     };
     assert_eq!(viewer.path, temp.path().join("sub").join("b.txt"));
-    assert_eq!(app.environment.get("NC_ASSOC"), None);
+    assert_eq!(app.environment.value_set("NC_ASSOC"), None);
     press(&mut app, KeyCode::Esc, KeyModifiers::NONE);
     app.tick();
     // Alt+F3 with no command for it and no external viewer: the program's own (FAR's `FILETYPE_VIEW`).

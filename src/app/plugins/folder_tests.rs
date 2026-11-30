@@ -116,7 +116,7 @@ fn the_clipboard_takes_the_plugins_names_and_full_names() {
         KeyModifiers::ALT | KeyModifiers::SHIFT,
     );
     let text = memory.contents().text.unwrap();
-    let mut names: Vec<&str> = text.split("\r\n").collect();
+    let mut names: Vec<&str> = text.split(crate::platform::LINE_BREAK).collect();
     names.sort_unstable();
     assert_eq!(names, ["/docs/a.txt", "/docs/deep"]);
 }

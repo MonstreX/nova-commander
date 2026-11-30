@@ -38,8 +38,10 @@ fn variables_are_expanded_in_labels_and_commands() {
 
 #[test]
 fn the_title_is_the_files_name_without_its_extension() {
-    assert_eq!(title(r"C:\lists\shortcuts.eng.temp"), "shortcuts.eng");
-    assert_eq!(title(r"C:\lists\plain"), "plain");
+    let lists = std::path::Path::new(if cfg!(windows) { r"C:\lists" } else { "/lists" });
+    let path = |name: &str| lists.join(name).display().to_string();
+    assert_eq!(title(&path("shortcuts.eng.temp")), "shortcuts.eng");
+    assert_eq!(title(&path("plain")), "plain");
     assert_eq!(title(""), "");
 }
 

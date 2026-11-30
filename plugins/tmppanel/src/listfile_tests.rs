@@ -121,8 +121,9 @@ fn a_lines_item_is_its_whole_path_from_the_folder() {
     let folder = Some(temp.path());
     let a = temp.path().join("a.txt");
     assert_eq!(item("a.txt", folder, false), Some(a.clone()));
+    let separator = std::path::MAIN_SEPARATOR;
     assert_eq!(
-        item(r"sub\..\a.txt", folder, false),
+        item(&format!("sub{separator}..{separator}a.txt"), folder, false),
         Some(a.clone()),
         ".. gone"
     );

@@ -16,6 +16,7 @@ use crate::app::masked_input::MaskedInput;
 use crate::editor::view::search::{self, Pattern, Range};
 use crate::editor::view::{Encoding, Move};
 use crate::jobs::find::text::{decode_bytes, encode_text};
+use crate::lang::msg;
 
 /// FAR's dialog's items (`dlg_*`, the ones a viewer shows).
 const RADIO_TEXT: usize = 0;
@@ -81,24 +82,58 @@ pub fn form(params: &SearchParams) -> Form {
     text.select_all();
     let mask = vec!["HH"; HEX_BYTES].join(" ");
     let items = vec![
-        radio(17, "&Text", !params.hex_mode, true),
-        radio(27, "&Hex", params.hex_mode, false),
-        Item::new(5, 2, Control::Text("Search for".to_string())),
+        radio(
+            17,
+            msg!(FindFileText, "&Text").text(),
+            !params.hex_mode,
+            true,
+        ),
+        radio(27, msg!(FindFileHex, "&Hex").text(), params.hex_mode, false),
+        Item::new(
+            5,
+            2,
+            Control::Text(msg!(ViewSearchSearchFor, "Search for").to_string()),
+        ),
         Item::new(5, 3, Control::Edit(text))
             .wide(66)
             .with_history(EditHistory::new("SearchText").use_last()),
         Item::new(5, 3, Control::Masked(MaskedInput::new(&mask, &params.hex))).wide(66),
         Item::new(0, 4, Control::Separator),
-        check(5, 5, "&Case sensitive", params.case_sensitive),
-        check(5, 6, "&Whole words", params.whole_words),
-        check(5, 7, "Fu&zzy search", params.fuzzy),
-        check(39, 5, "R&egular expressions", params.regex),
+        check(
+            5,
+            5,
+            msg!(FindFileCase, "&Case sensitive").text(),
+            params.case_sensitive,
+        ),
+        check(
+            5,
+            6,
+            msg!(FindFileWholeWords, "&Whole words").text(),
+            params.whole_words,
+        ),
+        check(
+            5,
+            7,
+            msg!(FindFileFuzzy, "Fu&zzy search").text(),
+            params.fuzzy,
+        ),
+        check(
+            39,
+            5,
+            msg!(SearchReplaceRegexp, "R&egular expressions").text(),
+            params.regex,
+        ),
         Item::new(0, 8, Control::Separator),
-        button("Find pre&vious", false),
-        button("Find next", true),
-        button("Cancel", false),
+        button(msg!(SearchReplaceFindPrev, "Find pre&vious").text(), false),
+        button(msg!(SearchReplaceFindNext, "Find next").text(), true),
+        button(msg!(Cancel, "Cancel").text(), false),
     ];
-    let mut form = Form::new("Search", 76, 12, items);
+    let mut form = Form::new(
+        msg!(SearchReplaceSearchTitle, "Search").text(),
+        76,
+        12,
+        items,
+    );
     enable(&mut form, params.hex_mode);
     // FAR's `DIF_FOCUS` on the line shown.
     form.focus_item(if params.hex_mode { HEX } else { TEXT });
@@ -185,7 +220,7 @@ pub fn pattern(params: &SearchParams) -> Result<Option<(Pattern, String)>, Strin
 }
 
 /// FAR's fuzzy folding of one character.
-fn fold(ch: char) -> char {
+pub(in crate::app) fn fold(ch: char) -> char {
     let folded = crate::platform::locale::fuzzy_fold(ch.encode_utf8(&mut [0; 4]));
     folded.chars().next().unwrap_or(ch)
 }
@@ -240,16 +275,24 @@ impl Viewer {
 pub fn wrap_form(backward: bool, shown: &str) -> Form {
     let (reached, go_on) = match backward {
         false => (
-            "End of the document reached",
-            "Continue from the beginning of the document?",
+            msg!(ViewSearchEod, "End of the document reached").text(),
+            msg!(
+                ViewSearchFromBegin,
+                "Continue from the beginning of the document?"
+            )
+            .text(),
         ),
         true => (
-            "Begin of the document reached",
-            "Continue from the end of the document?",
+            msg!(ViewSearchBod, "Begin of the document reached").text(),
+            msg!(ViewSearchFromEnd, "Continue from the end of the document?").text(),
         ),
     };
     let lines = [reached, go_on, shown].map(|line| Line::Centered(line.to_string()));
-    message_form("Search", &lines, &["Yes", "Cancel"])
+    message_form(
+        msg!(SearchReplaceSearchTitle, "Search").text(),
+        &lines,
+        &[msg!(Yes, "Yes").text(), msg!(Cancel, "Cancel").text()],
+    )
 }
 
 /// After a key in a dialog: the viewer's search dialog's Text / Hex followed.
@@ -329,16 +372,19 @@ impl super::super::App {
         else {
             if let Err(error) = pattern(&self.viewer_search) {
                 let lines = vec![error, self.viewer_search.text.clone()];
-                self.show_dialog(super::super::Dialog::error("Error", lines));
+                self.show_dialog(super::super::Dialog::error(
+                    msg!(Error, "Error").text(),
+                    lines,
+                ));
             }
             return;
         };
         let path = viewer.path.clone();
         let hex = self.viewer_search.hex_mode;
         let searching = if hex {
-            "Searching for bytes"
+            msg!(ViewSearchingHex, "Searching for bytes").text()
         } else {
-            "Searching for"
+            msg!(ViewSearchingFor, "Searching for").text()
         };
         let line = format!("{searching} {shown}");
         self.wait_for_stoppable(vec![line], move || {
@@ -375,14 +421,17 @@ impl super::super::App {
             }
             Ok(None) => {
                 let what = if hex {
-                    "Could not find the bytes"
+                    msg!(ViewSearchCannotFindHex, "Could not find the bytes").text()
                 } else {
-                    "Could not find the string"
+                    msg!(ViewSearchCannotFind, "Could not find the string").text()
                 };
                 let lines = vec![what.to_string(), shown.to_string()];
-                self.show_dialog(super::super::Dialog::error("Search", lines));
+                self.show_dialog(super::super::Dialog::error(
+                    msg!(SearchReplaceSearchTitle, "Search").text(),
+                    lines,
+                ));
             }
-            Err(error) => self.show_error("Search", &error),
+            Err(error) => self.show_error(msg!(SearchReplaceSearchTitle, "Search").text(), &error),
         }
     }
 

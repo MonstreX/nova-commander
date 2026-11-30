@@ -10,6 +10,7 @@ use crate::app::LineInput;
 use crate::app::form::{Control, EditHistory, Form, Item};
 use crate::app::text_cut::{cut_right, truncate_right};
 use crate::app::vmenu_keys::shown_chars;
+use crate::lang::msg;
 use crate::plugin_host::windows::{InputRequest, MessageRequest};
 
 /// FAR's separator marks at a line's start.
@@ -112,7 +113,10 @@ pub(in crate::app) fn input_form(input: &InputRequest) -> Form {
     let mut items = vec![Item::new(5, 2, prompt), line];
     if input.buttons {
         items.push(Item::new(0, 4, Control::Separator));
-        for (label, default) in [("OK", true), ("Cancel", false)] {
+        for (label, default) in [
+            (msg!(Ok, "OK").text(), true),
+            (msg!(Cancel, "Cancel").text(), false),
+        ] {
             let label = label.to_string();
             items.push(Item::new(0, 5, Control::Button { label, default }));
         }

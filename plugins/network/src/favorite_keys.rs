@@ -5,7 +5,7 @@
 //! what it is (FAR's message), elsewhere does nothing.
 
 use nc_plugin_sdk::system::network::NetResource;
-use nc_plugin_sdk::{KeyAnswer, KeyPress, Message, Which};
+use nc_plugin_sdk::{KeyAnswer, KeyPress, Message, Which, msg};
 
 use crate::NetworkPlugin;
 use crate::browse::split;
@@ -25,8 +25,10 @@ pub fn in_folder(path: &str) -> bool {
 /// FAR's `RemoveItems` question for `names`.
 pub fn remove_question(names: &[String]) -> String {
     match names {
-        [one] => format!("Remove \"{one}\" from Favorites"),
-        _ => format!("Remove {} items from Favorites", names.len()),
+        [one] => nc_plugin_sdk::msg!(RemoveOne, "Remove \"{0}\" from Favorites").fill(&[one]),
+        _ => {
+            nc_plugin_sdk::msg!(RemoveMany, "Remove {0} items from Favorites").fill(&[&names.len()])
+        }
     }
 }
 
@@ -74,9 +76,12 @@ impl NetworkPlugin {
             return KeyAnswer::default();
         }
         let question = remove_question(names);
-        let message = Message::new("Remove from Favorites", &[&question])
-            .warning()
-            .buttons(&["&Ok", "&Cancel"]);
+        let message = Message::new(
+            msg!(RemoveTitle, "Remove from Favorites").text(),
+            &[&question],
+        )
+        .warning()
+        .buttons(&[msg!(Ok, "&Ok").text(), msg!(Cancel, "&Cancel").text()]);
         if self.host.show(&message) != Some(0) {
             return KeyAnswer::default();
         }
@@ -91,7 +96,11 @@ impl NetworkPlugin {
     /// Shift+F4 (FAR's `EditFavorites`): on a computer of the Favorites folder FAR's message.
     pub(crate) fn tell_favorite(&self, path: &str, press: &KeyPress) -> KeyAnswer {
         if in_folder(path) && press.current.is_some() {
-            let message = Message::new("Info", &["This is a SERVER"]).buttons(&["&Ok"]);
+            let message = Message::new(
+                msg!(Info, "Info").text(),
+                &[msg!(IsServer, "This is a SERVER").text()],
+            )
+            .buttons(&[msg!(Ok, "&Ok").text()]);
             self.host.show(&message);
         }
         KeyAnswer::default()

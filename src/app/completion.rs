@@ -3,6 +3,8 @@
 //! not take the keys: typing goes on in the line and the list follows. Moving in the list puts its line
 //! on the command line. The disk is read on a thread of its own.
 
+use crate::lang::{Msg, msg};
+use crate::platform::files::AsText as _;
 use std::fs::read_dir;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
@@ -49,9 +51,9 @@ pub struct Completion {
     pub top: std::cell::Cell<usize>,
 }
 
-const HISTORY: &str = "History";
-const FILES: &str = "Files";
-const ENVIRONMENT: &str = "Environment";
+const HISTORY: Msg = msg!(HistoryTitle, "History");
+const FILES: Msg = msg!(CompletionFilesTitle, "Files");
+const ENVIRONMENT: Msg = msg!(CompletionEnvironmentTitle, "Environment");
 /// A folder of tens of thousands of files is no list to choose from.
 const MOST_FILES: usize = 1000;
 
@@ -147,9 +149,20 @@ fn last_word(line: &str) -> Option<(String, String, bool)> {
 }
 
 /// `name` as it goes on the line: closing what the word opened, or quoted when it holds what would
-/// mean something else to the command interpreter (a file `a&b.txt` must not run `b.txt`).
+/// mean something else to the command interpreter (a file `a&b.txt` must not run `b.txt`). In a POSIX
+/// shell's double quotes `$`, backticks, `"` and `\` still mean something: escaped there (review of the
+/// Linux implementation C5).
 fn on_the_line(prefix: &str, name: &str, quoted: bool) -> String {
-    if quoted {
+    if quoted && crate::platform::process::NAMES_ESCAPED {
+        let mut text = prefix.to_string();
+        for ch in name.chars() {
+            if "$`\"\\".contains(ch) {
+                text.push('\\');
+            }
+            text.push(ch);
+        }
+        text + "\""
+    } else if quoted {
         format!("{prefix}{name}\"")
     } else {
         format!(
@@ -172,6 +185,12 @@ fn starts_with_ignoring_case(text: &str, start: &str) -> bool {
     fold_case(text).starts_with(fold_case(start).as_ref())
 }
 
+/// Whether a line of the history starts with what is typed, case aside on every system (far2l's
+/// `History`'s `StrCmpNI` too).
+fn line_starts_with(text: &str, start: &str) -> bool {
+    text.to_lowercase().starts_with(&start.to_lowercase())
+}
+
 /// The folder a word's folder part stands for: a bare `C:` means where the panel is on that drive when
 /// the panel is on it. `None` for `C:sub\`, relative to a folder of that drive nobody here knows.
 fn folder_to_read(dir: &Path, folder: &str) -> Option<PathBuf> {
@@ -186,7 +205,7 @@ fn folder_to_read(dir: &Path, folder: &str) -> Option<PathBuf> {
     if !rest.is_empty() {
         return None;
     }
-    let same_drive = starts_with_ignoring_case(&dir.to_string_lossy(), &root.to_string_lossy());
+    let same_drive = starts_with_ignoring_case(&dir.text(), &root.text());
     Some(if same_drive { dir.to_path_buf() } else { root })
 }
 
@@ -200,7 +219,7 @@ fn files_for(word: &str, dir: &Path, environment: &Environment) -> Vec<String> {
     };
     let mut names: Vec<String> = entries
         .flatten()
-        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .map(|entry| entry.file_name().text().into_owned())
         .filter(|name| starts_with_ignoring_case(name, start))
         .collect();
     names.sort_by_key(|name| name.to_lowercase());
@@ -224,11 +243,11 @@ fn find(line: &str, dir: &Path, environment: &Environment) -> Vec<Group> {
     };
     let mut groups = vec![
         Group {
-            title: FILES,
+            title: FILES.text(),
             items: shown(files_for(&word, dir, environment)),
         },
         Group {
-            title: ENVIRONMENT,
+            title: ENVIRONMENT.text(),
             items: shown(platform::process::completion_variables(
                 &word,
                 &environment.names(),
@@ -238,7 +257,7 @@ fn find(line: &str, dir: &Path, environment: &Environment) -> Vec<Group> {
     // FAR: programs only for a line with no folder in it.
     if !line.contains(std::path::is_separator) {
         groups.push(Group {
-            title: FILES,
+            title: FILES.text(),
             items: shown(platform::process::completion_programs(
                 &word,
                 environment.get("PATH").unwrap_or_default().as_ref(),
@@ -265,9 +284,9 @@ impl App {
             top: std::cell::Cell::new(0),
         };
         let similar = (self.commands().rev())
-            .filter(|known| starts_with_ignoring_case(known, &typed))
+            .filter(|known| line_starts_with(known, &typed))
             .map(str::to_string);
-        completion.add_group(HISTORY, similar);
+        completion.add_group(HISTORY.text(), similar);
         self.completion = Some(completion);
         self.start_completion_job();
     }
@@ -439,7 +458,7 @@ impl App {
         if let Err(error) =
             line_edit::handle_key(&mut self.command_line, key, self.clipboard.as_mut())
         {
-            self.show_error("Clipboard", &error);
+            self.show_error(msg!(ExceptionDialogClipboard, "Clipboard").text(), &error);
         }
     }
 

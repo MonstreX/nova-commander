@@ -5,6 +5,8 @@
 //! Save as / Cancel); a read-only one "is a read-only file. Do you wish to overwrite it?" (Yes takes
 //! the attribute off first, as FAR's). Then the save itself on a worker, Esc stopping it.
 
+use crate::lang::msg;
+use crate::platform::files::AsText as _;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -121,7 +123,7 @@ pub struct PendingSave {
 fn same_file(one: &Path, other: &Path) -> bool {
     let full = |path: &Path| {
         let full = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
-        full.to_string_lossy().to_lowercase()
+        full.text().to_lowercase()
     };
     full(one) == full(other)
 }
@@ -225,7 +227,7 @@ impl App {
                 app.save_editor_now((looks.source, looks.path), then, (asked, in_place));
             })
         });
-        self.label_waiting("Looking at the file");
+        self.label_waiting(msg!(EditLookingAtTheFile, "Looking at the file").text());
     }
 
     /// The save once its looks at the disk asked nothing: the document streamed into `path`, its bytes
@@ -244,7 +246,7 @@ impl App {
         };
         let held = screen.text.held_file();
         let convert = screen.saving.convert;
-        let line = format!("Saving the file {}", path.display());
+        let line = msg!(EditSaving, "Saving the file {0}").fill(&[&path.display()]);
         let read_only = asked.read_only;
         // FAR's progress of the save (`MEditSaving` with its bar): the bytes written of the document's.
         let written = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
@@ -272,38 +274,48 @@ impl App {
                         editor.text.kept_page = Some(convert.page);
                     }
                 }
-                Err(error) => app.show_error("Editor", &error),
+                Err(error) => app.show_error(msg!(EditTitle, "Editor").text(), &error),
             })
         });
         self.show_progress(written, total);
     }
 
     fn ask_save_question(&mut self, path: &Path, pending: PendingSave) {
-        let name = path.display().to_string();
+        let name = path.text().into_owned();
         let (lines, buttons) = match pending.question {
             SaveQuestion::Overwrite => (
                 vec![
                     name,
-                    "already exists".to_string(),
-                    "Do you wish to overwrite it?".to_string(),
+                    msg!(EditExists, "already exists").to_string(),
+                    msg!(EditOvr, "Do you wish to overwrite it?").to_string(),
                 ],
-                vec!["&Yes", "&No"],
+                vec![msg!(HYes, "&Yes").text(), msg!(HNo, "&No").text()],
             ),
             SaveQuestion::Changed => (
-                vec!["The file was changed by an external program. Save?".to_string()],
-                vec!["&Yes", "Save &as", "&Cancel"],
+                vec![
+                    msg!(
+                        EditAskSaveExt,
+                        "The file was changed by an external program. Save?"
+                    )
+                    .to_string(),
+                ],
+                vec![
+                    msg!(HYes, "&Yes").text(),
+                    msg!(EditSaveAsButton, "Save &as").text(),
+                    msg!(HCancel, "&Cancel").text(),
+                ],
             ),
             SaveQuestion::ReadOnly => (
                 vec![
                     name,
-                    "is a read-only file".to_string(),
-                    "Do you wish to overwrite it?".to_string(),
+                    msg!(EditRO, "is a read-only file").to_string(),
+                    msg!(EditOvr, "Do you wish to overwrite it?").to_string(),
                 ],
-                vec!["&Yes", "&No"],
+                vec![msg!(HYes, "&Yes").text(), msg!(HNo, "&No").text()],
             ),
         };
         self.show_dialog(Dialog::Confirm {
-            title: "Editor".to_string(),
+            title: msg!(EditTitle, "Editor").to_string(),
             lines,
             buttons,
             focused: 0,

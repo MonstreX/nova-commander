@@ -3,6 +3,7 @@
 //! profiles, a ConPTY session and its VT screen state).
 //! This module has no UI dependencies; the UI renders `vt100::Screen` itself.
 
+mod back_shell;
 mod builtin;
 mod environment;
 pub mod mouse;

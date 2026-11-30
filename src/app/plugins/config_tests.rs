@@ -3,7 +3,7 @@
 //! F4, F3", F4 its own hotkeys), Enter running a configuration on the plugin's thread with the menu back
 //! when it ends, the values the plugin sets kept in the settings, its items read again when it changed
 //! them; F11's Shift+F9 configuring the item's plugin and F11 back; a failure leaving no menu.
-#![cfg(windows)]
+#![cfg(any(windows, target_os = "linux"))]
 
 use std::time::{Duration, Instant};
 
@@ -19,7 +19,7 @@ use crate::plugin_host::tests::{install_probe, load as load_plugins};
 fn app_with(name: &str, markers: &[(&str, &str)]) -> (tempfile::TempDir, App) {
     let temp = tempfile::tempdir().unwrap();
     let manifest =
-        format!(r#"{{"name": "{name}", "version": "1", "api": 11, "library": "probe"}}"#);
+        format!(r#"{{"name": "{name}", "version": "1", "api": 12, "library": "probe"}}"#);
     let place = install_probe(temp.path(), name, &manifest);
     for (marker, text) in markers {
         std::fs::write(place.join(marker), text).unwrap();
@@ -53,11 +53,13 @@ fn program_menu(app: &App) -> Option<(bool, Vec<String>, usize)> {
 }
 
 #[test]
-fn the_options_menu_has_it_after_the_interface_settings_as_far() {
-    let options = MENUS.iter().find(|menu| menu.title == "&Options").unwrap();
+fn the_options_menu_has_it_after_the_interface_settings_and_languages_as_far() {
+    let options = (MENUS.iter())
+        .find(|menu| menu.title.text() == "&Options")
+        .unwrap();
     let labels: Vec<&str> = (options.items.iter())
         .map(|item| match item {
-            MenuItem::Item { label, .. } => *label,
+            MenuItem::Item { label, .. } => label.text(),
             _ => "",
         })
         .collect();
@@ -67,7 +69,9 @@ fn the_options_menu_has_it_after_the_interface_settings_as_far() {
     let interface = labels
         .iter()
         .position(|label| *label == "&Interface settings");
-    assert_eq!(at, interface.map(|at| at + 1), "{labels:?}");
+    // FAR's `OptionsMenu`: Interface settings, Languages, Plugins configuration.
+    assert_eq!(at, interface.map(|at| at + 2), "{labels:?}");
+    assert_eq!(labels[at.unwrap() - 1], "Lan&guages");
     assert_eq!(
         options.items[at.unwrap()].command(),
         Some(Command::PluginsConfig)
@@ -101,7 +105,7 @@ fn it_lists_every_configuration_sorted_with_fars_keys() {
     assert_eq!(
         app.plugins
             .kept_settings
-            .get("plugins.cfgone.hotkeys.config.Zeta"),
+            .get("plugins.cfgone.hotkeys.config.0"),
         Some(&serde_json::json!("q"))
     );
     assert_eq!(

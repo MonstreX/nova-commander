@@ -4,6 +4,8 @@
 //! (do not change, CR LF, LF, CR); "Save". Another code page, signature or line breaks write the text
 //! converted (`editor_convert`), the editor then reading the saved file in its code page.
 
+use crate::lang::msg;
+use crate::platform::files::AsText as _;
 use std::path::{Path, PathBuf};
 
 use super::dialog::{Dialog, FormAction};
@@ -68,12 +70,46 @@ fn form(settings: &CodePageSettings, name: &str, page: Option<u32>, bom: bool) -
         5,
         6,
         Control::Check {
-            label: "Add &signature (BOM)".to_string(),
+            label: msg!(EditAddSignature, "Add &signature (BOM)").to_string(),
             checked: bom,
         },
     );
     signature.disabled = !is_utf(page);
-    let radio = |y: u16, label: &str, group: bool| {
+    let button = |label: &str, default: bool| {
+        let label = label.to_string();
+        Item::new(0, 14, Control::Button { label, default })
+    };
+    let mut items = vec![
+        Item::new(
+            5,
+            2,
+            Control::Text(msg!(EditSaveAs, "Save file &as").to_string()),
+        ),
+        edit.with_history(EditHistory::new("NewEdit")),
+        Item::new(0, 4, Control::Separator),
+        Item::new(
+            5,
+            5,
+            Control::Text(msg!(EditCodePage, "&Code page:").to_string()),
+        ),
+        list,
+        signature,
+        Item::new(0, 7, Control::Separator),
+    ];
+    items.extend(line_breaks());
+    items.extend([
+        Item::new(0, 13, Control::Separator),
+        button(msg!(EditorSave, "Save").text(), true),
+        button(msg!(Cancel, "Cancel").text(), false),
+    ]);
+    let mut form = Form::new(msg!(EditTitle, "Editor").text(), 76, 17, items);
+    form.focus = NAME;
+    form
+}
+
+/// The line breaks' title and radio buttons, the first ("Do not change") chosen.
+fn line_breaks() -> [Item; 5] {
+    let radio = |y: u16, label: crate::lang::Msg, group: bool| {
         let label = label.to_string();
         let checked = group;
         Item::new(
@@ -86,30 +122,17 @@ fn form(settings: &CodePageSettings, name: &str, page: Option<u32>, bom: bool) -
             },
         )
     };
-    let button = |label: &str, default: bool| {
-        let label = label.to_string();
-        Item::new(0, 14, Control::Button { label, default })
-    };
-    let items = vec![
-        Item::new(5, 2, Control::Text("Save file &as".to_string())),
-        edit.with_history(EditHistory::new("NewEdit")),
-        Item::new(0, 4, Control::Separator),
-        Item::new(5, 5, Control::Text("&Code page:".to_string())),
-        list,
-        signature,
-        Item::new(0, 7, Control::Separator),
-        Item::new(5, 8, Control::Text("Change line breaks to:".to_string())),
-        radio(9, "Do n&ot change", true),
-        radio(10, "&Dos/Windows format (CR LF)", false),
-        radio(11, "&Unix format (LF)", false),
-        radio(12, "&Mac format (CR)", false),
-        Item::new(0, 13, Control::Separator),
-        button("Save", true),
-        button("Cancel", false),
-    ];
-    let mut form = Form::new("Editor", 76, 17, items);
-    form.focus = NAME;
-    form
+    [
+        Item::new(
+            5,
+            8,
+            Control::Text(msg!(EditSaveAsFormatTitle, "Change line breaks to:").to_string()),
+        ),
+        radio(9, msg!(EditSaveOriginal, "Do n&ot change"), true),
+        radio(10, msg!(EditSaveDOS, "&Dos/Windows format (CR LF)"), false),
+        radio(11, msg!(EditSaveUnix, "&Unix format (LF)"), false),
+        radio(12, msg!(EditSaveMac, "&Mac format (CR)"), false),
+    ]
 }
 
 /// After a key: the signature open for a Unicode page only, checked as FAR's `AddUnicodeBOM` (on) when
@@ -139,7 +162,7 @@ impl App {
         let Screen::Editor(screen) = &self.screen else {
             return;
         };
-        let name = screen.path.display().to_string();
+        let name = screen.path.text().into_owned();
         let page = screen.text.page_number();
         let bom = screen.text.view().is_some_and(|view| view.window().2 > 0);
         let form = form(&self.code_pages, &name, page, bom);

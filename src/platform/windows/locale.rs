@@ -7,10 +7,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use windows_sys::Win32::Foundation::{FILETIME, SYSTEMTIME};
 use windows_sys::Win32::Globalization::{
     CAL_GREGORIAN, CAL_ITWODIGITYEARMAX, CAL_RETURN_NUMBER, CP_OEMCP, CSTR_GREATER_THAN,
-    CSTR_LESS_THAN, CompareStringEx, GetCalendarInfoW, GetLocaleInfoEx, LINGUISTIC_IGNORECASE,
-    LOCALE_IDATE, LOCALE_SABBREVMONTHNAME1, LOCALE_SDATE, LOCALE_SDECIMAL, LOCALE_SGROUPING,
-    LOCALE_STHOUSAND, LOCALE_STIME, LOCALE_USER_DEFAULT, MultiByteToWideChar, SORT_DIGITSASNUMBERS,
-    SORT_STRINGSORT,
+    CSTR_LESS_THAN, CompareStringEx, GetCalendarInfoW, GetLocaleInfoEx, GetUserDefaultUILanguage,
+    LCIDToLocaleName, LINGUISTIC_IGNORECASE, LOCALE_IDATE, LOCALE_SABBREVMONTHNAME1, LOCALE_SDATE,
+    LOCALE_SDECIMAL, LOCALE_SGROUPING, LOCALE_STHOUSAND, LOCALE_STIME, LOCALE_USER_DEFAULT,
+    MultiByteToWideChar, SORT_DIGITSASNUMBERS, SORT_STRINGSORT,
 };
 use windows_sys::Win32::System::Time::{
     FileTimeToSystemTime, SystemTimeToFileTime, SystemTimeToTzSpecificLocalTime,
@@ -195,6 +195,19 @@ pub fn month_name(month: u16) -> String {
         Ok(mut kept) => kept.get_or_insert_with(read)[at].clone(),
         Err(_) => read()[at].clone(),
     }
+}
+
+/// The locale name of the user's interface language ("ru-RU"), empty when Windows names none.
+pub fn user_locale() -> String {
+    // SAFETY: no arguments; it only reads the user's setting.
+    let language = unsafe { GetUserDefaultUILanguage() };
+    let mut name = [0u16; 85];
+    let length = i32::try_from(name.len()).unwrap_or(0);
+    // SAFETY: the buffer is `length` characters long; a language id is a locale id with the default sort.
+    let written = unsafe { LCIDToLocaleName(u32::from(language), name.as_mut_ptr(), length, 0) };
+    let written = usize::try_from(written).unwrap_or(0);
+    // The count takes the ending null in.
+    String::from_utf16_lossy(&name[..written.saturating_sub(1).min(name.len())])
 }
 
 /// The user's regional date order and separators.

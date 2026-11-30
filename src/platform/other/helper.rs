@@ -1,4 +1,4 @@
-//! The elevated helper's stubs (ADR-0007): `sudo` is the port's decision.
+//! The elevated helper's stubs (ADR-0007) of the systems not ported yet (Linux's: `platform/linux`).
 
 use super::unsupported;
 use std::io;
@@ -79,8 +79,20 @@ impl HelperProcess {
     pub fn is_running(&self) -> bool {
         false
     }
+
+    pub fn connected(&mut self) {}
 }
 
 pub fn start_helper(_arguments: &str) -> io::Result<HelperProcess> {
     unsupported()
+}
+
+pub fn set_password_asker(_asker: std::sync::Arc<crate::platform::elevation::PasswordAsker>) {}
+
+pub fn askpass_socket() -> Option<std::ffi::OsString> {
+    None
+}
+
+pub fn run_askpass(_socket: &std::ffi::OsStr, _prompt: &str) -> i32 {
+    1
 }

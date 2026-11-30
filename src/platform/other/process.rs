@@ -1,12 +1,11 @@
 //! The stubs of processes and the console.
 
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Command;
 
 use super::unsupported;
-use crate::platform::files::Attributes;
-use crate::platform::process::{ExecuteFailure, Execution, ProgramStart, ShellKind};
+use crate::platform::process::ShellKind;
 
 /// A placeholder: no shell is offered here until the port.
 pub const DEFAULT_SHELL: ShellKind = ShellKind::Cmd;
@@ -18,18 +17,6 @@ pub fn shells() -> &'static [ShellKind] {
 pub fn git_bash() -> Option<std::path::PathBuf> {
     None
 }
-
-pub fn execute(_request: &Execution) -> Result<i32, ExecuteFailure> {
-    Err(ExecuteFailure::CannotExecute {
-        interpreter: false,
-        error: io::Error::new(
-            io::ErrorKind::Unsupported,
-            "not available on this system yet",
-        ),
-    })
-}
-
-pub fn forget_variables(_names: &[&str]) {}
 
 pub fn console_code_pages() -> Option<(u32, u32)> {
     None
@@ -71,8 +58,28 @@ pub fn console_window() -> usize {
     0
 }
 
+/// A terminal's title cannot be read back (xterm's query is off almost everywhere): it is kept on the
+/// terminal's own stack instead (`remember_title`).
 pub fn console_title() -> Option<String> {
     None
+}
+
+/// The terminal's title put on its title stack (xterm's `CSI 22 ; 0 t`, kept by VTE, kitty, Windows
+/// Terminal), to come back at the end (review of the Linux implementation E15).
+pub fn remember_title() {
+    let _ = write_to_terminal(b"\x1b[22;0t");
+}
+
+/// The title [`remember_title`] kept, back (`CSI 23 ; 0 t`).
+pub fn put_back_title() {
+    let _ = write_to_terminal(b"\x1b[23;0t");
+}
+
+fn write_to_terminal(bytes: &[u8]) -> io::Result<()> {
+    use std::io::Write;
+    let mut out = io::stdout().lock();
+    out.write_all(bytes)?;
+    out.flush()
 }
 
 pub fn survive_ctrl_break() {}
@@ -85,7 +92,7 @@ pub fn console_colors() -> Option<[(u8, u8, u8); 16]> {
     None
 }
 
-/// A placeholder until the port (`sh` keeps `$VAR` names apart by case).
+/// `sh` keeps `$VAR` names apart by case.
 pub const VARIABLE_NAMES_DIFFER_BY_CASE: bool = true;
 
 /// `/d` is a folder on Unix.
@@ -93,38 +100,29 @@ pub const CD_TAKES_DRIVE_SWITCH: bool = false;
 
 pub const INTERPRETER_FOLDER_REFUSAL: &str = "The command interpreter cannot run commands here.";
 
-pub fn completion_programs(_start: &str, _path: &std::ffi::OsStr) -> Vec<String> {
-    Vec::new()
-}
-
-pub fn completion_variables(_start: &str, _names: &[String]) -> Vec<String> {
-    Vec::new()
-}
-
-/// The port expands `$NAME`; until then the text stays as written.
-pub fn expand_variables(text: &str, _value: &dyn Fn(&str) -> Option<String>) -> String {
-    text.to_string()
-}
-
 pub fn flash_console_window() {}
 
+/// Started beside the program, never on its terminal (review of the Linux implementation B4: Shift+Enter's
+/// runner printed its `dir>line` and its Ctrl+C note over the panels): no standard streams, a process
+/// group of its own. What it starts goes to a terminal window of its own.
 pub fn without_console(command: &mut Command) -> &mut Command {
+    use std::os::unix::process::CommandExt;
+    use std::process::Stdio;
     command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .process_group(0)
 }
 
-/// No way to break a thread's call here yet: it is let go (stage 7).
+/// A thread's call is not broken on Unix (review E15, recorded): a call on a hard-mounted file system
+/// that does not answer waits in the kernel past every signal but SIGKILL, and `std` reads again after
+/// an interrupted one; the thread is let go, and the readings left hung on one file system are bounded
+/// (`jobs::disk_threads`, per mount since review B1).
 pub fn break_thread_io<T>(_thread: &std::thread::JoinHandle<T>) {}
-
-pub fn open_with_association(_path: &Path) -> io::Result<()> {
-    unsupported()
-}
 
 pub fn pass_ctrl_c_to_children() -> io::Result<()> {
     unsupported()
-}
-
-pub fn program_start(_name: &str, _attributes: Attributes) -> Option<ProgramStart> {
-    None
 }
 
 /// The port reads the environment again from the login's files; until then nothing changes.

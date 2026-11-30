@@ -79,6 +79,9 @@ pub fn replace(temp: &Path, archive: &Path) -> io::Result<()> {
     let created = std::fs::metadata(archive)
         .and_then(|meta| meta.created())
         .ok();
+    // The new file was written private: it takes the old one's mode, owner and group (a 0600 archive
+    // stays its owner's; far2l's loses them), or a new file's mode.
+    nc_plugin_sdk::system::keep_rights(archive, temp)?;
     std::fs::rename(temp, archive)?;
     if created.is_some() {
         let times = SetTimes {

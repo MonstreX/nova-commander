@@ -5,6 +5,7 @@
 //! settings (S6.6e): its client certificate (`TlsCertificateFile`, PEM: the certificates and the key) and
 //! whether a TLS session is resumed (`SslSessionReuse`).
 
+use nc_plugin_sdk::msg;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
@@ -43,10 +44,7 @@ fn digest(algorithm: &'static ring::digest::Algorithm, der: &[u8]) -> String {
 
 /// WinSCP's `MSG_VERIFY_CERT_PROMPT3` with `MSG_CERT_TEXT2`'s fingerprints and summary.
 pub fn prompt(unknown: &Unknown) -> String {
-    format!(
-        "The server's certificate is not known. You have no guarantee that the server is the computer you think it is.\n \nServer's certificate details follow:\n \nFingerprints:\n- SHA-256: {}\n- SHA-1: {}\n \nSummary: {}\n \nIf you trust this certificate, press Yes. To connect without storing certificate, press No. To abandon the connection press Cancel.\n \nContinue connecting and store the certificate?",
-        unknown.sha256, unknown.sha1, unknown.reason
-    )
+    msg!(TheServerSCertificate, "The server's certificate is not known. You have no guarantee that the server is the computer you think it is.\n \nServer's certificate details follow:\n \nFingerprints:\n- SHA-256: {0}\n- SHA-1: {1}\n \nSummary: {2}\n \nIf you trust this certificate, press Yes. To connect without storing certificate, press No. To abandon the connection press Cancel.\n \nContinue connecting and store the certificate?").fill(&[&unknown.sha256, &unknown.sha1, &unknown.reason])
 }
 
 /// The known certificates' file: `host:port sha256` lines.
@@ -99,7 +97,9 @@ impl ServerCertVerifier for Verifier {
                 ocsp_response,
                 now,
             ),
-            None => Err(rustls::Error::General("No trusted roots.".to_string())),
+            None => Err(rustls::Error::General(
+                msg!(NoTrustedRoots, "No trusted roots.").to_string(),
+            )),
         };
         if let Err(error) = &verified
             && let Ok(mut failed) = self.failed.lock()
@@ -157,15 +157,24 @@ pub type ClientCertificate = (Vec<CertificateDer<'static>>, PrivateKeyDer<'stati
 
 /// The client certificate and its key in a PEM file (WinSCP's `TlsCertificateFile`).
 pub fn client_certificate(file: &Path) -> Result<ClientCertificate, String> {
-    let named = |what: &str| format!("Cannot load certificate file '{}': {what}", file.display());
+    let named = |what: &str| {
+        nc_plugin_sdk::msg!(
+            CannotLoadCertificate,
+            "Cannot load certificate file '{0}': {1}"
+        )
+        .fill(&[&file.display(), &what])
+    };
     let bytes = std::fs::read(file).map_err(|error| named(&error.to_string()))?;
     let chain: Vec<CertificateDer<'static>> = (CertificateDer::pem_slice_iter(&bytes))
         .filter_map(Result::ok)
         .collect();
     if chain.is_empty() {
-        return Err(named("no certificate in it"));
+        return Err(named(
+            msg!(NoCertificateInIt, "no certificate in it").text(),
+        ));
     }
-    let key = PrivateKeyDer::from_pem_slice(&bytes).map_err(|_| named("no private key in it"))?;
+    let key = PrivateKeyDer::from_pem_slice(&bytes)
+        .map_err(|_| named(msg!(NoPrivateKeyInIt, "no private key in it").text()))?;
     Ok((chain, key))
 }
 

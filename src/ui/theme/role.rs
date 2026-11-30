@@ -53,6 +53,12 @@ roles! {
     KeybarLabel = "keybar.label", FAR "Keybar.Text";
     CommandLine = "commandLine", FAR "CommandLine";
     CommandLineSelected = "commandLine.selected", FAR "CommandLine.Selected";
+    Help = "help", FAR "Help.Text, Help.Box";
+    HelpHighlight = "help.highlight", FAR "Help.Text.Highlight";
+    HelpTopic = "help.topic", FAR "Help.Topic";
+    HelpTopicSelected = "help.topic.selected", FAR "Help.Topic.Selected";
+    HelpTitle = "help.title", FAR "Help.Box.Title";
+    HelpScrollbar = "help.scrollbar", FAR "Help.Scrollbar";
     Dialog = "dialog", FAR "Dialog.Text, Dialog.Box";
     DialogTitle = "dialog.title", FAR "Dialog.Box.Title";
     DialogHotkey = "dialog.hotkey", FAR "Dialog.Text.Highlight";

@@ -22,7 +22,7 @@ fn left_over(folder: &Path) -> Vec<std::path::PathBuf> {
 #[test]
 fn a_change_keeps_what_is_before_the_archive() {
     let folder = sources();
-    let library = Library::find(folder.path());
+    let library = crate::test_archives::library_in(folder.path());
     let mut asks = Asks::default();
     let mut faults = Faults {
         asks: &mut asks,
@@ -79,7 +79,7 @@ fn a_change_keeps_what_is_before_the_archive() {
 #[test]
 fn a_format_not_there_is_refused() {
     let folder = sources();
-    let library = Library::find(folder.path());
+    let library = crate::test_archives::library_in(folder.path());
     let mut asks = Asks::default();
     let mut faults = Faults {
         asks: &mut asks,
@@ -96,10 +96,12 @@ fn a_format_not_there_is_refused() {
 
 /// A stop while writing volumes deletes the volumes made; one while writing after a module deletes the
 /// file with the module.
+/// Windows only: 7-Zip's Windows SFX module (`7z.sfx`), which its Linux build has not.
+#[cfg(windows)]
 #[test]
 fn a_stop_leaves_no_volume_and_no_module() {
     let folder = sources();
-    let library = Library::find(folder.path());
+    let library = crate::test_archives::library_in(folder.path());
     let mut asks = Asks {
         stop_after: Some(0),
         ..Asks::default()
@@ -132,7 +134,7 @@ fn a_stop_leaves_no_volume_and_no_module() {
 
 /// A new 7z of `options` in `folder`, as it reads back: whether an item is encrypted.
 fn encrypted_7z(folder: &Path, options: &UpdateOptions) -> bool {
-    let library = Library::find(folder);
+    let library = crate::test_archives::library_in(folder);
     let mut asks = Asks::default();
     let mut faults = Faults {
         asks: &mut asks,
@@ -188,7 +190,7 @@ fn a_new_items_properties_are_arclites() {
     };
     assert_eq!(
         added_property(&folder, prop::PATH),
-        Prop::Text(r"docs\sub".into())
+        Prop::Text(crate::test_archives::native(r"docs\sub"))
     );
     assert_eq!(
         added_property(&folder, prop::NAME),

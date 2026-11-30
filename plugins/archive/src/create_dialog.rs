@@ -9,7 +9,9 @@
 
 use std::path::PathBuf;
 
-use nc_plugin_sdk::{ButtonSet, Controls, Dialog, DialogEvent, DialogItem, Host, Message};
+use nc_plugin_sdk::{
+    ButtonSet, Controls, Dialog, DialogEvent, DialogItem, Host, Message, Msg, msg,
+};
 
 use crate::create_dialog_state::{
     change_extension, control_state, level_at, method_line, method_lines, wrapped, write_controls,
@@ -22,7 +24,51 @@ use crate::update_dialog::TITLE as ADD_TITLE;
 use crate::update_options::LEVELS;
 use crate::update_props::{fit_level, methods_of};
 
-pub const TITLE: &str = "Create archive";
+const T_ADVANCED_PARAMETERS: Msg = msg!(AdvancedParameters, "Advan&ced parameters:");
+const T_APPEND_EXTENSION: Msg = msg!(AppendExtension, "&Append extension");
+const T_APROFILE_SNAME_HAS: Msg = msg!(
+    AProfileSNameHas,
+    "A profile's name has text and no \\ in it"
+);
+const T_ARCHIVE_FILES_OPEN_FOR_WRITING: Msg = msg!(
+    ArchiveFilesOpenForWriting,
+    "Archive files open for w&riting"
+);
+const T_ARCHIVE_PATH: Msg = msg!(ArchivePath, "Arc&hive path:");
+const T_CANCEL2: Msg = msg!(Cancel2, "Cancel");
+const T_COMPRESSION_LEVEL: Msg = msg!(CompressionLevel, "Compression &level:");
+const T_CREATE_SELF_EXTRACTING_ARCHIVE: Msg = msg!(
+    CreateSelfExtractingArchive,
+    "Create self-e&xtracting archive"
+);
+const T_DELETE: Msg = msg!(Delete, "Delete");
+const T_DELETE_FILES_AFTER_ARCHIVING: Msg =
+    msg!(DeleteFilesAfterArchiving, "&Delete files after archiving");
+const T_DO_YOU_WANT_TO_DELETE: Msg =
+    msg!(DoYouWantToDelete, "Do you want to delete selected profile?");
+const T_ENCRYPT_ARCHIVE: Msg = msg!(EncryptArchive, "&Encrypt archive");
+const T_ENCRYPT_HEADER: Msg = msg!(EncryptHeader, "Encrypt header");
+const T_EVALUATE: Msg = msg!(Evaluate, "Eval&uate");
+const T_IGNORE_ERRORS: Msg = msg!(UpdateIgnoreErrors, "&Ignore errors");
+const T_INPUT_PROFILE_NAME: Msg = msg!(InputProfileName, "Input profile name");
+const T_METHOD: Msg = msg!(Method, "&Method:");
+const T_OK: Msg = msg!(Ok, "OK");
+const T_OTHER: Msg = msg!(Other, "O&ther:");
+const T_PASSWORD2: Msg = msg!(UpdatePassword, "Pass&word:");
+const T_PROFILE: Msg = msg!(Profile, "&Profile:");
+const T_REPEAT: Msg = msg!(Repeat, "Repeat:");
+const T_SAVE: Msg = msg!(Save, "Save");
+const T_SAVE_SETTINGS: Msg = msg!(SaveSettings, "Save settings");
+const T_SELECT_ARCHIVER: Msg = msg!(SelectArchiver, "Select archiver:");
+const T_SETTINGS_SAVED: Msg = msg!(SettingsSaved, "Settings saved");
+const T_SFX_OPTIONS: Msg = msg!(SfxOptions, "SFX options");
+const T_SHOW_PASSWORD: Msg = msg!(ShowPassword, "Show password");
+const T_SOLID: Msg = msg!(Solid, "S&olid");
+const T_SPLIT_INTO_VOLUMES: Msg = msg!(SplitIntoVolumes, "Split into &volumes");
+const T_USE_FILTER: Msg = msg!(UseFilter, "Use &filter");
+const T_VOLUME_SIZE: Msg = msg!(VolumeSize, "Volume size:");
+
+pub const TITLE: Msg = msg!(CreateArchive, "Create archive");
 
 /// The dialog's items by index (as `dialog` lays them out).
 pub(crate) const PROFILE: usize = 1;
@@ -79,8 +125,8 @@ pub struct CreateDialog {
     pub sfx: crate::sfx::SfxOptions,
 }
 
-fn names<const N: usize>(table: &[(&'static str, u32); N]) -> Vec<&'static str> {
-    table.iter().map(|(name, _)| *name).collect()
+fn names<const N: usize>(table: &[(Msg, u32); N]) -> Vec<&'static str> {
+    table.iter().map(|(name, _)| name.text()).collect()
 }
 
 /// The profiles' names and the empty line after them.
@@ -114,26 +160,29 @@ impl CreateDialog {
     pub fn dialog(&self) -> Dialog {
         let start = &self.start;
         let profile = &start.profile;
-        let mut layout = Layout::new(TITLE, 68);
-        layout.label("&Profile:");
+        let mut layout = Layout::new(TITLE.text(), 68);
+        layout.label(T_PROFILE.text());
         let lines = profile_lines(&self.profiles);
         let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
         let chosen = (self.profiles.by_options(profile)).unwrap_or(self.profiles.0.len());
         layout.combo_sized(&lines, chosen, 30);
         layout.spacer(1);
-        layout.boxed(DialogItem::button("Save").no_close());
+        layout.boxed(DialogItem::button(T_SAVE.text()).no_close());
         layout.spacer(1);
-        layout.boxed(DialogItem::button("Delete").no_close());
+        layout.boxed(DialogItem::button(T_DELETE.text()).no_close());
         layout.new_line();
         layout.separator();
         layout.new_line();
-        let path_label = "Arc&hive path:";
-        layout.spacer(label_len(path_label) + 1);
-        layout.boxed(DialogItem::button("Eval&uate").no_close());
+        let path_label = T_ARCHIVE_PATH;
+        layout.spacer(label_len(path_label.text()) + 1);
+        layout.boxed(DialogItem::button(T_EVALUATE.text()).no_close());
         layout.spacer(1);
-        layout.boxed(DialogItem::check("&Append extension", start.append_ext));
+        layout.boxed(DialogItem::check(
+            T_APPEND_EXTENSION.text(),
+            start.append_ext,
+        ));
         layout.reset_line();
-        layout.label(path_label);
+        layout.label(path_label.text());
         layout.new_line();
         let path = DialogItem::edit(&format!("{}{}", start.path, self.old_ext))
             .history("arclite.arc_path", false);
@@ -165,7 +214,7 @@ impl CreateDialog {
     fn archiver_items(&self, layout: &mut Layout) {
         let format = self.start.profile.format.as_str();
         let is = |name: &str| format.eq_ignore_ascii_case(name);
-        layout.label("Select archiver:");
+        layout.label(T_SELECT_ARCHIVER.text());
         layout.spacer(1);
         layout.boxed(DialogItem::radio("&7z", is("7z") && self.archivers.seven.is_some()).group());
         layout.spacer(1);
@@ -173,7 +222,7 @@ impl CreateDialog {
         layout.spacer(1);
         let others = &self.archivers.others;
         let other = others.iter().position(|other| is(&other.name));
-        layout.boxed(DialogItem::radio("O&ther:", other.is_some()));
+        layout.boxed(DialogItem::radio(T_OTHER.text(), other.is_some()));
         let mut lines: Vec<&str> = others.iter().map(|other| other.name.as_str()).collect();
         if lines.is_empty() {
             lines.push("");
@@ -187,71 +236,80 @@ impl CreateDialog {
     fn lower_items(&self, layout: &mut Layout) {
         let start = &self.start;
         let profile = &start.profile;
-        layout.label("Compression &level:");
+        layout.label(T_COMPRESSION_LEVEL.text());
         layout.combo(&names(&LEVELS), level_at(profile.level));
         layout.spacer(2);
-        layout.label("&Method:");
+        layout.label(T_METHOD.text());
         let methods = methods_of(&profile.format);
         layout.combo(methods, method_line(methods, &profile.method));
         layout.spacer(2);
-        layout.boxed(DialogItem::check("S&olid", profile.solid));
+        layout.boxed(DialogItem::check(T_SOLID.text(), profile.solid));
         layout.new_line();
-        layout.label("Advan&ced parameters:");
+        layout.label(T_ADVANCED_PARAMETERS.text());
         let advanced = DialogItem::edit(&profile.advanced).history("arclite.advanced", false);
         layout.edit(advanced, 0);
         layout.new_line();
         layout.separator();
         layout.new_line();
-        layout.boxed(DialogItem::check("&Encrypt archive", profile.encrypt));
+        layout.boxed(DialogItem::check(T_ENCRYPT_ARCHIVE.text(), profile.encrypt));
         layout.spacer(2);
-        layout.boxed(DialogItem::check3("Encrypt header", profile.encrypt_header));
+        layout.boxed(DialogItem::check3(
+            T_ENCRYPT_HEADER.text(),
+            profile.encrypt_header,
+        ));
         layout.spacer(2);
-        layout.boxed(DialogItem::check("Show password", start.show_password));
+        layout.boxed(DialogItem::check(
+            T_SHOW_PASSWORD.text(),
+            start.show_password,
+        ));
         layout.new_line();
-        layout.label("Pass&word:");
+        layout.label(T_PASSWORD2.text());
         layout.edit(DialogItem::password(&profile.password), 20);
         layout.spacer(2);
-        layout.label("Repeat:");
+        layout.label(T_REPEAT.text());
         layout.edit(DialogItem::password(&profile.password), 20);
         layout.reset_line();
-        layout.label("Pass&word:");
+        layout.label(T_PASSWORD2.text());
         layout.edit(DialogItem::edit(&profile.password), 20);
         layout.new_line();
         layout.separator();
         layout.new_line();
-        let sfx = DialogItem::check("Create self-e&xtracting archive", profile.create_sfx);
+        let sfx = DialogItem::check(T_CREATE_SELF_EXTRACTING_ARCHIVE.text(), profile.create_sfx);
         layout.boxed(sfx);
         layout.spacer(2);
-        layout.boxed(DialogItem::button("SFX options").no_close());
+        layout.boxed(DialogItem::button(T_SFX_OPTIONS.text()).no_close());
         layout.new_line();
         layout.separator();
         layout.new_line();
-        let volumes = DialogItem::check("Split into &volumes", profile.enable_volumes);
+        let volumes = DialogItem::check(T_SPLIT_INTO_VOLUMES.text(), profile.enable_volumes);
         layout.boxed(volumes);
         layout.spacer(2);
-        layout.label("Volume size:");
+        layout.label(T_VOLUME_SIZE.text());
         let size = DialogItem::edit(&profile.volume_size).history("arclite.volume_size", false);
         layout.edit(size, 20);
         layout.new_line();
         layout.separator();
         layout.new_line();
-        let moving = DialogItem::check("&Delete files after archiving", profile.move_files);
+        let moving = DialogItem::check(T_DELETE_FILES_AFTER_ARCHIVING.text(), profile.move_files);
         layout.boxed(moving);
         layout.spacer(2);
-        layout.boxed(DialogItem::check("&Ignore errors", profile.ignore_errors));
+        layout.boxed(DialogItem::check(
+            T_IGNORE_ERRORS.text(),
+            profile.ignore_errors,
+        ));
         layout.new_line();
-        let shared = DialogItem::check("Archive files open for w&riting", start.open_shared);
+        let shared = DialogItem::check(T_ARCHIVE_FILES_OPEN_FOR_WRITING.text(), start.open_shared);
         layout.boxed(shared);
         layout.spacer(2);
         // FAR's custom filter menu is not the plugins' yet (far-parity §14).
-        layout.boxed(DialogItem::check("Use &filter", false).disabled(true));
+        layout.boxed(DialogItem::check(T_USE_FILTER.text(), false).disabled(true));
         layout.new_line();
         layout.separator();
         layout.new_line();
         layout.buttons(vec![
-            DialogItem::button("OK").default_button(),
-            DialogItem::button("Cancel"),
-            DialogItem::button("Save settings").no_close(),
+            DialogItem::button(T_OK.text()).default_button(),
+            DialogItem::button(T_CANCEL2.text()),
+            DialogItem::button(T_SAVE_SETTINGS.text()).no_close(),
         ]);
         layout.new_line();
     }
@@ -304,13 +362,13 @@ impl CreateDialog {
             DialogEvent::Button(SAVE) => {
                 if let Ok(read) = self.read(&|item| value_of(controls, item)) {
                     read.save(host);
-                    host.message(ADD_TITLE, &["Settings saved"]);
+                    host.message(ADD_TITLE.text(), &[T_SETTINGS_SAVED.text()]);
                 }
                 controls.focus(OK);
             }
             DialogEvent::Close(Some(button)) if button != CANCEL => {
                 if let Err(why) = self.read(&|item| value_of(controls, item)) {
-                    host.message(TITLE, &[why]);
+                    host.message(TITLE.text(), &[why]);
                     return false;
                 }
             }
@@ -353,7 +411,7 @@ impl CreateDialog {
             .max(20);
         let lines = wrapped(&path.display().to_string(), width);
         let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-        host.show(&Message::new("", &lines).buttons(&["OK"]));
+        host.show(&Message::new("", &lines).buttons(&[T_OK.text()]));
         controls.focus(ARC_PATH);
     }
 
@@ -365,11 +423,11 @@ impl CreateDialog {
         let offered = (self.profiles.by_options(&read.profile))
             .map(|at| self.profiles.0[at].name.clone())
             .unwrap_or_default();
-        let Some(name) = host.input(PLUGIN, "Input profile name", &offered) else {
+        let Some(name) = host.input(PLUGIN, T_INPUT_PROFILE_NAME.text(), &offered) else {
             return;
         };
         if !Profiles::fits(&name) {
-            host.message(PLUGIN, &["A profile's name has text and no \\ in it"]);
+            host.message(PLUGIN, &[T_APROFILE_SNAME_HAS.text()]);
             return;
         }
         self.profiles.update(&name, &read.profile);
@@ -384,8 +442,8 @@ impl CreateDialog {
         if chosen >= self.profiles.0.len() {
             return;
         }
-        let question = Message::new(PLUGIN, &["Do you want to delete selected profile?"])
-            .button_set(ButtonSet::YesNo);
+        let question =
+            Message::new(PLUGIN, &[T_DO_YOU_WANT_TO_DELETE.text()]).button_set(ButtonSet::YesNo);
         if host.show(&question) != Some(0) {
             return;
         }

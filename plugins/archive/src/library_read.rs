@@ -6,6 +6,7 @@
 //! tells none, gzip's is modulo 4 GB). The password is the archive's as it was given or asked (none
 //! asked here).
 
+use nc_plugin_sdk::msg;
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 
@@ -94,6 +95,12 @@ fn temp_file() -> io::Result<File> {
     let path = std::env::temp_dir().join(name);
     let mut options = std::fs::OpenOptions::new();
     options.read(true).write(true).create_new(true);
+    // Only its owner's: it may hold an encrypted archive's items, decrypted.
+    #[cfg(not(windows))]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
     #[cfg(windows)]
     {
         use std::os::windows::fs::OpenOptionsExt;
@@ -236,7 +243,11 @@ impl Spool {
             Err(error) if error.kind() == io::ErrorKind::Interrupted => {
                 return Err(io::Error::new(
                     io::ErrorKind::PermissionDenied,
-                    "The file is encrypted: a password is needed",
+                    msg!(
+                        TheFileIsEncryptedA,
+                        "The file is encrypted: a password is needed"
+                    )
+                    .text(),
                 ));
             }
             Err(error) => return Err(error),

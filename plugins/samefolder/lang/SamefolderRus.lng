@@ -1,0 +1,10 @@
+﻿.Language=Russian,Russian (Русский)
+
+// The samefolder plugin's Russian texts (ADR-0033), by key as FAR's language files; FAR's own
+// plugin's Russian where the English is FAR's.
+
+AddToDisksMenu="Добавить \"Такая же папка\" в меню &дисков"
+AddToPluginsMenu="Добавить \"Такая же папка\" в меню &плагинов"
+Cancel="Отмена"
+Ok="&OK"
+SameFolder="Такая же папка"

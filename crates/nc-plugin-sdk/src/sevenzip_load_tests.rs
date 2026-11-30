@@ -21,10 +21,11 @@ fn words_are_split_at_spaces() {
 
 /// With no library in the plugin's folder, 7-Zip's installed one (the development machine has it):
 /// its formats each once, in their class ids' order, with their names, extensions and signatures.
+#[cfg(windows)]
 #[test]
 fn the_installed_library_is_found_and_its_formats_read() {
     let empty = tempfile::tempdir().unwrap();
-    let libraries = find(empty.path());
+    let libraries = find(None, empty.path());
     assert!(!libraries.loaded.is_empty(), "7-Zip is installed here");
     let folder = libraries.folder.clone().unwrap();
     assert!(folder.join("7z.dll").is_file(), "{folder:?}");
@@ -62,9 +63,10 @@ fn the_installed_library_is_found_and_its_formats_read() {
 
 /// A library in the plugin's folder is taken before the installed one; a file there that is no 7-Zip
 /// library is let go.
+#[cfg(windows)]
 #[test]
 fn the_plugin_folder_comes_first() {
-    let installed = find(tempfile::tempdir().unwrap().path())
+    let installed = find(None, tempfile::tempdir().unwrap().path())
         .folder
         .clone()
         .unwrap();
@@ -73,7 +75,7 @@ fn the_plugin_folder_comes_first() {
     let system = std::env::var("SystemRoot").unwrap();
     let other = PathBuf::from(system).join("System32").join("version.dll");
     std::fs::copy(other, own.path().join("version.DLL")).unwrap();
-    let libraries = find(own.path());
+    let libraries = find(None, own.path());
     assert_eq!(libraries.loaded.len(), 1);
     assert_eq!(libraries.loaded[0].path, own.path().join("7z.dll"));
     assert_eq!(libraries.folder.as_deref(), Some(own.path()));
@@ -82,19 +84,20 @@ fn the_plugin_folder_comes_first() {
 
 /// The SFX modules: the plugin's folder's programs among its `*.sfx` (a file not starting `MZ` passed
 /// over), else those beside the installed library.
+#[cfg(windows)]
 #[test]
 fn sfx_modules_are_found_as_arclite_finds_them() {
     let own = tempfile::tempdir().unwrap();
     std::fs::write(own.path().join("mine.sfx"), b"MZ program").unwrap();
     std::fs::write(own.path().join("text.sfx"), b"not a program").unwrap();
     std::fs::write(own.path().join("short.sfx"), b"M").unwrap();
-    let libraries = find(own.path());
+    let libraries = find(None, own.path());
     assert_eq!(libraries.sfx, [own.path().join("mine.sfx")]);
     let folder = libraries.folder.clone().unwrap();
     assert_ne!(folder, own.path(), "the library is the installed one");
     drop(libraries);
     let empty = tempfile::tempdir().unwrap();
-    let libraries = find(empty.path());
+    let libraries = find(None, empty.path());
     let installed = libraries.folder.clone().unwrap();
     assert_eq!(libraries.sfx, sfx_in(&installed));
     assert!(
@@ -106,21 +109,22 @@ fn sfx_modules_are_found_as_arclite_finds_them() {
 
 /// A library of the plugin's folder with no SFX module there: the modules beside the installed library;
 /// with one there: that one only, the library still the folder's.
+#[cfg(windows)]
 #[test]
 fn a_plugin_folders_library_takes_the_installed_modules_when_it_has_none() {
-    let installed = find(tempfile::tempdir().unwrap().path())
+    let installed = find(None, tempfile::tempdir().unwrap().path())
         .folder
         .clone()
         .unwrap();
     let own = tempfile::tempdir().unwrap();
     std::fs::copy(installed.join("7z.dll"), own.path().join("7z.dll")).unwrap();
-    let libraries = find(own.path());
+    let libraries = find(None, own.path());
     assert_eq!(libraries.folder.as_deref(), Some(own.path()));
     assert!(!libraries.sfx.is_empty(), "the installed modules");
     assert_eq!(libraries.sfx, sfx_in(&installed));
     drop(libraries);
     std::fs::write(own.path().join("mine.sfx"), b"MZ program").unwrap();
-    let libraries = find(own.path());
+    let libraries = find(None, own.path());
     assert_eq!(libraries.sfx, [own.path().join("mine.sfx")]);
     assert_eq!(libraries.loaded[0].path, own.path().join("7z.dll"));
 }
@@ -156,9 +160,10 @@ fn old_flags_come_from_single_answers() {
 
 /// Two libraries giving the same formats: each format once, the newer library's; the first one's when
 /// both are of one version.
+#[cfg(windows)]
 #[test]
 fn a_format_of_two_libraries_is_the_newer_ones() {
-    let installed = find(tempfile::tempdir().unwrap().path())
+    let installed = find(None, tempfile::tempdir().unwrap().path())
         .folder
         .clone()
         .unwrap();
@@ -184,12 +189,17 @@ fn a_format_of_two_libraries_is_the_newer_ones() {
 }
 
 /// A file that is no library is not loaded; the search path finds a system library.
+#[cfg(windows)]
 #[test]
 fn what_is_no_library_is_not_loaded() {
     let folder = tempfile::tempdir().unwrap();
     let fake = folder.path().join("fake.dll");
     std::fs::write(&fake, "not a library").unwrap();
     assert!(load(&fake).is_none());
-    assert!(search_path("kernel32.dll").is_some());
-    assert!(search_path("no-such-library-here.dll").is_none());
+    assert!(system::search_path("kernel32.dll").is_some());
+    assert!(system::search_path("no-such-library-here.dll").is_none());
 }
+
+#[cfg(not(windows))]
+#[path = "sevenzip_load_unix_tests.rs"]
+mod unix;

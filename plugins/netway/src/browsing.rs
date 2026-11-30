@@ -5,29 +5,43 @@
 //! off when it cannot follow; comparing selects, in both panels, the files that differ (only on one side,
 //! or modified at another time; by size too when asked).
 
-use nc_plugin_sdk::{PanelItem, PanelKind, PanelState};
+use nc_plugin_sdk::{Msg, PanelItem, PanelKind, PanelState, msg};
 
 use crate::sftp::RemoteEntry;
 
 /// NetBox's `NB_SYNCHRONIZE_BROWSING_ON` / `_OFF`, `_LOCAL_PATH_REQUIRED`, `NB_SYNC_DIR_BROWSE_ERROR`,
 /// `NB_SYNC_DIR_BROWSE_CREATE`, `NB_COMPARE_DIRECTORIES_*`.
-pub const ON: &str = "Synchronized browsing enabled.";
-pub const OFF: &str = "Synchronized browsing disabled.";
-pub const LOCAL_REQUIRED: &str = "Synchronized browsing is supported only against regular panel.";
-pub const FAILED: &str = "Cannot open corresponding directory in the opposite panel. Directory browsing synchronization failed. It has been turned off.";
-pub const COMPARE_TITLE: &str = "Compare Directories";
-pub const NO_DIFFERENCES: &str = "No differences found.";
+pub const ON: Msg = msg!(
+    SynchronizedBrowsingEnabled,
+    "Synchronized browsing enabled."
+);
+pub const OFF: Msg = msg!(
+    SynchronizedBrowsingDisabled,
+    "Synchronized browsing disabled."
+);
+pub const LOCAL_REQUIRED: Msg = msg!(
+    SynchronizedBrowsingIsSupportedOnly,
+    "Synchronized browsing is supported only against regular panel."
+);
+pub const FAILED: Msg = msg!(
+    CannotOpenCorrespondingDirectoryIn,
+    "Cannot open corresponding directory in the opposite panel. Directory browsing synchronization failed. It has been turned off."
+);
+pub const COMPARE_TITLE: Msg = msg!(CompareDirectories, "Compare Directories");
+pub const NO_DIFFERENCES: Msg = msg!(NoDifferencesFound, "No differences found.");
 
 /// NetBox's question to make the local folder.
 pub fn create_question(folder: &str) -> String {
-    format!(
-        "Cannot open corresponding directory in the opposite panel.\n \nDo you want to try to create directory '{folder}'?"
-    )
+    msg!(CannotOpenCorrespondingDirectory, "Cannot open corresponding directory in the opposite panel.\n \nDo you want to try to create directory '{0}'?").fill(&[&folder])
 }
 
 /// NetBox's `NB_COMPARE_DIRECTORIES_RESULT`.
 pub fn compared(local: usize, remote: usize) -> String {
-    format!("Differences found: {local} local files, {remote} remote files")
+    msg!(
+        DifferencesFoundLocalFiles,
+        "Differences found: {0} local files, {1} remote files"
+    )
+    .fill(&[&local, &remote])
 }
 
 /// A disk's panel showing files (the panel synchronized browsing and comparing need).

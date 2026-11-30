@@ -68,6 +68,20 @@ fn the_dialog_is_far_s_and_the_target_opens_with_a_link_type() {
     assert!(!form.items[TARGET].disabled, "a junction: its target");
 }
 
+/// Review of the Linux implementation D6: far2l's F7 (`mkdir.cpp`) has no link type: its rows hidden,
+/// "Process multiple names" where they were, the box 1..8.
+#[test]
+fn far2l_s_dialog_makes_no_link_on_unix() {
+    let form = form(false);
+    let links = crate::platform::files::WINDOWS_LINK_KINDS;
+    for at in [LINK_TYPE - 1, LINK_TYPE, TARGET - 1, TARGET] {
+        assert_eq!(form.items[at].hidden, !links, "item {at}");
+    }
+    let (row, height) = if links { (7, 12) } else { (5, 10) };
+    assert_eq!(form.items[MULTIPLE].y, row);
+    assert_eq!(form.height, height);
+}
+
 #[test]
 fn the_names_one_or_several() {
     assert_eq!(names(r#" "a, b" "#, false), ["a, b"]);

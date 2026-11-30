@@ -3,7 +3,7 @@
 //! exchanges' order and the rekey limits; bypassing authentication, Pageant, keyboard-interactive and
 //! answering its first prompt with the password (that one only while keyboard-interactive is on).
 
-use nc_plugin_sdk::{Controls, DialogItem, Value};
+use nc_plugin_sdk::{Controls, DialogItem, Value, msg};
 
 use crate::placed::{at, heading, line};
 use crate::ssh_options::{CIPHERS, KEXES, Ssh, label};
@@ -47,39 +47,89 @@ fn list(
 
 fn ssh_tab(ssh: &Ssh) -> Vec<DialogItem> {
     vec![
-        heading("SSH protocol options", LEFT - 1, 3, WIDTH + 2),
+        heading(
+            msg!(SshProtocolOptions, "SSH protocol options").text(),
+            LEFT - 1,
+            3,
+            WIDTH + 2,
+        ),
         at(
-            DialogItem::check("Enable &compression", ssh.compression),
+            DialogItem::check(
+                msg!(EnableCompression, "Enable &compression").text(),
+                ssh.compression,
+            ),
             LEFT,
             4,
         ),
-        heading("Encryption options", LEFT - 1, 5, WIDTH + 2),
+        heading(
+            msg!(EncryptionOptions, "Encryption options").text(),
+            LEFT - 1,
+            5,
+            WIDTH + 2,
+        ),
         at(
-            DialogItem::text("&Encryption cipher selection policy:"),
+            DialogItem::text(
+                msg!(
+                    EncryptionCipherSelectionPolicy,
+                    "&Encryption cipher selection policy:"
+                )
+                .text(),
+            ),
             LEFT,
             6,
         ),
         list(&CIPHERS, &ssh.ciphers, (LEFT, 7, 40, 16)),
-        at(DialogItem::button("&Up").no_close(), 43, 7),
-        at(DialogItem::button("&Down").no_close(), 43, 8),
+        at(DialogItem::button(msg!(Up, "&Up").text()).no_close(), 43, 7),
+        at(
+            DialogItem::button(msg!(Down, "&Down").text()).no_close(),
+            43,
+            8,
+        ),
     ]
 }
 
 fn kex_tab(ssh: &Ssh) -> Vec<DialogItem> {
     vec![
-        heading("Key exchange algorithm options", LEFT - 1, 3, WIDTH + 2),
-        at(DialogItem::text("Algorithm selection &policy:"), LEFT, 4),
-        list(&KEXES, &ssh.kexes, (LEFT, 5, 46, 13)),
-        at(DialogItem::button("&Up").no_close(), 49, 5),
-        at(DialogItem::button("&Down").no_close(), 49, 6),
         heading(
-            "Options controlling key re-exchange",
+            msg!(
+                KeyExchangeAlgorithmOptions,
+                "Key exchange algorithm options"
+            )
+            .text(),
+            LEFT - 1,
+            3,
+            WIDTH + 2,
+        ),
+        at(
+            DialogItem::text(msg!(AlgorithmSelectionPolicy, "Algorithm selection &policy:").text()),
+            LEFT,
+            4,
+        ),
+        list(&KEXES, &ssh.kexes, (LEFT, 5, 46, 13)),
+        at(DialogItem::button(msg!(Up, "&Up").text()).no_close(), 49, 5),
+        at(
+            DialogItem::button(msg!(Down, "&Down").text()).no_close(),
+            49,
+            6,
+        ),
+        heading(
+            msg!(
+                OptionsControllingKeyReExchange,
+                "Options controlling key re-exchange"
+            )
+            .text(),
             LEFT - 1,
             14,
             WIDTH + 2,
         ),
         at(
-            DialogItem::text("Max &minutes before rekey (0 for no limit):"),
+            DialogItem::text(
+                msg!(
+                    MaxMinutesBeforeRekey0,
+                    "Max &minutes before rekey (0 for no limit):"
+                )
+                .text(),
+            ),
             LEFT,
             15,
         ),
@@ -90,7 +140,13 @@ fn kex_tab(ssh: &Ssh) -> Vec<DialogItem> {
             4,
         ),
         at(
-            DialogItem::text("Ma&x data before rekey (0 for no limit):"),
+            DialogItem::text(
+                msg!(
+                    MaxDataBeforeRekey0,
+                    "Ma&x data before rekey (0 for no limit):"
+                )
+                .text(),
+            ),
             LEFT,
             16,
         ),
@@ -101,19 +157,42 @@ fn kex_tab(ssh: &Ssh) -> Vec<DialogItem> {
 fn authentication_tab(ssh: &Ssh) -> Vec<DialogItem> {
     vec![
         at(
-            DialogItem::check("&Bypass authentication entirely (SSH-2)", ssh.no_user_auth),
+            DialogItem::check(
+                msg!(
+                    BypassAuthenticationEntirelySsh2,
+                    "&Bypass authentication entirely (SSH-2)"
+                )
+                .text(),
+                ssh.no_user_auth,
+            ),
             LEFT,
             3,
         ),
-        heading("Authentication options", LEFT - 1, 4, WIDTH + 2),
+        heading(
+            msg!(AuthenticationOptions, "Authentication options").text(),
+            LEFT - 1,
+            4,
+            WIDTH + 2,
+        ),
         at(
-            DialogItem::check("Attempt authentication using &Pageant", ssh.try_agent),
+            DialogItem::check(
+                msg!(
+                    AttemptAuthenticationUsingPageant,
+                    "Attempt authentication using &Pageant"
+                )
+                .text(),
+                ssh.try_agent,
+            ),
             LEFT,
             5,
         ),
         at(
             DialogItem::check(
-                "Attempt 'keyboard-&interactive' authentication (SSH-2)",
+                msg!(
+                    AttemptKeyboardInteractiveAuthenticationSsh,
+                    "Attempt 'keyboard-&interactive' authentication (SSH-2)"
+                )
+                .text(),
                 ssh.keyboard_interactive,
             ),
             LEFT,
@@ -121,7 +200,11 @@ fn authentication_tab(ssh: &Ssh) -> Vec<DialogItem> {
         ),
         at(
             DialogItem::check(
-                "Respond with pass&word to the first prompt",
+                msg!(
+                    RespondWithPasswordToThe,
+                    "Respond with pass&word to the first prompt"
+                )
+                .text(),
                 ssh.ki_password,
             ),
             LEFT + 4,

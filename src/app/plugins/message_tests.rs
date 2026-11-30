@@ -142,7 +142,7 @@ fn text_wraps_between_words_and_a_long_word_where_the_line_ends() {
 
 /// The probe's "Error" through the program: the system's text of the file it could not open, its
 /// separators, its long line read-only, the program's Retry / Cancel.
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn the_probes_error_message_comes_as_fars() {
     use crate::app::dialog::Dialog;

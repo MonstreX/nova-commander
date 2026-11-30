@@ -330,6 +330,54 @@ fn the_error_question_names_who_holds_the_source() {
     );
 }
 
+/// Review of the Linux implementation C10: an overwritten file with another name (a hard link) is written
+/// into, so the other name sees the copy too (FAR's and far2l's overwrite of the file itself); no
+/// temporary file stays.
+#[test]
+fn an_overwritten_file_with_a_hard_link_is_written_into() {
+    let temp = tempfile::tempdir().unwrap();
+    let (tree, target) = setup(temp.path());
+    let old = target.join("a.txt");
+    fs::write(&old, "old contents").unwrap();
+    let other_name = temp.path().join("other name.txt");
+    fs::hard_link(&old, &other_name).unwrap();
+    let mut host = Script::default();
+
+    run(
+        &request(&[tree.join("a.txt")], &target, false, Existing::Overwrite),
+        &mut host,
+    );
+
+    assert_eq!(read(&old), "a-new");
+    assert_eq!(read(&other_name), "a-new", "the other name sees it");
+    assert_eq!(names(&target), ["a.txt"], "no temporary file");
+}
+
+/// Review of the Linux implementation C7: "Copy" rights of a folder its owner may not write (0555)
+/// are given at the end, so what is inside is copied first.
+#[cfg(unix)]
+#[test]
+fn copy_rights_of_a_read_only_folder_come_after_its_contents() {
+    use std::os::unix::fs::PermissionsExt;
+    let temp = tempfile::tempdir().unwrap();
+    let (tree, target) = setup(temp.path());
+    let inner = tree.join("inner");
+    fs::set_permissions(&inner, fs::Permissions::from_mode(0o555)).unwrap();
+    let mut request = request(std::slice::from_ref(&tree), &target, false, Existing::Ask);
+    request.keep.rights = Rights::Copy;
+    let mut host = Script::default();
+
+    let report = run(&request, &mut host);
+
+    let copied = target.join("tree").join("inner");
+    assert_eq!(read(&copied.join("c.txt")), "c-new", "{report:?}");
+    let mode = fs::metadata(&copied).unwrap().permissions().mode() & 0o7777;
+    assert_eq!(mode, 0o555);
+    for folder in [&inner, &copied] {
+        fs::set_permissions(folder, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+}
+
 /// The source is free: what is named must be the holder of the file it would replace.
 #[cfg(windows)]
 #[test]

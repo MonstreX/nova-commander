@@ -8,7 +8,35 @@ use super::*;
 use crate::app::fileops::tests::app_in;
 use crate::app::{Command, EditList, Overlay, Side};
 
+/// FAR's three default groups as saved: the list's keys are tested on them on every system.
 fn app() -> (tempfile::TempDir, App) {
+    let (temp, mut app) = app_as_started();
+    app.config.mask_groups = (FAR_DEFAULTS.iter())
+        .map(|&(name, masks)| MaskGroup {
+            name: name.to_string(),
+            masks: masks.to_string(),
+        })
+        .collect();
+    app.config.mask_groups.sort_by(|a, b| a.name.cmp(&b.name));
+    (temp, app)
+}
+
+/// The system's default groups' names, in their order, and one's masks.
+fn default_names() -> Vec<&'static str> {
+    let mut names: Vec<&str> = DEFAULTS.iter().map(|&(name, _)| name).collect();
+    names.sort_unstable();
+    names
+}
+
+fn default_masks(name: &str) -> &'static str {
+    (DEFAULTS.iter())
+        .find(|&&(own, _)| own == name)
+        .map(|&(_, masks)| masks)
+        .unwrap()
+}
+
+/// The program as a first start has it: no groups saved.
+fn app_as_started() -> (tempfile::TempDir, App) {
     let temp = tempfile::tempdir().unwrap();
     for name in ["a.zip", "b.txt", "c.bak"] {
         std::fs::write(temp.path().join(name), "x").unwrap();
@@ -65,14 +93,21 @@ fn yes(app: &mut App) {
 
 #[test]
 fn with_none_saved_fars_default_groups_are_there_in_the_order_of_their_names() {
-    let (_temp, app) = app();
-    assert_eq!(names(&app), ["arc", "exec", "temp"]);
-    assert_eq!(app.config.mask_groups[2].masks, "*.bak,*.tmp");
-    assert!(
-        app.config.mask_groups[0]
-            .masks
-            .starts_with("*.zip,*.rar,*.[7bgxl]z,")
-    );
+    let (_temp, app) = app_as_started();
+    // FAR's on Windows, far2l's on Unix (review D3).
+    assert_eq!(names(&app), default_names());
+    let masks = |name: &str| {
+        (app.config.mask_groups.iter())
+            .find(|group| group.name == name)
+            .map(|group| group.masks.clone())
+            .unwrap()
+    };
+    assert_eq!(masks("temp"), default_masks("temp"));
+    assert_eq!(masks("arc"), default_masks("arc"));
+    if crate::platform::files::WINDOWS_ATTRIBUTES {
+        assert_eq!(masks("temp"), "*.bak,*.tmp");
+        assert!(masks("arc").starts_with("*.zip,*.rar,*.[7bgxl]z,"));
+    }
     let saved = app.to_settings();
     assert_eq!(saved.mask_groups, app.config.mask_groups);
 }
@@ -135,9 +170,21 @@ fn del_asks_and_takes_the_group_out_ctrl_r_brings_the_defaults_back() {
 
     press(&mut app, KeyCode::Char('r'), KeyModifiers::CONTROL);
     yes(&mut app);
-    assert_eq!(names(&app), ["arc", "exec", "temp"]);
-    assert!(
-        app.config.mask_groups[1].masks.contains("%PATHEXT%"),
+    // The system's defaults (far2l's on Unix): the names they bring added to those there.
+    let mut expected = default_names();
+    for kept in ["exec", "temp"] {
+        if !expected.contains(&kept) {
+            expected.push(kept);
+        }
+    }
+    expected.sort_unstable();
+    assert_eq!(names(&app), expected);
+    let exec = (app.config.mask_groups.iter())
+        .find(|group| group.name == "exec")
+        .unwrap();
+    assert_eq!(
+        exec.masks,
+        default_masks("exec"),
         "a default in place of the changed one"
     );
 }

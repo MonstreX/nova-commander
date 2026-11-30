@@ -90,7 +90,7 @@ pub(super) enum Entering {
 
 impl Panel {
     /// Where ".." at a plugin's root leads: the folder or the plugin's panel under this one.
-    #[cfg(all(test, windows))]
+    #[cfg(all(test, any(windows, target_os = "linux")))]
     pub fn return_to(&self) -> Option<&VfsPath> {
         self.plugin_stack.last().map(|entered| &entered.from)
     }

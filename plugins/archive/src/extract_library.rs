@@ -6,6 +6,7 @@
 //! "anti" item deletes its file. A file whose making or writing failed is not left; one whose data
 //! failed is kept with what was written, as arclite keeps it.
 
+use nc_plugin_sdk::msg;
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::Write;
@@ -21,17 +22,27 @@ use super::{Abort, Extraction, Fault, Overwrite, Tried, auto_rename, create, set
 pub(crate) fn outcome_words(outcome: Outcome, encrypted: bool) -> Option<&'static str> {
     Some(match outcome {
         Outcome::Ok | Outcome::DataAfterEnd => return None,
-        Outcome::UnsupportedMethod => "Unsupported compression method",
-        Outcome::DataError if encrypted => "Wrong password or data error",
-        Outcome::DataError => "Data error",
-        Outcome::CrcError if encrypted => "Wrong password or CRC check failure",
-        Outcome::CrcError => "CRC check failed",
-        Outcome::Unavailable => "Unavailable data",
-        Outcome::UnexpectedEnd => "Unexpected end of data",
-        Outcome::IsNotArc => "Is not archive",
-        Outcome::HeadersError => "Headers Error",
-        Outcome::WrongPassword => "Wrong password",
-        Outcome::Other(_) => "Unknown extraction error",
+        Outcome::UnsupportedMethod => msg!(
+            UnsupportedCompressionMethod,
+            "Unsupported compression method"
+        )
+        .text(),
+        Outcome::DataError if encrypted => {
+            msg!(WrongPasswordOrDataError, "Wrong password or data error").text()
+        }
+        Outcome::DataError => msg!(DataError, "Data error").text(),
+        Outcome::CrcError if encrypted => msg!(
+            WrongPasswordOrCrcCheck,
+            "Wrong password or CRC check failure"
+        )
+        .text(),
+        Outcome::CrcError => msg!(CrcCheckFailed, "CRC check failed").text(),
+        Outcome::Unavailable => msg!(UnavailableData, "Unavailable data").text(),
+        Outcome::UnexpectedEnd => msg!(UnexpectedEndOfData, "Unexpected end of data").text(),
+        Outcome::IsNotArc => msg!(IsNotArchive, "Is not archive").text(),
+        Outcome::HeadersError => msg!(HeadersError, "Headers Error").text(),
+        Outcome::WrongPassword => msg!(WrongPassword, "Wrong password").text(),
+        Outcome::Other(_) => msg!(UnknownExtractionError, "Unknown extraction error").text(),
     })
 }
 

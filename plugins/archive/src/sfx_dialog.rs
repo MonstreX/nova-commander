@@ -6,13 +6,13 @@
 
 use std::path::Path;
 
-use nc_plugin_sdk::{Closed, Controls, Dialog, DialogEvent, DialogItem, Host};
+use nc_plugin_sdk::{Closed, Controls, Dialog, DialogEvent, DialogItem, Host, Msg, msg};
 
 use crate::create_options::Profiles;
 use crate::layout::{Layout, label_len};
 use crate::sfx::{InstallConfig, Modules, SfxOptions, VersionInfo, WRONG_MODULE};
 
-pub const TITLE: &str = "SFX Options";
+pub const TITLE: Msg = msg!(SfxOptions2, "SFX Options");
 
 /// The dialog's items by index (as `dialog` lays them out).
 pub(crate) const PROFILE: usize = 1;
@@ -29,23 +29,23 @@ pub(crate) const CONFIG_ITEMS: [usize; 7] = [23, 25, 27, 29, 31, 33, 35];
 pub const OK: usize = 37;
 pub(crate) const CANCEL: usize = 38;
 
-const VERSION_LABELS: [&str; 6] = [
-    "Product &name:",
-    "V&ersion:",
-    "C&ompany name:",
-    "File &description:",
-    "&Comments:",
-    "&Legal copyright:",
+const VERSION_LABELS: [Msg; 6] = [
+    msg!(ProductName, "Product &name:"),
+    msg!(Version3, "V&ersion:"),
+    msg!(CompanyName, "C&ompany name:"),
+    msg!(FileDescription, "File &description:"),
+    msg!(Comments, "&Comments:"),
+    msg!(LegalCopyright, "&Legal copyright:"),
 ];
 
-const CONFIG_LABELS: [&str; 7] = [
-    "&Title:",
-    "&Begin prompt:",
-    "Pro&gress meter:",
-    "&Run program:",
-    "Director&y:",
-    "E&xecute file:",
-    "Execute p&arameters:",
+const CONFIG_LABELS: [Msg; 7] = [
+    msg!(Title3, "&Title:"),
+    msg!(BeginPrompt, "&Begin prompt:"),
+    msg!(ProgressMeter, "Pro&gress meter:"),
+    msg!(RunProgram, "&Run program:"),
+    msg!(Directory2, "Director&y:"),
+    msg!(ExecuteFile, "E&xecute file:"),
+    msg!(ExecuteParameters, "Execute p&arameters:"),
 ];
 
 /// The version's values in the labels' order.
@@ -101,8 +101,8 @@ impl SfxDialog {
 
     /// arclite's `SfxOptionsDialog::show`.
     pub fn dialog(&self, options: &SfxOptions) -> Dialog {
-        let mut layout = Layout::new(TITLE, 69);
-        layout.label("Apply &profile:");
+        let mut layout = Layout::new(TITLE.text(), 69);
+        layout.label(msg!(ApplyProfile, "Apply &profile:").text());
         let mut names: Vec<&str> = self
             .profiles
             .iter()
@@ -113,7 +113,7 @@ impl SfxDialog {
         layout.new_line();
         layout.separator();
         layout.new_line();
-        layout.label("&Module name:");
+        layout.label(msg!(ModuleName, "&Module name:").text());
         let mut modules: Vec<String> = (0..self.modules.0.len())
             .map(|at| self.modules.description(at))
             .collect();
@@ -124,20 +124,29 @@ impl SfxDialog {
         let width = i32::try_from(width.unwrap_or(0) + 6).unwrap_or(6);
         layout.combo_sized(&modules, chosen, width);
         layout.new_line();
-        layout.boxed(DialogItem::check("Replace &icon", options.replace_icon));
+        layout.boxed(DialogItem::check(
+            msg!(ReplaceIcon, "Replace &icon").text(),
+            options.replace_icon,
+        ));
         layout.new_line();
         layout.spacer(2);
-        layout.label("Icon pat&h:");
+        layout.label(msg!(IconPath, "Icon pat&h:").text());
         let icon = DialogItem::edit(&options.icon_path).history("arclite.icon_path", false);
         layout.edit(icon.edit_path(), 0);
         layout.new_line();
-        let version = DialogItem::check("Replace &version", options.replace_version);
+        let version = DialogItem::check(
+            msg!(ReplaceVersion, "Replace &version").text(),
+            options.replace_version,
+        );
         labelled_rows(&mut layout, version, &VERSION_LABELS, |at, layout| {
             let value = version_values(&options.ver_info)[at];
             layout.edit(DialogItem::edit(value), 0);
         });
         let config = &options.install_config;
-        let append = DialogItem::check("In&stall configuration", options.append_install_config);
+        let append = DialogItem::check(
+            msg!(InstallConfiguration, "In&stall configuration").text(),
+            options.append_install_config,
+        );
         labelled_rows(&mut layout, append, &CONFIG_LABELS, |at, layout| {
             let edit = |index: usize| DialogItem::edit(config_values(config)[index]);
             match at {
@@ -149,8 +158,8 @@ impl SfxDialog {
         layout.separator();
         layout.new_line();
         layout.buttons(vec![
-            DialogItem::button("OK").default_button(),
-            DialogItem::button("Cancel"),
+            DialogItem::button(msg!(Ok, "OK").text()).default_button(),
+            DialogItem::button(msg!(Cancel2, "Cancel").text()),
         ]);
         layout.new_line();
         let mut dialog = layout.dialog();
@@ -182,7 +191,7 @@ impl SfxDialog {
 
     /// arclite's `read_controls`: the options the items hold, or why they cannot be taken (no module
     /// chosen, an icon's path that is not there); what is not replaced or appended left empty.
-    pub fn read(&self, value: &dyn Fn(usize) -> (i32, String)) -> Result<SfxOptions, &'static str> {
+    pub fn read(&self, value: &dyn Fn(usize) -> (i32, String)) -> Result<SfxOptions, Msg> {
         let module = usize::try_from(value(MODULE).0).unwrap_or(usize::MAX);
         let path = self.modules.0.get(module).ok_or(WRONG_MODULE)?;
         let mut options = SfxOptions {
@@ -194,7 +203,7 @@ impl SfxDialog {
         if options.replace_icon {
             options.icon_path = value(ICON_PATH).1;
             if !Path::new(&options.icon_path).exists() {
-                return Err("Icon path is invalid");
+                return Err(msg!(IconPathIsInvalid, "Icon path is invalid"));
             }
         }
         if options.replace_version {
@@ -263,7 +272,7 @@ impl SfxDialog {
             }
             DialogEvent::Close(Some(button)) if button != CANCEL => {
                 if let Err(why) = self.read(&|item| value_of(controls, item)) {
-                    host.message(TITLE, &[why]);
+                    host.message(TITLE.text(), &[why.text()]);
                     return false;
                 }
             }
@@ -307,7 +316,7 @@ impl SfxDialog {
 fn labelled_rows(
     layout: &mut Layout,
     check: DialogItem,
-    labels: &[&str],
+    labels: &[Msg],
     mut item: impl FnMut(usize, &mut Layout),
 ) {
     let column = labels

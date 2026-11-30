@@ -164,13 +164,8 @@ fn a_refusal_and_the_users_own_skip_are_not_for_retrying() {
 
 #[cfg(windows)]
 fn junction(link: &std::path::Path, target: &std::path::Path) {
-    let done = std::process::Command::new("cmd")
-        .args(["/C", "mklink", "/J"])
-        .arg(link)
-        .arg(target)
-        .output()
+    crate::platform::files::make_link(crate::platform::files::NewLink::Junction, target, link)
         .unwrap();
-    assert!(done.status.success(), "{done:?}");
 }
 
 #[cfg(windows)]

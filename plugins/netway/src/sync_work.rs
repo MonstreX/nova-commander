@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use nc_plugin_sdk::{Menu, MenuItem};
+use nc_plugin_sdk::{Menu, MenuItem, Msg, msg};
 
 use crate::copy_questions::{format_size, modification};
 use crate::copy_work::{Halted, Job, fault, system_time, unix_seconds};
@@ -48,7 +48,7 @@ pub async fn remote_tree(
     let mut done: Vec<(String, Vec<Node>)> = Vec::new();
     while let Some(path) = pending.pop() {
         if stop() {
-            return Err("Cancelled".to_string());
+            return Err(msg!(Cancelled, "Cancelled").to_string());
         }
         let mut nodes = Vec::new();
         for entry in fs.list_raw(&path).await? {
@@ -117,7 +117,7 @@ pub fn line(item: &Item) -> String {
 }
 
 /// NetBox's `NB_CHECKLIST_TITLE` and `NB_CHECKLIST_CHECKED`; the menu's keys.
-pub const CHECKLIST_TITLE: &str = "Synchronization checklist";
+pub const CHECKLIST_TITLE: Msg = msg!(SynchronizationChecklist, "Synchronization checklist");
 pub const CHECKLIST_KEYS: [&str; 4] = ["Space", "Ins", "+", "-"];
 
 /// The checklist's menu, the cursor on `focus`.
@@ -126,8 +126,8 @@ pub fn checklist_menu(items: &[Item], focus: usize) -> Menu {
         .map(|item| MenuItem::new(&line(item)).checked(item.checked))
         .collect();
     let checked = items.iter().filter(|item| item.checked).count();
-    Menu::new(CHECKLIST_TITLE, lines)
-        .bottom(&format!(" {checked} of {} ", items.len()))
+    Menu::new(CHECKLIST_TITLE.text(), lines)
+        .bottom(&msg!(Of, " {0} of {1} ").fill(&[&checked, &items.len()]))
         .selected(focus)
         .break_keys(&CHECKLIST_KEYS)
         .show_ampersand()
@@ -194,7 +194,11 @@ impl Job<'_> {
     /// "Synchronize timestamps": the target's time set to the source's.
     async fn set_time(&self, item: &Item, local: &Path, remote: &str) -> Result<(), Halted> {
         let mut answers = crate::copy_work::Answers::default();
-        let headline = format!("Error changing timestamp of '{}'.", item.path);
+        let headline = msg!(
+            ErrorChangingTimestampOf,
+            "Error changing timestamp of '{0}'."
+        )
+        .fill(&[&item.path]);
         let set = async || match item.action {
             Action::UploadUpdate => {
                 let seconds = item.local.and_then(|(_, time)| time).unwrap_or(0);
@@ -225,7 +229,8 @@ impl Job<'_> {
     /// A disk's file or folder removed (WinSCP's local deletion of `saDeleteLocal`).
     async fn delete_local(&self, path: &Path) -> Result<(), Halted> {
         let mut answers = crate::copy_work::Answers::default();
-        let headline = format!("Error deleting file '{}'.", path.display());
+        let headline =
+            msg!(ErrorDeletingFile, "Error deleting file '{0}'.").fill(&[&path.display()]);
         let gone = async || match path.is_dir() {
             true => std::fs::remove_dir_all(path).map_err(fault),
             false => std::fs::remove_file(path).map_err(fault),

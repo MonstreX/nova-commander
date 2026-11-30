@@ -8,6 +8,8 @@ use super::App;
 use super::dialog::{Dialog, ListAction};
 use super::metasymbols::expand_label;
 use super::user_menu::without_marks;
+use crate::lang::msg;
+use crate::platform::files::AsText as _;
 use crate::settings::{Association, AssociationCommand};
 use crate::vfs::FileMask;
 
@@ -35,12 +37,14 @@ impl AssocMode {
     /// FAR's labels in the association's dialog.
     pub fn label(self) -> &'static str {
         match self {
-            Self::Execute => "E&xecute command (used for Enter):",
-            Self::AltExecute => "Exec&ute command (used for Ctrl+PgDn):",
-            Self::View => "&View command (used for F3):",
-            Self::AltView => "V&iew command (used for Alt+F3):",
-            Self::Edit => "&Edit command (used for F4):",
-            Self::AltEdit => "Edit comm&and (used for Alt+F4):",
+            Self::Execute => msg!(FileAssocExec, "E&xecute command (used for Enter):").text(),
+            Self::AltExecute => {
+                msg!(FileAssocAltExec, "Exec&ute command (used for Ctrl+PgDn):").text()
+            }
+            Self::View => msg!(FileAssocView, "&View command (used for F3):").text(),
+            Self::AltView => msg!(FileAssocAltView, "V&iew command (used for Alt+F3):").text(),
+            Self::Edit => msg!(FileAssocEdit, "&Edit command (used for F4):").text(),
+            Self::AltEdit => msg!(FileAssocAltEdit, "Edit comm&and (used for Alt+F4):").text(),
         }
     }
 }
@@ -108,7 +112,7 @@ impl App {
             // A plugin's entry of a real file is matched by that file's name, as FAR's (P2.4).
             let real = (entry.real_path.as_deref())
                 .and_then(std::path::Path::file_name)
-                .map(|name| name.to_string_lossy().into_owned());
+                .map(|name| name.text().into_owned());
             Some(real.unwrap_or_else(|| entry.name.clone()))
         }) else {
             return false;
@@ -151,7 +155,7 @@ impl App {
             })
             .collect();
         self.show_dialog(Dialog::List {
-            title: "Select association".to_string(),
+            title: msg!(SelectAssocTitle, "Select association").to_string(),
             items,
             cursor: 0,
             top: Default::default(),

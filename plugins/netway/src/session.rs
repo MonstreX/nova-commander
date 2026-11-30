@@ -4,6 +4,7 @@
 //! protects it when it writes the file.
 
 /// NetBox's "File protocol" list, in its order.
+use nc_plugin_sdk::msg;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Protocol {
     #[default]
@@ -24,7 +25,7 @@ impl Protocol {
             Self::Scp => "SCP",
             Self::Ftp => "FTP",
             Self::WebDav => "WebDAV",
-            Self::S3 => "Amazon S3",
+            Self::S3 => msg!(AmazonS3, "Amazon S3").text(),
         }
     }
 
@@ -65,9 +66,9 @@ impl Encryption {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::None => "No encryption",
-            Self::Implicit => "TLS/SSL Implicit encryption",
-            Self::Explicit => "TLS/SSL Explicit encryption",
+            Self::None => msg!(NoEncryption, "No encryption").text(),
+            Self::Implicit => msg!(TlsSslImplicitEncryption, "TLS/SSL Implicit encryption").text(),
+            Self::Explicit => msg!(TlsSslExplicitEncryption, "TLS/SSL Explicit encryption").text(),
         }
     }
 
@@ -263,14 +264,20 @@ pub const RESTRICTED: &[char] = &['<', '>', ':', '"', '\\', '|', '?', '*'];
 /// Why `name` (a folder's or a session's, without `/`) cannot be one; none: it can.
 pub fn name_error(name: &str) -> Option<String> {
     if name.trim().is_empty() {
-        return Some("The session name can not be empty".to_string());
+        return Some(msg!(TheSessionNameCanNot, "The session name can not be empty").to_string());
     }
     let bad = name.contains(RESTRICTED)
         || name.contains('/')
         || name.chars().any(char::is_control)
         || name.ends_with(['.', ' '])
         || name == "..";
-    bad.then(|| "The session name contains restricted symbols (<>:\"/\\|?*)".to_string())
+    bad.then(|| {
+        msg!(
+            TheSessionNameContainsRestricted,
+            "The session name contains restricted symbols (<>:\"/\\|?*)"
+        )
+        .to_string()
+    })
 }
 
 /// Why the path `name` (folders and the session's name joined by `/`) cannot be one; none: it can.

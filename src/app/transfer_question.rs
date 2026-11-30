@@ -5,6 +5,7 @@
 use super::elevation_question;
 use super::form::{Control, Form, Item};
 use crate::jobs::transfer::{Answer, FileFacts, Question, Reply};
+use crate::lang::msg;
 use crate::platform;
 use crate::vfs::VfsPath;
 
@@ -31,41 +32,13 @@ pub fn question_dialog(question: &Question) -> QuestionDialog {
             append,
             ..
         } => exists(source, target, *append),
-        Question::ReadOnly { target } => message(
-            "Warning",
-            &[
-                "The file is read only".to_string(),
-                target.to_string(),
-                "Do you wish to overwrite it?".to_string(),
-            ],
-            &[
-                ("&Overwrite", Reply::once(Answer::Overwrite)),
-                ("&All", Reply::always(Answer::Overwrite)),
-                ("&Skip", Reply::once(Answer::Skip)),
-                ("S&kip all", Reply::always(Answer::Skip)),
-                ("&Cancel", Reply::once(Answer::Cancel)),
-            ],
-        ),
+        Question::ReadOnly { target } => read_only(target),
         Question::LowSpace {
             target,
             new_size,
             old_size,
             free,
-        } => message(
-            "Warning",
-            &[
-                "Not enough free space to overwrite safely".to_string(),
-                target.to_string(),
-                format!("New: {new_size} bytes, existing: {old_size} bytes, free: {free} bytes"),
-                "Overwrite in place? If the copy fails, the old file is lost.".to_string(),
-            ],
-            &[
-                ("&In place", Reply::once(Answer::InPlace)),
-                ("&All in place", Reply::always(Answer::InPlace)),
-                ("&Skip", Reply::once(Answer::Skip)),
-                ("&Cancel", Reply::once(Answer::Cancel)),
-            ],
-        ),
+        } => low_space(target, [new_size, old_size, free]),
         Question::Elevate { path, verb } => QuestionDialog {
             form: elevation_question::form(path, *verb),
             replies: vec![Reply::once(Answer::Elevate), Reply::once(Answer::Skip)],
@@ -76,22 +49,99 @@ pub fn question_dialog(question: &Question) -> QuestionDialog {
             message: text,
             held,
             retry,
-        } => {
-            let mut buttons = vec![
-                ("&Skip", Reply::once(Answer::Skip)),
-                ("S&kip all", Reply::always(Answer::Skip)),
-                ("&Cancel", Reply::once(Answer::Cancel)),
-            ];
-            if *retry {
-                buttons.insert(0, ("&Retry", Reply::once(Answer::Retry)));
-            }
-            // As FAR's `Message`: the system's text last.
-            let mut lines = vec![path.to_string()];
-            lines.extend(held.iter().cloned());
-            lines.push(text.clone());
-            message("Error", &lines, &buttons)
-        }
+        } => error(path, text, held, *retry),
     }
+}
+
+fn skip() -> (&'static str, Reply) {
+    (msg!(CopySkip, "&Skip").text(), Reply::once(Answer::Skip))
+}
+
+fn skip_all() -> (&'static str, Reply) {
+    (
+        msg!(CopySkipAll, "S&kip all").text(),
+        Reply::always(Answer::Skip),
+    )
+}
+
+fn cancel() -> (&'static str, Reply) {
+    (
+        msg!(CopyCancel, "&Cancel").text(),
+        Reply::once(Answer::Cancel),
+    )
+}
+
+/// FAR's read-only target: overwrite it, all of them, skip, cancel.
+fn read_only(target: &VfsPath) -> QuestionDialog {
+    let lines = [
+        msg!(CopyFileRO, "The file is read only").to_string(),
+        target.to_string(),
+        msg!(EditOvr, "Do you wish to overwrite it?").to_string(),
+    ];
+    let buttons = [
+        (
+            msg!(CopyOverwrite, "&Overwrite").text(),
+            Reply::once(Answer::Overwrite),
+        ),
+        (
+            msg!(CopyDeleteAllRO, "&All").text(),
+            Reply::always(Answer::Overwrite),
+        ),
+        skip(),
+        skip_all(),
+        cancel(),
+    ];
+    message(msg!(Warning, "Warning").text(), &lines, &buttons)
+}
+
+/// ADR-0009 §5: too little room to overwrite safely - in place, all in place, skip, cancel.
+fn low_space(target: &VfsPath, [new_size, old_size, free]: [&u64; 3]) -> QuestionDialog {
+    let lines = [
+        msg!(
+            CopyNotEnoughFreeSpaceTo,
+            "Not enough free space to overwrite safely"
+        )
+        .to_string(),
+        target.to_string(),
+        msg!(
+            CopyNoRoomSizes,
+            "New: {0} bytes, existing: {1} bytes, free: {2} bytes"
+        )
+        .fill(&[new_size, old_size, free]),
+        msg!(
+            CopyOverwriteInPlaceIfThe,
+            "Overwrite in place? If the copy fails, the old file is lost."
+        )
+        .to_string(),
+    ];
+    let buttons = [
+        (
+            msg!(CopyInPlace, "&In place").text(),
+            Reply::once(Answer::InPlace),
+        ),
+        (
+            msg!(CopyAllInPlace, "&All in place").text(),
+            Reply::always(Answer::InPlace),
+        ),
+        skip(),
+        cancel(),
+    ];
+    message(msg!(Warning, "Warning").text(), &lines, &buttons)
+}
+
+/// An error: Retry when it may help, skip, skip all, cancel; the system's text last (FAR's `Message`).
+fn error(path: &VfsPath, text: &str, held: &[String], retry: bool) -> QuestionDialog {
+    let mut buttons = vec![skip(), skip_all(), cancel()];
+    if retry {
+        buttons.insert(
+            0,
+            (msg!(CopyRetry, "&Retry").text(), Reply::once(Answer::Retry)),
+        );
+    }
+    let mut lines = vec![path.to_string()];
+    lines.extend(held.iter().cloned());
+    lines.push(text.to_string());
+    message(msg!(Error, "Error").text(), &lines, &buttons)
 }
 
 /// The reply for the pressed button (its item index), or Cancel for Esc.
@@ -122,28 +172,40 @@ fn exists(source: &FileFacts, target: &FileFacts, append: bool) -> QuestionDialo
         label: label.to_string(),
         default,
     };
-    let title = "File already exists";
+    let title = msg!(CopyFileExist, "File already exists").text();
     let mut items = vec![
         Item::new(centered(title), 2, text(title.to_string())),
         Item::new(5, 3, text(fit_path(&target.path))),
         Item::new(0, 4, Control::Separator),
-        Item::new(5, 5, text(facts_line("New", source))),
-        Item::new(5, 6, text(facts_line("Existing", target))),
+        Item::new(
+            5,
+            5,
+            text(facts_line(msg!(CopySourceLabel, "New").text(), source)),
+        ),
+        Item::new(
+            5,
+            6,
+            text(facts_line(msg!(CopyDestLabel, "Existing").text(), target)),
+        ),
         Item::new(0, 7, Control::Separator),
         Item::new(
             5,
             8,
             Control::Check {
-                label: "&Remember choice".to_string(),
+                label: msg!(CopyRememberChoice, "&Remember choice").to_string(),
                 checked: false,
             },
         ),
         Item::new(0, 9, Control::Separator),
-        Item::new(0, 10, button("&Overwrite", true)),
-        Item::new(0, 10, button("&Skip", false)),
-        Item::new(0, 10, button("R&ename", false)),
-        Item::new(0, 10, button("A&ppend", false)),
-        Item::new(0, 10, button("&Cancel", false)),
+        Item::new(
+            0,
+            10,
+            button(msg!(CopyOverwrite, "&Overwrite").text(), true),
+        ),
+        Item::new(0, 10, button(msg!(CopySkip, "&Skip").text(), false)),
+        Item::new(0, 10, button(msg!(CopyRename, "R&ename").text(), false)),
+        Item::new(0, 10, button(msg!(CopyAppend, "A&ppend").text(), false)),
+        Item::new(0, 10, button(msg!(CopyCancel, "&Cancel").text(), false)),
     ];
     let mut replies = vec![
         Answer::Overwrite,
@@ -154,12 +216,12 @@ fn exists(source: &FileFacts, target: &FileFacts, append: bool) -> QuestionDialo
     ];
     if !append {
         items.retain(
-            |item| !matches!(&item.control, Control::Button { label, .. } if label == "A&ppend"),
+            |item| !matches!(&item.control, Control::Button { label, .. } if label == msg!(CopyAppend, "A&ppend").text()),
         );
         replies.retain(|answer| *answer != Answer::Append);
     }
     QuestionDialog {
-        form: Form::new("Warning", WIDTH, 13, items).warning(),
+        form: Form::new(msg!(Warning, "Warning").text(), WIDTH, 13, items).warning(),
         replies: replies.into_iter().map(Reply::once).collect(),
         remember: Some(REMEMBER),
     }
@@ -175,19 +237,23 @@ pub fn rename_form(free: &VfsPath) -> Form {
         default,
     };
     let remember = Control::Check {
-        label: "&Remember choice".to_string(),
+        label: msg!(CopyRememberChoice, "&Remember choice").to_string(),
         checked: false,
     };
     let items = vec![
-        Item::new(5, 2, Control::Text("&New name:".to_string())),
+        Item::new(
+            5,
+            2,
+            Control::Text(msg!(CopyRenameText, "&New name:").to_string()),
+        ),
         Item::new(5, 3, Control::Edit(input)).wide(66),
         Item::new(0, 4, Control::Separator),
         Item::new(5, 5, remember),
         Item::new(0, 6, Control::Separator),
-        Item::new(0, 7, button("OK", true)),
-        Item::new(0, 7, button("Cancel", false)),
+        Item::new(0, 7, button(msg!(Ok, "OK").text(), true)),
+        Item::new(0, 7, button(msg!(Cancel, "Cancel").text(), false)),
     ];
-    Form::new("Rename", WIDTH, 10, items)
+    Form::new(msg!(CopyRenameTitle, "Rename").text(), WIDTH, 10, items)
 }
 
 /// The items of [`rename_form`].

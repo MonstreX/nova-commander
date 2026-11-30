@@ -105,7 +105,7 @@ fn colorer_in_the_editor_s_f11_disables_and_chooses_the_type() {
     app.edit_file(&path, false);
     until(&mut app, highlighted);
     press(&mut app, KeyCode::F(11));
-    choose(&mut app, ITEM);
+    choose(&mut app, ITEM.text());
     let texts = menu_texts(&app);
     assert_eq!(texts.len(), FULL.len(), "the full menu: {texts:?}");
     choose(&mut app, "List types");
@@ -121,7 +121,7 @@ fn colorer_in_the_editor_s_f11_disables_and_chooses_the_type() {
     choose(&mut app, "Disable");
     until(&mut app, |app| !highlighted(app));
     press(&mut app, KeyCode::F(11));
-    choose(&mut app, ITEM);
+    choose(&mut app, ITEM.text());
     let texts = menu_texts(&app);
     assert_eq!(texts.len(), 4, "no type: the short menu {texts:?}");
     choose(&mut app, "List types");
@@ -141,7 +141,7 @@ fn after_a_reload_a_file_of_another_type_is_coloured() {
     app.edit_file(&rust, false);
     until(&mut app, highlighted);
     press(&mut app, KeyCode::F(11));
-    choose(&mut app, ITEM);
+    choose(&mut app, ITEM.text());
     choose(&mut app, "Reload schema library");
     until(&mut app, highlighted);
     app.edit_file(&c, false);

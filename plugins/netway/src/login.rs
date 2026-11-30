@@ -4,6 +4,7 @@
 //! server's questions (keyboard-interactive) after it, three times at most; "Starting the session..." with
 //! SFTP and the folder the panel opens at (the user's home folder when none is given).
 
+use nc_plugin_sdk::{Msg, msg};
 use std::path::{Path, PathBuf};
 
 use crate::fs::Fs;
@@ -14,14 +15,14 @@ use crate::route;
 use crate::ssh::{self, Connection, Failure, Opened, Questions};
 
 /// WinSCP's `MSG_STATUS_CONNECT`, `MSG_STATUS_AUTHENTICATE`, `MSG_STATUS_STARTUP`.
-pub const CONNECTING: &str = "Connecting to host...";
-pub const AUTHENTICATING: &str = "Authenticating...";
-pub const STARTING: &str = "Starting the session...";
+pub const CONNECTING: Msg = msg!(ConnectingToHost, "Connecting to host...");
+pub const AUTHENTICATING: Msg = msg!(Authenticating, "Authenticating...");
+pub const STARTING: Msg = msg!(StartingTheSession, "Starting the session...");
 /// WinSCP's `MSG_OPEN_TUNNEL`.
-pub const OPENING_TUNNEL: &str = "Opening tunnel...";
+pub const OPENING_TUNNEL: Msg = msg!(OpeningTunnel, "Opening tunnel...");
 /// WinSCP's `MSG_USERNAME_PROMPT2` and `MSG_PASSWORD_PROMPT`.
-pub const USER_PROMPT: &str = "&Username:";
-pub const PASSWORD_PROMPT: &str = "&Password:";
+pub const USER_PROMPT: Msg = msg!(Username, "&Username:");
+pub const PASSWORD_PROMPT: Msg = msg!(Password, "&Password:");
 
 /// How many passwords are tried before the login is refused (WinSCP asks again after "Access denied").
 const TRIES: usize = 3;
@@ -94,7 +95,7 @@ pub async fn start(plan: &Plan, asker: &Asker) -> Result<Started, Failure> {
         true => Some(open_tunnel(plan, asker).await?),
         false => None,
     };
-    asker.tell(CONNECTING);
+    asker.tell(CONNECTING.text());
     let wire = match &tunnel {
         Some(tunnel) => tunnel.forward(&plan.host, plan.port).await?,
         None => (route::stream(&plan.host, plan.port, &plan.options.link).await)
@@ -102,7 +103,7 @@ pub async fn start(plan: &Plan, asker: &Asker) -> Result<Started, Failure> {
     };
     let (connection, user, password) = logged_in(wire, plan, asker).await?;
     let connection = connection.through(tunnel);
-    asker.tell(STARTING);
+    asker.tell(STARTING.text());
     let fs = file_system(&connection, plan).await?;
     let folder = opening_folder(&fs, &plan.folder)
         .await
@@ -128,10 +129,10 @@ async fn logged_in(
     let ssh = &plan.options.ssh;
     let mut opened =
         ssh::open_over(wire, host, &plan.known_hosts, asker.trust(), link, ssh).await?;
-    asker.tell(AUTHENTICATING);
+    asker.tell(AUTHENTICATING.text());
     let user = match plan.user.trim() {
         "" => asker
-            .text(USER_PROMPT, false)
+            .text(USER_PROMPT.text(), false)
             .await
             .ok_or(Failure::Cancelled)?,
         user => user.to_string(),
@@ -145,7 +146,7 @@ async fn logged_in(
 /// The session's tunnel (its Tunnel tab, WinSCP's "Opening tunnel..."): the tunnel's host logged into by
 /// its own user, password or key, through the session's proxy.
 async fn open_tunnel(plan: &Plan, asker: &Asker) -> Result<Connection, Failure> {
-    asker.tell(OPENING_TUNNEL);
+    asker.tell(OPENING_TUNNEL.text());
     let link = &plan.options.link;
     let mut options = plan.options.clone();
     options.link.tunnel = false;
@@ -193,7 +194,7 @@ async fn log_in(
     for _ in 0..TRIES {
         let password = match kept.take() {
             Some(password) => password,
-            None => (asker.text(PASSWORD_PROMPT, true).await).ok_or(Failure::Cancelled)?,
+            None => (asker.text(PASSWORD_PROMPT.text(), true).await).ok_or(Failure::Cancelled)?,
         };
         if opened.password(user, &password).await? {
             return Ok(Some(password));

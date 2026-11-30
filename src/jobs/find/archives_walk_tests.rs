@@ -147,7 +147,7 @@ fn the_status_names_the_place_inside_an_archive() {
     let (_, status) = run_to_end(disk.request("*"));
     assert_eq!(
         status.replace(&temp, "T"),
-        r"T\sub\b.zip:\",
+        super::sys(r"T\sub\b.zip:\"),
         "the last place walked: the last archive's root"
     );
     let mut request = disk.request("*");
@@ -155,7 +155,7 @@ fn the_status_names_the_place_inside_an_archive() {
     let (_, status) = run_to_end(request);
     assert_eq!(
         status.replace(&temp, "T"),
-        r"T\sub\b.zip:\z.txt",
+        super::sys(r"T\sub\b.zip:\z.txt"),
         "the last file read"
     );
 }
@@ -176,7 +176,7 @@ fn the_status_names_a_folder_inside_an_archive_as_it_is_walked_into() {
     assert_eq!(found.len(), 4, "{found:?}");
     assert_eq!(
         status,
-        format!(r"{}:\in", zip.display()),
+        format!("{}:{}in", zip.display(), std::path::MAIN_SEPARATOR),
         "the last folder walked into"
     );
 }
@@ -215,7 +215,10 @@ fn a_plugins_file_with_a_real_name_is_searched_in() {
     let mut request = disk.request("*.txt");
     request.roots = vec![list];
     let found = disk.run(request);
-    assert_eq!(found, [r"T\a.zip:\|x.txt", r"T\a.zip:\in|y.txt"]);
+    assert_eq!(
+        found,
+        [r"T\a.zip:\|x.txt", r"T\a.zip:\in|y.txt"].map(super::sys)
+    );
     assert_eq!(disk.offered(), ["a.zip"]);
 }
 

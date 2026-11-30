@@ -22,7 +22,14 @@ fn a_command_given_again_moves_to_the_end_whatever_its_case() {
     app.push_history("one");
     app.push_history("two");
     app.push_history("ONE");
-    assert_eq!(commands(&app), ["two", "ONE"]);
+    // FAR's without case on Windows; far2l's command history keeps case (`HISTORY_REMOVE_DUPS_CASE_SENSITIVE`).
+    if crate::platform::files::NAMES_DIFFER_BY_CASE {
+        assert_eq!(commands(&app), ["one", "two", "ONE"]);
+        app.push_history("one");
+        assert_eq!(commands(&app), ["two", "ONE", "one"]);
+    } else {
+        assert_eq!(commands(&app), ["two", "ONE"]);
+    }
 }
 
 #[test]

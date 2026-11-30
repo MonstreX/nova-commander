@@ -3,6 +3,7 @@
 //! changes goes in as the editor's steps, in order. Without an editor, or in lock mode for a change,
 //! the request fails as FAR's `EditorControl` returning FALSE.
 
+use crate::platform::files::AsText as _;
 use std::collections::VecDeque;
 use std::sync::mpsc::Sender;
 
@@ -291,7 +292,7 @@ fn answer(editor: &mut EditorScreen, request: &EditorRequest) -> Option<EditorAn
                 }),
             )
         }
-        EditorRequest::FileName => Some(EditorAnswer::Text(editor.path.display().to_string())),
+        EditorRequest::FileName => Some(EditorAnswer::Text(editor.path.text().into_owned())),
         EditorRequest::Redraw => Some(EditorAnswer::Done(true)),
         EditorRequest::RealToTab(line, pos) => {
             number(editor, *line, |view, start| view.real_to_tab(start, *pos))

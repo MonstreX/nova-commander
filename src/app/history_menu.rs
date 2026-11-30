@@ -5,6 +5,7 @@
 //! variants do is FAR's (`cmdline.cpp`); a folder or file no longer there is said and the menu stays.
 //! Ctrl+Alt+F filters the lines (`menu_filter`, FAR's `VMenu` filter); a date stays over the lines left.
 
+use crate::lang::msg;
 use std::cell::Cell;
 use std::path::PathBuf;
 
@@ -56,9 +57,9 @@ impl HistoryLine {
 /// FAR's titles (`MHistoryTitle`, `MFolderHistoryTitle`, `MViewHistoryTitle`).
 pub fn history_title(list: List) -> &'static str {
     match list {
-        List::Commands => "History",
-        List::Folders => "Folders history",
-        List::Views => "File view and edit history",
+        List::Commands => msg!(HistoryTitle, "History").text(),
+        List::Folders => msg!(FolderHistoryTitle, "Folders history").text(),
+        List::Views => msg!(ViewHistoryTitle, "File view and edit history").text(),
     }
 }
 
@@ -109,8 +110,8 @@ pub(super) fn system_time(time: u64) -> std::time::SystemTime {
 fn line_text(entry: &Entry) -> String {
     match entry.kind {
         Kind::Plain => entry.text.clone(),
-        Kind::View => format!("View: {}", entry.text),
-        Kind::Edit => format!("Edit: {}", entry.text),
+        Kind::View => format!("{}: {}", msg!(HistoryView, "View"), entry.text),
+        Kind::Edit => format!("{}: {}", msg!(HistoryEdit, "Edit"), entry.text),
     }
 }
 
@@ -323,7 +324,7 @@ impl App {
             .map(|entry| self.clipboard.set_text(&entry.text));
         if let Some(Err(error)) = copied {
             self.history.behind = Some(menu);
-            self.show_error("Clipboard", &error);
+            self.show_error(msg!(ExceptionDialogClipboard, "Clipboard").text(), &error);
         } else {
             self.overlay = Some(Overlay::History(menu));
         }
@@ -374,8 +375,17 @@ impl App {
         }
         self.show_dialog(Dialog::Confirm {
             title: history_title(list).to_string(),
-            lines: vec!["All records in the history will be deleted. Continue?".to_string()],
-            buttons: vec!["&Clear history", "Cancel"],
+            lines: vec![
+                msg!(
+                    HistoryClear,
+                    "All records in the history will be deleted. Continue?"
+                )
+                .to_string(),
+            ],
+            buttons: vec![
+                msg!(Clear, "&Clear history").text(),
+                msg!(Cancel, "Cancel").text(),
+            ],
             focused: 0,
             danger: true,
             action: ConfirmAction::ClearHistory(list),
@@ -410,7 +420,13 @@ impl App {
                 .collect();
             Box::new(move |app: &mut App| app.forget_history_lines(list, &gone))
         });
-        self.label_waiting("Looking for the files and folders…");
+        self.label_waiting(
+            msg!(
+                UserLookingForTheFilesAnd,
+                "Looking for the files and folders…"
+            )
+            .text(),
+        );
     }
 
     fn forget_history_lines(&mut self, list: List, gone: &[Entry]) {
@@ -436,8 +452,8 @@ impl App {
         };
         self.history.behind = Some(menu);
         self.show_dialog(Dialog::message(
-            "Information",
-            vec!["Folder:".to_string(), entry.folder],
+            msg!(InfoTitle, "Information").text(),
+            vec![msg!(HistoryInfoFolder, "Folder:").to_string(), entry.folder],
         ));
     }
 
@@ -471,7 +487,7 @@ impl App {
                 }
             })
         });
-        self.label_waiting("Looking for the file or folder…");
+        self.label_waiting(msg!(UserLookingForTheFileOr, "Looking for the file or folder…").text());
     }
 
     fn use_history_line(&mut self, list: List, entry: Entry, choice: Choice) {
@@ -521,7 +537,10 @@ impl App {
         }
         if let Err(error) = self.panels[side.index()].change_dir(&path, None) {
             self.history.untold[side.index()] = None;
-            self.show_error("Change directory", &error);
+            self.show_error(
+                msg!(DriveChangeDirectory, "Change directory").text(),
+                &error,
+            );
         }
     }
 

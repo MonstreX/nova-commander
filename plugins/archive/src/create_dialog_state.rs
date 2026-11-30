@@ -83,7 +83,9 @@ pub fn change_extension(controls: &mut Controls, old: &mut String, ext: &str) {
 /// counted with it) put as `ext`; none when it does not end so.
 pub fn with_extension(path: &str, old: &str, ext: &str) -> Option<String> {
     let trimmed = path.trim().trim_matches('"');
-    let name_start = trimmed.rfind('\\').map_or(0, |at| at + 1);
+    let name_start = trimmed
+        .rfind(std::path::is_separator)
+        .map_or(0, |at| at + 1);
     let name = &trimmed[name_start..];
     let dot = name.rfind('.').filter(|dot| *dot > 0)?;
     let mut start = dot;

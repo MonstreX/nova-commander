@@ -2,16 +2,16 @@
 //! loading, its commands, a message answered, a failure and a panic reported, a plugin disabled or broken,
 //! a plugin misbehaving as a marker file in its folder asks.
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 use std::time::{Duration, Instant};
 
 use super::*;
-// What the tests here and under them use of the host's parts (the plugins load on Windows only).
-#[cfg(windows)]
+// What the tests here and under them use of the host's parts (the plugins load on Windows and Linux).
+#[cfg(any(windows, target_os = "linux"))]
 use super::worker::END;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 use crate::vfs::Entry;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 use std::io;
 
 /// The plugins in `plugins` that `enabled` lets load, their logs in `plugins\Logs`.
@@ -59,15 +59,24 @@ pub(crate) fn install_probe(plugins: &Path, folder: &str, manifest: &str) -> Pat
 
 /// The shipped plugin of library `library` (`plugins/<library>`, the temporary panel's `tmppanel`)
 /// installed in `plugins` as the plugin `name` (each test its own: the providers' list is the program's).
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub(crate) fn install_shipped(plugins: &Path, library: &str, name: &str) -> PathBuf {
     let place = plugins.join(name);
     std::fs::create_dir_all(&place).unwrap();
     let manifest =
-        format!(r#"{{"name": "{name}", "version": "1", "api": 11, "library": "{library}"}}"#);
+        format!(r#"{{"name": "{name}", "version": "1", "api": 12, "library": "{library}"}}"#);
     std::fs::write(place.join("plugin.json"), manifest).unwrap();
     let file = platform::libraries::file_name(library);
     std::fs::copy(built_library(library), place.join(file)).unwrap();
+    // The archives' 7-Zip the plugin's own tests take (`NC_TEST_7Z`, a folder holding `7z.so`) in the
+    // plugin's folder, where far2l's search finds it when no preferred one is there: the program's
+    // tests on the same library as the plugin's, not on whatever version the system has.
+    let test_7z = std::env::var_os("NC_TEST_7Z").map(|folder| PathBuf::from(folder).join("7z.so"));
+    if library == "archive"
+        && let Some(seven) = test_7z.filter(|seven| seven.is_file())
+    {
+        std::fs::copy(seven, place.join("7z.so")).unwrap();
+    }
     place
 }
 
@@ -81,7 +90,7 @@ pub(crate) fn plugins_with_probe(edit: impl Fn(&mut serde_json::Value)) -> tempf
 }
 
 /// The probe as it is, with marker files in its folder.
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub(crate) fn probe_with_markers(markers: &[&str]) -> tempfile::TempDir {
     let temp = plugins_with_probe(|_| {});
     for marker in markers {
@@ -90,7 +99,7 @@ pub(crate) fn probe_with_markers(markers: &[&str]) -> tempfile::TempDir {
     temp
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub(crate) fn next_event(host: &PluginHost) -> Event {
     // A call's end without a panel (`Event::Ran`, ADR-0019) is the program's to wait on; the tests here
     // look at what comes besides it.
@@ -103,7 +112,7 @@ pub(crate) fn next_event(host: &PluginHost) -> Event {
 }
 
 /// The next event, a call's end without a panel included.
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub(crate) fn next_event_or_end(host: &PluginHost) -> Event {
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
@@ -116,7 +125,7 @@ pub(crate) fn next_event_or_end(host: &PluginHost) -> Event {
 }
 
 /// The next event as a message the plugin waits on: its plugin, the message and the reply.
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 fn next_message(host: &PluginHost) -> (String, MessageRequest, Sender<Answer>) {
     match next_event(host) {
         Event::Ask {
@@ -128,7 +137,7 @@ fn next_message(host: &PluginHost) -> (String, MessageRequest, Sender<Answer>) {
     }
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn the_probe_loads_and_tells_its_commands() {
     let folder = plugins_with_probe(|_| {});
@@ -144,7 +153,7 @@ fn the_probe_loads_and_tells_its_commands() {
     assert!(probe.disks.is_empty(), "no drive menu items unless asked");
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn the_drive_menus_items_are_told_at_the_start_and_run_on_the_plugins_thread() {
     let folder = plugins_with_probe(|_| {});
@@ -192,7 +201,7 @@ Fail
     );
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn a_message_waits_for_its_answer() {
     let folder = plugins_with_probe(|_| {});
@@ -213,7 +222,7 @@ fn a_message_waits_for_its_answer() {
     assert_eq!(error, "closed with Esc");
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn a_failure_and_a_panic_are_reported_and_the_plugin_goes_on() {
     let folder = plugins_with_probe(|_| {});
@@ -232,7 +241,7 @@ fn a_failure_and_a_panic_are_reported_and_the_plugin_goes_on() {
     let _still_there = next_message(&host);
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn the_program_ends_while_a_plugin_waits_for_an_answer() {
     let folder = plugins_with_probe(|_| {});
@@ -245,7 +254,7 @@ fn the_program_ends_while_a_plugin_waits_for_an_answer() {
     assert!(started.elapsed() < END, "the plugin was answered and ended");
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn a_panic_starting_is_a_plugin_that_did_not_start() {
     let folder = probe_with_markers(&["panic-in-new"]);
@@ -254,7 +263,7 @@ fn a_panic_starting_is_a_plugin_that_did_not_start() {
     assert_eq!(host.failures[0].reason, "The plugin did not start");
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn a_message_while_starting_is_answered_at_once() {
     for marker in ["message-in-new", "message-in-info"] {
@@ -262,7 +271,7 @@ fn a_message_while_starting_is_answered_at_once() {
     }
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 fn message_while_starting(marker: &str) {
     let folder = probe_with_markers(&[marker]);
     let started = Instant::now();
@@ -277,7 +286,7 @@ fn message_while_starting(marker: &str) {
     assert_eq!(answered, "false", "Esc");
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn a_panic_telling_or_listing_leaves_the_plugin_loaded_with_less() {
     let folder = probe_with_markers(&["panic-in-info", "panic-in-commands"]);
@@ -289,24 +298,7 @@ fn a_panic_telling_or_listing_leaves_the_plugin_loaded_with_less() {
     assert!(probe.commands.is_empty());
 }
 
-#[cfg(windows)]
-#[test]
-fn a_library_without_the_entry_is_not_a_plugin() {
-    let temp = tempfile::tempdir().unwrap();
-    let place = temp.path().join("other");
-    std::fs::create_dir(&place).unwrap();
-    let manifest = r#"{"name": "other", "version": "1", "api": 11, "library": "other"}"#;
-    std::fs::write(place.join("plugin.json"), manifest).unwrap();
-    let system = platform::process::system_folder().join("System32");
-    std::fs::copy(system.join("version.dll"), place.join("other.dll")).unwrap();
-    let host = load(temp.path(), &|_| true);
-    assert_eq!(
-        host.failures[0].reason,
-        "The library exports no nc_plugin_entry"
-    );
-}
-
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn a_second_plugin_of_the_same_name_is_not_loaded() {
     let temp = tempfile::tempdir().unwrap();
@@ -319,7 +311,7 @@ fn a_second_plugin_of_the_same_name_is_not_loaded() {
     assert_eq!(host.failures[0].reason, "Another plugin is named probe");
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn a_plugin_named_as_another_but_for_case_is_not_loaded() {
     // Review R48: its panels' paths name it in lower case, so the calls would go to either.
@@ -371,7 +363,7 @@ fn a_folder_without_plugins_loads_none() {
 }
 
 /// The probe installed as `plugins\<folder>`, named `name` in its manifest.
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 fn install_named(plugins: &Path, folder: &str, name: &str) -> PathBuf {
     let mut manifest = probe_manifest();
     manifest["name"] = name.into();
@@ -379,7 +371,7 @@ fn install_named(plugins: &Path, folder: &str, name: &str) -> PathBuf {
 }
 
 /// The next event, a failure: its plugin and its reason.
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 fn next_failure(host: &PluginHost) -> (String, String) {
     match next_event(host) {
         Event::Failed { plugin, error, .. } => (plugin, error),
@@ -387,13 +379,17 @@ fn next_failure(host: &PluginHost) -> (String, String) {
     }
 }
 
-#[cfg(windows)]
 #[test]
-fn a_library_is_a_dll() {
-    assert_eq!(platform::libraries::file_name("probe"), "probe.dll");
+fn a_library_is_named_as_the_system_names_it() {
+    let expected = if cfg!(windows) {
+        "probe.dll"
+    } else {
+        "libprobe.so"
+    };
+    assert_eq!(platform::libraries::file_name("probe"), expected);
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn the_probe_tells_all_it_is() {
     let folder = plugins_with_probe(|_| {});
@@ -407,27 +403,7 @@ fn the_probe_tells_all_it_is() {
     assert_eq!(host.plugins[0].info, expected, "each field its own");
 }
 
-#[cfg(windows)]
-#[test]
-fn the_library_is_the_manifests_and_the_plugin_goes_by_its_name() {
-    let temp = tempfile::tempdir().unwrap();
-    let place = temp.path().join("folder-x");
-    std::fs::create_dir(&place).unwrap();
-    let manifest = r#"{"name": "named", "version": "1", "api": 11, "library": "custom"}"#;
-    std::fs::write(place.join("plugin.json"), manifest).unwrap();
-    std::fs::copy(probe_library(), place.join("custom.dll")).unwrap();
-    let host = load(temp.path(), &|_| true);
-    assert!(host.failures.is_empty(), "{:?}", host.failures);
-    assert_eq!(host.plugins[0].name, "named");
-    host.run_command(0, 1, 0, 0);
-    assert_eq!(
-        next_failure(&host).0,
-        "named",
-        "not its folder's or library's"
-    );
-}
-
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn plugins_load_in_their_folders_order_as_enabled_by_their_names() {
     let temp = tempfile::tempdir().unwrap();
@@ -456,7 +432,7 @@ fn plugins_load_in_their_folders_order_as_enabled_by_their_names() {
     );
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn commands_run_in_their_order_and_an_unknown_plugin_runs_none() {
     let folder = plugins_with_probe(|_| {});
@@ -478,7 +454,7 @@ fn commands_run_in_their_order_and_an_unknown_plugin_runs_none() {
     );
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn ok_to_a_message_lets_its_command_succeed() {
     let folder = plugins_with_probe(|_| {});
@@ -494,7 +470,7 @@ fn ok_to_a_message_lets_its_command_succeed() {
     );
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn a_command_that_opens_no_panel_tells_its_end() {
     // ADR-0019 (review R13): the program waits on a command's end; one with no panel says so.
@@ -512,7 +488,7 @@ fn a_command_that_opens_no_panel_tells_its_end() {
     );
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn a_message_comes_as_the_plugin_wrote_it() {
     let folder = plugins_with_probe(|_| {});
@@ -530,7 +506,7 @@ fn a_message_comes_as_the_plugin_wrote_it() {
     reply.send(Answer::Button(0)).unwrap();
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn a_long_menu_is_cut_at_the_most_commands() {
     let folder = plugins_with_probe(|_| {});
@@ -582,7 +558,7 @@ fn a_host_without_plugins_runs_nothing() {
     assert!(host.take_event().is_none());
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 #[test]
 fn other_systems_say_why_no_plugin_loads() {
     let folder = plugins_with_probe(|_| {});
@@ -599,3 +575,7 @@ mod panels;
 
 #[path = "files_tests.rs"]
 mod files;
+
+#[cfg(any(windows, target_os = "linux"))]
+#[path = "library_tests.rs"]
+mod library;

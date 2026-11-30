@@ -1,6 +1,7 @@
 {
   "name": "emenu",
   "version": "0.1.0",
-  "api": 11,
-  "library": "emenu"
+  "api": 12,
+  "library": "emenu",
+  "systems": ["windows"]
 }

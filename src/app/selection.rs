@@ -8,7 +8,7 @@ use super::App;
 /// Handles a selection key; returns false for keys that are not selection keys.
 pub fn handle_selection_key(app: &mut App, key: KeyEvent) -> bool {
     if let KeyCode::Char(ch @ ('+' | '-' | '*')) = key.code
-        && key.state.contains(KeyEventState::KEYPAD)
+        && (key.state.contains(KeyEventState::KEYPAD) || typed_gray(app, key))
     {
         gray_key(app, ch, key.modifiers);
         return true;
@@ -27,6 +27,14 @@ pub fn handle_selection_key(app: &mut App, key: KeyEvent) -> bool {
         _ => return false,
     }
     true
+}
+
+/// `+` `-` `*` typed alone with the command line empty, where the terminal cannot tell the keypad
+/// (far2l's rule: [`platform::input::TYPED_GRAY_KEYS`](crate::platform::input::TYPED_GRAY_KEYS)).
+fn typed_gray(app: &App, key: KeyEvent) -> bool {
+    crate::platform::input::TYPED_GRAY_KEYS
+        && key.modifiers.is_empty()
+        && app.command_line.is_empty()
 }
 
 /// FAR: Gray+ / Gray- ask for a mask, Gray* inverts; Shift: all / none; Ctrl: by the current
@@ -107,14 +115,7 @@ mod tests {
     #[test]
     fn ctrl_h_hides_hidden_files_in_both_panels() {
         let (temp, mut app) = app();
-        let hidden = temp.path().join("secret.txt");
-        std::fs::write(&hidden, "x").unwrap();
-        let status = std::process::Command::new("attrib")
-            .arg("+h")
-            .arg(&hidden)
-            .status()
-            .unwrap();
-        assert!(status.success());
+        let secret = crate::app::fileops::tests::hidden_file(temp.path());
         app.panels[0].reload();
         app.panels[1].reload();
         let names = |app: &App, side: usize| -> Vec<String> {
@@ -124,12 +125,12 @@ mod tests {
                 .map(|e| e.name.clone())
                 .collect()
         };
-        assert!(names(&app, 0).contains(&"secret.txt".to_string()));
+        assert!(names(&app, 0).contains(&secret));
         press(&mut app, KeyCode::Char('h'), KeyModifiers::CONTROL);
         assert!(!app.show_hidden);
-        assert!(!names(&app, 0).contains(&"secret.txt".to_string()));
-        assert!(!names(&app, 1).contains(&"secret.txt".to_string()));
+        assert!(!names(&app, 0).contains(&secret));
+        assert!(!names(&app, 1).contains(&secret));
         press(&mut app, KeyCode::Char('h'), KeyModifiers::CONTROL);
-        assert!(names(&app, 1).contains(&"secret.txt".to_string()));
+        assert!(names(&app, 1).contains(&secret));
     }
 }

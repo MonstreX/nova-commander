@@ -10,7 +10,7 @@ use std::io::{Read as _, Seek as _, SeekFrom, Write as _};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use nc_plugin_sdk::{Error, ErrorKind, WriteMode};
+use nc_plugin_sdk::{Error, ErrorKind, WriteMode, msg};
 
 use crate::fs::{Fs, FsError, FsFile};
 use crate::sftp::RemoteEntry;
@@ -117,7 +117,10 @@ pub async fn stat(fs: &Fs, path: &str) -> Result<RemoteEntry, Error> {
 /// Fails with `Exists` when `path` is there; a failure that does not say it is missing is the call's.
 pub async fn absent(fs: &Fs, path: &str) -> Result<(), Error> {
     match fs.metadata(path).await {
-        Ok(_) => Err(Error::new(ErrorKind::Exists, format!("{path} is there"))),
+        Ok(_) => Err(Error::new(
+            ErrorKind::Exists,
+            msg!(IsThere, "{0} is there").fill(&[&path]),
+        )),
         Err(error) if missing(&error) => Ok(()),
         Err(error) => Err(failed(error)),
     }

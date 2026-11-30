@@ -3,7 +3,7 @@
 //! keys and with FAR's defaults. This step uses the menus' items, its own mode and the list files' mask
 //! (SavLst's extension); the others are kept for the steps that use them.
 
-use nc_plugin_sdk::{Dialog, DialogItem, Host, PanelMode, Value};
+use nc_plugin_sdk::{Dialog, DialogItem, Host, PanelMode, Value, msg};
 
 /// TmpPanel's `Opt` (`TmpCfg.hpp`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -196,38 +196,63 @@ pub fn dialog(options: &Options) -> Dialog {
     };
     let edit = |text: &str| DialogItem::edit(text).width(30);
     let items = vec![
-        DialogItem::check("Add to &Disks menu", options.add_to_disks_menu),
-        DialogItem::check("Add to &Plugins menu", options.add_to_plugins_menu).same_row(),
-        DialogItem::separator(),
-        DialogItem::check("Use &common panel", options.common_panel),
-        DialogItem::check("&Safe panel mode", options.safe_mode_panel),
-        DialogItem::check("&Any elements in panel", options.any_in_panel),
-        DialogItem::check3("Copy folder c&ontents", copy),
-        DialogItem::check("&Replace files with file list", options.replace),
-        DialogItem::check("&Menu from file list", options.menu_for_filelist),
         DialogItem::check(
-            "Ne&w panel for search results",
+            msg!(AddToDisksMenu, "Add to &Disks menu").text(),
+            options.add_to_disks_menu,
+        ),
+        DialogItem::check(
+            msg!(AddToPluginsMenu, "Add to &Plugins menu").text(),
+            options.add_to_plugins_menu,
+        )
+        .same_row(),
+        DialogItem::separator(),
+        DialogItem::check(
+            msg!(CommonPanel, "Use &common panel").text(),
+            options.common_panel,
+        ),
+        DialogItem::check(
+            msg!(SafeMode, "&Safe panel mode").text(),
+            options.safe_mode_panel,
+        ),
+        DialogItem::check(
+            msg!(AnyInPanel, "&Any elements in panel").text(),
+            options.any_in_panel,
+        ),
+        DialogItem::check3(msg!(CopyContents, "Copy folder c&ontents").text(), copy),
+        DialogItem::check(
+            msg!(Replace, "&Replace files with file list").text(),
+            options.replace,
+        ),
+        DialogItem::check(
+            msg!(MenuForFilelist, "&Menu from file list").text(),
+            options.menu_for_filelist,
+        ),
+        DialogItem::check(
+            msg!(NewPanelForSearch, "Ne&w panel for search results").text(),
             options.new_panel_for_search_results,
         ),
         DialogItem::separator(),
-        DialogItem::text("Column &types"),
+        DialogItem::text(msg!(ColumnTypes, "Column &types").text()),
         edit(&options.column_types),
-        DialogItem::text("Column &widths"),
+        DialogItem::text(msg!(ColumnWidths, "Column &widths").text()),
         edit(&options.column_widths),
-        DialogItem::text("Status line column t&ypes"),
+        DialogItem::text(msg!(StatusColumnTypes, "Status line column t&ypes").text()),
         edit(&options.status_column_types),
-        DialogItem::text("Status l&ine column widths"),
+        DialogItem::text(msg!(StatusColumnWidths, "Status l&ine column widths").text()),
         edit(&options.status_column_widths),
-        DialogItem::check("F&ull screen mode", options.full_screen_panel),
+        DialogItem::check(
+            msg!(FullScreen, "F&ull screen mode").text(),
+            options.full_screen_panel,
+        ),
         DialogItem::separator(),
-        DialogItem::text("File masks for the file &lists:"),
+        DialogItem::text(msg!(Mask, "File masks for the file &lists:").text()),
         edit(&options.mask),
-        DialogItem::text("Command line pre&fix:"),
+        DialogItem::text(msg!(Prefix, "Command line pre&fix:").text()),
         edit(&options.prefix),
-        DialogItem::button("Ok").default_button(),
-        DialogItem::button("Cancel"),
+        DialogItem::button(msg!(Ok, "Ok").text()).default_button(),
+        DialogItem::button(msg!(Cancel, "Cancel").text()),
     ];
-    Dialog::new("Temporary panel", items)
+    Dialog::new(msg!(Title, "Temporary panel").text(), items)
 }
 
 /// The options as the dialog's OK left them (`values`, one per item); those not in it as they were.

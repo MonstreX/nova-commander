@@ -177,3 +177,79 @@ fn a_copy_over_the_file_failing_in_part_keeps_the_temporary_file() {
     assert!(in_place_end(Err(InPlace::Untouched(full())), &saved).is_err());
     assert!(!saved.exists(), "nothing written over: gone");
 }
+
+/// Review of the Linux implementation C8: a save writes over the file itself, as far2l's: the same inode,
+/// so its extended attributes (an ACL, an SELinux label are ones) stay; a file in a folder the user may
+/// not write is saved too.
+#[cfg(unix)]
+#[test]
+fn a_unix_save_keeps_the_file_and_its_extended_attributes() {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config");
+    fs::write(&path, "old").unwrap();
+    let inode = fs::metadata(&path).unwrap().ino();
+    let xattr = rustix::fs::setxattr(
+        &path,
+        "user.nc-test",
+        b"kept",
+        rustix::fs::XattrFlags::empty(),
+    );
+    write_atomic(&path, b"new").unwrap();
+    assert_eq!(fs::read_to_string(&path).unwrap(), "new");
+    assert_eq!(fs::metadata(&path).unwrap().ino(), inode, "the same file");
+    if xattr.is_ok() {
+        let mut value = [0; 8];
+        let read = rustix::fs::getxattr(&path, "user.nc-test", &mut value).unwrap();
+        assert_eq!(&value[..read], b"kept");
+    }
+    assert_eq!(names_beside(temp.path()), ["config"], "no temporary file");
+
+    let shut = temp.path().join("shut");
+    fs::create_dir(&shut).unwrap();
+    let inside = shut.join("notes");
+    fs::write(&inside, "old").unwrap();
+    fs::set_permissions(&shut, fs::Permissions::from_mode(0o555)).unwrap();
+    let saved = write_atomic(&inside, b"new text");
+    fs::set_permissions(&shut, fs::Permissions::from_mode(0o755)).unwrap();
+    saved.unwrap();
+    assert_eq!(fs::read_to_string(&inside).unwrap(), "new text");
+}
+
+#[cfg(unix)]
+fn names_beside(folder: &Path) -> Vec<String> {
+    let mut names: Vec<String> = (fs::read_dir(folder).unwrap())
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+/// Review of the Linux implementation C6: the temporary file of a save is its owner's only, so a 0600
+/// file saved stays 0600 and is never readable meanwhile; a new file gets a new file's mode.
+#[cfg(unix)]
+#[test]
+fn a_save_keeps_a_private_file_private_and_a_new_one_gets_the_usual_mode() {
+    use std::os::unix::fs::PermissionsExt;
+    let temp = tempfile::tempdir().unwrap();
+    let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+    let (_, file) = create_temp_sibling(&temp.path().join("netrc")).unwrap();
+    assert_eq!(file.metadata().unwrap().permissions().mode() & 0o777, 0o600);
+    let private = temp.path().join(".netrc");
+    fs::write(&private, "old").unwrap();
+    fs::set_permissions(&private, fs::Permissions::from_mode(0o600)).unwrap();
+    write_atomic(&private, b"machine x password y").unwrap();
+    assert_eq!(mode(&private), 0o600);
+    let new = temp.path().join("new.txt");
+    write_atomic(&new, b"new").unwrap();
+    let status = fs::read_to_string("/proc/self/status").unwrap_or_default();
+    let umask = (status.lines())
+        .find_map(|line| line.strip_prefix("Umask:"))
+        .and_then(|value| u32::from_str_radix(value.trim(), 8).ok())
+        .unwrap_or(0o022);
+    assert_eq!(
+        mode(&new),
+        0o666 & !umask,
+        "a new file's, not the temporary one's"
+    );
+}

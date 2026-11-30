@@ -85,7 +85,8 @@ fn only_folders_hold_no_session() {
     assert!(!store.has_none(), "found deep down");
 }
 
-/// A session reads back as saved; its password is kept protected (Windows), never in the clear.
+/// A session reads back as saved; its password is kept protected (Windows' DPAPI, elsewhere far2l's
+/// obfuscation), never in the clear.
 #[test]
 fn a_session_reads_back_its_password_protected() {
     let (_temp, store) = store();
@@ -96,13 +97,8 @@ fn a_session_reads_back_its_password_protected() {
     let text = std::fs::read_to_string(store.file("s")).unwrap();
     assert!(!text.contains("pa55word"), "{text}");
     let loaded = store.load("s").unwrap();
-    if cfg!(windows) {
-        assert!(kept);
-        assert_eq!(loaded.session, saved);
-    } else {
-        assert!(!kept, "no secret kept off Windows yet");
-        assert_eq!(loaded.session.password, "");
-    }
+    assert!(kept);
+    assert_eq!(loaded.session, saved);
     assert!(!loaded.password_lost);
 }
 
@@ -255,4 +251,18 @@ fn a_sessions_text_goes_in_and_out_as_it_is() {
     store.write_text("Work/imported", "Protocol=scp\n").unwrap();
     assert_eq!(store.text("Work/imported").unwrap(), "Protocol=scp\n");
     assert!(store.text("Work/none").is_err());
+}
+
+/// A session's file is the user's alone on Unix (a password there is only obfuscated, as far2l's).
+#[cfg(unix)]
+#[test]
+fn a_sessions_file_is_the_users_alone() {
+    use std::os::unix::fs::PermissionsExt;
+    let (_temp, store) = store();
+    store.write_text("Work/db", "Protocol=sftp\n").unwrap();
+    let mode = std::fs::metadata(store.file("Work/db"))
+        .unwrap()
+        .permissions()
+        .mode();
+    assert_eq!(mode & 0o777, 0o600);
 }

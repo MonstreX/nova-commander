@@ -6,6 +6,7 @@
 use super::command::Side;
 use super::popup::{ChooseKey, Popup, PopupAction, PopupAnchor, PopupItem};
 use super::{App, Overlay};
+use crate::lang::{Msg, msg};
 use crate::vfs::{SortMode, SortOrder};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -18,55 +19,75 @@ enum SortEntry {
 
 /// FAR's menu (`MMenuSortBy*`, `MenuPosition` order) without the modes deferred in docs/far-parity.md
 /// (owner, hard links, streams).
-const SORT_MENU: [(&str, &str, Option<SortEntry>); 15] = [
-    ("&Name", "Ctrl+F3", Some(SortEntry::Mode(SortMode::Name))),
-    ("Name only", "", Some(SortEntry::Mode(SortMode::NameOnly))),
+const SORT_MENU: [(Msg, &str, Option<SortEntry>); 15] = [
     (
-        "E&xtension",
+        msg!(MenuSortByName, "&Name"),
+        "Ctrl+F3",
+        Some(SortEntry::Mode(SortMode::Name)),
+    ),
+    (
+        msg!(MenuSortByNameOnly, "Name only"),
+        "",
+        Some(SortEntry::Mode(SortMode::NameOnly)),
+    ),
+    (
+        msg!(MenuSortByExt, "E&xtension"),
         "Ctrl+F4",
         Some(SortEntry::Mode(SortMode::Extension)),
     ),
     (
-        "&Write time",
+        msg!(MenuSortByWrite, "&Write time"),
         "Ctrl+F5",
         Some(SortEntry::Mode(SortMode::Modified)),
     ),
-    ("&Size", "Ctrl+F6", Some(SortEntry::Mode(SortMode::Size))),
     (
-        "&Unsorted",
+        msg!(MenuSortBySize, "&Size"),
+        "Ctrl+F6",
+        Some(SortEntry::Mode(SortMode::Size)),
+    ),
+    (
+        msg!(MenuUnsorted, "&Unsorted"),
         "Ctrl+F7",
         Some(SortEntry::Mode(SortMode::Unsorted)),
     ),
     (
-        "&Creation time",
+        msg!(MenuSortByCreation, "&Creation time"),
         "Ctrl+F8",
         Some(SortEntry::Mode(SortMode::Created)),
     ),
     (
-        "&Access time",
+        msg!(MenuSortByAccess, "&Access time"),
         "Ctrl+F9",
         Some(SortEntry::Mode(SortMode::Accessed)),
     ),
-    ("Chan&ge time", "", Some(SortEntry::Mode(SortMode::Changed))),
     (
-        "&Descriptions",
+        msg!(MenuSortByChange, "Chan&ge time"),
+        "",
+        Some(SortEntry::Mode(SortMode::Changed)),
+    ),
+    (
+        msg!(MenuSortByDiz, "&Descriptions"),
         "Ctrl+F10",
         Some(SortEntry::Mode(SortMode::Description)),
     ),
     (
-        "Allocated size",
+        msg!(MenuSortByAllocatedSize, "Allocated size"),
         "",
         Some(SortEntry::Mode(SortMode::Allocated)),
     ),
-    ("", "", None),
-    ("Use sort groups", "Shift+F11", Some(SortEntry::SortGroups)),
+    (Msg::new("", ""), "", None),
     (
-        "Show selected f&irst",
+        msg!(MenuSortUseGroups, "Use sort groups"),
+        "Shift+F11",
+        Some(SortEntry::SortGroups),
+    ),
+    (
+        msg!(MenuSortSelectedFirst, "Show selected f&irst"),
         "Shift+F12",
         Some(SortEntry::SelectedFirst),
     ),
     (
-        "Show directories &first",
+        msg!(MenuSortDirectoriesFirst, "Show directories &first"),
         "",
         Some(SortEntry::DirectoriesFirst),
     ),
@@ -93,7 +114,7 @@ pub fn mode_letter(mode: SortMode, reverse: bool) -> char {
     let label = SORT_MENU
         .iter()
         .find(|(_, _, entry)| *entry == Some(SortEntry::Mode(mode)))
-        .map_or("", |(label, _, _)| *label);
+        .map_or("", |(label, _, _)| label.text());
     let letter = label
         .split_once('&')
         .map_or(label, |(_, after)| after)
@@ -136,7 +157,7 @@ impl App {
             .position(|(_, _, entry)| *entry == Some(SortEntry::Mode(order.mode)))
             .unwrap_or(0);
         self.overlay = Some(Overlay::Popup(Popup {
-            title: "Sort by".to_string(),
+            title: msg!(MenuSortTitle, "Sort by").to_string(),
             bottom_title: "+ - *".to_string(),
             items,
             selected,

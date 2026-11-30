@@ -152,6 +152,12 @@ pub fn console_title() -> Option<String> {
     ))
 }
 
+/// The console's title is read (`console_title`): nothing to keep elsewhere.
+pub fn remember_title() {}
+
+/// The title comes back from what `console_title` read.
+pub fn put_back_title() {}
+
 /// The console's 16 colours now, in the order of escape sequences (1 is red; the console's own table
 /// has 1 blue). Under Windows Terminal this is the hidden console's table, not the terminal's scheme.
 pub fn console_colors() -> Option<[(u8, u8, u8); 16]> {

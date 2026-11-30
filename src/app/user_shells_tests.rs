@@ -53,6 +53,11 @@ fn button_index(form: &Form, label: &str) -> usize {
         .unwrap()
 }
 
+/// A dialect the dialog offers here that is not a new shell's own (the last one).
+fn other_dialect() -> Dialect {
+    *Dialect::offered().last().unwrap()
+}
+
 /// The shell's dialog filled in.
 fn fill(app: &mut App, name: &str, program: &str, arguments: &str, dialect: Dialect) {
     let form = form_mut(app);
@@ -60,7 +65,7 @@ fn fill(app: &mut App, name: &str, program: &str, arguments: &str, dialect: Dial
     form.set_edit_text(PROGRAM, program);
     form.set_edit_text(ARGUMENTS, arguments);
     if let Control::DropDown { chosen, .. } = &mut form.items[DIALECT].control {
-        *chosen = Dialect::ALL
+        *chosen = Dialect::offered()
             .iter()
             .position(|known| *known == dialect)
             .unwrap();
@@ -100,12 +105,12 @@ fn a_shell_added_is_in_the_list_and_among_the_shells_to_choose() {
         "My bash",
         r"C:\msys64\usr\bin\bash.exe",
         r#"--login -c "exec bash""#,
-        Dialect::Msys,
+        other_dialect(),
     );
     assert_eq!(list_items(&app), ["My bash"]);
     let mine = &app.user_shells[0];
     assert_eq!(mine.args(), ["--login", "-c", "exec bash"]);
-    assert_eq!(mine.dialect(), Dialect::Msys);
+    assert_eq!(mine.dialect(), other_dialect());
     let titles: Vec<String> = crate::terminal::available_shells(&app.user_shells)
         .iter()
         .map(|shell| shell.title().to_string())
@@ -117,8 +122,8 @@ fn a_shell_added_is_in_the_list_and_among_the_shells_to_choose() {
 fn a_shell_needs_a_name_of_its_own_and_a_program() {
     let (_temp, mut app) = app();
     open_list(&mut app);
-    add(&mut app, "one", "a.exe", "", Dialect::Cmd);
-    add(&mut app, "ONE", "b.exe", "", Dialect::Cmd);
+    add(&mut app, "one", "a.exe", "", Dialect::usual());
+    add(&mut app, "ONE", "b.exe", "", Dialect::usual());
     let Some(Overlay::Dialog(Dialog::Message { lines, .. })) = &app.overlay else {
         panic!("no error");
     };
@@ -138,7 +143,7 @@ fn a_shell_needs_a_name_of_its_own_and_a_program() {
 fn f4_changes_a_shell_and_the_guest_follows_it() {
     let (_temp, mut app) = app();
     open_list(&mut app);
-    add(&mut app, "one", "a.exe", "", Dialect::Cmd);
+    add(&mut app, "one", "a.exe", "", Dialect::usual());
     app.shell = app.user_shells[0].clone();
     press(&mut app, KeyCode::F(4));
     assert_eq!(form_mut(&mut app).edit_text(PROGRAM), "a.exe");
@@ -153,7 +158,7 @@ fn f4_changes_a_shell_and_the_guest_follows_it() {
 fn cancel_leaves_the_shell_as_it_was() {
     let (_temp, mut app) = app();
     open_list(&mut app);
-    add(&mut app, "one", "a.exe", "", Dialect::Cmd);
+    add(&mut app, "one", "a.exe", "", Dialect::usual());
     press(&mut app, KeyCode::Enter);
     form_mut(&mut app).set_edit_text(NAME, "changed");
     press(&mut app, KeyCode::Esc);
@@ -164,8 +169,8 @@ fn cancel_leaves_the_shell_as_it_was() {
 fn del_asks_and_takes_the_shell_out_and_the_guest_goes_back_to_the_default() {
     let (_temp, mut app) = app();
     open_list(&mut app);
-    add(&mut app, "one", "a.exe", "", Dialect::Cmd);
-    add(&mut app, "two", "b.exe", "", Dialect::Cmd);
+    add(&mut app, "one", "a.exe", "", Dialect::usual());
+    add(&mut app, "two", "b.exe", "", Dialect::usual());
     app.shell = app.user_shells[0].clone();
     press(&mut app, KeyCode::Home);
     press(&mut app, KeyCode::Delete);
@@ -208,10 +213,10 @@ fn message(app: &App) -> Vec<String> {
 fn a_shell_without_a_name_or_a_program_is_not_kept() {
     let (_temp, mut app) = app();
     open_list(&mut app);
-    add(&mut app, " ", "a.exe", "", Dialect::Cmd);
+    add(&mut app, " ", "a.exe", "", Dialect::usual());
     assert_eq!(message(&app), ["The shell needs a name and a program."]);
     press(&mut app, KeyCode::Enter);
-    fill(&mut app, "one", "", "", Dialect::Cmd);
+    fill(&mut app, "one", "", "", Dialect::usual());
     press_item(&mut app, OK);
     assert_eq!(message(&app), ["The shell needs a name and a program."]);
     press(&mut app, KeyCode::Enter);
@@ -228,7 +233,7 @@ fn a_program_in_quotes_is_the_path_inside_them() {
         "one",
         r#""C:\Program Files\x\bash.exe""#,
         "",
-        Dialect::Msys,
+        other_dialect(),
     );
     assert_eq!(
         app.user_shells[0].program(),
@@ -240,7 +245,7 @@ fn a_program_in_quotes_is_the_path_inside_them() {
 fn an_open_list_asks_for_no_drawing_of_its_own() {
     let (_temp, mut app) = app();
     open_list(&mut app);
-    add(&mut app, "one", "a.exe", "", Dialect::Cmd);
+    add(&mut app, "one", "a.exe", "", Dialect::usual());
     app.tick();
     assert!(!app.tick(), "nothing changed");
 }
@@ -255,7 +260,7 @@ fn command_line_settings_come_back_as_they_were_left_with_the_new_shell() {
     }
     let shells = button_index(form_mut(&mut app), "S&hells...");
     press_item(&mut app, shells);
-    add(&mut app, "zz mine", "a.exe", "", Dialect::Cmd);
+    add(&mut app, "zz mine", "a.exe", "", Dialect::usual());
     press(&mut app, KeyCode::Esc);
     assert_eq!(title(&app), "Command line settings");
     let form = form_mut(&mut app);
@@ -279,7 +284,7 @@ fn the_buttons_letter_reaches_it() {
 fn a_rename_of_the_shell_chosen_in_the_settings_keeps_it_chosen() {
     let (_temp, mut app) = app();
     app.user_shells
-        .push(Shell::user("one", "a.exe", "", Dialect::Cmd));
+        .push(Shell::user("one", "a.exe", "", Dialect::usual()));
     app.shell = app.user_shells[0].clone();
     open_list(&mut app);
     press(&mut app, KeyCode::F(4));
@@ -296,6 +301,8 @@ fn a_rename_of_the_shell_chosen_in_the_settings_keeps_it_chosen() {
 fn a_name_of_the_systems_is_taken() {
     let (_temp, mut app) = app();
     open_list(&mut app);
-    add(&mut app, "Command Prompt (cmd)", "a.exe", "", Dialect::Cmd);
+    // The system's own shell's name: "Command Prompt (cmd)" on Windows, "sh (/bin/sh)" and the like.
+    let taken = crate::terminal::Shell::default_shell().title().to_string();
+    add(&mut app, &taken, "a.exe", "", Dialect::usual());
     assert_eq!(message(&app), ["There is a shell of this name already."]);
 }

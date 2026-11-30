@@ -47,12 +47,12 @@ fn read_with_std(path: &Path, cancel: &AtomicBool, found: &mut dyn FnMut(Entry))
                     accessed: metadata.accessed().ok(),
                     modified: metadata.modified().ok(),
                     name,
-                    ..DirectoryRecord::default()
+                    ..owned(&metadata)
                 },
                 position,
             ),
             Err(_) => Entry {
-                name: name.to_string_lossy().into_owned(),
+                name: platform::files::name_text(&name).into_owned(),
                 position,
                 ..Entry::default()
             },
@@ -69,7 +69,8 @@ fn entry_of(record: DirectoryRecord, position: usize) -> Entry {
     let is_dir = attributes.is_directory();
     Entry {
         folder_size: crate::vfs::FolderSize::Unknown,
-        name: record.name.to_string_lossy().into_owned(),
+        // Every byte kept (review A5): the name acted on is the one listed.
+        name: platform::files::name_text(&record.name).into_owned(),
         is_dir,
         size: if is_dir { 0 } else { record.size },
         allocated: record.allocated,
@@ -87,7 +88,14 @@ fn entry_of(record: DirectoryRecord, position: usize) -> Entry {
         link_target: None,
         real_path: None,
         texts: None,
+        owners: owners(record.owner, record.group),
     }
+}
+
+/// The names as the entry keeps them.
+fn owners(owner: Option<String>, group: Option<String>) -> Option<Box<crate::vfs::Owners>> {
+    let (owner, group) = owner.zip(group)?;
+    Some(Box::new(crate::vfs::Owners { owner, group }))
 }
 
 /// One object as its folder would list it (no allocation size): what a job checks again before it acts
@@ -102,7 +110,7 @@ pub fn stat(path: &Path) -> io::Result<Entry> {
     Ok(Entry {
         name: path
             .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
+            .map(|name| platform::files::name_text(name).into_owned())
             .unwrap_or_default(),
         is_dir,
         size: if is_dir { 0 } else { metadata.len() },
@@ -112,8 +120,27 @@ pub fn stat(path: &Path) -> io::Result<Entry> {
         changed: platform::files::change_time(path, false),
         attributes,
         link,
-        ..Entry::default()
+        ..with_owner(&metadata)
     })
+}
+
+/// A record with nothing but the owner's and the group's names of what `metadata` tells.
+fn owned(metadata: &fs::Metadata) -> DirectoryRecord {
+    let (owner, group) = platform::files::owner_names(metadata).unzip();
+    DirectoryRecord {
+        owner,
+        group,
+        ..DirectoryRecord::default()
+    }
+}
+
+/// An entry with nothing but the owner's and the group's names of what `metadata` tells.
+fn with_owner(metadata: &fs::Metadata) -> Entry {
+    let (owner, group) = platform::files::owner_names(metadata).unzip();
+    Entry {
+        owners: owners(owner, group),
+        ..Entry::default()
+    }
 }
 
 #[cfg(test)]
@@ -152,6 +179,7 @@ mod tests {
         entries.iter().map(|e| e.name.as_str()).collect()
     }
 
+    #[cfg(windows)]
     fn mklink(dir: &Path, args: &[&str]) {
         let status = std::process::Command::new("cmd")
             .args(["/C", "mklink"])
@@ -163,7 +191,40 @@ mod tests {
         assert!(status.success(), "mklink {args:?}");
     }
 
+    /// Symbolic links to a folder and a file: far2l's folder and file, each its link mark.
+    #[cfg(unix)]
+    #[test]
+    fn symbolic_links_to_folders_are_folders_as_in_far2l() {
+        let temp = tempfile::tempdir().unwrap();
+        std::fs::create_dir(temp.path().join("target")).unwrap();
+        std::fs::write(temp.path().join("a.txt"), b"hello").unwrap();
+        std::os::unix::fs::symlink("target", temp.path().join("symlink")).unwrap();
+        std::os::unix::fs::symlink("a.txt", temp.path().join("z.txt")).unwrap();
+        let mut entries = list_directory(temp.path()).unwrap();
+        sort(&mut entries, SortMode::Name);
+        assert_eq!(names(&entries), ["symlink", "target", "a.txt", "z.txt"]);
+        let kinds: Vec<(bool, Option<LinkKind>)> = (entries.iter())
+            .map(|entry| (entry.is_dir, entry.link))
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                (true, Some(LinkKind::Symlink)),
+                (true, None),
+                (false, None),
+                (false, Some(LinkKind::Symlink)),
+            ]
+        );
+        let link = stat(&temp.path().join("symlink")).unwrap();
+        assert!(link.is_dir && link.points_elsewhere());
+        let folder = stat(&temp.path().join("target")).unwrap();
+        assert!(folder.is_dir && folder.link.is_none());
+        let error = stat(&temp.path().join("missing")).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::NotFound);
+    }
+
     /// Symbolic links need Developer Mode or administrator rights (junctions need neither).
+    #[cfg(windows)]
     #[test]
     fn links_to_folders_are_folders_as_in_far() {
         let temp = tempfile::tempdir().unwrap();
@@ -220,6 +281,7 @@ mod tests {
         assert_eq!(names, ["own.txt"]);
     }
 
+    #[cfg(windows)]
     #[test]
     fn stat_tells_a_junction_from_the_folder_it_points_to() {
         let temp = tempfile::tempdir().unwrap();

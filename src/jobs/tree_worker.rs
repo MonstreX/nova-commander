@@ -7,6 +7,7 @@
 //! symbolic links" does, never into a folder they are inside of. What is known goes to the screen as it
 //! comes (laid out here) and to the disk's file (`tree_cache`) as it goes and when the worker stops.
 
+use crate::platform::files::AsText as _;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -412,9 +413,7 @@ impl Work {
             .map(|(name, _)| (fold_case(name).into_owned(), name))
             .collect();
         for known in self.nodes.children(folder) {
-            let own = known
-                .file_name()
-                .map(|name| name.to_string_lossy().into_owned());
+            let own = known.file_name().map(|name| name.text().into_owned());
             match own.as_ref().and_then(|own| listed.get(&*fold_case(own))) {
                 Some(name) if own.as_ref() != Some(*name) => {
                     self.nodes.respell(&known, &folder.join(name));

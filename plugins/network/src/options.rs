@@ -2,14 +2,14 @@
 //! with FAR's defaults; the configuration dialog in FAR's order. FAR's box around "Hidden Shares" is a
 //! titled separator here (the plugins' dialogs have no box of their own).
 
-use nc_plugin_sdk::{Closed, Dialog, DialogItem, Host};
+use nc_plugin_sdk::{Closed, Dialog, DialogItem, Host, Msg, msg};
 
 /// The plugin's title: the Plugins menu's item, the configuration's (FAR's `MNetMenu`).
-pub const TITLE: &str = "Network browser";
+pub const TITLE: Msg = msg!(Title, "Network browser");
 /// The Disks menu's item (FAR's `MDiskMenuString`).
 pub const DISK_ITEM: &str = "network";
 /// The panel's kind and its title's start (FAR's `MNetwork`).
-pub const FORMAT: &str = "Net";
+pub const FORMAT: Msg = msg!(Format, "Net");
 
 /// Which hidden shares (`$`) a server's folder lists (FAR's `HiddenShares`, `HiddenSharesAsHidden`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -135,36 +135,68 @@ impl Options {
             item
         };
         let hidden = self.hidden_shares;
-        let items = vec![
-            check("Add to &Disks menu", self.add_to_disks, 2),
-            check("Add to &Plugins menu", self.add_to_plugins, 3),
+        let mut items = vec![
             check(
-                "Show \"&..\" in the providers list",
+                msg!(AddToDisksMenu, "Add to &Disks menu").text(),
+                self.add_to_disks,
+                2,
+            ),
+            check(
+                msg!(AddToPluginsMenu, "Add to &Plugins menu").text(),
+                self.add_to_plugins,
+                3,
+            ),
+            check(
+                msg!(ShowRoot, "Show \"&..\" in the providers list").text(),
                 self.root_double_point,
                 4,
             ),
-            check("Show &local network", self.local_network, 5),
-            check("Show p&rinters", self.show_printers, 6),
-            check("Scan network", self.scan_network, 7),
-            titled("Shares", 8),
-            check("Show &full share name", self.full_path_shares, 9),
-            titled("Hidden Shares", 10),
-            radio("&Never show", hidden == HiddenShares::Never, 11).group(),
-            radio("&Show as hidden", hidden == HiddenShares::AsHidden, 12),
-            radio("&Always show", hidden == HiddenShares::Always, 13),
-            titled("Favorites", 14),
             check(
-                "&Browse up to favorites if possible",
+                msg!(LocalNetwork, "Show &local network").text(),
+                self.local_network,
+                5,
+            ),
+            check(
+                msg!(Printers, "Show p&rinters").text(),
+                self.show_printers,
+                6,
+            ),
+            check(msg!(Scan, "Scan network").text(), self.scan_network, 7),
+            titled(msg!(Shares, "Shares").text(), 8),
+            check(
+                msg!(FullShareName, "Show &full share name").text(),
+                self.full_path_shares,
+                9,
+            ),
+            titled(msg!(HiddenShares, "Hidden Shares").text(), 10),
+            radio(
+                msg!(NeverShow, "&Never show").text(),
+                hidden == HiddenShares::Never,
+                11,
+            )
+            .group(),
+            radio(
+                msg!(AsHidden, "&Show as hidden").text(),
+                hidden == HiddenShares::AsHidden,
+                12,
+            ),
+            radio(
+                msg!(AlwaysShow, "&Always show").text(),
+                hidden == HiddenShares::Always,
+                13,
+            ),
+            titled(msg!(Favorites, "Favorites").text(), 14),
+            check(
+                msg!(BrowseToFavorites, "&Browse up to favorites if possible").text(),
                 self.favorites_flags & UPBROWSE_TO_FAVORITES != 0,
                 15,
             ),
             DialogItem::separator().at(-1, 16, -1, 16),
-            DialogItem::button("&Ok")
-                .default_button()
-                .at(13, 17, 20, 17),
-            DialogItem::button("&Cancel").at(22, 17, 33, 17),
         ];
-        Dialog::new("Network browser", items).size(48, 20)
+        items.extend(ok_cancel());
+        Dialog::new(msg!(Title, "Network browser").text(), items)
+            .size(48, 20)
+            .fit_texts()
     }
 
     /// The settings the dialog closed by "Ok" gives.
@@ -198,6 +230,12 @@ impl Options {
             navigate_to_domains: self.navigate_to_domains,
         })
     }
+}
+
+/// FAR's OK and Cancel under the options.
+fn ok_cancel() -> [DialogItem; 2] {
+    let cancel = msg!(Cancel, "&Cancel").text();
+    DialogItem::ok_cancel(msg!(Ok, "&Ok").text(), cancel, 17)
 }
 
 #[cfg(test)]

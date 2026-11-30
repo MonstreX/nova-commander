@@ -8,7 +8,7 @@
 //! " Protocol options " - "Default region:", "URL style:" (Virtual Host, Path), "Requester pays". What the
 //! protocol has no use for disabled (`UpdateControls`).
 
-use nc_plugin_sdk::{Controls, DialogItem, Value};
+use nc_plugin_sdk::{Controls, DialogItem, Msg, Value, msg};
 
 use crate::placed::{at, heading, line};
 use crate::protocol_options::{Ftp, S3, Switch, Tls, WebDav};
@@ -43,14 +43,16 @@ const URL_STYLE: usize = 164;
 const REQUESTER_PAYS: usize = 165;
 
 /// NetBox's `S3URLStyles`.
-const URL_STYLES: [&str; 2] = ["Virtual Host", "Path"];
+const URL_STYLES: [Msg; 2] = [msg!(VirtualHost, "Virtual Host"), msg!(Path3, "Path")];
 
 /// Each tab's item the focus goes to.
 pub const FOCUS: [usize; 4] = [USE_MLSD, SESSION_REUSE, COMPRESSION, REGION];
 
 /// NetBox's `NB_FTP_PASV_MODE_REQUIRED`.
-pub const PASSIVE_REQUIRED: &str =
-    "Passive mode must be enabled when FTP connection through proxy is selected.";
+pub const PASSIVE_REQUIRED: Msg = msg!(
+    PassiveModeMustBeEnabled,
+    "Passive mode must be enabled when FTP connection through proxy is selected."
+);
 
 const LEFT: i32 = 5;
 const WIDTH: i32 = 59;
@@ -60,7 +62,7 @@ fn switch(label: &str, value: Switch, y: i32) -> [DialogItem; 2] {
     [
         at(DialogItem::text(label), LEFT, y),
         line(
-            DialogItem::list(&Switch::LABELS, value.index()),
+            DialogItem::list(&Switch::LABELS.map(Msg::text), value.index()),
             SWITCHES,
             y,
             11,
@@ -69,49 +71,91 @@ fn switch(label: &str, value: Switch, y: i32) -> [DialogItem; 2] {
 }
 
 fn ftp_items(ftp: &Ftp, tls: &Tls) -> Vec<DialogItem> {
-    let mut items = vec![heading("Protocol options", LEFT - 1, 3, WIDTH + 2)];
+    let mut items = vec![heading(
+        msg!(ProtocolOptions, "Protocol options").text(),
+        LEFT - 1,
+        3,
+        WIDTH + 2,
+    )];
     items.extend(switch(
-        "Use &MLSD command for directory listing",
+        msg!(
+            UseMlsdCommandForDirectory,
+            "Use &MLSD command for directory listing"
+        )
+        .text(),
         ftp.use_mlsd,
         4,
     ));
     items.extend(switch(
-        "&Support for listing of hidden files:",
+        msg!(
+            SupportForListingOfHidden,
+            "&Support for listing of hidden files:"
+        )
+        .text(),
         ftp.list_all,
         5,
     ));
     items.extend(switch(
-        "&Force IP address for passive mode connections:",
+        msg!(
+            ForceIpAddressForPassive,
+            "&Force IP address for passive mode connections:"
+        )
+        .text(),
         ftp.force_pasv_ip,
         6,
     ));
     items.extend(switch(
-        "Use &HOST command to select host on the server",
+        msg!(
+            UseHostCommandToSelect,
+            "Use &HOST command to select host on the server"
+        )
+        .text(),
         ftp.host_command,
         7,
     ));
     items.extend([
-        at(DialogItem::text("&Account:"), LEFT, 8),
+        at(DialogItem::text(msg!(Account, "&Account:").text()), LEFT, 8),
         line(DialogItem::edit(&ftp.account), 15, 8, 49),
     ]);
+    items.extend(ftp_checks(ftp, tls));
+    items
+}
+
+/// The FTP(S) tab's checks, the TLS certificate and the commands after the login.
+fn ftp_checks(ftp: &Ftp, tls: &Tls) -> Vec<DialogItem> {
+    let mut items = Vec::new();
     let checks = [
         (
-            "Display all file &revisions on VMS servers",
+            msg!(
+                DisplayAllFileRevisionsOn,
+                "Display all file &revisions on VMS servers"
+            ),
             ftp.vms_all_revisions,
         ),
-        ("&Passive mode", ftp.passive),
-        ("&Allow empty password", ftp.allow_empty_password),
-        ("Du&p FF in commands", ftp.dup_ff),
-        ("&UnDup FF from PWD", ftp.undup_ff),
+        (msg!(PassiveMode, "&Passive mode"), ftp.passive),
+        (
+            msg!(AllowEmptyPassword, "&Allow empty password"),
+            ftp.allow_empty_password,
+        ),
+        (msg!(DupFfInCommands, "Du&p FF in commands"), ftp.dup_ff),
+        (msg!(UndupFfFromPwd, "&UnDup FF from PWD"), ftp.undup_ff),
     ];
     for (y, (label, checked)) in (9..).zip(checks) {
-        items.push(at(DialogItem::check(label, checked), LEFT, y));
+        items.push(at(DialogItem::check(label.text(), checked), LEFT, y));
     }
     items.extend([
-        at(DialogItem::text("TLS client &certificate:"), LEFT, 14),
+        at(
+            DialogItem::text(msg!(TlsClientCertificate, "TLS client &certificate:").text()),
+            LEFT,
+            14,
+        ),
         line(DialogItem::edit(&tls.certificate_file), 30, 14, 34),
         heading("", LEFT - 1, 15, WIDTH + 2),
-        at(DialogItem::text("Post login &commands:"), LEFT, 16),
+        at(
+            DialogItem::text(msg!(PostLoginCommands, "Post login &commands:").text()),
+            LEFT,
+            16,
+        ),
     ]);
     for (y, at_line) in (17..).zip(0..COMMANDS.len()) {
         let command = ftp.post_login_commands.get(at_line).cloned();
@@ -128,21 +172,37 @@ fn ftp_items(ftp: &Ftp, tls: &Tls) -> Vec<DialogItem> {
 /// The WebDAV tab's items (its compression the session's, the SSH tab's too).
 fn webdav_items(options: &Options) -> [DialogItem; 5] {
     [
-        heading("WebDAV protocol options", LEFT - 1, 3, WIDTH + 2),
+        heading(
+            msg!(WebdavProtocolOptions, "WebDAV protocol options").text(),
+            LEFT - 1,
+            3,
+            WIDTH + 2,
+        ),
         at(
-            DialogItem::check("Enable &compression", options.ssh.compression),
+            DialogItem::check(
+                msg!(EnableCompression, "Enable &compression").text(),
+                options.ssh.compression,
+            ),
             LEFT,
             4,
         ),
         at(
             DialogItem::check(
-                "&Tolerate non-encoded special characters in filenames",
+                msg!(
+                    TolerateNonEncodedSpecialCharacters,
+                    "&Tolerate non-encoded special characters in filenames"
+                )
+                .text(),
                 options.webdav.liberal_escaping,
             ),
             LEFT,
             5,
         ),
-        at(DialogItem::text("TLS client &certificate:"), LEFT, 6),
+        at(
+            DialogItem::text(msg!(TlsClientCertificate, "TLS client &certificate:").text()),
+            LEFT,
+            6,
+        ),
         line(DialogItem::edit(&options.tls.certificate_file), 30, 6, 34),
     ]
 }
@@ -150,23 +210,39 @@ fn webdav_items(options: &Options) -> [DialogItem; 5] {
 /// The S3 tab's items.
 fn s3_items(s3: &S3) -> [DialogItem; 6] {
     [
-        heading("Protocol options", LEFT - 1, 3, WIDTH + 2),
-        at(DialogItem::text("&Default region:"), LEFT, 4),
+        heading(
+            msg!(ProtocolOptions, "Protocol options").text(),
+            LEFT - 1,
+            3,
+            WIDTH + 2,
+        ),
+        at(
+            DialogItem::text(msg!(DefaultRegion, "&Default region:").text()),
+            LEFT,
+            4,
+        ),
         line(
             DialogItem::edit(&s3.default_region).history("S3DefaultRegion", false),
             26,
             4,
             20,
         ),
-        at(DialogItem::text("&URL style:"), LEFT, 5),
+        at(
+            DialogItem::text(msg!(UrlStyle, "&URL style:").text()),
+            LEFT,
+            5,
+        ),
         line(
-            DialogItem::list(&URL_STYLES, usize::from(s3.path_style)),
+            DialogItem::list(&URL_STYLES.map(Msg::text), usize::from(s3.path_style)),
             26,
             5,
             20,
         ),
         at(
-            DialogItem::check("Requester &pays", s3.requester_pays),
+            DialogItem::check(
+                msg!(RequesterPays, "Requester &pays").text(),
+                s3.requester_pays,
+            ),
             LEFT,
             6,
         ),
@@ -177,9 +253,17 @@ fn s3_items(s3: &S3) -> [DialogItem; 6] {
 pub fn items(options: &Options) -> Vec<DialogItem> {
     let mut items = ftp_items(&options.ftp, &options.tls);
     items.extend([
-        heading("TLS options", LEFT - 1, 3, WIDTH + 2),
+        heading(
+            msg!(TlsOptions, "TLS options").text(),
+            LEFT - 1,
+            3,
+            WIDTH + 2,
+        ),
         at(
-            DialogItem::check("&Session ID re-use", options.tls.session_reuse),
+            DialogItem::check(
+                msg!(SessionIdReUse, "&Session ID re-use").text(),
+                options.tls.session_reuse,
+            ),
             LEFT,
             4,
         ),

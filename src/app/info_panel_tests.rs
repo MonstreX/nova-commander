@@ -162,6 +162,8 @@ fn f7_ctrl_a_view_modes_and_name_insertions_do_nothing_on_the_info_panel() {
     assert!(app.command_line.is_empty(), "no name put on the line");
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn cd_and_a_drive_on_the_command_line_move_the_files_panel_beside_it() {
     let temp = tempfile::tempdir().unwrap();

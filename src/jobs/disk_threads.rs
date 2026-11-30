@@ -1,7 +1,8 @@
 //! A limit on the threads left on a disk that does not answer (review R25). A reading nobody waits for
 //! any more (Esc, a panel gone elsewhere) cannot always be broken while its call hangs on a dead share:
 //! its thread stays until the call returns. Each Ctrl+R, look of the information panel, quick view or
-//! count would leave one more; once [`LIMIT`] threads left on one drive, share or plugin session have
+//! count would leave one more; once [`LIMIT`] threads left on one drive, share, mounted file system
+//! (review of the Linux implementation B1: not `/` for every Linux path) or plugin session have
 //! hung there past [`HUNG`], the next reading of it fails at once ("does not answer") instead of leaving
 //! another. Readings waited for are never counted, nor those let go that end soon (a disk that answers):
 //! any number may run at once.
@@ -79,7 +80,7 @@ impl Drop for Waited {
 /// let go on that disk have not ended within [`HUNG`] of it (a reading let go is stopped and its call
 /// broken: on a disk that answers it ends at once, however long it had read).
 pub fn take(path: &VfsPath) -> io::Result<(Slot, Waited)> {
-    let disk = path.root();
+    let disk = disk_of(path);
     let left = left_on_disks();
     let hung = (left.get(&disk).into_iter().flatten())
         .filter(|(_, let_go)| let_go.elapsed() >= HUNG)
@@ -96,6 +97,15 @@ pub fn take(path: &VfsPath) -> io::Result<(Slot, Waited)> {
         ended: AtomicBool::new(false),
     });
     Ok((Slot(Arc::clone(&shared)), Waited(shared)))
+}
+
+/// What `path`'s readings are counted on: a local path's file system (its mount point on Linux, its
+/// drive or share elsewhere), found without asking it; a provider's root.
+fn disk_of(path: &VfsPath) -> VfsPath {
+    match path.as_local() {
+        Some(local) => VfsPath::local(crate::platform::volumes::mount_root(local)),
+        None => path.root(),
+    }
 }
 
 #[cfg(test)]

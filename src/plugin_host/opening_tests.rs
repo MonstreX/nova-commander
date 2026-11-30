@@ -32,6 +32,6 @@ fn a_drive_an_empty_prefix_a_root_path_or_no_colon_is_none() {
     }
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[path = "create_tests.rs"]
 mod create;

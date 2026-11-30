@@ -36,13 +36,12 @@ fn current_name(panel: &Panel) -> &str {
 fn enters_a_folder_link_as_a_folder_and_comes_back_to_the_link() {
     let (temp, _) = sample();
     std::fs::write(temp.path().join("docs").join("inside.txt"), "x").unwrap();
-    let status = std::process::Command::new("cmd")
-        .args(["/C", "mklink", "/J", "zlink", "docs"])
-        .current_dir(temp.path())
-        .output()
-        .unwrap()
-        .status;
-    assert!(status.success());
+    crate::platform::files::make_link(
+        crate::platform::files::NewLink::Junction,
+        &temp.path().join("docs"),
+        &temp.path().join("zlink"),
+    )
+    .unwrap();
     let mut panel = Panel::new(VfsPath::local(temp.path()));
     panel.move_cursor(2);
     assert_eq!(current_name(&panel), "zlink", "sorted with the folders");

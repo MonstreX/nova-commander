@@ -7,6 +7,7 @@
 use nc_plugin_api::{ERROR_CANCELLED, NcGet, NcPut, NcStr};
 
 use super::Loaded;
+use crate::plugin_host::names::plain;
 
 /// What the program asks a plugin to write out of its panel's folder.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -34,6 +35,11 @@ pub struct PutFiles {
     pub folder: String,
 }
 
+/// Names of the program's as the plugin knows them ([`plain`]).
+fn plain_all(names: &[String]) -> Vec<std::borrow::Cow<'_, str>> {
+    names.iter().map(|name| plain(name)).collect()
+}
+
 impl Loaded {
     /// `files` put into the folder `path` of the panel `instance` that takes paths: true done, false
     /// stopped by the user, else the plugin's reason. Not quiet: its windows are shown.
@@ -54,7 +60,7 @@ impl Loaded {
             (table.put)(
                 table.state,
                 NcStr::new(instance),
-                NcStr::new(path),
+                NcStr::new(&plain(path)),
                 &raw const raw,
             )
         };
@@ -75,13 +81,14 @@ impl Loaded {
         mode: u32,
     ) -> Result<bool, String> {
         let table = self.table();
+        let names = plain_all(names);
         let texts: Vec<NcStr> = names.iter().map(|name| NcStr::new(name)).collect();
         // SAFETY: the plugin's own table and state; the texts and the list live through the call.
         let code = unsafe {
             (table.delete_files)(
                 table.state,
                 NcStr::new(instance),
-                NcStr::new(path),
+                NcStr::new(&plain(path)),
                 texts.as_ptr(),
                 texts.len(),
                 mode,
@@ -99,20 +106,21 @@ impl Loaded {
         name: &str,
     ) -> Result<Option<String>, String> {
         let table = self.table();
-        let mut answer = NcStr::new(name);
+        let name = plain(name);
+        let mut answer = NcStr::new(&name);
         // SAFETY: the plugin's own table and state; the texts live through the call, the answer is the
         // plugin's until its next call and copied at once.
         let code = unsafe {
             (table.make_folder)(
                 table.state,
                 NcStr::new(instance),
-                NcStr::new(path),
+                NcStr::new(&plain(path)),
                 0,
                 &raw mut answer,
             )
         };
         // Read before the plugin's next call, as every text of a plugin (review R46: lossy, capped).
-        let made = super::text(answer);
+        let made = crate::plugin_host::names::shown(super::text(answer));
         Ok(self.answered(code)?.then_some(made))
     }
 
@@ -141,6 +149,7 @@ impl Loaded {
         mode: u32,
     ) -> Result<u32, String> {
         let table = self.table();
+        let names = plain_all(names);
         let texts: Vec<NcStr> = names.iter().map(|name| NcStr::new(name)).collect();
         let mut done = 0;
         // SAFETY: the plugin's own table and state; the texts, the list and the answer's place live
@@ -149,7 +158,7 @@ impl Loaded {
             (table.process_host_file)(
                 table.state,
                 NcStr::new(instance),
-                NcStr::new(path),
+                NcStr::new(&plain(path)),
                 texts.as_ptr(),
                 texts.len(),
                 mode,
@@ -173,7 +182,8 @@ impl Loaded {
     /// user, else the plugin's reason.
     pub fn get(&self, instance: &str, path: &str, files: &GetFiles) -> Result<bool, String> {
         let table = self.table();
-        let names: Vec<NcStr> = files.names.iter().map(|name| NcStr::new(name)).collect();
+        let names = plain_all(&files.names);
+        let names: Vec<NcStr> = names.iter().map(|name| NcStr::new(name)).collect();
         let raw = NcGet {
             names: names.as_ptr(),
             count: names.len(),
@@ -187,7 +197,7 @@ impl Loaded {
             (table.get)(
                 table.state,
                 NcStr::new(instance),
-                NcStr::new(path),
+                NcStr::new(&plain(path)),
                 &raw const raw,
             )
         };

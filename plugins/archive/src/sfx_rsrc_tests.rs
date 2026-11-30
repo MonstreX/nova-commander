@@ -1,8 +1,6 @@
 //! Icon files and groups read and written, the version information encoded; both replaced in a copy of
 //! the installed 7-Zip's `7z.sfx`.
 
-use std::path::PathBuf;
-
 use super::*;
 
 /// An icon file of `images` (a 16-byte entry each, the bitmaps after the entries).
@@ -237,8 +235,9 @@ fn an_icon_groups_fields_are_kept() {
 }
 
 /// A copy of the installed 7-Zip's `7z.sfx`.
-fn module_copy(folder: &Path) -> PathBuf {
-    let modules = nc_plugin_sdk::sevenzip::Library::find(folder).sfx_modules();
+#[cfg(windows)]
+fn module_copy(folder: &Path) -> std::path::PathBuf {
+    let modules = crate::test_archives::library_in(folder).sfx_modules();
     let module = (modules.iter())
         .find(|path| path.ends_with("7z.sfx"))
         .expect("7-Zip's 7z.sfx installed");
@@ -285,6 +284,8 @@ fn a_modules_version_and_icon_are_replaced() {
 }
 
 /// An icon file that is not there: the system's failure, the module left as it was.
+/// Windows only: 7-Zip's Windows SFX module (`7z.sfx`), which its Linux build has not.
+#[cfg(windows)]
 #[test]
 fn an_icon_file_not_there_fails() {
     let temp = tempfile::tempdir().unwrap();

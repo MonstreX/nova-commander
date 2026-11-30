@@ -18,13 +18,15 @@ use crate::webdav::{Connect, Dav};
 
 /// The WebDAV session `plan` started.
 pub async fn start(plan: &Plan, asker: &Asker) -> Result<Started, Failure> {
-    asker.tell(CONNECTING);
+    asker.tell(CONNECTING.text());
     let user = plan.user.trim().to_string();
     let password = match (user.is_empty(), plan.password.is_empty()) {
-        (false, true) => (asker.text(PASSWORD_PROMPT, true).await).ok_or(Failure::Cancelled)?,
+        (false, true) => {
+            (asker.text(PASSWORD_PROMPT.text(), true).await).ok_or(Failure::Cancelled)?
+        }
         _ => plan.password.clone(),
     };
-    asker.tell(AUTHENTICATING);
+    asker.tell(AUTHENTICATING.text());
     let open = async |tls: Option<ClientConfig>| {
         let connect = Connect {
             host: &plan.host,
@@ -43,7 +45,7 @@ pub async fn start(plan: &Plan, asker: &Asker) -> Result<Started, Failure> {
         }
     };
     let (dav, folder) = certified(plan, asker, open).await?;
-    asker.tell(STARTING);
+    asker.tell(STARTING.text());
     Ok(Started {
         connection: None,
         fs: Fs::webdav(dav, &plan.options),

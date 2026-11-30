@@ -246,7 +246,7 @@ fn a_panels_menu_lists_its_providers_modes_after_detailed() {
     assert_eq!(state.provider_modes, [0b101, 0]);
     let labels: Vec<&str> = (state.items().iter())
         .filter_map(|item| match item {
-            MenuItem::Item { label, .. } => Some(*label),
+            MenuItem::Item { label, .. } => Some(label.text()),
             MenuItem::Separator => None,
         })
         .take(8)

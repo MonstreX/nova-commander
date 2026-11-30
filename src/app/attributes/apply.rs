@@ -14,6 +14,8 @@ use crate::app::masked_input::MaskedInput;
 use crate::app::transfer::{BACKGROUND, ShownTask};
 use crate::jobs::attributes::{Question, Reply, Request, TimeEdit};
 use crate::jobs::tasks::TaskId;
+use crate::lang::msg;
+use crate::platform::files::AsText as _;
 use crate::vfs::VfsPath;
 
 /// The question's buttons, in order.
@@ -49,6 +51,7 @@ pub fn request(session: &Session, form: &Form, expand: &dyn Fn(&str) -> String) 
         format: session.format,
         subfolders: form.is_checked(SUBFOLDERS),
         link_target: link_target(session, form, expand),
+        unix: None,
     }
 }
 
@@ -138,10 +141,15 @@ impl App {
 fn error_form(failure: &str, path: &std::path::Path, message: &str) -> Form {
     let lines = [
         Line::Centered(failure.to_string()),
-        Line::Centered(path.display().to_string()),
+        Line::Centered(path.text().into_owned()),
         Line::Separator,
         Line::Centered(message.to_string()),
     ];
-    let buttons = ["&Retry", "&Skip", "S&kip all", "&Cancel"];
-    message_form("Error", &lines, &buttons).warning()
+    let buttons = [
+        msg!(HRetry, "&Retry").text(),
+        msg!(HSkip, "&Skip").text(),
+        msg!(HSkipAll, "S&kip all").text(),
+        msg!(HCancel, "&Cancel").text(),
+    ];
+    message_form(msg!(Error, "Error").text(), &lines, &buttons).warning()
 }

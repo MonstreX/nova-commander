@@ -5,6 +5,7 @@
 use super::super::{App, Screen};
 use super::viewer_pages::{DEFAULT_PAGES, default_page_number};
 use super::{Field, check};
+use crate::lang::{Msg, msg};
 use crate::settings::EditorSettings;
 
 /// FAR's "Editor settings" (`Options::EditorConfig`).
@@ -53,12 +54,16 @@ fn write(app: &mut App, change: impl FnOnce(&mut EditorSettings), local: bool) {
 fn external() -> Vec<Field> {
     vec![
         check(
-            "Use external editor for F&4 instead of Alt+F4",
+            msg!(
+                EditConfigEditorF4,
+                "Use external editor for F&4 instead of Alt+F4"
+            )
+            .text(),
             |app| app.editor_settings.use_external,
             |app, on| app.editor_settings.use_external = on,
         ),
         Field::Text {
-            label: "&Editor command:",
+            label: msg!(EditConfigEditorCommand, "&Editor command:").text(),
             width: 64,
             get: |app| app.editor_settings.external_command.clone(),
             set: |app, command| app.editor_settings.external_command = command,
@@ -70,7 +75,7 @@ fn external() -> Vec<Field> {
 fn editing<const LOCAL: bool>() -> Vec<Field> {
     vec![
         Field::Choice {
-            label: "Expand &tabs:",
+            label: msg!(EditConfigExpandTabsTitle, "Expand &tabs:").text(),
             lines: |_| EXPAND_TABS.map(String::from).to_vec(),
             get: |app| read(app, |s| usize::from(s.expand_tabs.min(2)), LOCAL),
             set: |app, at| {
@@ -82,45 +87,45 @@ fn editing<const LOCAL: bool>() -> Vec<Field> {
             },
         },
         check(
-            "&Persistent blocks",
+            msg!(EditConfigPersistentBlocks, "&Persistent blocks").text(),
             |app| read(app, |s| s.persistent_blocks, LOCAL),
             |app, on| write(app, |s| s.persistent_blocks = on, LOCAL),
         ),
         check(
-            "&Del removes blocks",
+            msg!(EditConfigDelRemovesBlocks, "&Del removes blocks").text(),
             |app| read(app, |s| s.del_removes_blocks, LOCAL),
             |app, on| write(app, |s| s.del_removes_blocks = on, LOCAL),
         ),
         check(
-            "Auto &indent",
+            msg!(EditConfigAutoIndent, "Auto &indent").text(),
             |app| read(app, |s| s.auto_indent, LOCAL),
             |app, on| write(app, |s| s.auto_indent = on, LOCAL),
         ),
         Field::Number {
-            label: "&Tab size",
+            label: msg!(ViewConfigTabSize, "&Tab size").text(),
             width: 3,
             get: |app| read(app, |s| s.tab_size, LOCAL),
             set: |app, size| write(app, |s| s.tab_size = size, LOCAL),
         },
         check(
-            "Sh&ow white space",
+            msg!(EditShowWhiteSpace, "Sh&ow white space").text(),
             |app| read(app, |s| s.show_white_space, LOCAL),
             |app, on| write(app, |s| s.show_white_space = on, LOCAL),
         ),
         // Ours (owner 2026-11-22): today's code editors' keys in place of FAR's.
         check(
-            "Code editing &mode",
+            msg!(EditConfigCodeEditingMode, "Code editing &mode").text(),
             |app| read(app, |s| s.code_editing, LOCAL),
             |app, on| write(app, |s| s.code_editing = on, LOCAL),
         ),
         Field::Number {
-            label: "Ruler colum&n (0: none)",
+            label: msg!(EditConfigRulerColumn0None, "Ruler colum&n (0: none)").text(),
             width: 4,
             get: |app| read(app, |s| s.ruler_column, LOCAL),
             set: |app, column| write(app, |s| s.ruler_column = column, LOCAL),
         },
         check(
-            "Clean line ends on sa&ve",
+            msg!(EditConfigCleanLineEndsOnSave, "Clean line ends on sa&ve").text(),
             |app| read(app, |s| s.trim_on_save, LOCAL),
             |app, on| write(app, |s| s.trim_on_save = on, LOCAL),
         ),
@@ -131,32 +136,32 @@ fn editing<const LOCAL: bool>() -> Vec<Field> {
 fn shown<const LOCAL: bool>() -> Vec<Field> {
     vec![
         check(
-            "&Cursor beyond end of line",
+            msg!(EditCursorBeyondEnd, "&Cursor beyond end of line").text(),
             |app| read(app, |s| s.cursor_beyond_eol, LOCAL),
             |app, on| write(app, |s| s.cursor_beyond_eol = on, LOCAL),
         ),
         check(
-            "Se&lect found",
+            msg!(EditConfigSelFound, "Se&lect found").text(),
             |app| read(app, |s| s.select_found, LOCAL),
             |app, on| write(app, |s| s.select_found = on, LOCAL),
         ),
         check(
-            "Cu&rsor at the end",
+            msg!(EditConfigCursorAtEnd, "Cu&rsor at the end").text(),
             |app| read(app, |s| s.cursor_at_end, LOCAL),
             |app, on| write(app, |s| s.cursor_at_end = on, LOCAL),
         ),
         check(
-            "S&how scrollbar",
+            msg!(EditConfigScrollbar, "S&how scrollbar").text(),
             |app| read(app, |s| s.show_scrollbar, LOCAL),
             |app, on| write(app, |s| s.show_scrollbar = on, LOCAL),
         ),
         check(
-            "&Show line numbers",
+            msg!(EditConfigLineNumbers, "&Show line numbers").text(),
             |app| read(app, |s| s.show_line_numbers, LOCAL),
             |app, on| write(app, |s| s.show_line_numbers = on, LOCAL),
         ),
         check(
-            "Syntax &highlighting",
+            msg!(EditConfigSyntaxHighlighting, "Syntax &highlighting").text(),
             |app| read(app, |s| s.highlighting, LOCAL),
             |app, on| write(app, |s| s.highlighting = on, LOCAL),
         ),
@@ -167,22 +172,30 @@ fn shown<const LOCAL: bool>() -> Vec<Field> {
 fn kept() -> Vec<Field> {
     vec![
         check(
-            "&Save file position",
+            msg!(ViewConfigSavePos, "&Save file position").text(),
             |app| app.editor_settings.save_position,
             |app, on| app.editor_settings.save_position = on,
         ),
         check(
-            "Save &bookmarks",
+            msg!(ViewConfigSaveShortPos, "Save &bookmarks").text(),
             |app| app.editor_settings.save_bookmarks,
             |app, on| app.editor_settings.save_bookmarks = on,
         ),
         check(
-            "Lock editing of read-only &files",
+            msg!(
+                EditLockROFileModification,
+                "Lock editing of read-only &files"
+            )
+            .text(),
             |app| app.editor_settings.read_only_lock,
             |app, on| app.editor_settings.read_only_lock = on,
         ),
         check(
-            "&Warn when opening read-only files",
+            msg!(
+                EditWarningBeforeOpenROFile,
+                "&Warn when opening read-only files"
+            )
+            .text(),
             |app| app.editor_settings.read_only_warn,
             |app, on| app.editor_settings.read_only_warn = on,
         ),
@@ -193,12 +206,12 @@ fn kept() -> Vec<Field> {
 fn code_pages() -> Vec<Field> {
     vec![
         check(
-            "&Autodetect code page",
+            msg!(ViewAutoDetectCodePage, "&Autodetect code page").text(),
             |app| app.editor_settings.auto_detect,
             |app, on| app.editor_settings.auto_detect = on,
         ),
         Field::Choice {
-            label: "&Default code page:",
+            label: msg!(ViewConfigDefaultCodePage, "&Default code page:").text(),
             lines: |_| {
                 DEFAULT_PAGES
                     .iter()
@@ -217,10 +230,13 @@ fn code_pages() -> Vec<Field> {
 }
 
 /// FAR's "Expand tabs" choices (`EXPAND_NOTABS`, `EXPAND_NEWTABS`, `EXPAND_ALLTABS`).
-const EXPAND_TABS: [&str; 3] = [
-    "Do not expand tabs",
-    "Expand newly entered tabs to spaces",
-    "Expand all tabs to spaces",
+const EXPAND_TABS: [Msg; 3] = [
+    msg!(EditConfigDoNotExpandTabs, "Do not expand tabs"),
+    msg!(EditConfigExpandTabs, "Expand newly entered tabs to spaces"),
+    msg!(
+        EditConfigConvertAllTabsToSpaces,
+        "Expand all tabs to spaces"
+    ),
 ];
 
 /// A default code page chosen: the OEM page by its number.

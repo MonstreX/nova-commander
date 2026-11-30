@@ -1,0 +1,29 @@
+﻿.Language=Russian,Russian (Русский)
+
+// The compare plugin's Russian texts (ADR-0033), by key as FAR's language files; FAR's own
+// plugin's Russian where the English is FAR's.
+
+Cancel="Отменить"
+CannotOpen="Некоторые файлы не удалось открыть"
+CompareBox="Сравнивать:"
+Contents="&содержимое"
+Error="Ошибка"
+Identical="В результате сравнения различия не обнаружены"
+Ignore="и&гнорировать:"
+IgnoreNewLines="ра&зличия в символах перевода строки"
+IgnoreTimeZone="&игнорировать различия из-за часовых поясов"
+IgnoreWhitespace="про&белы"
+Interrupted="Действие было прервано"
+LowPrecision="двухсекундная &точность"
+MaxDepth="&максимальный уровень вложенности:"
+MessageWhenNoDiff="Показывать сообщение, &когда различия не найдены"
+NoDifference="Нет различий"
+Ok="ОК"
+Process="Обрабатывать:"
+SelectedOnly="только п&омеченные файлы/папки"
+SelectionKept="Пометка осталась прежней"
+Size="&размер"
+Subfolders="вложенные &папки"
+Time="&время"
+Title="Расширенное сравнение"
+TwoPanels="Для сравнения требуются две файловые панели"

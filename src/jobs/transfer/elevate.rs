@@ -88,12 +88,30 @@ impl Run<'_> {
         }
     }
 
-    /// A link made like `source` at `path`.
+    /// A link made like `source` at `path`; "Smart"'s to its new target ([`Run::smart_target`]).
     pub(super) fn copy_link_elevating(
         &mut self,
         source: &VfsPath,
         path: &VfsPath,
     ) -> io::Result<()> {
+        if let Some(target) = self.smart_target(source) {
+            let kind = crate::platform::files::NewLink::Symbolic;
+            let link = sides::disk(path);
+            let request = link.clone().map(|link| Elevated::MakeLink {
+                kind,
+                target: target.clone(),
+                link,
+            });
+            return self.elevating(
+                source,
+                Verb::SymbolicLink,
+                || request,
+                || match &link {
+                    Some(link) => crate::platform::files::make_link(kind, &target, link),
+                    None => Err(io::ErrorKind::Unsupported.into()),
+                },
+            );
+        }
         self.elevating(
             source,
             Verb::SymbolicLink,
@@ -211,7 +229,11 @@ impl Run<'_> {
         {
             self.fail(
                 temp,
-                &format!("the temporary file could not be removed: {error}"),
+                &crate::lang::msg!(
+                    JobTempNotRemoved,
+                    "the temporary file could not be removed: {0}"
+                )
+                .fill(&[&error]),
             );
         }
     }

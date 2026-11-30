@@ -1,6 +1,7 @@
 //! A command's output as FAR's farcmds takes it (`<command`, `OpenFromCommandLine`'s start of a process,
 //! `MakeExecuteString`, `PartCmdLine`): `|folder|` first runs it there; the program named found as
-//! `whereis:` finds it (no folders) and quoted when its path has a space; the whole given to `%COMSPEC% /c`.
+//! `whereis:` finds it (no folders) and quoted when its path has a space; the whole given to `%COMSPEC% /c`
+//! (off Windows `/bin/sh -c`: far2l has no farcmds, its commands run by the POSIX shell).
 //! The standard output and errors go to files as asked (both as one, one of them, each its own); the
 //! program runs with no console of its own (FAR's hide mode: its own console output is not kept), in a job
 //! the plugin ends on Esc with all it started (ADR-0019). Every 2 s a window tells the output's size so far
@@ -49,7 +50,7 @@ pub fn split(text: &str) -> (String, Option<String>) {
 /// its path, quotes around the whole when the parameters have quotes.
 pub fn command_line(text: &str, current: &Path, program: &Path) -> String {
     let (mut name, parameters) = split(text);
-    if !name.contains('\\')
+    if !name.contains(std::path::MAIN_SEPARATOR)
         && let Some(found) = search::find(&name, current, program, false)
     {
         name = found.display().to_string();
@@ -97,15 +98,13 @@ pub fn temporary(which: &str) -> PathBuf {
 }
 
 /// The bytes of `path` (none: 0).
-#[cfg(any(windows, test))]
 fn size(path: Option<&PathBuf>) -> u64 {
     path.and_then(|path| std::fs::metadata(path).ok())
         .map_or(0, |meta| meta.len())
 }
 
 /// FAR's sizes line: the output's and the errors' (`12/3`), one of them, or nothing yet (told while the
-/// job is waited for: Windows).
-#[cfg(any(windows, test))]
+/// job is waited for).
 fn sizes(files: &Files) -> String {
     match (size(files.out.as_ref()), size(files.err.as_ref())) {
         (0, 0) => String::new(),
@@ -138,7 +137,8 @@ pub fn run(
 ) -> Ran {
     let open = |path: &Option<PathBuf>| -> Result<Option<File>, String> {
         match path {
-            Some(path) => File::create(path)
+            // A new file of the command's output, only its owner's (never one planted at the name).
+            Some(path) => nc_plugin_sdk::system::create_new_private(path)
                 .map(Some)
                 .map_err(|error| format!("{}: {error}", path.display())),
             None => Ok(None),
@@ -153,8 +153,7 @@ pub fn run(
         _ => err,
     };
     let stream = |file: Option<File>| file.map_or_else(Stdio::null, Stdio::from);
-    let shell = std::env::var("COMSPEC").unwrap_or_else(|_| "cmd.exe".to_string());
-    let mut process = std::process::Command::new(shell);
+    let mut process = nc_plugin_sdk::system::shell_command(command);
     process
         .current_dir(folder)
         .stdin(Stdio::null())
@@ -163,7 +162,6 @@ pub fn run(
     started(host, title, command, files, &mut process)
 }
 
-#[cfg(windows)]
 fn started(
     host: &Host,
     title: &str,
@@ -171,9 +169,7 @@ fn started(
     files: &Files,
     process: &mut std::process::Command,
 ) -> Ran {
-    use std::os::windows::process::CommandExt;
     use std::time::Duration;
-    process.raw_arg(format!("/c {command}"));
     let mut job = match nc_plugin_sdk::system::Job::start(process) {
         Ok(job) => job,
         Err(error) => return Ran::Failed(error.to_string()),
@@ -192,21 +188,6 @@ fn started(
         if waited.is_multiple_of(10) {
             host.busy(title, &[command, &sizes(files)]);
         }
-    }
-}
-
-#[cfg(not(windows))]
-fn started(
-    _host: &Host,
-    _title: &str,
-    command: &str,
-    _files: &Files,
-    process: &mut std::process::Command,
-) -> Ran {
-    process.arg("-c").arg(command);
-    match process.status() {
-        Ok(_) => Ran::Done,
-        Err(error) => Ran::Failed(error.to_string()),
     }
 }
 

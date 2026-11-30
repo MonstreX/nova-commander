@@ -86,7 +86,9 @@ fn logical_line(rows: &[String], width: usize) -> String {
     line
 }
 
+// cmd's session (Windows'): the program's own cd lines are cmd's.
 #[cfg(test)]
+#[cfg(windows)]
 mod tests {
     use crate::terminal::Shell;
     use crate::terminal::session::Session;
@@ -104,6 +106,8 @@ mod tests {
         lines.join("\n")
     }
 
+    /// cmd's session and prompt (Windows').
+    #[cfg(windows)]
     #[test]
     fn the_programs_own_cd_lines_are_not_shown() {
         for shell in [

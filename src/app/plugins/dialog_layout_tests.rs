@@ -491,6 +491,30 @@ fn a_dialog_given_a_size_has_its_items_at_their_own_places() {
 }
 
 #[test]
+fn buttons_of_a_centre_group_are_centred_together_whatever_their_columns() {
+    // FAR's `DIF_CENTERGROUP` (API 12): the labels of another language never overlap.
+    let button = |text: &str, x| DialogItem {
+        place: (x, 7, 0, 0),
+        center_group: true,
+        ..item(ItemKind::Button, text)
+    };
+    let laid = lay_out(
+        &DialogRequest {
+            size: Some((54, 10)),
+            ..request(vec![button("Продолжить", 16), button("Отменить", 24)])
+        },
+        100,
+    );
+    let rows: Vec<u16> = (laid.form.items.iter()).map(|item| item.y).collect();
+    assert_eq!(rows, [7, 7]);
+    assert!(
+        (laid.form.items.iter()).all(|item| item.place == Place::Centre),
+        "{:?}",
+        laid.form.items
+    );
+}
+
+#[test]
 fn a_separator_with_a_text_shows_it_at_its_column_or_in_its_middle() {
     let place = |text: &str, place| DialogItem {
         place,

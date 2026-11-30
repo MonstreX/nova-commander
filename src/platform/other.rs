@@ -16,10 +16,15 @@ fn unsupported<T>() -> io::Result<T> {
 }
 
 // Each subsystem's stubs.
+#[cfg(not(target_os = "linux"))]
 mod clipboard;
+#[cfg(not(target_os = "linux"))]
+mod code_pages;
 mod files;
+#[cfg(not(target_os = "linux"))]
 mod helper;
 mod input;
+#[cfg(not(target_os = "linux"))]
 mod libraries;
 mod process;
 mod properties;
@@ -27,10 +32,15 @@ mod properties;
 mod replaced;
 mod text;
 mod volumes;
+#[cfg(not(target_os = "linux"))]
 pub use clipboard::*;
+#[cfg(not(target_os = "linux"))]
+pub use code_pages::*;
 pub use files::*;
+#[cfg(not(target_os = "linux"))]
 pub use helper::*;
 pub use input::*;
+#[cfg(not(target_os = "linux"))]
 pub use libraries::Library;
 pub use process::*;
 pub use properties::*;

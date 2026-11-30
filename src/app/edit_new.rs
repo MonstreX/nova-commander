@@ -6,6 +6,7 @@
 //! new file is edited as a copy that goes to the panel once saved, as F4's. The editor's Shift+F4 asks
 //! the same (FAR hands the key to the active panel), not in a modal editor.
 
+use crate::lang::msg;
 use std::path::{Path, PathBuf};
 
 use super::dialog::{ConfirmAction, Dialog, FormAction};
@@ -36,7 +37,7 @@ enum Page {
 /// The list's lines and the code page of each (none: a section's line).
 fn pages(settings: &CodePageSettings) -> (Vec<ListLine>, Vec<Option<Page>>) {
     let (menu, entries) = super::code_page_menu::lines(settings);
-    let mut lines = vec![ListLine::Choice("Default".to_string())];
+    let mut lines = vec![ListLine::Choice(msg!(DefaultCP, "Default").to_string())];
     let mut chosen = vec![Some(Page::Default)];
     for (line, entry) in menu.into_iter().zip(entries) {
         use super::code_page_menu::Kind as Line;
@@ -73,16 +74,24 @@ fn form(settings: &CodePageSettings) -> Form {
         Item::new(0, 7, Control::Button { label, default })
     };
     let items = vec![
-        Item::new(5, 2, Control::Text("&Open/create file:".to_string())),
+        Item::new(
+            5,
+            2,
+            Control::Text(msg!(EditOpenCreateLabel, "&Open/create file:").to_string()),
+        ),
         name.with_history(EditHistory::new("NewEdit").use_last()),
         Item::new(0, 4, Control::Separator),
-        Item::new(5, 5, Control::Text("&Code page:".to_string())),
+        Item::new(
+            5,
+            5,
+            Control::Text(msg!(EditCodePage, "&Code page:").to_string()),
+        ),
         list,
         Item::new(0, 6, Control::Separator),
-        button("OK", true),
-        button("Cancel", false),
+        button(msg!(Ok, "OK").text(), true),
+        button(msg!(Cancel, "Cancel").text(), false),
     ];
-    let mut form = Form::new("Editor", 76, 10, items);
+    let mut form = Form::new(msg!(EditTitle, "Editor").text(), 76, 10, items);
     form.focus = NAME;
     form
 }
@@ -139,7 +148,7 @@ impl App {
         let absolute = Path::new(&name).is_absolute();
         if !absolute && !name.is_empty() && panel.path.as_local().is_none() {
             if let Err(error) = self.edit_new_copy(&name) {
-                self.show_error("Editor", &error);
+                self.show_error(msg!(EditTitle, "Editor").text(), &error);
             }
             return self.apply_page(page);
         }
@@ -158,13 +167,13 @@ impl App {
         let parent_missing = path.parent().is_some_and(|parent| !parent.exists());
         if !path.exists() && parent_missing {
             return self.show_dialog(Dialog::Confirm {
-                title: "Warning".to_string(),
+                title: msg!(Warning, "Warning").to_string(),
                 lines: vec![
-                    "The path to the edited file does not exist,".to_string(),
-                    "but will be created when the file is saved.".to_string(),
-                    "Continue?".to_string(),
+                    msg!(EditNewPath1, "The path to the edited file does not exist,").to_string(),
+                    msg!(EditNewPath2, "but will be created when the file is saved.").to_string(),
+                    msg!(EditNewPath3, "Continue?").to_string(),
                 ],
-                buttons: vec!["&Yes", "&No"],
+                buttons: vec![msg!(HYes, "&Yes").text(), msg!(HNo, "&No").text()],
                 focused: 0,
                 danger: true,
                 action: ConfirmAction::EditNewPath(path, page_number(page)),

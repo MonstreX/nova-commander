@@ -404,7 +404,11 @@ fn evaluate_shows_the_whole_path_with_dot_dot_resolved() {
     let (_plugins, host) = archive_host("arceval", &[]);
     let (folder, file) = one_file();
     let (_request, mut shown) = shown_with(&host, &folder, &file);
-    shown.type_in(ARC_PATH, r"..\sub\..\x");
+    let separator = std::path::MAIN_SEPARATOR;
+    shown.type_in(
+        ARC_PATH,
+        &format!("..{separator}sub{separator}..{separator}x"),
+    );
     shown.set(APPEND_EXT, 1);
     let evaluated = shown.hear(DialogEventKind::Button(EVALUATE), &first);
     assert!(has(&evaluated, &Change::Focus(ARC_PATH)));

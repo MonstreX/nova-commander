@@ -65,6 +65,9 @@ impl App {
     }
 
     pub(super) fn handle_overlay_key(&mut self, overlay: Overlay, key: KeyEvent) {
+        let Some(overlay) = self.help_over(overlay, key) else {
+            return;
+        };
         match overlay {
             Overlay::Menu(mut state) => match menu::handle_key(&mut state, key) {
                 menu::MenuOutcome::Stay => self.overlay = Some(Overlay::Menu(state)),
@@ -101,6 +104,7 @@ impl App {
                 self.completion_key(menu, key)
             }
             Overlay::PluginMenu(menu) => self.handle_plugin_menu_key(menu, key),
+            Overlay::Help(window) => self.handle_help_key(window, key),
             Overlay::Dialog(dialog) if !list_in_front(&dialog) && self.dialog_move_key(key) => {
                 self.overlay = Some(Overlay::Dialog(dialog));
             }

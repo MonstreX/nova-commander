@@ -144,7 +144,7 @@ fn a_slow_wait_shows_its_window_once_until_a_window_comes() {
     let lines = app.plugin_wait_lines().unwrap();
     assert_eq!(
         lines,
-        ["probe", PLUGIN_WORKING, ESC_STOPS],
+        ["probe", PLUGIN_WORKING.text(), ESC_STOPS.text()],
         "no such plugin loaded: its name"
     );
     assert!(app.plugin_wait_due(), "drawn again for it");

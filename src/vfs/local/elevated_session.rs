@@ -3,7 +3,7 @@
 
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
+use std::sync::{Mutex, MutexGuard, TryLockError};
 use std::time::Duration;
 
 use super::elevated::{Client, ELEVATED_ARGUMENT, Request};
@@ -16,6 +16,9 @@ use crate::platform::files;
 const CONNECT_WAIT: Duration = Duration::from_secs(15);
 /// How often a request waiting for the helper looks whether it was cancelled.
 const BUSY_POLL: Duration = Duration::from_millis(20);
+/// How long the program's end waits for a call the helper is busy with (review of the Linux
+/// implementation B6: a copy stuck on a dead NFS held the end for ever).
+const END_WAIT: Duration = Duration::from_secs(2);
 
 /// "Do not ask again in the current session", with the answer it was ticked with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -95,9 +98,11 @@ pub fn is_not_started(error: &io::Error) -> bool {
         .is_some_and(|inner| inner.is::<NotStarted>())
 }
 
+/// The client goes first when it is dropped: the helper ends as its socket closes, and only then is
+/// `sudo` waited for (review B9: the other order waited on a helper that waited on the socket).
 struct Running {
-    process: HelperProcess,
     client: Client<PipeStream>,
+    process: HelperProcess,
 }
 
 /// One request at a time, as FAR's `m_CS`: a copy holds the helper until it ends.
@@ -133,7 +138,7 @@ fn call_now(request: &Request) -> io::Result<()> {
         Err(TryLockError::WouldBlock) => {
             return Err(io::Error::new(
                 io::ErrorKind::ResourceBusy,
-                "the helper with the administrator's rights is busy; try again when it ends",
+                "the helper with the elevated rights is busy; try again when it ends",
             ));
         }
     };
@@ -171,19 +176,31 @@ fn start() -> io::Result<Running> {
     let name = new_pipe_name();
     let listener = PipeListener::create(&name, PipeAccess::Administrators)?;
     let arguments = format!("{ELEVATED_ARGUMENT} {name} {}", std::process::id());
-    let process = start_helper(&arguments)?;
+    let mut process = start_helper(&arguments)?;
     let stream =
         listener.accept_while(process.process_id(), CONNECT_WAIT, &|| process.is_running())?;
+    process.connected();
     Ok(Running {
-        process,
         client: Client::new(stream),
+        process,
     })
 }
 
-/// The program ends: the helper is told to end too (FAR's `C_SERVICE_EXIT`).
+/// The program ends: the helper is told to end too (FAR's `C_SERVICE_EXIT`). One busy with a call
+/// that does not end is left after [`END_WAIT`]: it ends when its socket closes with the program.
 pub fn end() {
-    let helper = HELPER.lock().unwrap_or_else(PoisonError::into_inner).take();
-    if let Some(running) = helper {
+    let deadline = std::time::Instant::now() + END_WAIT;
+    let mut helper = loop {
+        match HELPER.try_lock() {
+            Ok(helper) => break helper,
+            Err(TryLockError::Poisoned(poisoned)) => break poisoned.into_inner(),
+            Err(TryLockError::WouldBlock) if std::time::Instant::now() < deadline => {
+                std::thread::sleep(BUSY_POLL);
+            }
+            Err(TryLockError::WouldBlock) => return,
+        }
+    };
+    if let Some(running) = helper.take() {
         // A helper that is gone needs no telling, and the program is ending anyway.
         let _ = running.client.exit();
     }
@@ -286,20 +303,29 @@ mod tests {
         );
     }
 
-    // Two paths and a flag make a frame of odd length, so MAX_FRAME + 1 can be asked for exactly.
+    // Two paths and a flag make a frame of odd length (Windows' UTF-16 units), so MAX_FRAME + 1 can be
+    // asked for exactly.
     #[test]
     fn a_request_over_the_frames_limit_is_refused_before_anything_is_written() {
-        const OVERHEAD: usize = 25; // Version, kind, two lengths, `Z:\` and `Z:\b` in UTF-16, the flag.
+        // Version, kind, two lengths, the root and the root's `b` in the system's units, the flag.
+        let root = std::env::temp_dir()
+            .ancestors()
+            .last()
+            .unwrap()
+            .to_path_buf();
+        let unit = crate::platform::elevation::encode_path(Path::new("a")).len();
+        let path_bytes = |path: &Path| crate::platform::elevation::encode_path(path).len();
+        let overhead = 2 + 8 + path_bytes(&root) + path_bytes(&root.join("b")) + 1;
         let moving = |units: usize| Request::MoveFile {
-            from: PathBuf::from(format!(r"Z:\{}", "a".repeat(units))),
-            to: PathBuf::from(r"Z:\b"),
+            from: root.join("a".repeat(units)),
+            to: root.join("b"),
             replace: false,
         };
-        let fits = frame_of(&moving((MAX_FRAME - 1 - OVERHEAD) / 2));
+        let fits = frame_of(&moving((MAX_FRAME - 1 - overhead) / unit));
         assert_eq!(fits.len() - 4, MAX_FRAME - 1, "the arithmetic of this test");
 
         let (stream, written) = wire(Vec::new(), false);
-        let too_long = moving((MAX_FRAME + 1 - OVERHEAD) / 2);
+        let too_long = moving((MAX_FRAME + 1 - overhead) / unit);
         let error = Client::new(stream)
             .call(&too_long, &mut |_, _| true)
             .unwrap_err();
@@ -324,7 +350,7 @@ mod tests {
         let stream = listener
             .accept_while(pid, Duration::from_secs(30), &|| true)
             .unwrap();
-        let request = Request::DeleteFile(PathBuf::from(r"Z:\a"));
+        let request = Request::DeleteFile(std::env::temp_dir().join("a"));
         let error = Client::new(stream)
             .call(&request, &mut |_, _| true)
             .unwrap_err();
@@ -358,7 +384,8 @@ mod tests {
     fn f7_makes_the_missing_folders_from_the_top_and_keeps_what_is_there() {
         let temp = tempfile::tempdir().unwrap();
         let mut made = Vec::new();
-        let path = make_dir_with(temp.path(), r" a\b ", &mut |request| {
+        let nested = format!("a{}b", std::path::MAIN_SEPARATOR);
+        let path = make_dir_with(temp.path(), &format!(" {nested} "), &mut |request| {
             let Request::CreateDirectory(folder) = request else {
                 panic!("{request:?}");
             };
@@ -366,15 +393,15 @@ mod tests {
             std::fs::create_dir(folder)
         })
         .unwrap();
-        assert_eq!(path, temp.path().join(r"a\b"));
+        assert_eq!(path, temp.path().join(&nested));
         assert_eq!(
             made,
             [
                 files::exact_path(&temp.path().join("a")),
-                files::exact_path(&temp.path().join(r"a\b"))
+                files::exact_path(&temp.path().join(&nested))
             ]
         );
-        let again = make_dir_with(temp.path(), r"a\b", &mut |request| {
+        let again = make_dir_with(temp.path(), &nested, &mut |request| {
             panic!("nothing to make: {request:?}")
         })
         .unwrap_err();

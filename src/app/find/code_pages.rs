@@ -11,6 +11,7 @@
 use crate::app::code_page_menu::{name_of, page_text, system_name};
 use crate::app::form::ListLine;
 use crate::jobs::find::text::{CodePages, UTF8, UTF16_BE, UTF16_LE};
+use crate::lang::msg;
 use crate::platform::locale::{ansi_code_page, installed_code_pages, oem_code_page};
 use crate::settings::CodePageSettings;
 
@@ -83,9 +84,9 @@ fn standard_pages() -> [u32; 5] {
 /// FAR's `MFindFileAllCodePages` / `MFindFileSelectedCodePages` (`SetAllCpTitle`).
 fn all_title(any_marked: bool) -> &'static str {
     if any_marked {
-        "Selected code pages"
+        msg!(FindFileSelectedCodePages, "Selected code pages").text()
     } else {
-        "All standard code pages"
+        msg!(FindFileAllCodePages, "All standard code pages").text()
     }
 }
 
@@ -108,12 +109,12 @@ pub(super) fn lines(
 ) -> (Vec<ListLine>, usize) {
     let (ansi, oem) = (ansi_code_page(), oem_code_page());
     let mut lines = vec![
-        ListLine::Choice("Automatic detection".to_string()),
+        ListLine::Choice(msg!(EditOpenAutoDetect, "Automatic detection").to_string()),
         ListLine::Choice(all_title(!marked.is_empty()).to_string()),
-        ListLine::Section("System".to_string()),
+        ListLine::Section(msg!(GetCodePageSystem, "System").to_string()),
         page_line(ansi, (&system_name(ansi, "ANSI"), false), marked),
         page_line(oem, (&system_name(oem, "OEM"), false), marked),
-        ListLine::Section("Unicode".to_string()),
+        ListLine::Section(msg!(GetCodePageUnicode, "Unicode").to_string()),
         page_line(UTF8, ("UTF-8", false), marked),
         page_line(UTF16_LE, ("UTF-16 (Little endian)", false), marked),
         page_line(UTF16_BE, ("UTF-16 (Big endian)", false), marked),
@@ -131,7 +132,10 @@ pub(super) fn lines(
             false => others.push(line),
         }
     }
-    for (title, part) in [("Favorites", favorites), ("Other", others)] {
+    for (title, part) in [
+        (msg!(GetCodePageFavorites, "Favorites").text(), favorites),
+        (msg!(GetCodePageOther, "Other").text(), others),
+    ] {
         if !part.is_empty() {
             lines.push(ListLine::Section(title.to_string()));
             lines.extend(part);
@@ -262,7 +266,8 @@ mod tests {
                 "1201 │ UTF-16 (Big endian)"
             ]
         );
-        if cfg!(windows) {
+        // Linux's own tables too (ADR-0031; review of the Linux implementation E10).
+        {
             assert!(shown[3].contains("ANSI") && shown[4].contains("OEM"));
             assert_eq!(shown[9], "-- Other");
             assert!(

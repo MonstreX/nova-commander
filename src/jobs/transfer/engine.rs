@@ -55,6 +55,8 @@ pub(super) struct Run<'a> {
     /// The folders made, with the times they get at the end ("Preserve all timestamps") and, made through
     /// a provider, their source's marks.
     pub(super) new_folders: Vec<(VfsPath, FileTimes, Option<Attributes>)>,
+    /// The folders made on a disk with "Copy" rights, by their sources: given them at the end too.
+    pub(super) new_folder_rights: Vec<(VfsPath, VfsPath)>,
     /// How many followed links lie above what is at hand: it stays where it is on a move.
     pub(super) inside_links: u32,
     /// The folders on the way here, when links are followed: the guard against a link back up.
@@ -82,6 +84,7 @@ pub fn run(request: &Request, host: &mut dyn Host) -> Report {
         no_retry: false,
         incomplete: false,
         new_folders: Vec::new(),
+        new_folder_rights: Vec::new(),
         inside_links: 0,
         walking: Vec::new(),
         top: None,
@@ -192,7 +195,7 @@ impl Run<'_> {
         if let Some(kind) = self.request.link {
             return self.linked(source, destination, &entry, kind);
         }
-        let follows = self.follows(source, &entry);
+        let follows = self.follows(source, destination, &entry);
         // With a filter a folder is walked, not renamed whole (FAR's `m_UseFilter || !SameDisk`).
         let whole = !(self.request.filter.is_some() && sides::is_real_folder(&entry));
         if self.moves() && !follows && whole && self.renamed(source, destination, &entry)? {
@@ -283,21 +286,14 @@ impl Run<'_> {
         Ok(renamed.unwrap_or(true))
     }
 
-    pub(super) fn dir(&mut self, source: &VfsPath, destination: &VfsPath, entry: &Entry) -> Flow {
-        let place = (self.request.keep.link_contents)
-            .then(|| sides::identity(source))
-            .flatten();
-        self.walking.extend(place);
-        let walked = self.walk_dir(source, destination, entry);
-        if place.is_some() {
-            self.walking.pop();
-        }
-        walked
-    }
-
     /// A folder: merged into one that exists (FAR), created otherwise; a moved folder is removed once
     /// it is empty (what was skipped stays in it).
-    fn walk_dir(&mut self, source: &VfsPath, destination: &VfsPath, entry: &Entry) -> Flow {
+    pub(super) fn walk_dir(
+        &mut self,
+        source: &VfsPath,
+        destination: &VfsPath,
+        entry: &Entry,
+    ) -> Flow {
         // Read before anything is written into the target, which may be inside it through a link.
         let stop = self.host.stop_flag();
         let Some(names) = self.attempt(source, |_| sides::names(source, &stop))? else {

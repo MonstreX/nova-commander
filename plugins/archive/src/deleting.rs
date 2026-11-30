@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::time::SystemTime;
 
-use nc_plugin_sdk::{ButtonSet, Error, ErrorKind, GetMode, Host, Message};
+use nc_plugin_sdk::{ButtonSet, Error, ErrorKind, GetMode, Host, Message, msg};
 
 use crate::asking::{HostAsks, fault_lines};
 use crate::extract_options::Overwrite;
@@ -24,7 +24,7 @@ use crate::update_write::{Stop, write};
 const DIRECTORY: u32 = 0x10;
 
 fn stopped() -> Error {
-    Error::new(ErrorKind::Cancelled, "Stopped")
+    Error::new(ErrorKind::Cancelled, msg!(Stopped, "Stopped"))
 }
 
 /// A file and a folder of one name in the folder `folder` (the zip's "x" and "x/"): the program names
@@ -122,8 +122,11 @@ pub fn delete(
     }
     crate::updating::deletable(opened)?;
     if mode.with_dialog() {
-        let question = Message::new(TITLE, &["Do you want to delete selected files?"])
-            .button_set(ButtonSet::OkCancel);
+        let question = Message::new(
+            TITLE,
+            &[msg!(DoYouWantToDelete2, "Do you want to delete selected files?").text()],
+        )
+        .button_set(ButtonSet::OkCancel);
         if host.show(&question) != Some(0) {
             return Err(stopped());
         }
@@ -167,8 +170,12 @@ pub fn make_folder(
 ) -> Result<(PathBuf, String), Error> {
     crate::updating::changeable(opened)?;
     let name = if mode.with_dialog() {
-        host.input(TITLE, "Enter directory name:", name)
-            .ok_or_else(stopped)?
+        host.input(
+            TITLE,
+            msg!(EnterDirectoryName, "Enter directory name:").text(),
+            name,
+        )
+        .ok_or_else(stopped)?
     } else {
         name.to_string()
     };
@@ -206,7 +213,11 @@ fn new_folder(opened: &Opened, path: &str, name: &str) -> Result<Vec<String>, Er
     if own.iter().any(|part| matches!(*part, "." | "..")) {
         return Err(Error::new(
             ErrorKind::Other,
-            format!("\"{name}\" cannot be a folder's name: no \".\" or \"..\" in it"),
+            nc_plugin_sdk::msg!(
+                BadFolderName,
+                "\"{0}\" cannot be a folder's name: no \".\" or \"..\" in it"
+            )
+            .fill(&[&name]),
         ));
     }
     let parts: Vec<String> = (path.split('/').filter(|part| !part.is_empty()))
@@ -216,7 +227,8 @@ fn new_folder(opened: &Opened, path: &str, name: &str) -> Result<Vec<String>, Er
     if already_there(opened, &parts) {
         return Err(Error::new(
             ErrorKind::Exists,
-            format!("\"{name}\" is already in the archive"),
+            nc_plugin_sdk::msg!(AlreadyInArchive, "\"{0}\" is already in the archive")
+                .fill(&[&name]),
         ));
     }
     Ok(parts)

@@ -31,6 +31,25 @@ fn a_dos_time_is_its_local_moment() {
     assert_eq!(dos_time_ticks([2000, 13, 40], [0, 0, 0]), None);
 }
 
+/// The zone's offset is the system's own (`date`'s `%z` of the same moment): times were UTC on Linux.
+#[cfg(unix)]
+#[test]
+fn the_zone_is_the_systems() {
+    let moment = 961_070_400_i64;
+    let told = std::process::Command::new("date")
+        .args(["-d", &format!("@{moment}"), "+%z"])
+        .output()
+        .expect("date runs");
+    let text = String::from_utf8_lossy(&told.stdout).trim().to_string();
+    let sign = if text.starts_with('-') { -1 } else { 1 };
+    let digits: i64 = text[1..].parse().expect("+HHMM");
+    let seconds = sign * (digits / 100 * 3_600 + digits % 100 * 60);
+    assert_eq!(zone_offset(moment), seconds, "{text}");
+    let local = local_time((moment + 11_644_473_600) * 10_000_000).expect("converts");
+    let hour: i64 = local.time[..2].parse().unwrap();
+    assert_eq!(hour, (12 + seconds / 3_600).rem_euclid(24), "{local:?}");
+}
+
 /// A moment written as an MS-DOS time reads back as that moment: the zone's bias both ways.
 #[test]
 fn a_dos_time_written_reads_back() {

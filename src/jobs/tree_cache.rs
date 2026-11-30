@@ -7,6 +7,7 @@
 //! whose folders were read, a tab and its last write time then (nanoseconds since 1970). A disk without
 //! a file gets none from a change (FAR's `ReadCache`): only the tree's worker makes one.
 
+use crate::platform::files::AsText as _;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
@@ -94,7 +95,7 @@ impl TreeCache {
 
     /// The file of `root`'s volume; none when the volume cannot be read.
     pub fn file_of(&self, root: &Path) -> Option<PathBuf> {
-        let volume = volumes::volume_of(root).to_string_lossy().into_owned();
+        let volume = volumes::volume_of(root).text().into_owned();
         let facts = volumes::volume_facts(&volume)?;
         let mut name = format!(
             "{}.{:08X}.{}",
@@ -428,7 +429,7 @@ fn line_of(root: &Path, folder: &Path) -> Option<String> {
     let folder = lexical(folder);
     let rest = folder.strip_prefix(root).ok()?;
     let names: Vec<String> = (rest.components())
-        .map(|part| part.as_os_str().to_string_lossy().into_owned())
+        .map(|part| part.as_os_str().text().into_owned())
         .collect();
     (!names.is_empty()).then(|| format!("{SEP}{}", names.join(std::path::MAIN_SEPARATOR_STR)))
 }

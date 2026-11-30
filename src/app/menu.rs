@@ -7,14 +7,14 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use super::ViewMode;
 use super::command::{Command, Side};
 use super::options::OptionsPage;
-use crate::settings::history::List;
+use crate::lang::Msg;
 
 /// A menu line: an item or a separator (`LIF_SEPARATOR`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuItem {
     Item {
-        /// Label with `&` before the hotkey letter, as in FAR's language file.
-        label: &'static str,
+        /// Label with `&` before the hotkey letter, as in FAR's language file (ADR-0033).
+        label: Msg,
         /// Accelerator shown on the right ("" for none).
         key: &'static str,
         command: Command,
@@ -41,205 +41,14 @@ impl MenuItem {
 
 pub struct Menu {
     /// Title with `&` before the hotkey letter.
-    pub title: &'static str,
+    pub title: Msg,
     pub items: &'static [MenuItem],
 }
 
-const fn item(label: &'static str, key: &'static str, command: Command) -> MenuItem {
-    MenuItem::Item {
-        label,
-        key,
-        command,
-    }
-}
-
-const SEPARATOR: MenuItem = MenuItem::Separator;
-
-/// The "Left" and "Right" menus differ only in the panel they act on and the drive key.
-const fn panel_items(
-    side: Side,
-    toggle_key: &'static str,
-    drive_key: &'static str,
-) -> [MenuItem; 15] {
-    [
-        item(
-            "&Brief",
-            "Ctrl+1",
-            Command::SetViewMode(side, ViewMode::Brief),
-        ),
-        item(
-            "&Medium",
-            "Ctrl+2",
-            Command::SetViewMode(side, ViewMode::Medium),
-        ),
-        item(
-            "&Full",
-            "Ctrl+3",
-            Command::SetViewMode(side, ViewMode::Full),
-        ),
-        item(
-            "&Wide",
-            "Ctrl+4",
-            Command::SetViewMode(side, ViewMode::Wide),
-        ),
-        item(
-            "Detai&led",
-            "Ctrl+5",
-            Command::SetViewMode(side, ViewMode::Detailed),
-        ),
-        item(
-            "&Alternative full",
-            "Ctrl+0",
-            Command::SetViewMode(side, ViewMode::AlternativeFull),
-        ),
-        SEPARATOR,
-        item("&Info panel", "Ctrl+L", Command::InfoPanel(side)),
-        item("&Tree panel", "Ctrl+T", Command::TreePanel(side)),
-        item("Quick &view", "Ctrl+Q", Command::QuickView(side)),
-        SEPARATOR,
-        item("&Sort modes", "Ctrl+F12", Command::SortMenu(side)),
-        item("Panel &On/Off", toggle_key, Command::TogglePanel(side)),
-        item("&Re-read", "Ctrl+R", Command::Reread(side)),
-        item("&Change drive", drive_key, Command::ChangeDrive(side)),
-    ]
-}
-
-const LEFT_ITEMS: [MenuItem; 15] = panel_items(Side::Left, "Ctrl+F1", "Alt+F1");
-const RIGHT_ITEMS: [MenuItem; 15] = panel_items(Side::Right, "Ctrl+F2", "Alt+F2");
-
-const FILES_ITEMS: [MenuItem; 15] = [
-    item("&View", "F3", Command::View),
-    item("&Edit", "F4", Command::Edit),
-    item("&Copy", "F5", Command::Copy),
-    item("&Rename or move", "F6", Command::Move),
-    item("Lin&k", "Alt+F6", Command::Link),
-    item("&Make folder", "F7", Command::MakeDir),
-    item("&Delete", "F8", Command::Delete),
-    SEPARATOR,
-    item("File &attributes", "Ctrl+A", Command::Attributes),
-    item("A&pply command", "Ctrl+G", Command::Apply),
-    SEPARATOR,
-    item("Select &group", "Gray +", Command::SelectGroup),
-    item("U&nselect group", "Gray -", Command::UnselectGroup),
-    item("&Invert selection", "Gray *", Command::InvertSelection),
-    item("Re&store selection", "Ctrl+M", Command::RestoreSelection),
-];
-
-const COMMANDS_ITEMS: [MenuItem; 19] = [
-    item("&Find file", "Alt+F7", Command::FindFile),
-    item("&History", "Alt+F8", Command::History(List::Commands)),
-    item("Fi&nd folder", "Alt+F10", Command::FindFolder),
-    item(
-        "File vie&w history",
-        "Alt+F11",
-        Command::History(List::Views),
-    ),
-    item(
-        "F&olders history",
-        "Alt+F12",
-        Command::History(List::Folders),
-    ),
-    SEPARATOR,
-    item("&Swap panels", "Ctrl+U", Command::SwapPanels),
-    item("&Panels On/Off", "Ctrl+O", Command::TogglePanels),
-    SEPARATOR,
-    item("Edit &user menu", "", Command::EditUserMenu),
-    item("File &associations", "", Command::FileAssociations),
-    item("Fol&der shortcuts", "", Command::FolderShortcuts),
-    item("File panel f&ilter", "Ctrl+I", Command::Filter),
-    SEPARATOR,
-    item("Sc&reens list", "F12", Command::Screens),
-    item("Task &list", "Ctrl+W", Command::TaskList),
-    SEPARATOR,
-    item("&Guest shell", "Alt+Shift+T", Command::ToggleGuestShell),
-    item("Choose sh&ell", "", Command::ChooseShell),
-];
-
-const OPTIONS_ITEMS: [MenuItem; 22] = [
-    item(
-        "S&ystem settings",
-        "",
-        Command::Options(OptionsPage::System),
-    ),
-    item("&Panel settings", "", Command::Options(OptionsPage::Panel)),
-    // FAR's labels: T is AutoComplete's too, the first of them takes it (FAR hides this one by default).
-    item("&Tree settings", "", Command::Options(OptionsPage::Tree)),
-    item(
-        "&Interface settings",
-        "",
-        Command::Options(OptionsPage::Interface),
-    ),
-    // FAR's place: after Interface settings and Languages (`config.cpp` `OptionsMenu`).
-    item("Pl&ugins configuration", "", Command::PluginsConfig),
-    item("Plu&gins", "", Command::Plugins),
-    item(
-        "Di&alog settings",
-        "",
-        Command::Options(OptionsPage::Dialog),
-    ),
-    item("Menu settings", "", Command::Options(OptionsPage::Menu)),
-    item(
-        "&Command line settings",
-        "",
-        Command::Options(OptionsPage::CommandLine),
-    ),
-    item(
-        "Au&toComplete settings",
-        "",
-        Command::Options(OptionsPage::AutoComplete),
-    ),
-    item(
-        "Inf&oPanel settings",
-        "",
-        Command::Options(OptionsPage::InfoPanel),
-    ),
-    item("Groups of file mas&ks", "", Command::MaskGroups),
-    SEPARATOR,
-    item(
-        "Co&nfirmations",
-        "",
-        Command::Options(OptionsPage::Confirmations),
-    ),
-    item("File panel &modes", "", Command::PanelModes),
-    item("&Folder description files", "", Command::DescriptionFiles),
-    SEPARATOR,
-    item(
-        "&Viewer settings",
-        "",
-        Command::Options(OptionsPage::Viewer),
-    ),
-    item(
-        "&Editor settings",
-        "",
-        Command::Options(OptionsPage::Editor),
-    ),
-    SEPARATOR,
-    item("T&hemes", "", Command::ChooseTheme),
-    item("&Save setup", "Shift+F9", Command::SaveSetup),
-];
-
-pub const MENUS: [Menu; 5] = [
-    Menu {
-        title: "&Left",
-        items: &LEFT_ITEMS,
-    },
-    Menu {
-        title: "&Files",
-        items: &FILES_ITEMS,
-    },
-    Menu {
-        title: "&Commands",
-        items: &COMMANDS_ITEMS,
-    },
-    Menu {
-        title: "&Options",
-        items: &OPTIONS_ITEMS,
-    },
-    Menu {
-        title: "&Right",
-        items: &RIGHT_ITEMS,
-    },
-];
+#[path = "menu_items.rs"]
+mod items;
+pub use items::MENUS;
+use items::{PROVIDER_MODES, item};
 
 /// Where each title of the menu bar starts (FAR's `XPos`): two columns in, each `  Title  ` after
 /// the one before.
@@ -316,7 +125,7 @@ impl MenuState {
                 .filter(|(bit, _)| modes & (1 << bit) != 0)
                 .map(|(bit, (label, key))| {
                     item(
-                        label,
+                        *label,
                         key,
                         Command::SetViewMode(side, ViewMode::Provider(6 + bit)),
                     )
@@ -328,14 +137,6 @@ impl MenuState {
         items
     }
 }
-
-/// FAR's names of its modes 6..9 (`MMenuDizView` ...) and their keys.
-const PROVIDER_MODES: [(&str, &str); 4] = [
-    ("&Descriptions", "Ctrl+6"),
-    ("Lon&g descriptions", "Ctrl+7"),
-    ("File own&ers", "Ctrl+8"),
-    ("File lin&ks", "Ctrl+9"),
-];
 
 pub enum MenuOutcome {
     Stay,
@@ -360,12 +161,9 @@ pub fn handle_key(state: &mut MenuState, key: KeyEvent) -> MenuOutcome {
         }
         KeyCode::Esc | KeyCode::F(9) | KeyCode::F(10) => return MenuOutcome::Close,
         KeyCode::Char(ch) => {
-            let ch = super::vmenu_keys::lower(ch);
-            if let Some((index, command)) = items
-                .iter()
-                .enumerate()
-                .find(|(_, item)| item.hotkey() == Some(ch))
-                .and_then(|(index, item)| Some((index, item.command()?)))
+            let hotkeys: Vec<Option<char>> = items.iter().map(MenuItem::hotkey).collect();
+            if let Some((index, command)) = super::vmenu_keys::hotkey_at(&hotkeys, ch)
+                .and_then(|index| Some((index, items[index].command()?)))
             {
                 state.item = index;
                 return MenuOutcome::Run(command);
@@ -519,6 +317,6 @@ mod tests {
     #[test]
     fn right_panel_opens_right_menu() {
         let state = MenuState::for_side(Side::Right);
-        assert_eq!(MENUS[state.menu].title, "&Right");
+        assert_eq!(MENUS[state.menu].title.text(), "&Right");
     }
 }

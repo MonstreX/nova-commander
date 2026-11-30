@@ -209,7 +209,8 @@ fn finish(request: &DialogRequest, mut form: Form, items: Vec<usize>) -> Laid {
 
 /// A dialog `width` x `height` with each item at its own coordinates (FAR's `X1`, `Y1`, `X2`, `Y2`
 /// inside the dialog): a field from `X1` to `X2` (as wide as `width` says when `X2` is not after it), a
-/// list box down to `Y2`, a text with `X1` -1 centred, a button at its own place.
+/// list box down to `Y2`, a text with `X1` -1 centred, a button at its own place but for one centred
+/// with its row's (FAR's `DIF_CENTERGROUP`).
 fn placed(request: &DialogRequest, (width, height): (u16, u16)) -> Laid {
     // A plugin's numbers as they are: none of them may overflow.
     let column = |at: i64| u16::try_from(at.max(0)).unwrap_or(u16::MAX);
@@ -233,7 +234,12 @@ fn placed(request: &DialogRequest, (width, height): (u16, u16)) -> Laid {
                 item.height = column(y2 - y1 + 1).clamp(1, MOST_BOX_ROWS);
             }
             let starts_group = item.group;
-            item_at(&item, (x, column(y1)), wide, (false, starts_group))
+            item_at(
+                &item,
+                (x, column(y1)),
+                wide,
+                (item.center_group, starts_group),
+            )
         })
         .collect();
     let map = (0..items.len()).collect();

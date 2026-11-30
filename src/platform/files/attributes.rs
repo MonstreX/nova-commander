@@ -149,6 +149,15 @@ const DIRECTORY: u32 = 0x0000_0010;
 const NORMAL: u32 = 0x0000_0080;
 const REPARSE_POINT: u32 = 0x0000_0400;
 
+/// far2l's bits (WinPort's `WinCompat.h`) for what Unix has and Windows has not: a filter and a
+/// highlighting group take them on Unix (review of the Linux implementation D3).
+pub const EXECUTABLE: u32 = 0x0040_0000;
+pub const BROKEN: u32 = 0x0020_0000;
+pub const DEVICE_CHAR: u32 = 0x0080_0000;
+pub const DEVICE_BLOCK: u32 = 0x0000_0040;
+pub const DEVICE_FIFO: u32 = 0x0100_0000;
+pub const DEVICE_SOCK: u32 = 0x0200_0000;
+
 impl Attributes {
     /// The attribute column's width when a mode gives none: FAR's 6 letters; far2l's 10 of a mode
     /// (`ColumnTypeWidth`).
@@ -168,7 +177,8 @@ impl Attributes {
 
     /// From a Unix entry's own mode (a link's, not its target's): hidden is a leading dot, there is no
     /// "system"; a link is a folder when it leads to one, `broken` when what it leads to is gone.
-    #[cfg(not(windows))]
+    /// (Built on Windows for the tests of far2l's dialog, which run everywhere.)
+    #[cfg(any(not(windows), test))]
     pub fn from_mode(mode: u32, hidden: bool, directory: bool, broken: bool) -> Self {
         Self {
             hidden,
@@ -180,10 +190,11 @@ impl Attributes {
         }
     }
 
-    /// Windows' "read only", which FAR asks about before deleting; Unix has no such attribute (who may
-    /// delete is the folder's permission).
+    /// Windows' "read only", which FAR asks about before deleting and overwriting; on Unix, as far2l
+    /// tells it (WinPort's `FILE_ATTRIBUTE_READONLY`), a mode no one may write by.
     pub fn is_read_only(self) -> bool {
-        self.windows & READ_ONLY != 0
+        let unix = self.mode & MODE_KIND != 0 && self.mode & 0o222 == 0;
+        self.windows & READ_ONLY != 0 || unix
     }
 
     pub fn is_hidden(self) -> bool {
@@ -204,6 +215,15 @@ impl Attributes {
     /// `FILE_ATTRIBUTE_REPARSE_POINT`): the entry has a [`super::LinkKind`].
     pub fn is_link(self) -> bool {
         self.link
+    }
+
+    /// A character or block device, a FIFO or a socket (far2l's `FILE_ATTRIBUTE_DEVICE`): reading one may
+    /// never end, so nothing reads it as a file.
+    pub fn is_device(self) -> bool {
+        matches!(
+            self.mode & MODE_KIND,
+            0o020_000 | 0o060_000 | 0o010_000 | 0o140_000
+        )
     }
 
     pub fn has(self, flag: Flag) -> bool {
@@ -236,9 +256,41 @@ impl Attributes {
         }
     }
 
+    /// Unix's `st_mode`, the kind of file and its permission bits; 0 where the OS has none.
+    pub fn unix_mode(self) -> u32 {
+        self.mode
+    }
+
     /// Windows' `FILE_ATTRIBUTE_*` bits, 0 where the OS has none (FAR's filters keep their conditions so).
     pub fn windows_flags(self) -> u32 {
         self.windows
+    }
+
+    /// The bits a filter or a highlighting group asks of the entry: Windows' own; on Unix far2l's from
+    /// the facts (WinPort's: read only, hidden by the dot, folder, link, broken link, a device's kind,
+    /// a file one may run), so "Hidden" or "Executable" take what they say there too.
+    pub fn filter_bits(self) -> u32 {
+        if self.mode == 0 {
+            return self.windows;
+        }
+        let facts = [
+            (self.is_read_only(), READ_ONLY),
+            (self.hidden, HIDDEN),
+            (self.directory, DIRECTORY),
+            (self.link, REPARSE_POINT),
+            (self.broken, BROKEN),
+        ];
+        let kind = match self.mode & MODE_KIND {
+            0o020_000 => DEVICE_CHAR,
+            0o060_000 => DEVICE_BLOCK,
+            0o010_000 => DEVICE_FIFO,
+            0o140_000 => DEVICE_SOCK,
+            0o100_000 if self.mode & 0o111 != 0 => EXECUTABLE,
+            _ => 0,
+        };
+        (facts.into_iter())
+            .filter(|(fact, _)| *fact)
+            .fold(kind, |bits, (_, bit)| bits | bit)
     }
 
     /// Windows' bits, for the calls that set them (`platform` only).
@@ -330,9 +382,11 @@ mod tests {
         let dot_file = Attributes::from_mode(0o100_644, true, false, false);
         assert!(dot_file.is_hidden());
         assert!(!dot_file.is_system() && !dot_file.is_directory() && !dot_file.is_link());
+        assert!(!dot_file.is_read_only(), "its owner may write");
+        let unwritable = Attributes::from_mode(0o100_444, false, false, false);
         assert!(
-            !dot_file.is_read_only(),
-            "who may delete is the folder's business"
+            unwritable.is_read_only(),
+            "far2l's read only: no one may write"
         );
         assert_eq!(dot_file.letters(10), "-rw-r--r--");
         let link = Attributes::from_mode(0o120_777, false, true, false);

@@ -8,14 +8,14 @@
 use std::io;
 
 use nc_plugin_sdk::system::{KillError, step_priority, terminate, top_windows};
-use nc_plugin_sdk::{KeyAnswer, KeyPress, Menu, Message, PanelKey, Which};
+use nc_plugin_sdk::{KeyAnswer, KeyPress, Menu, Message, Msg, PanelKey, Which, msg};
 
 use crate::ProcList;
 use crate::sort;
 use crate::table::Process;
 
 /// FAR's `MDeleteTitle`.
-const KILL_TITLE: &str = "Kill process";
+const KILL_TITLE: Msg = msg!(KillProcess, "Kill process");
 /// FAR's deleting keys, which come to a plugin's `DeleteFiles` (`filelist.cpp`).
 const KILL_KEYS: [&str; 5] = ["F8", "Shift+F8", "Del", "Shift+Del", "Alt+Del"];
 /// The keys FAR's key bar shows empty: nothing done on them.
@@ -27,13 +27,17 @@ pub fn keys() -> Vec<PanelKey> {
         PanelKey::new("Enter", ""),
         PanelKey::new("Ctrl+R", ""),
         PanelKey::new("Ctrl+F", ""),
-        PanelKey::new("Shift+F1", "Prior-"),
-        PanelKey::new("Shift+F2", "Prior+"),
+        PanelKey::new("Shift+F1", msg!(PriorDown, "Prior-").text()),
+        PanelKey::new("Shift+F2", msg!(PriorUp, "Prior+").text()),
         PanelKey::new("Ctrl+F12", ""),
         PanelKey::new("F5", ""),
-        PanelKey::new("Shift+F3", "View..."),
+        PanelKey::new("Shift+F3", msg!(View, "View...").text()),
     ];
-    keys.extend(KILL_KEYS.iter().map(|key| PanelKey::new(key, "Kill")));
+    keys.extend(
+        KILL_KEYS
+            .iter()
+            .map(|key| PanelKey::new(key, msg!(Kill, "Kill").text())),
+    );
     // A label of a space: the key bar's place shown empty.
     keys.extend(BLANK_KEYS.iter().map(|key| PanelKey::new(key, " ")));
     let fixed = sort::FIXED.iter().filter_map(|one| one.key);
@@ -74,8 +78,8 @@ pub fn kill_targets(press: &KeyPress) -> Vec<String> {
 /// The first question before ending `names` (FAR's `MDeleteProcess`, `MDeleteProcesses`).
 pub fn kill_question(names: &[String]) -> String {
     match names {
-        [one] => format!("Do you wish to kill \"{one}\"?"),
-        _ => "Kill selected processes?".to_string(),
+        [one] => nc_plugin_sdk::msg!(KillOne, "Do you wish to kill \"{0}\"?").fill(&[one]),
+        _ => msg!(KillSelectedProcesses, "Kill selected processes?").to_string(),
     }
 }
 
@@ -177,8 +181,13 @@ impl ProcList {
     /// Shift+F1, Shift+F2 (FAR's priority classes one step down or up), asked first for more than one.
     fn priorities(&mut self, press: &KeyPress, up: bool) -> KeyAnswer {
         if press.selected.len() > 1 {
-            let lines = ["Do you want to change priorities of the selected processes?"];
-            let asked = Message::new("Change Priority", &lines).buttons(&["&Yes", "&No"]);
+            let lines = [msg!(
+                ConfirmPriority,
+                "Do you want to change priorities of the selected processes?"
+            )
+            .text()];
+            let asked = Message::new(msg!(ChangePriority, "Change Priority").text(), &lines)
+                .buttons(&[msg!(Yes, "&Yes").text(), msg!(No, "&No").text()]);
             if self.host.show(&asked) != Some(0) {
                 return KeyAnswer::default();
             }
@@ -188,7 +197,11 @@ impl ProcList {
                 continue;
             }
             if let Err(error) = step_priority(process.pid, up) {
-                self.warning("Error", &[&system_text(&error)], &["Ok"]);
+                self.warning(
+                    msg!(Error, "Error").text(),
+                    &[&system_text(&error)],
+                    &[msg!(Ok, "Ok").text()],
+                );
             }
         }
         self.read_now();
@@ -203,11 +216,16 @@ impl ProcList {
             Err(KillError::Other(error)) => Err(error),
             Err(KillError::Denied) => {
                 let lines = [
-                    "Cannot kill the process",
-                    "Retry with debug privileges?",
-                    "It may be dangerous.",
+                    msg!(CannotKillProcess, "Cannot kill the process").text(),
+                    msg!(RetryWithDebug, "Retry with debug privileges?").text(),
+                    msg!(Dangerous, "It may be dangerous.").text(),
                 ];
-                if self.warning(KILL_TITLE, &lines, &["&Yes", "&No"]) != Some(0) {
+                if self.warning(
+                    KILL_TITLE.text(),
+                    &lines,
+                    &[msg!(Yes, "&Yes").text(), msg!(No, "&No").text()],
+                ) != Some(0)
+                {
                     return Err(denied());
                 }
                 terminate(pid, true).map_err(|error| match error {
@@ -226,21 +244,32 @@ impl ProcList {
             return KeyAnswer::default();
         }
         let names: Vec<String> = targets.iter().map(|process| process.name.clone()).collect();
-        let first =
-            Message::new(KILL_TITLE, &[&kill_question(&names)]).buttons(&["Kill", "Cancel"]);
+        let first = Message::new(KILL_TITLE.text(), &[&kill_question(&names)])
+            .buttons(&[msg!(Kill, "Kill").text(), msg!(Cancel, "Cancel").text()]);
         if self.host.show(&first) != Some(0) {
             return KeyAnswer::default();
         }
         if targets.len() > 1 {
-            let again = format!("Do you wish to kill {} processes?", targets.len());
-            if self.warning(KILL_TITLE, &[&again], &["Kill", "Cancel"]) != Some(0) {
+            let again = nc_plugin_sdk::msg!(KillMany, "Do you wish to kill {0} processes?")
+                .fill(&[&targets.len()]);
+            if self.warning(
+                KILL_TITLE.text(),
+                &[&again],
+                &[msg!(Kill, "Kill").text(), msg!(Cancel, "Cancel").text()],
+            ) != Some(0)
+            {
                 return KeyAnswer::default();
             }
         }
         for process in &targets {
             if let Err(error) = self.end(process.pid) {
-                let cannot = format!("Cannot kill \"{}\"", process.name);
-                self.warning(KILL_TITLE, &[&cannot, &system_text(&error)], &["Ok"]);
+                let cannot =
+                    nc_plugin_sdk::msg!(CannotKill, "Cannot kill \"{0}\"").fill(&[&process.name]);
+                self.warning(
+                    KILL_TITLE.text(),
+                    &[&cannot, &system_text(&error)],
+                    &[msg!(Ok, "Ok").text()],
+                );
                 break;
             }
         }
@@ -264,7 +293,7 @@ impl ProcList {
         let current = self.instance(instance).sort;
         let (items, modes) = sort::menu(current, sort::known(panel));
         let checked = items.iter().position(|item| item.checked).unwrap_or(0);
-        let menu = Menu::new("Sort by", items)
+        let menu = Menu::new(msg!(SortBy, "Sort by").text(), items)
             .auto_hotkeys()
             .wrap()
             .selected(checked);

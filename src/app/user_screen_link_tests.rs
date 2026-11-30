@@ -3,6 +3,7 @@
 use super::*;
 use std::time::{Duration, Instant};
 
+#[cfg(windows)]
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
 /// Runs the app's periodic work until `done` or 20 s have passed (no sleeping: yields between ticks).
@@ -18,6 +19,7 @@ pub(in crate::app) fn tick_until(app: &mut App, done: impl Fn(&App) -> bool) -> 
     false
 }
 
+#[cfg(windows)]
 fn screen_text(app: &App) -> String {
     app.user_screen
         .as_ref()
@@ -58,6 +60,8 @@ fn shift_enter_runs_nothing_where_the_interpreter_cannot_stand() {
     );
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn pushd_and_popd_move_the_panel_and_remember_the_folder() {
     let temp = tempfile::tempdir().unwrap();
@@ -79,6 +83,8 @@ fn pushd_and_popd_move_the_panel_and_remember_the_folder() {
     assert_eq!(app.main_view, MainView::Panels, "nothing runs");
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn a_failed_pushd_remembers_nothing() {
     let temp = tempfile::tempdir().unwrap();
@@ -90,6 +96,8 @@ fn a_failed_pushd_remembers_nothing() {
     assert_eq!(app.environment.pop_dir(), None);
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn a_pushd_read_in_the_background_remembers_the_folder_only_once_it_is_entered() {
     let temp = tempfile::tempdir().unwrap();
@@ -131,6 +139,8 @@ fn an_exit_given_up_leaves_no_code_behind() {
     assert_eq!(environment.exit_code(), 5);
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn exit_ends_the_program_with_its_code() {
     let temp = tempfile::tempdir().unwrap();
@@ -141,6 +151,8 @@ fn exit_ends_the_program_with_its_code() {
     assert_eq!(app.environment.exit_code(), 7);
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn title_is_kept_for_whoever_shows_it() {
     let temp = tempfile::tempdir().unwrap();
@@ -151,6 +163,8 @@ fn title_is_kept_for_whoever_shows_it() {
     assert_eq!(app.main_view, MainView::Panels, "nothing runs");
 }
 
+/// cmd's lines, prompt and messages, and the program's own cd and set (Windows' runners); Linux's back shell has back_shell/tests.rs.
+#[cfg(windows)]
 #[test]
 fn a_failure_comes_up_as_fars_message_once_the_panels_are_back() {
     let temp = tempfile::tempdir().unwrap();
@@ -211,6 +225,8 @@ fn ctrl_alt_enter_takes_the_line_or_the_file_under_the_cursor() {
     }
 }
 
+/// cmd's lines, prompt and messages, and the program's own cd and set (Windows' runners); Linux's back shell has back_shell/tests.rs.
+#[cfg(windows)]
 #[test]
 fn a_command_runs_in_the_panels_folder_and_its_output_is_shown_until_it_ends() {
     let temp = tempfile::tempdir().unwrap();
@@ -243,6 +259,8 @@ fn the_panels_folder_can_be_moved_after_a_command_ran_in_it() {
     crate::terminal::rename_soon(&folder, &temp.path().join("moved")).unwrap();
 }
 
+/// cmd's lines, prompt and messages, and the program's own cd and set (Windows' runners); Linux's back shell has back_shell/tests.rs.
+#[cfg(windows)]
 #[test]
 fn cd_and_set_are_carried_out_by_the_program_and_shown() {
     let temp = tempfile::tempdir().unwrap();
@@ -262,6 +280,8 @@ fn cd_and_set_are_carried_out_by_the_program_and_shown() {
     assert!(text.contains(&format!("{}>set NC_APP_TEST=from-set", sub.display())));
 }
 
+/// cmd's lines, prompt and messages, and the program's own cd and set (Windows' runners); Linux's back shell has back_shell/tests.rs.
+#[cfg(windows)]
 #[test]
 fn keys_go_to_the_running_command() {
     let temp = tempfile::tempdir().unwrap();

@@ -11,13 +11,12 @@ use std::ptr::NonNull;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use windows_sys::core::{BSTR, GUID, HRESULT};
-
 use super::archive::{Archive, Library, Sent};
 use super::com::{
-    Com, E_ABORT, E_FAIL, E_NOINTERFACE, IID_CRYPTO_GET_TEXT_PASSWORD2, IID_OUT_ARCHIVE,
-    IID_OUT_STREAM, IID_PROGRESS, IID_SEQUENTIAL_OUT_STREAM, IID_SET_PROPERTIES, IID_UNKNOWN,
-    IID_UPDATE_CALLBACK, PropVariant, Raw, S_FALSE, S_OK, Unknown, check, new_bstr, same,
+    Bstr, Com, E_ABORT, E_FAIL, E_NOINTERFACE, Guid, HResult, IID_CRYPTO_GET_TEXT_PASSWORD2,
+    IID_OUT_ARCHIVE, IID_OUT_STREAM, IID_PROGRESS, IID_SEQUENTIAL_OUT_STREAM, IID_SET_PROPERTIES,
+    IID_UNKNOWN, IID_UPDATE_CALLBACK, PropVariant, Raw, S_FALSE, S_OK, Tables, Unknown, Wide,
+    check, new_bstr, same,
 };
 use super::marshal::Marshal;
 use super::stream::InStream;
@@ -25,45 +24,45 @@ use super::{Feed, Prop, Updating};
 
 /// `IOutArchive`'s table, up to the function used (`GetFileTimeType` after it).
 #[repr(C)]
+#[derive(Clone, Copy)]
 struct OutArchiveTable {
-    unknown: Unknown,
-    update_items: unsafe extern "system" fn(Raw, Raw, u32, Raw) -> HRESULT,
+    update_items: unsafe extern "system" fn(Raw, Raw, u32, Raw) -> HResult,
 }
 
 /// `ISetProperties`' table.
 #[repr(C)]
+#[derive(Clone, Copy)]
 struct SetPropertiesTable {
-    unknown: Unknown,
     set_properties:
-        unsafe extern "system" fn(Raw, *const *const u16, *const PropVariant, u32) -> HRESULT,
+        unsafe extern "system" fn(Raw, *const *const Wide, *const PropVariant, u32) -> HResult,
 }
 
 /// `IArchiveUpdateCallback`'s table (`IProgress`'s first).
 #[repr(C)]
+#[derive(Clone, Copy)]
 struct CallbackTable {
-    unknown: Unknown,
-    set_total: unsafe extern "system" fn(Raw, u64) -> HRESULT,
-    set_completed: unsafe extern "system" fn(Raw, *const u64) -> HRESULT,
-    item_info: unsafe extern "system" fn(Raw, u32, *mut i32, *mut i32, *mut u32) -> HRESULT,
-    property: unsafe extern "system" fn(Raw, u32, u32, *mut PropVariant) -> HRESULT,
-    stream: unsafe extern "system" fn(Raw, u32, *mut Raw) -> HRESULT,
-    result: unsafe extern "system" fn(Raw, i32) -> HRESULT,
+    set_total: unsafe extern "system" fn(Raw, u64) -> HResult,
+    set_completed: unsafe extern "system" fn(Raw, *const u64) -> HResult,
+    item_info: unsafe extern "system" fn(Raw, u32, *mut i32, *mut i32, *mut u32) -> HResult,
+    property: unsafe extern "system" fn(Raw, u32, u32, *mut PropVariant) -> HResult,
+    stream: unsafe extern "system" fn(Raw, u32, *mut Raw) -> HResult,
+    result: unsafe extern "system" fn(Raw, i32) -> HResult,
 }
 
 /// `ICryptoGetTextPassword2`'s table.
 #[repr(C)]
+#[derive(Clone, Copy)]
 struct PasswordTable {
-    unknown: Unknown,
-    password: unsafe extern "system" fn(Raw, *mut i32, *mut BSTR) -> HRESULT,
+    password: unsafe extern "system" fn(Raw, *mut i32, *mut Bstr) -> HResult,
 }
 
 /// `IOutStream`'s table (`ISequentialOutStream`'s first).
 #[repr(C)]
+#[derive(Clone, Copy)]
 struct OutStreamTable {
-    unknown: Unknown,
-    write: unsafe extern "system" fn(Raw, *const c_void, u32, *mut u32) -> HRESULT,
-    seek: unsafe extern "system" fn(Raw, i64, u32, *mut u64) -> HRESULT,
-    set_size: unsafe extern "system" fn(Raw, u64) -> HRESULT,
+    write: unsafe extern "system" fn(Raw, *const c_void, u32, *mut u32) -> HResult,
+    seek: unsafe extern "system" fn(Raw, i64, u32, *mut u64) -> HResult,
+    set_size: unsafe extern "system" fn(Raw, u64) -> HResult,
 }
 
 /// The plugin's sink as the callbacks reach it: on the caller's thread, during the call only.
@@ -71,9 +70,9 @@ type Reach = Arc<Marshal<dyn Updating>>;
 
 #[repr(C)]
 struct UpdaterObject {
-    callback: *const CallbackTable,
-    password: *const PasswordTable,
-    out: *const OutStreamTable,
+    callback: *const c_void,
+    password: *const c_void,
+    out: *const c_void,
     refs: AtomicU32,
     reach: Reach,
 }
@@ -88,9 +87,9 @@ impl Updater {
     fn new() -> Self {
         let reach: Reach = Arc::new(Marshal::new());
         let object = Box::new(UpdaterObject {
-            callback: &CALLBACK_TABLE,
-            password: &PASSWORD_TABLE,
-            out: &OUT_TABLE,
+            callback: CALLBACK_TABLE.pick(),
+            password: PASSWORD_TABLE.pick(),
+            out: OUT_TABLE.pick(),
             refs: AtomicU32::new(1),
             reach: Arc::clone(&reach),
         });
@@ -150,10 +149,10 @@ fn update_items(
 
 /// `ISetProperties::SetProperties` with the names and values.
 fn set_properties(set: &Com, properties: &[(String, Prop)]) -> io::Result<()> {
-    let names: Vec<Vec<u16>> = (properties.iter())
-        .map(|(name, _)| name.encode_utf16().chain([0]).collect())
+    let names: Vec<Vec<Wide>> = (properties.iter())
+        .map(|(name, _)| super::wide::wide_z(name))
         .collect();
-    let pointers: Vec<*const u16> = names.iter().map(|name| name.as_ptr()).collect();
+    let pointers: Vec<*const Wide> = names.iter().map(|name| name.as_ptr()).collect();
     let values: Vec<PropVariant> = (properties.iter())
         .map(|(_, value)| PropVariant::of(value))
         .collect();
@@ -201,39 +200,43 @@ impl Library {
     }
 }
 
-static CALLBACK_TABLE: CallbackTable = CallbackTable {
-    unknown: Unknown {
+static CALLBACK_TABLE: Tables<CallbackTable> = Tables::new(
+    Unknown {
         query: callback_query,
         add_ref: callback_add_ref,
         release: callback_release,
     },
-    set_total,
-    set_completed,
-    item_info,
-    property,
-    stream,
-    result,
-};
+    CallbackTable {
+        set_total,
+        set_completed,
+        item_info,
+        property,
+        stream,
+        result,
+    },
+);
 
-static PASSWORD_TABLE: PasswordTable = PasswordTable {
-    unknown: Unknown {
+static PASSWORD_TABLE: Tables<PasswordTable> = Tables::new(
+    Unknown {
         query: password_query,
         add_ref: password_add_ref,
         release: password_release,
     },
-    password,
-};
+    PasswordTable { password },
+);
 
-static OUT_TABLE: OutStreamTable = OutStreamTable {
-    unknown: Unknown {
+static OUT_TABLE: Tables<OutStreamTable> = Tables::new(
+    Unknown {
         query: out_query,
         add_ref: out_add_ref,
         release: out_release,
     },
-    write,
-    seek,
-    set_size,
-};
+    OutStreamTable {
+        write,
+        seek,
+        set_size,
+    },
+);
 
 /// The object from an interface pointer of it, by the place of that interface's table.
 ///
@@ -246,7 +249,7 @@ unsafe fn base(this: Raw, at: usize) -> *mut UpdaterObject {
 
 /// # Safety
 /// `object` must be a live `UpdaterObject`.
-unsafe fn query(object: *mut UpdaterObject, iid: *const GUID, out: *mut Raw) -> HRESULT {
+unsafe fn query(object: *mut UpdaterObject, iid: *const Guid, out: *mut Raw) -> HResult {
     if out.is_null() || iid.is_null() {
         return E_FAIL;
     }
@@ -300,7 +303,7 @@ unsafe fn release(object: *mut UpdaterObject) -> u32 {
 /// Each interface's `IUnknown` functions, finding the object from its own table's place.
 macro_rules! unknown_of {
     ($field:ident, $query:ident, $add_ref:ident, $release:ident) => {
-        unsafe extern "system" fn $query(this: Raw, iid: *const GUID, out: *mut Raw) -> HRESULT {
+        unsafe extern "system" fn $query(this: Raw, iid: *const Guid, out: *mut Raw) -> HResult {
             // SAFETY: the library calls through this interface's pointer into a live object.
             unsafe { query(base(this, offset_of!(UpdaterObject, $field)), iid, out) }
         }
@@ -346,24 +349,24 @@ unsafe fn out_reach<'a>(this: Raw) -> &'a Reach {
     unsafe { reach_of(this, offset_of!(UpdaterObject, out)) }
 }
 
-fn answer(go_on: Option<bool>) -> HRESULT {
+fn answer(go_on: Option<bool>) -> HResult {
     if go_on == Some(true) { S_OK } else { E_ABORT }
 }
 
 /// An I/O failure as the library is told it (`HRESULT_FROM_WIN32`).
-fn failure(error: &io::Error) -> HRESULT {
+fn failure(error: &io::Error) -> HResult {
     match error.raw_os_error() {
         Some(code) if code > 0 => ((code.cast_unsigned() & 0xFFFF) | 0x8007_0000).cast_signed(),
         _ => E_FAIL,
     }
 }
 
-unsafe extern "system" fn set_total(this: Raw, total: u64) -> HRESULT {
+unsafe extern "system" fn set_total(this: Raw, total: u64) -> HResult {
     // SAFETY: the library calls through the callback's pointer into a live object.
     answer(unsafe { callback_reach(this) }.ask(|sink| sink.set_total(total)))
 }
 
-unsafe extern "system" fn set_completed(this: Raw, done: *const u64) -> HRESULT {
+unsafe extern "system" fn set_completed(this: Raw, done: *const u64) -> HResult {
     if done.is_null() {
         return S_OK;
     }
@@ -379,7 +382,7 @@ unsafe extern "system" fn item_info(
     new_data: *mut i32,
     new_properties: *mut i32,
     in_archive: *mut u32,
-) -> HRESULT {
+) -> HResult {
     // SAFETY: the library calls through the callback's pointer into a live object.
     let Some(item) = unsafe { callback_reach(this) }.ask(|sink| sink.item(index)) else {
         return E_ABORT;
@@ -404,7 +407,7 @@ unsafe extern "system" fn property(
     index: u32,
     id: u32,
     value: *mut PropVariant,
-) -> HRESULT {
+) -> HResult {
     // SAFETY: the library calls through the callback's pointer into a live object.
     let Some(prop) = unsafe { callback_reach(this) }.ask(|sink| sink.property(index, id)) else {
         return E_ABORT;
@@ -414,7 +417,7 @@ unsafe extern "system" fn property(
     S_OK
 }
 
-unsafe extern "system" fn stream(this: Raw, index: u32, out: *mut Raw) -> HRESULT {
+unsafe extern "system" fn stream(this: Raw, index: u32, out: *mut Raw) -> HResult {
     if out.is_null() {
         return E_FAIL;
     }
@@ -436,12 +439,12 @@ unsafe extern "system" fn stream(this: Raw, index: u32, out: *mut Raw) -> HRESUL
     }
 }
 
-unsafe extern "system" fn result(this: Raw, result: i32) -> HRESULT {
+unsafe extern "system" fn result(this: Raw, result: i32) -> HResult {
     // SAFETY: the library calls through the callback's pointer into a live object.
     answer(unsafe { callback_reach(this) }.ask(|sink| sink.done(result == 0)))
 }
 
-unsafe extern "system" fn password(this: Raw, defined: *mut i32, out: *mut BSTR) -> HRESULT {
+unsafe extern "system" fn password(this: Raw, defined: *mut i32, out: *mut Bstr) -> HResult {
     if defined.is_null() || out.is_null() {
         return E_FAIL;
     }
@@ -464,7 +467,7 @@ unsafe extern "system" fn write(
     data: *const c_void,
     size: u32,
     done: *mut u32,
-) -> HRESULT {
+) -> HResult {
     if !done.is_null() {
         // SAFETY: the library's place for the count.
         unsafe { *done = 0 };
@@ -491,7 +494,7 @@ unsafe extern "system" fn write(
     }
 }
 
-unsafe extern "system" fn seek(this: Raw, offset: i64, origin: u32, at: *mut u64) -> HRESULT {
+unsafe extern "system" fn seek(this: Raw, offset: i64, origin: u32, at: *mut u64) -> HResult {
     let to = match origin {
         0 => match u64::try_from(offset) {
             Ok(start) => SeekFrom::Start(start),
@@ -515,7 +518,7 @@ unsafe extern "system" fn seek(this: Raw, offset: i64, origin: u32, at: *mut u64
     }
 }
 
-unsafe extern "system" fn set_size(this: Raw, size: u64) -> HRESULT {
+unsafe extern "system" fn set_size(this: Raw, size: u64) -> HResult {
     // SAFETY: the library calls through the stream's pointer into a live object.
     match unsafe { out_reach(this) }.ask(|sink| sink.set_size(size)) {
         Some(Ok(())) => S_OK,

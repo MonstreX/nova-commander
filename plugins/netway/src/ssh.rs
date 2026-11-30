@@ -5,6 +5,7 @@
 //! the server's questions (keyboard-interactive). [`open`] checks the host and leaves the login to its
 //! caller, one way after another ([`Opened`]); [`connect`] logs in by one way.
 
+use nc_plugin_sdk::{Msg, msg};
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -108,10 +109,10 @@ pub enum Failure {
 impl std::fmt::Display for Failure {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Cancelled => formatter.write_str("Cancelled"),
+            Self::Cancelled => formatter.write_str(msg!(Cancelled, "Cancelled").text()),
             Self::Connection(text) => write!(formatter, "Network error: {text}"),
             Self::HostKey(key) => write!(formatter, "Host key {} refused", key.fingerprint),
-            Self::Refused => formatter.write_str("Access denied"),
+            Self::Refused => formatter.write_str(msg!(AccessDenied2, "Access denied").text()),
             Self::Key(text) => write!(formatter, "Cannot read the private key: {text}"),
             Self::Agent(text) => write!(formatter, "Authentication agent: {text}"),
         }
@@ -190,8 +191,10 @@ impl client::Handler for Client {
 }
 
 /// WinSCP's `MSG_SFTP_INITIALIZE_ERROR`.
-pub const SFTP_REFUSED: &str =
-    "Cannot initialize SFTP protocol. Is the host running an SFTP server?";
+pub const SFTP_REFUSED: Msg = msg!(
+    CannotInitializeSftpProtocolIs,
+    "Cannot initialize SFTP protocol. Is the host running an SFTP server?"
+);
 
 /// A connection logged in.
 pub struct Connection {
@@ -204,7 +207,7 @@ pub struct Connection {
 
 impl std::fmt::Debug for Connection {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("Connection")
+        formatter.write_str(msg!(Connection, "Connection").text())
     }
 }
 

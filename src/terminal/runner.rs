@@ -3,6 +3,7 @@
 //! the command, shows the prompt line as FAR does (`C:\dir>command`), starts the line through
 //! `platform::process::execute` and exits with its exit code. It has no UI.
 
+use crate::platform::files::AsText as _;
 use std::ffi::OsString;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -217,10 +218,9 @@ pub fn run() -> i32 {
 /// As FAR's prompt: a file by its name, a line as typed.
 fn shown_line(line: &str, mode: StartMode) -> String {
     if mode.file {
-        Path::new(line).file_name().map_or_else(
-            || line.to_string(),
-            |name| name.to_string_lossy().into_owned(),
-        )
+        Path::new(line)
+            .file_name()
+            .map_or_else(|| line.to_string(), |name| name.text().into_owned())
     } else {
         line.to_string()
     }

@@ -1,0 +1,567 @@
+.Language=English,English
+.Options CtrlColorChar=\
+.Options CtrlStartPosChar=^<wrap>
+
+@Contents
+$^#Nova Commander#
+$^#Console file manager#
+ ~Help file index~@Index@
+ ~How to use help~@Help@
+
+ ~About Nova Commander~@About@
+ ~License~@License@
+
+ ~Keyboard reference~@KeyRef@
+
+
+@Help
+$ #How to use help#
+ Help screens can have reference items on them that lead to another help
+screen. Also, the main page has the "~Help Index~@Index@", which lists all the
+topics available in the help file and in some cases helps to find the needed
+information faster.
+
+ You can use #Tab# and #Shift+Tab# keys to move the cursor from one
+reference item to another, then press #Enter# to go to a help screen describing
+that item. With the mouse, you can click a reference to go to the help screen
+about that item.
+
+ If text does not completely fit in the help window, a scroll bar is
+displayed. In such case #cursor keys# can be used to scroll text.
+
+ You can press #Alt+F1# or #BS# to go back to a previous help screen and
+#Shift+F1# to view the help contents.
+
+ Press #F7# to search for text in the current help file. Search results
+will be displayed as links to relevant topics.
+
+ #Help# is shown by default in a reduced window, you can maximize it by
+pressing #F5# "#Zoom#", pressing #F5# again will restore the window to the
+previous size.
+
+
+@About
+$ #Nova Commander: about#
+ #Nova Commander# is a text mode file manager for Windows and Linux in the
+style of Far Manager. It shows two file panels with the command line under
+them and provides a wide set of file and folder operations, an internal viewer
+and editor.
+
+ #Nova Commander# is #free# and #open source# software distributed under the
+MIT ~license~@License@.
+
+ Commands typed in the command line run on the user screen, as in Far
+Manager. The #guest shell# (#Alt+Shift+T#) keeps a shell of your choice
+running beside the panels.
+
+ Archives, network folders and remote file systems are handled by plugins:
+files in them are handled similarly as in a folder.
+
+
+@License
+$ #Nova Commander: License#
+ Copyright © 2026 Yuriy Ovdeyev and the nova-commander contributors
+
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+ The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+ #Far Manager#
+ This help follows the help of Far Manager, which is distributed under the
+following license:
+
+ Copyright © 1996 Eugene Roshal
+ Copyright © 2000 Far Group
+ All rights reserved.
+
+ Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+ 1. ^<wrap>Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+ 2. ^<wrap>Redistributions in binary form must reproduce the above copyright
+notice, this list of conditions and the following disclaimer in the
+documentation and/or other materials provided with the distribution.
+ 3. ^<wrap>The name of the authors may not be used to endorse or promote products
+derived from this software without specific prior written permission.
+
+ THIS SOFTWARE IS PROVIDED BY THE AUTHOR ``AS IS'' AND ANY EXPRESS OR
+IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES
+OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.
+IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY DIRECT, INDIRECT,
+INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT
+NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
+THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+@KeyRef
+$ #Keyboard reference#
+ ~Panel control~@PanelCmd@
+
+ ~Command line~@CmdLineCmd@
+
+ ~File management and service commands~@FuncCmd@
+
+ ~Mouse: wheel support~@MsWheel@
+
+ ~Menu control commands~@MenuCmd@
+
+ ~Common controls~@MiscCmd@
+
+
+@MenuCmd
+$ #Menu control commands#
+ #Common menu and drop-down list commands#
+
+ #Ctrl+Alt+F#
+ Filter menu or list items: the typed text leaves only the items that
+contain it.
+
+ #Ctrl+Alt+L#
+ Lock filter: the keys go to the menu again, the filter stays.
+
+
+@PanelCmd
+$ #Panel control commands#
+ #Common panel commands#
+
+ Change active panel                                            #Tab#
+ Swap panels                                                 #Ctrl+U#
+ Re-read panel                                               #Ctrl+R#
+ Toggle info panel                                           #Ctrl+L#
+ Toggle quick view panel                                     #Ctrl+Q#
+ Toggle tree panel                                           #Ctrl+T#
+ Hide/show both panels                                       #Ctrl+O#
+ Hide/show inactive panel                                    #Ctrl+P#
+ Hide/show left panel                                       #Ctrl+F1#
+ Hide/show right panel                                      #Ctrl+F2#
+ Change panels height                             #Ctrl+Up,Ctrl+Down#
+ Change panels width                           #Ctrl+Left,Ctrl+Right#
+ (when the command line is empty)
+ Show/Hide functional key bar at the bottom line.            #Ctrl+B#
+ Show/hide the guest shell                              #Alt+Shift+T#
+
+ #File panel commands#
+
+ Select/deselect file                        #Ins, Shift+Cursor keys#
+                                                 #Right mouse button#
+ Select group                                                #Gray +#
+ Deselect group                                              #Gray -#
+ Invert selection                                            #Gray *#
+ Select files with the same extension as the          #Ctrl+<Gray +>#
+ current file
+ Deselect files with the same extension as the        #Ctrl+<Gray ->#
+ current file
+ Invert selection including folders                   #Ctrl+<Gray *>#
+ Select files with the same name as the current file   #Alt+<Gray +>#
+ Deselect files with the same name as the current file  #Alt+<Gray ->#
+ Invert selection on files, deselect folders           #Alt+<Gray *>#
+ Select all files                                    #Shift+<Gray +>#
+ Deselect all files                                  #Shift+<Gray ->#
+ Restore previous selection                                  #Ctrl+M#
+
+ Set brief view mode                                     #LeftCtrl+1#
+ Set medium view mode                                    #LeftCtrl+2#
+ Set full view mode                                      #LeftCtrl+3#
+ Set wide view mode                                      #LeftCtrl+4#
+ Set detailed view mode                                  #LeftCtrl+5#
+ Set alternative full view mode                          #LeftCtrl+0#
+
+ Toggle hidden and system files displaying                   #Ctrl+H#
+
+ Sort files in the active panel by name                     #Ctrl+F3#
+ Sort files in the active panel by extension                #Ctrl+F4#
+ Sort files in the active panel by last write time          #Ctrl+F5#
+ Sort files in the active panel by size                     #Ctrl+F6#
+ Keep files in the active panel unsorted                    #Ctrl+F7#
+ Sort files in the active panel by creation time            #Ctrl+F8#
+ Sort files in the active panel by access time              #Ctrl+F9#
+ Sort files in the active panel by description             #Ctrl+F10#
+ Display ~sort modes~@PanelCmdSort@ menu                                   #Ctrl+F12#
+ Use group sorting                                        #Shift+F11#
+ Show selected files first                                #Shift+F12#
+
+ Create a folder shortcut             #Ctrl+Shift+0…9, Alt+Shift+0…9#
+ Jump to a folder shortcut                            #RightCtrl+0…9#
+
+ If the active panel is a quick view panel, a tree panel or an information
+panel, the directory is changed not on the active, but on the passive panel.
+
+ #Ctrl+Ins#
+ Copy names of the selected files to clipboard (if the command line is empty).
+
+ #Ctrl+Shift+Ins#
+ Copy names of the selected files to clipboard.
+
+ #Alt+Shift+Ins#
+ Copy full names of selected files to clipboard.
+
+ #Ctrl+Alt+Ins#
+ Copy real names of selected files to clipboard.
+
+ #Ctrl+Shift+C#
+ Copy the selected files to clipboard.
+
+ #Ctrl+Shift+X#
+ Cut the selected files to clipboard.
+
+ Files, copied or cut from the panels, can be pasted to other applications, e.g. Explorer.
+
+ Notes:
+
+ 1. ^<wrap>If "Allow reverse sort modes" option in Panel settings
+dialog is enabled, pressing the same sort key second time toggles the sort direction
+from ascending to descending and vice versa;
+
+ 2. ^<wrap>The key combination #Ctrl+Alt+Ins# puts the following text into the clipboard:
+    - ^<wrap>for network drives: the network (UNC) name of the file object;
+    - ^<wrap>for local drives: the local name of the file.
+
+ 3. ^<wrap>If #Ctrl+Ins#, #Alt+Shift+Ins# or #Ctrl+Alt+Ins# is pressed when the cursor
+is on the file "#..#", the name of the current folder is copied.
+
+ 4. ^<wrap>#Alt+Shift+0…9# creates a folder shortcut too, as some terminals
+(Windows Terminal) keep #Ctrl+Shift+0…9# for their tabs.
+
+
+@PanelCmdSort
+$ #Sort modes#
+ The sort modes menu is called by #Ctrl+F12# and applies to the currently
+active panel. The following sort modes are available:
+
+ Sort files by name                                         #Ctrl+F3#
+ Sort files by name only
+ Sort files by extension                                    #Ctrl+F4#
+ Sort files by last write time                              #Ctrl+F5#
+ Sort files by size                                         #Ctrl+F6#
+ Keep files unsorted                                        #Ctrl+F7#
+ Sort files by creation time                                #Ctrl+F8#
+ Sort files by access time                                  #Ctrl+F9#
+ Sort files by change time
+ Sort files by description                                 #Ctrl+F10#
+ Sort files by allocated size
+
+ The #+# key sets the sorting order to be direct.
+ The #-# key sets the sorting order to be reversed.
+ The #*# key changes the sorting order to be reversed.
+
+ Use group sorting                                        #Shift+F11#
+ Show selected files first                                #Shift+F12#
+ Show directories first
+
+ See also: common ~menu~@MenuCmd@ keyboard commands.
+
+
+@FastFind
+$ #Fast find in panels#
+ To locate a file quickly, you can use the #fast find# operation and enter
+the starting characters of the file name. In order to use that, hold down the
+#Alt# (or #Alt+Shift#) keys and start typing the name of the needed file, until
+the cursor is positioned to it.
+
+ By pressing #Ctrl+Enter#, you can cycle through the files matching the part
+of the filename that you have already entered. #Ctrl+Shift+Enter# allows to
+cycle backwards.
+
+ Besides the filename characters, you can also use the wildcard characters
+‘*’ and ‘?’. A name ending with ‘\\’ finds only folders.
+
+ Insertion of text, pasted from clipboard (#Ctrl+V# or #Shift+Ins#), to the
+fast find dialog will continue as long as there is a match found.
+
+
+@CmdLineCmd
+$ #Command line commands#
+ #Common command line commands#
+
+ Character left                                         #Left,Ctrl+S#
+ Character right                                       #Right,Ctrl+D#
+ Word left                                                #Ctrl+Left#
+ Word right                                              #Ctrl+Right#
+ Start of line                                            #Ctrl+Home#
+ End of line                                               #Ctrl+End#
+ Delete char                                                    #Del#
+ Delete char left                                                #BS#
+ Delete to end of line                                       #Ctrl+K#
+ Delete to start of line                              #Ctrl+Shift+BS#
+ Delete word left                                           #Ctrl+BS#
+ Delete word right                                         #Ctrl+Del#
+ Copy to clipboard                                  #Ctrl+Ins,Ctrl+C#
+ Paste from clipboard                              #Shift+Ins,Ctrl+V#
+ Previous command                                            #Ctrl+E#
+ Next command                                                #Ctrl+X#
+ Clear command line                                          #Ctrl+Y#
+ Clear command line                                             #Esc#
+ Hide/show both panels (when the command line is empty)         #Esc#
+
+ #Insertion commands#
+
+ Insert current file name from the active panel   #Ctrl+J,Ctrl+Enter#
+
+ In the ~fast find~@FastFind@ mode, #Ctrl+Enter# does not insert a
+file name, but instead cycles the files matching the
+file mask entered in the fast find box.
+
+ Insert current file name from the passive panel   #Ctrl+Shift+Enter#
+ Insert full file name from the active panel                 #Ctrl+F#
+ Insert network (UNC) file name from the active panel    #Ctrl+Alt+F#
+
+ Insert path from the left panel                             #Ctrl+[#
+ Insert path from the right panel                            #Ctrl+]#
+ Insert network (UNC) path from the left panel           #Ctrl+Alt+[#
+ Insert network (UNC) path from the right panel          #Ctrl+Alt+]#
+
+ Insert path from the active panel                     #Ctrl+Shift+[#
+ Insert path from the passive panel                    #Ctrl+Shift+]#
+ Insert network (UNC) path from the active panel        #Alt+Shift+[#
+ Insert network (UNC) path from the passive panel       #Alt+Shift+]#
+
+ Notes:
+
+ 1. ^<wrap>If the command line is empty, #Ctrl+Ins# copies selected file names
+from a panel to the clipboard like #Ctrl+Shift+Ins# (see ~Panel control commands~@PanelCmd@);
+
+ 2. ^<wrap>Most of the described above commands are valid for all edit strings including edit
+controls in dialogs and internal editor.
+
+ 3. ^<wrap>#Alt+Shift+Left#, #Alt+Shift+Right#, #Alt+Shift+Home# and #Alt+Shift+End# select
+the block in the command line also when the panels are on.
+
+ 4. ^<wrap>With both panels hidden #Up# and #Down# work as #Ctrl+E# and #Ctrl+X#.
+
+ 5. ^<wrap>While a command runs, the keys go to it. #Ctrl+C# stops it.
+
+
+@FuncCmd
+$ #Panel control commands - service commands#
+ Context help                                                    #F1#
+
+ Show user menu                                                  #F2#
+
+ View                                                            #F3#
+ If pressed on a file, #F3# invokes internal, external or associated
+viewer, depending upon the file type and Viewer settings.
+ If pressed on a folder, calculates and shows the size of selected folders.
+
+ Edit                                                            #F4#
+ #F4# invokes internal, external or associated editor, depending upon the
+file type and external editor settings.
+#F4# for directories invokes the change file attributes dialog.
+
+ Copy                                                            #F5#
+ Copies files and folders. If you wish to create the destination folder
+before copying, terminate the name with a backslash.
+
+ Rename or move                                                  #F6#
+ Moves or renames files and folders. If you wish to create the destination
+folder before moving, terminate the name with a backslash.
+
+ Create new folder                                               #F7#
+
+ ~Delete~@DeleteFile@                                     #Shift+Del, Shift+F8, F8#
+ #Del# deletes too, when the command line is empty.
+
+ Show menus bar                                                  #F9#
+
+ Quit Nova Commander                                            #F10#
+
+ Show plugin commands                                           #F11#
+
+ Show the screens list                                          #F12#
+
+ Change the current drive for left panel                     #Alt+F1#
+
+ Change the current drive for right panel                    #Alt+F2#
+
+ Internal/external viewer                                    #Alt+F3#
+ If the internal viewer is used by default, invokes the external viewer
+specified in the Viewer settings or the associated viewer program
+for the file type. If the external viewer is used by default, invokes the
+internal viewer.
+
+ Internal/external editor                                    #Alt+F4#
+ If the internal editor is used by default, invokes the external editor
+specified in the settings or the associated editor program
+for the file type. If the external editor is used by default, invokes the
+internal editor.
+
+ Create file links                                           #Alt+F6#
+ Using hard file links you can have several different file names referring
+to the same data.
+
+ Perform find file command                                   #Alt+F7#
+
+ Display commands history                                    #Alt+F8#
+
+ Perform find folder command                                #Alt+F10#
+
+ Display file view and edit history                         #Alt+F11#
+
+ Display folders history                                    #Alt+F12#
+
+ Add files to archive                                      #Shift+F1#
+ Extract files from archive                                #Shift+F2#
+ Perform archive managing commands                         #Shift+F3#
+
+ Edit new file                                             #Shift+F4#
+
+ Copy file under cursor                                    #Shift+F5#
+ Rename or move file under cursor                          #Shift+F6#
+ For folders: if the specified path (absolute or relative) points to an
+existing folder, the source folder is moved inside that folder. Otherwise the
+folder is renamed/moved to the new path.
+ E.g. when moving #c:\\folder1\\# to #d:\\folder2\\#:
+ - ^<wrap>if #d:\\folder2\\# exists, contents of #c:\\folder1\\# is
+moved into #d:\\folder2\\folder1\\#;
+ - ^<wrap>otherwise contents of #c:\\folder1\\# is moved into the
+newly created #d:\\folder2\\#.
+
+ ~Delete file~@DeleteFile@ under cursor                                  #Shift+F8#
+
+ Save configuration                                        #Shift+F9#
+
+ Selects last executed menu item                          #Shift+F10#
+
+ Execute, change folder, enter to an archive                  #Enter#
+ Execute in the separate window                         #Shift+Enter#
+ Execute as administrator                            #Ctrl+Alt+Enter#
+
+ Pressing #Shift+Enter# on a directory invokes the Windows Explorer and
+shows the selected directory.
+
+ Change to the root folder                                  #Ctrl+\\#
+
+ Change folder, enter an archive                          #Ctrl+PgDn#
+ If the cursor points to a directory, pressing #Ctrl+PgDn# changes to that
+directory. If the cursor points to a file, then, depending on the file type,
+an associated command is executed or the archive is opened.
+
+ Change to the parent folder                              #Ctrl+PgUp#
+ The behavior in root folders depends on "Use Ctrl+PgUp to change drive" option
+of the Interface settings.
+
+ Create shortcut to the current folder               #Ctrl+Shift+0…9#
+
+ Use folder shortcut                                  #RightCtrl+0…9#
+
+ Set file attributes                                         #Ctrl+A#
+
+ Apply command to selected files                             #Ctrl+G#
+
+ Show Explorer's context menu                      #Apps, Shift+Apps#
+
+
+@DeleteFile
+$ #Deleting files and folders#
+ The following hotkeys are used to delete files and folders:
+
+ #F8#
+ If any files or folders are selected in the panel then the selected group will be deleted, otherwise
+the object currently under cursor will be deleted.
+
+ #Shift+F8#
+ Delete only the file under cursor (with no regard to selection in the panel).
+
+ #Shift+Del#
+ Delete selected objects, skipping the Recycle Bin.
+
+ #Del#
+ When the command line is empty, works as #F8#.
+
+ Remarks:
+
+ 1. ^<wrap>In accordance to System settings the hotkeys #F8# and
+#Shift+F8# do or do not move the deleted files to the Recycle Bin. The
+#Shift+Del# hotkey always deletes, skipping the Recycle Bin.
+
+
+@ErrCannotExecute
+$ #Error: Cannot execute#
+ The program you tries to execute is not recognized as an internal or
+external command, operable program or batch file.
+
+
+@MiscCmd
+$ #Common control commands#
+ #Menus and dropdown lists#
+
+ Enable/disable filtering mode                           #Ctrl+Alt+F#
+ Lock/unlock filter                                      #Ctrl+Alt+L#
+
+ When in filter mode, you can filter the displayed items by entering
+text.
+
+ #Dialogs#
+
+ History in dialog edit controls                #Ctrl+Down, Alt+Down#
+
+ In dialog edit control history you can use #Enter# to copy the current item
+to the edit control and #Ins# to mark or unmark an item. Marked items are not
+pushed out of history by new items, so you can mark frequently used strings so
+that you will always have them in the history.
+
+ Clear history in dialog edit controls                          #Del#
+
+ Delete the current item in a dialog edit line history    #Shift+Del#
+ (if it is not locked)
+
+ The following combinations are valid for all edit controls except the
+command line, including dialogs.
+
+ Insert a file name under cursor to dialog              #Shift+Enter#
+
+ Insert a file name from passive panel to dialog   #Ctrl+Shift+Enter#
+
+ You can move a dialog (window) by dragging it with mouse or by pressing #Ctrl+F5# and using #arrow# keys.
+
+ #Clicking# outside the dialog works the same as pressing #Esc#.
+
+ #Mouse#
+
+ Clicking the #middle mouse button# in the ~panels~@PanelCmd@ has the same
+effect as pressing the #Enter# key. If the ~command line~@CmdLineCmd@ is not
+empty, its contents will be executed.
+
+ Nova Commander also supports the ~mouse wheel~@MsWheel@.
+
+
+@MsWheel
+$ #Mouse: wheel support#
+ #Panels#
+ Rotating the wheel scrolls the file list without changing the cursor position on the screen.
+Pressing the #middle button# has the same effect as pressing #Enter#.
+
+ #Editor#
+ Rotating the wheel scrolls the text.
+
+ #Viewer#
+ Rotating the wheel scrolls the text.
+
+ #Help#
+ Rotating the wheel scrolls the text.
+
+ #Menus#
+ Wheel scrolling works as #Up#/#Down# keys. Pressing the #middle button# has the same effect as
+pressing #Enter#.
+
+
+@Index
+$ #Index help file#
+<%INDEX%>

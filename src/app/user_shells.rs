@@ -8,6 +8,8 @@ use super::form::{Control, Form, Item, ListLine, Place};
 use super::line_input::LineInput;
 use super::options::OptionsPage;
 use super::{App, MainView, Overlay, Screen};
+use crate::lang::{Msg, msg};
+use crate::platform::files::AsText as _;
 use crate::terminal::{Dialect, Shell};
 
 /// What comes back when the dialog in front closes.
@@ -31,11 +33,17 @@ pub struct ShellsState {
     chosen: Option<String>,
 }
 
-const TITLE: &str = "User shells";
+const TITLE: Msg = msg!(UserUserShells, "User shells");
 /// The only line of a list with no shells in it: what the list is and how one is added.
-pub const NO_SHELLS: &str = "No shells of your own yet: Ins adds one";
+pub const NO_SHELLS: Msg = msg!(
+    UserNoShellsOfYourOwn,
+    "No shells of your own yet: Ins adds one"
+);
 /// The list's keys, in its bottom frame.
-pub const SHELLS_KEYS: &str = "Ins add, Enter or F4 change, Del delete";
+pub const SHELLS_KEYS: Msg = msg!(
+    UserInsAddEnterOrF4,
+    "Ins add, Enter or F4 change, Del delete"
+);
 const DIALOG_WIDTH: u16 = 64;
 const FIELD_WIDTH: u16 = 54;
 /// The items of the shell's dialog.
@@ -62,28 +70,28 @@ fn shell_form(shell: Option<&Shell>) -> Form {
     labelled(
         &mut items,
         2,
-        "&Name:",
+        msg!(MaskGroupName, "&Name:").text(),
         edit(shell.map_or("", Shell::title)),
     );
-    let program = shell.map(|shell| shell.program().display().to_string());
+    let program = shell.map(|shell| shell.program().text().into_owned());
     labelled(
         &mut items,
         4,
-        "&Program:",
+        msg!(UserProgram, "&Program:").text(),
         edit(program.as_deref().unwrap_or("")),
     );
     labelled(
         &mut items,
         6,
-        "&Arguments:",
+        msg!(UserArguments, "&Arguments:").text(),
         edit(shell.map_or("", Shell::arguments)),
     );
-    let dialect = shell.map_or(Dialect::Cmd, Shell::dialect);
+    let dialect = shell.map_or(Dialect::usual(), Shell::dialect);
     let types = Control::DropDown {
-        lines: (Dialect::ALL.iter())
+        lines: (Dialect::offered().iter())
             .map(|dialect| ListLine::Choice(dialect.title().to_string()))
             .collect(),
-        chosen: Dialect::ALL
+        chosen: Dialect::offered()
             .iter()
             .position(|known| *known == dialect)
             .unwrap_or(0),
@@ -91,13 +99,13 @@ fn shell_form(shell: Option<&Shell>) -> Form {
         caption: None,
         bottom_title: None,
     };
-    labelled(&mut items, 8, "&Type:", types);
+    labelled(&mut items, 8, msg!(UserType, "&Type:").text(), types);
     items.push(Item::new(0, 10, Control::Separator));
     items.push(Item::new(
         0,
         11,
         Control::Button {
-            label: "OK".to_string(),
+            label: msg!(Ok, "OK").to_string(),
             default: true,
         },
     ));
@@ -105,11 +113,11 @@ fn shell_form(shell: Option<&Shell>) -> Form {
         0,
         11,
         Control::Button {
-            label: "Cancel".to_string(),
+            label: msg!(Cancel, "Cancel").to_string(),
             default: false,
         },
     ));
-    Form::new("Shell", DIALOG_WIDTH, 14, items)
+    Form::new(msg!(UserShell, "Shell").text(), DIALOG_WIDTH, 14, items)
 }
 
 /// The "Shells..." button's item in a settings page.
@@ -118,7 +126,7 @@ pub fn shells_button(x: u16, y: u16) -> Item {
         x,
         y,
         Control::Button {
-            label: "S&hells...".to_string(),
+            label: msg!(UserShells, "S&hells...").to_string(),
             default: false,
         },
     );
@@ -210,9 +218,15 @@ impl App {
         let name = shell.title().to_string();
         self.shells.back = Some(ShellsBack::List(index));
         self.show_dialog(Dialog::Confirm {
-            title: "Delete shell".to_string(),
-            lines: vec!["Do you wish to delete the shell".to_string(), name],
-            buttons: vec!["&Delete", "Cancel"],
+            title: msg!(UserDeleteShell, "Delete shell").to_string(),
+            lines: vec![
+                msg!(UserDoYouWishToDelete, "Do you wish to delete the shell").to_string(),
+                name,
+            ],
+            buttons: vec![
+                msg!(HDelete, "&Delete").text(),
+                msg!(Cancel, "Cancel").text(),
+            ],
             focused: 0,
             danger: true,
             action: ConfirmAction::RemoveUserShell(index),
@@ -244,26 +258,40 @@ impl App {
         }
         let name = form.edit_text(NAME).trim().to_string();
         let program = unquoted(form.edit_text(PROGRAM).trim()).trim().to_string();
-        let dialect = Dialect::ALL
+        let dialect = Dialect::offered()
             .get(form.chosen(DIALECT))
             .copied()
-            .unwrap_or(Dialect::Cmd);
+            .unwrap_or(Dialect::usual());
         let same = |shell: &Shell| shell.title().to_lowercase() == name.to_lowercase();
         // The system's names too, installed or not: two lines alike in the lists could not be told apart.
         let taken = (self.user_shells.iter().enumerate())
             .any(|(at, shell)| Some(at) != place && same(shell))
             || (crate::platform::process::shells().iter())
-                .any(|kind| kind.title().to_lowercase() == name.to_lowercase());
+                .any(|kind| kind.title().to_lowercase() == name.to_lowercase())
+            // The system's POSIX shells found (Linux: `sh (/bin/sh)`, `bash (/bin/bash)`).
+            || crate::terminal::available_shells(&[]).iter().any(same);
         let problem = if name.is_empty() || program.is_empty() {
-            Some("The shell needs a name and a program.")
+            Some(
+                msg!(
+                    UserTheShellNeedsAName,
+                    "The shell needs a name and a program."
+                )
+                .text(),
+            )
         } else if taken {
-            Some("There is a shell of this name already.")
+            Some(
+                msg!(
+                    UserThereIsAShellOf,
+                    "There is a shell of this name already."
+                )
+                .text(),
+            )
         } else {
             None
         };
         if let Some(problem) = problem {
             self.shells.back = Some(ShellsBack::Form(Box::new(form.clone()), place));
-            self.show_dialog(Dialog::error(TITLE, vec![problem.to_string()]));
+            self.show_dialog(Dialog::error(TITLE.text(), vec![problem.to_string()]));
             return;
         }
         let shell = Shell::user(&name, &program, form.edit_text(ARGUMENTS).trim(), dialect);

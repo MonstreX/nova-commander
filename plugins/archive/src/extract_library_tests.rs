@@ -2,7 +2,7 @@
 //! 7-Zip's installed library: `testdata/a.7z` (`docs\readme.txt` "hello", `top.txt` "top", their time
 //! 2024-01-02 03:04:05 local), `testdata/data_locked.7z` (the same, its data encrypted by "secret").
 
-use nc_plugin_sdk::sevenzip::{Library, Opening};
+use nc_plugin_sdk::sevenzip::Opening;
 
 use super::*;
 use crate::library_open::{Request, open};
@@ -14,7 +14,7 @@ impl Opening for NoAsk {}
 fn library_opened(folder: &Path, bytes: &[u8]) -> Opened {
     let path = folder.join("a.7z");
     std::fs::write(&path, bytes).unwrap();
-    let library = Library::find(folder);
+    let library = crate::test_archives::library_in(folder);
     let formats = library.formats();
     let enabled: Vec<usize> = (0..formats.len()).collect();
     let request = Request {

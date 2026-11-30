@@ -65,9 +65,21 @@ fn a_closed_quote_is_one_word_and_dividers_end_a_word() {
 
 #[test]
 fn a_name_with_a_commands_meaning_is_quoted() {
-    assert_eq!(on_the_line("copy ", "a&b.txt", false), "copy \"a&b.txt\"");
-    assert_eq!(on_the_line("", "a(1).txt", false), "\"a(1).txt\"");
-    assert_eq!(on_the_line("echo ", "%PATH%", false), "echo %PATH%");
+    if crate::platform::process::NAMES_ESCAPED {
+        assert_eq!(on_the_line("copy ", "a&b.txt", false), r"copy a\&b.txt");
+        assert_eq!(on_the_line("", "a(1).txt", false), r"a\(1\).txt");
+        let quoted = on_the_line("cat \"", "a`id`$(x).txt", true);
+        assert_eq!(
+            quoted, r#"cat "a\`id\`\$(x).txt""#,
+            "nothing runs in the quotes"
+        );
+    } else {
+        assert_eq!(on_the_line("copy ", "a&b.txt", false), "copy \"a&b.txt\"");
+        assert_eq!(on_the_line("", "a(1).txt", false), "\"a(1).txt\"");
+    }
+    // A variable keeps its meaning: cmd's `%PATH%`, the shells' `$PATH`.
+    let path = if cfg!(windows) { "%PATH%" } else { "$PATH" };
+    assert_eq!(on_the_line("echo ", path, false), format!("echo {path}"));
 }
 
 #[test]
@@ -76,12 +88,23 @@ fn a_variable_is_expanded_for_its_folder_but_a_bare_one_offers_nothing() {
     std::fs::write(temp.path().join("zz.txt"), "").unwrap();
     let mut environment = Environment::default();
     environment.set("NC_FOLDER", &temp.path().display().to_string());
+    // The variable in the system's words: cmd's `%NAME%\` on Windows, the shell's `$NAME/` elsewhere.
+    let (variable, root) = if cfg!(windows) {
+        ("%NC_FOLDER%", r"C:\")
+    } else {
+        ("$NC_FOLDER", "/")
+    };
+    let separator = std::path::MAIN_SEPARATOR;
     assert_eq!(
-        files_for(r"%NC_FOLDER%\z", Path::new(r"C:\"), &environment),
-        [r"%NC_FOLDER%\zz.txt"]
+        files_for(
+            &format!("{variable}{separator}z"),
+            Path::new(root),
+            &environment
+        ),
+        [format!("{variable}{separator}zz.txt")]
     );
     let parent = temp.path().parent().unwrap();
-    assert!(files_for("%NC_FOLDER%", parent, &environment).is_empty());
+    assert!(files_for(variable, parent, &environment).is_empty());
 }
 
 #[cfg(windows)]
@@ -190,12 +213,18 @@ fn variables_of_set_and_its_path_are_offered() {
     let temp = tempfile::tempdir().unwrap();
     let mut environment = Environment::default();
     environment.set("NC_ZZ_MADE", "x");
-    let groups = find("echo %NC_ZZ", temp.path(), &environment);
+    // The variable in the system's words: cmd's `%NAME%` on Windows, the shell's `$NAME` elsewhere.
+    let (typed, offered) = if cfg!(windows) {
+        ("echo %NC_ZZ", "echo %NC_ZZ_MADE%")
+    } else {
+        ("echo $NC_ZZ", "echo $NC_ZZ_MADE")
+    };
+    let groups = find(typed, temp.path(), &environment);
     let variables = groups
         .iter()
         .find(|group| group.title == ENVIRONMENT)
         .unwrap();
-    assert_eq!(variables.items, ["echo %NC_ZZ_MADE%"]);
+    assert_eq!(variables.items, [offered]);
 }
 
 #[test]
@@ -212,7 +241,12 @@ fn a_cap_keeps_the_start_of_the_alphabet() {
 #[test]
 fn a_name_is_put_on_the_line_as_cmd_needs_it() {
     assert_eq!(on_the_line("copy ", "a.txt", false), "copy a.txt");
-    assert_eq!(on_the_line("copy ", "a b.txt", false), "copy \"a b.txt\"");
+    let spaced = if crate::platform::process::NAMES_ESCAPED {
+        r"copy a\ b.txt"
+    } else {
+        "copy \"a b.txt\""
+    };
+    assert_eq!(on_the_line("copy ", "a b.txt", false), spaced);
     assert_eq!(on_the_line("copy \"", "a b.txt", true), "copy \"a b.txt\"");
 }
 
@@ -341,10 +375,12 @@ fn files_of_the_panels_folder_join_the_list_as_cmd_needs_them() {
 
     let completion = app.completion.as_ref().unwrap();
     assert_eq!(completion.title, "Files");
-    assert_eq!(
-        texts(&app),
-        ["copy \"zz with space.txt\"", "copy zzfile.txt"]
-    );
+    let spaced = if crate::platform::process::NAMES_ESCAPED {
+        r"copy zz\ with\ space.txt"
+    } else {
+        "copy \"zz with space.txt\""
+    };
+    assert_eq!(texts(&app), [spaced, "copy zzfile.txt"]);
 }
 
 #[test]
@@ -354,10 +390,11 @@ fn a_word_with_a_folder_keeps_it_as_typed() {
     std::fs::write(temp.path().join("sub").join("zz.txt"), "").unwrap();
     let mut app = app_in(temp.path());
 
-    type_text(&mut app, r"sub\z");
+    let separator = std::path::MAIN_SEPARATOR;
+    type_text(&mut app, &format!("sub{separator}z"));
     settled(&mut app);
 
-    assert_eq!(texts(&app), [r"sub\zz.txt"]);
+    assert_eq!(texts(&app), [format!("sub{separator}zz.txt")]);
 }
 
 #[test]

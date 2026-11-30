@@ -5,7 +5,7 @@
 //! lookup at proxy end"; "Connect through SSH tunnel" with the tunnel's host, port, user, password and
 //! private key. What the choices leave unused is disabled (`UpdateControls`).
 
-use nc_plugin_sdk::{Controls, DialogItem, Value};
+use nc_plugin_sdk::{Controls, DialogItem, Value, msg, shown_width};
 
 use crate::link_options::{Family, Link, Ping, ProxyDns, ProxyMethod};
 use crate::placed::{at, heading, line};
@@ -58,61 +58,121 @@ const LEFT: i32 = 5;
 const WIDTH: i32 = 59;
 
 fn connection(link: &Link) -> Vec<DialogItem> {
-    let ping = |kind: Ping| link.ping == kind;
-    let family = |kind: Family| link.family == kind;
-    vec![
-        heading("Timeouts", LEFT - 1, 3, WIDTH + 2),
-        at(DialogItem::text("Server &response timeout:"), LEFT, 4),
+    let mut items = vec![
+        heading(msg!(Timeouts2, "Timeouts").text(), LEFT - 1, 3, WIDTH + 2),
+        at(
+            DialogItem::text(msg!(ServerResponseTimeout, "Server &response timeout:").text()),
+            LEFT,
+            4,
+        ),
         line(
             DialogItem::fixed("####", &link.timeout.to_string()),
             31,
             4,
             4,
         ),
-        at(DialogItem::text("seconds (0 - no timeout)"), 36, 4),
-        heading("Keepalives", LEFT - 1, 5, WIDTH + 2),
-        at(DialogItem::radio("&Off", ping(Ping::Off)).group(), LEFT, 6),
         at(
-            DialogItem::radio("Sending of &null SSH packets", ping(Ping::NullPacket)),
+            DialogItem::text(msg!(Seconds0NoTimeout, "seconds (0 - no timeout)").text()),
+            36,
+            4,
+        ),
+    ];
+    items.extend(keepalive_items(link));
+    items
+}
+
+/// The Connection tab's keepalives and the IP version.
+fn keepalive_items(link: &Link) -> Vec<DialogItem> {
+    let ping = |kind: Ping| link.ping == kind;
+    let family = |kind: Family| link.family == kind;
+    vec![
+        heading(
+            msg!(Keepalives, "Keepalives").text(),
+            LEFT - 1,
+            5,
+            WIDTH + 2,
+        ),
+        at(
+            DialogItem::radio(msg!(Off2, "&Off").text(), ping(Ping::Off)).group(),
+            LEFT,
+            6,
+        ),
+        at(
+            DialogItem::radio(
+                msg!(SendingOfNullSshPackets, "Sending of &null SSH packets").text(),
+                ping(Ping::NullPacket),
+            ),
             LEFT,
             7,
         ),
         at(
             DialogItem::radio(
-                "Executing &dummy protocol commands",
+                msg!(
+                    ExecutingDummyProtocolCommands,
+                    "Executing &dummy protocol commands"
+                )
+                .text(),
                 ping(Ping::DummyCommand),
             ),
             LEFT,
             8,
         ),
-        at(DialogItem::text("Seconds &between keepalives:"), LEFT, 9),
+        at(
+            DialogItem::text(msg!(SecondsBetweenKeepalives, "Seconds &between keepalives:").text()),
+            LEFT,
+            9,
+        ),
         line(
             DialogItem::fixed("####", &link.ping_interval.to_string()),
             36,
             9,
             4,
         ),
-        heading("Internet protocol version", LEFT - 1, 10, WIDTH + 2),
+        heading(
+            msg!(InternetProtocolVersion, "Internet protocol version").text(),
+            LEFT - 1,
+            10,
+            WIDTH + 2,
+        ),
         at(
-            DialogItem::radio("A&uto", family(Family::Auto)).group(),
+            DialogItem::radio(msg!(Auto2, "A&uto").text(), family(Family::Auto)).group(),
             LEFT,
             11,
         ),
-        at(DialogItem::radio("IPv&4", family(Family::V4)), 16, 11),
-        at(DialogItem::radio("IPv&6", family(Family::V6)), 27, 11),
+        at(
+            DialogItem::radio(msg!(Ipv4, "IPv&4").text(), family(Family::V4)),
+            16,
+            11,
+        ),
+        at(
+            DialogItem::radio(msg!(Ipv6, "IPv&6").text(), family(Family::V6)),
+            27,
+            11,
+        ),
     ]
 }
 
 fn proxy(link: &Link) -> Vec<DialogItem> {
     let methods: Vec<&str> = ProxyMethod::ALL.iter().map(|one| one.label()).collect();
     let chosen = ProxyMethod::ALL.iter().position(|one| *one == link.proxy);
-    let dns = |kind: ProxyDns| link.proxy_dns == kind;
-    vec![
-        heading("Proxy", LEFT - 1, 3, WIDTH + 2),
-        at(DialogItem::text("Proxy &type:"), LEFT, 4),
+    let mut items = vec![
+        heading(msg!(Proxy, "Proxy").text(), LEFT - 1, 3, WIDTH + 2),
+        at(
+            DialogItem::text(msg!(ProxyType, "Proxy &type:").text()),
+            LEFT,
+            4,
+        ),
         line(DialogItem::list(&methods, chosen.unwrap_or(0)), 21, 4, 12),
-        at(DialogItem::text("Pro&xy host name:"), LEFT, 5),
-        at(DialogItem::text("Po&rt number:"), 52, 5),
+        at(
+            DialogItem::text(msg!(ProxyHostName, "Pro&xy host name:").text()),
+            LEFT,
+            5,
+        ),
+        at(
+            DialogItem::text(msg!(PortNumber, "Po&rt number:").text()),
+            52,
+            5,
+        ),
         line(DialogItem::edit(&link.proxy_host), LEFT, 6, 45),
         line(
             DialogItem::fixed("999999", &link.proxy_port.to_string()),
@@ -120,45 +180,108 @@ fn proxy(link: &Link) -> Vec<DialogItem> {
             6,
             6,
         ),
-        at(DialogItem::text("&User name:"), LEFT, 7),
-        at(DialogItem::text("&Password:"), 35, 7),
+        at(
+            DialogItem::text(msg!(UserName, "&User name:").text()),
+            LEFT,
+            7,
+        ),
+        at(DialogItem::text(msg!(Password, "&Password:").text()), 35, 7),
         line(DialogItem::edit(&link.proxy_user), LEFT, 8, 28),
         line(DialogItem::password(&link.proxy_password), 35, 8, 29),
-        heading("Proxy settings", LEFT - 1, 9, WIDTH + 2),
-        at(DialogItem::text("Telnet co&mmand:"), LEFT, 10),
+    ];
+    items.extend(proxy_settings(link));
+    items
+}
+
+/// The Proxy tab's settings: the commands, the local host's and the DNS lookup's choices.
+fn proxy_settings(link: &Link) -> Vec<DialogItem> {
+    let dns = |kind: ProxyDns| link.proxy_dns == kind;
+    // The DNS radios in a row, a blank between (NetBox's places in English), so a longer language's
+    // labels keep apart.
+    let (no, auto) = (msg!(No2, "No"), msg!(Auto, "Auto"));
+    let auto_at = 40 + shown_width(&no) + 5;
+    let yes_at = auto_at + shown_width(&auto) + 5;
+    vec![
+        heading(
+            msg!(ProxySettings, "Proxy settings").text(),
+            LEFT - 1,
+            9,
+            WIDTH + 2,
+        ),
+        at(
+            DialogItem::text(msg!(TelnetCommand, "Telnet co&mmand:").text()),
+            LEFT,
+            10,
+        ),
         line(DialogItem::edit(&link.telnet_command), 28, 10, 36),
-        at(DialogItem::text("Local proxy co&mmand:"), LEFT, 10),
+        at(
+            DialogItem::text(msg!(LocalProxyCommand, "Local proxy co&mmand:").text()),
+            LEFT,
+            10,
+        ),
         line(DialogItem::edit(&link.local_command), 28, 10, 36),
         at(
             DialogItem::check(
-                "Co&nsider proxying local host connections",
+                msg!(
+                    ConsiderProxyingLocalHostConnections,
+                    "Co&nsider proxying local host connections"
+                )
+                .text(),
                 link.proxy_localhost,
             ),
             LEFT,
             11,
         ),
         at(
-            DialogItem::text("Do &DNS name lookup at proxy end:"),
+            DialogItem::text(msg!(DoDnsNameLookupAt, "Do &DNS name lookup at proxy end:").text()),
             LEFT,
             12,
         ),
-        at(DialogItem::radio("No", dns(ProxyDns::No)).group(), 40, 12),
-        at(DialogItem::radio("Auto", dns(ProxyDns::Auto)), 47, 12),
-        at(DialogItem::radio("Yes", dns(ProxyDns::Yes)), 56, 12),
+        at(
+            DialogItem::radio(no.text(), dns(ProxyDns::No)).group(),
+            40,
+            12,
+        ),
+        at(
+            DialogItem::radio(auto.text(), dns(ProxyDns::Auto)),
+            auto_at,
+            12,
+        ),
+        at(
+            DialogItem::radio(msg!(Yes2, "Yes").text(), dns(ProxyDns::Yes)),
+            yes_at,
+            12,
+        ),
     ]
 }
 
 fn tunnel(link: &Link) -> Vec<DialogItem> {
     vec![
-        heading("Tunnel", LEFT - 1, 3, WIDTH + 2),
+        heading(msg!(Tunnel, "Tunnel").text(), LEFT - 1, 3, WIDTH + 2),
         at(
-            DialogItem::check("&Connect through SSH tunnel", link.tunnel),
+            DialogItem::check(
+                msg!(ConnectThroughSshTunnel, "&Connect through SSH tunnel").text(),
+                link.tunnel,
+            ),
             LEFT,
             4,
         ),
-        heading("Host to setup tunnel on", LEFT - 1, 5, WIDTH + 2),
-        at(DialogItem::text("&Host name:"), LEFT, 6),
-        at(DialogItem::text("Po&rt number:"), 52, 6),
+        heading(
+            msg!(HostToSetupTunnelOn, "Host to setup tunnel on").text(),
+            LEFT - 1,
+            5,
+            WIDTH + 2,
+        ),
+        at(
+            DialogItem::text(msg!(HostName, "&Host name:").text()),
+            LEFT,
+            6,
+        ),
+        at(
+            DialogItem::text(msg!(PortNumber, "Po&rt number:").text()),
+            52,
+            6,
+        ),
         line(DialogItem::edit(&link.tunnel_host), LEFT, 7, 45),
         line(
             DialogItem::fixed("999999", &link.tunnel_port.to_string()),
@@ -166,11 +289,19 @@ fn tunnel(link: &Link) -> Vec<DialogItem> {
             7,
             6,
         ),
-        at(DialogItem::text("&User name:"), LEFT, 8),
-        at(DialogItem::text("&Password:"), 35, 8),
+        at(
+            DialogItem::text(msg!(UserName, "&User name:").text()),
+            LEFT,
+            8,
+        ),
+        at(DialogItem::text(msg!(Password, "&Password:").text()), 35, 8),
         line(DialogItem::edit(&link.tunnel_user), LEFT, 9, 28),
         line(DialogItem::password(&link.tunnel_password), 35, 9, 29),
-        at(DialogItem::text("Private &key file:"), LEFT, 10),
+        at(
+            DialogItem::text(msg!(PrivateKeyFile, "Private &key file:").text()),
+            LEFT,
+            10,
+        ),
         line(DialogItem::edit(&link.tunnel_key), LEFT, 11, WIDTH),
     ]
 }

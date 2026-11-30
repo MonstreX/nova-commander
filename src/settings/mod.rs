@@ -18,6 +18,8 @@ mod find;
 mod highlight;
 pub mod history;
 mod info_panel;
+mod language;
+mod location_menu;
 mod panel_modes;
 mod panels;
 mod plugins;
@@ -33,6 +35,8 @@ pub use editor::EditorSettings;
 pub use find::FindSettings;
 pub use highlight::{HighlightColors, HighlightGroup, HighlightGroups};
 pub use info_panel::InfoPanelSettings;
+pub use language::LanguageSettings;
+pub use location_menu::{LocationMenuSettings, favorites_path};
 pub use panel_modes::{PanelMode, PanelModes};
 pub use panels::PanelSwitches;
 pub use plugins::{plugin_enabled, plugin_logs_dir};
@@ -308,6 +312,12 @@ pub struct Settings {
     /// The info panel's sections and description files (`infoPanel.*`).
     #[serde(flatten)]
     pub info_panel: InfoPanelSettings,
+    #[serde(flatten)]
+    pub language: LanguageSettings,
+    /// far2l's location menu's hot keys and blocks (`settings::location_menu`); before `other`, which
+    /// takes the keys no field before it took.
+    #[serde(flatten)]
+    pub location_menu: LocationMenuSettings,
     /// Keys this program does not name itself: the plugins' (`plugins.<name>.enabled`), and any other the
     /// file has, kept as they are when it is written again.
     #[serde(flatten)]
@@ -334,6 +344,9 @@ pub struct Settings {
     /// FAR's `System.MultiMakeDir`: F7's "Process multiple names" as last left.
     #[serde(rename = "system.multiMakeDir")]
     pub multi_make_dir: bool,
+    /// far2l's `OwnerGroupShowId`: Ctrl+A's "Show Uid / Gid" on Unix as last left.
+    #[serde(rename = "system.ownerGroupShowId")]
+    pub owner_group_show_id: bool,
     /// FAR's Confirmations > "Delete".
     #[serde(rename = "confirmations.delete")]
     pub confirm_delete: bool,
@@ -391,8 +404,8 @@ pub struct Settings {
     pub right_view: String,
 }
 
-/// `<folder of the executable>\settings\settings.json`.
-pub fn default_path() -> io::Result<PathBuf> {
+/// The program's own folder: its plugins and its `hrc` are there, wherever its settings are.
+pub fn program_dir() -> io::Result<PathBuf> {
     let exe = std::env::current_exe()?;
     let dir = exe.parent().ok_or_else(|| {
         io::Error::new(
@@ -400,7 +413,36 @@ pub fn default_path() -> io::Result<PathBuf> {
             "the executable has no parent folder",
         )
     })?;
-    Ok(dir.join(SETTINGS_DIR).join(SETTINGS_FILE))
+    Ok(dir.to_path_buf())
+}
+
+/// `settings/settings.json` beside the program where its folder may be written (portable, as on
+/// Windows: always there); else (unpacked to `/opt`) the user's `$XDG_CONFIG_HOME/nova-commander`,
+/// `~/.config/nova-commander` without it (ADR-0017's question 4; review of the Linux implementation E1:
+/// the save at the end failed there, histories and logs too).
+pub fn default_path() -> io::Result<PathBuf> {
+    let beside = program_dir()?.join(SETTINGS_DIR);
+    let writable = crate::platform::files::may_write_in(&beside);
+    Ok(place_for(beside, writable, user_config_dir()).join(SETTINGS_FILE))
+}
+
+/// The settings' folder: `beside` the program when it may be written, else the user's own.
+fn place_for(beside: PathBuf, writable: bool, user: Option<PathBuf>) -> PathBuf {
+    match (writable, user) {
+        (false, Some(user)) => user,
+        _ => beside,
+    }
+}
+
+/// `$XDG_CONFIG_HOME/nova-commander`, `~/.config/nova-commander` without it; none with no home.
+fn user_config_dir() -> Option<PathBuf> {
+    let config = (std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from))
+        .filter(|config| config.is_absolute())
+        .or_else(|| {
+            let home = PathBuf::from(std::env::var_os("HOME")?);
+            home.is_absolute().then(|| home.join(".config"))
+        })?;
+    Some(config.join("nova-commander"))
 }
 
 /// The user's theme files (ADR-0008): `themes` next to the settings file.
@@ -452,6 +494,22 @@ pub fn save_unless_broken(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Review of the Linux implementation E1: beside the program where it may be written, else the
+    /// user's own folder; with no home, beside it still.
+    #[test]
+    fn the_settings_go_beside_the_program_or_to_the_user_s_folder() {
+        let beside = PathBuf::from("/opt/nc/settings");
+        let user = PathBuf::from("/home/me/.config/nova-commander");
+        assert_eq!(place_for(beside.clone(), true, Some(user.clone())), beside);
+        assert_eq!(place_for(beside.clone(), false, Some(user.clone())), user);
+        assert_eq!(place_for(beside.clone(), false, None), beside);
+        let temp = tempfile::tempdir().unwrap();
+        assert!(
+            crate::platform::files::may_write_in(&temp.path().join("settings")),
+            "made where its parent may be written"
+        );
+    }
 
     #[test]
     fn save_setup_writes_a_cleanly_loaded_file_and_keeps_a_broken_one() {

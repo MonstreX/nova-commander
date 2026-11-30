@@ -20,6 +20,7 @@ pub mod options;
 pub mod start;
 pub mod timed;
 
+use nc_plugin_sdk::msg;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -103,7 +104,11 @@ fn mode_exists(digit: u32) -> bool {
 /// connected as, its comment), the others the program's.
 fn modes() -> Vec<Option<PanelMode>> {
     let titles = |count: usize| {
-        ["Network name", "*:", "Comment"][..count]
+        [
+            msg!(NetworkName, "Network name").text(),
+            "*:",
+            msg!(Comment, "Comment").text(),
+        ][..count]
             .iter()
             .map(|title| Some((*title).to_string()))
             .collect()

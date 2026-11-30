@@ -135,7 +135,12 @@ fn a_line_of_a_file_puts_its_folder_in_with_those_above_it_and_its_time() {
     nodes.put(&["a", "B"], Some(time));
     nodes.put(&[], Some(time));
     let b = root.join("a").join("B");
-    assert_eq!(nodes.get(&root.join("A").join("b")).unwrap().path, b);
+    // Found whatever its case where names do not differ by it (Windows).
+    let asked = match crate::platform::files::NAMES_DIFFER_BY_CASE {
+        false => root.join("A").join("b"),
+        true => b.clone(),
+    };
+    assert_eq!(nodes.get(&asked).unwrap().path, b);
     assert_eq!(nodes.get(&b).unwrap().read, Some(time));
     assert_eq!(
         nodes.get(&root.join("a")).unwrap().read,

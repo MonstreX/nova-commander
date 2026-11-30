@@ -4,7 +4,7 @@
 //! `EditorDownloadDefaultMode`, `EditorUploadSameOptions`, `EditorUploadOnSave`), NetBox's presets
 //! (`TCopyParamPresetList::AddDefaultPresets`: not edited in NetBox, so fixed here).
 
-use nc_plugin_sdk::Host;
+use nc_plugin_sdk::{Host, msg};
 
 use crate::copy_params::{CopyParams, NameCase, Resume, TransferMode, rights_of_text, rights_text};
 
@@ -177,16 +177,16 @@ pub fn save_editor_options(host: &Host, options: EditorOptions) {
 pub fn presets() -> Vec<(&'static str, CopyParams)> {
     let base = CopyParams::default();
     vec![
-        ("Default", base.clone()),
+        (msg!(PresetDefault, "Default").text(), base.clone()),
         (
-            "Text files (ASCII)",
+            msg!(TextFilesAscii, "Text files (ASCII)").text(),
             CopyParams {
                 transfer_mode: TransferMode::Text,
                 ..base.clone()
             },
         ),
         (
-            "Binary all",
+            msg!(BinaryAll, "Binary all").text(),
             CopyParams {
                 transfer_mode: TransferMode::Binary,
                 preserve_rights: true,
@@ -194,7 +194,7 @@ pub fn presets() -> Vec<(&'static str, CopyParams)> {
             },
         ),
         (
-            "No preserve time",
+            msg!(NoPreserveTime, "No preserve time").text(),
             CopyParams {
                 preserve_time: false,
                 ..base

@@ -23,6 +23,15 @@ pub enum Builtin {
 /// Recognises a built-in command line; everything else (including `cd` alone, `set` alone, `set /a`,
 /// `set /p` and `/?`) goes to the command interpreter.
 pub fn parse(line: &str) -> Option<Builtin> {
+    if crate::platform::process::COMMANDS_IN_SHELL {
+        parse_in_shell(line.trim())
+    } else {
+        parse_far(line)
+    }
+}
+
+/// FAR's `ProcessOSCommands`, where each line is a process of its own (Windows).
+fn parse_far(line: &str) -> Option<Builtin> {
     let line = line.trim();
     if crate::platform::files::paths::bare_drive_root(line).is_some() {
         return Some(Builtin::ChangeDir(line.to_string()));
@@ -30,6 +39,14 @@ pub fn parse(line: &str) -> Option<Builtin> {
     parse_change_dir(line)
         .or_else(|| parse_set(line))
         .or_else(|| parse_far_command(line))
+}
+
+/// far2l's `ProcessOSCommands` where the shell keeps the command line: only `exit far` ends the
+/// program; `cd`, `export`, `pushd`, a plain `exit` and the rest are the shell's.
+fn parse_in_shell(line: &str) -> Option<Builtin> {
+    let mut words = line.split_whitespace();
+    let far = words.next() == Some("exit") && words.next() == Some("far") && words.next().is_none();
+    far.then_some(Builtin::Exit(0))
 }
 
 /// The rest of FAR's `ProcessOSCommands`. `exit` with something that is no number ends with 0, as FAR.
@@ -130,7 +147,27 @@ fn strip_prefix_ignore_case<'a>(text: &'a str, prefix: &str) -> Option<&'a str> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    // FAR's rules on every system: Linux's command line is far2l's (`parse_in_shell`).
+    use super::parse_far as parse;
 
+    #[test]
+    fn in_the_shell_only_exit_far_is_the_programs() {
+        assert_eq!(parse_in_shell("exit far"), Some(Builtin::Exit(0)));
+        assert_eq!(parse_in_shell("exit  far"), Some(Builtin::Exit(0)));
+        for line in [
+            "exit",
+            "exit 3",
+            "cd /tmp",
+            "pushd x",
+            "export A=1",
+            "exit far now",
+        ] {
+            assert_eq!(parse_in_shell(line), None, "{line}");
+        }
+    }
+
+    // Its tests are Windows' (cmd's `cd /d`, review E9).
+    #[cfg(windows)]
     fn dir(line: &str) -> Option<String> {
         match parse(line)? {
             Builtin::ChangeDir(target) => Some(target),
@@ -176,6 +213,8 @@ mod tests {
         }
     }
 
+    /// cmd's cd (/D, a drive): the program's on Windows; the shell's elsewhere.
+    #[cfg(windows)]
     #[test]
     fn parses_change_directory_commands() {
         assert_eq!(dir("cd src").as_deref(), Some("src"));

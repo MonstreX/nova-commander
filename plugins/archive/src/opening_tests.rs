@@ -37,6 +37,8 @@ fn a_file_is_tried_as_arclite_tries_it() {
 }
 
 /// arclite's open command: its parameters, a quoted path, the environment's names.
+/// Windows only: Windows' variables and paths (`%SystemRoot%`).
+#[cfg(windows)]
 #[test]
 fn the_open_command_is_read_as_arclites() {
     let plain = parse("a.zip").unwrap();
@@ -84,6 +86,8 @@ fn a_bad_command_is_refused() {
     assert!(parse("-q a.zip").unwrap_err().contains(USAGE));
 }
 
+/// Windows only: Windows' paths (`C:\work`).
+#[cfg(windows)]
 #[test]
 fn a_relative_path_is_in_the_folder() {
     let folder = Path::new(r"C:\work");

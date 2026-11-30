@@ -15,7 +15,7 @@ use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use nc_plugin_sdk::{Error, ErrorKind, GetRequest, Host, Message, PutRequest};
+use nc_plugin_sdk::{Error, ErrorKind, GetRequest, Host, Message, Msg, PutRequest, msg};
 
 use crate::NetWay;
 use crate::ask::{Asker, Question, Reply};
@@ -30,10 +30,10 @@ use crate::sftp::child;
 const EVERY: Duration = Duration::from_millis(500);
 
 /// NetBox's `NB_CANCEL_OPERATION`.
-pub const CANCEL_QUESTION: &str = "Cancel current operation?";
+pub const CANCEL_QUESTION: Msg = msg!(CancelCurrentOperation, "Cancel current operation?");
 
 fn cancelled() -> Error {
-    Error::new(ErrorKind::Cancelled, "Cancelled")
+    Error::new(ErrorKind::Cancelled, msg!(Cancelled, "Cancelled"))
 }
 
 /// NetBox's `EditViewCopyParam`: the viewer's and the editor's copies keep their names as they are, never
@@ -202,8 +202,11 @@ impl Window<'_> {
                 return true;
             }
             let since = Instant::now();
-            let message =
-                Message::new("Confirmation", &[CANCEL_QUESTION]).buttons(&["&Ok", "&Cancel"]);
+            let message = Message::new(
+                msg!(Confirmation, "Confirmation").text(),
+                &[CANCEL_QUESTION.text()],
+            )
+            .buttons(&[msg!(Ok3, "&Ok").text(), msg!(Cancel2, "&Cancel").text()]);
             if self.host.show(&message) == Some(0) {
                 self.progress.stop();
                 self.stopping.set(true);
@@ -381,7 +384,8 @@ impl NetWay {
     ) -> Result<(), Error> {
         let (Some(remote), Some(runtime)) = (self.remotes.get(instance), self.runtime.as_ref())
         else {
-            let text = format!("{instance}: the session is no longer connected");
+            let text =
+                msg!(TheSessionIsNo, "{0}: the session is no longer connected").fill(&[&instance]);
             return Err(Error::new(ErrorKind::NotFound, text));
         };
         let (asker, mut questions) = Asker::new();

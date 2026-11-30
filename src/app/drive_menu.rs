@@ -4,28 +4,32 @@
 //! Enter goes to the drive: to the folder the panels were last in on it, as FAR's `FarChDir("D:")`. The
 //! plugins' items come under the drives (`drive_menu_plugins`).
 
+use crate::lang::{Msg, msg};
+use crate::platform::files::AsText as _;
 use std::path::Path;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::command::Side;
-use super::dialog::{Dialog, FormAction};
+
 use super::drive_actions::MenuPlace;
-use super::form::{Control, Form, Item};
+
 use super::waiting::WAITING_FOR_DISK;
 use super::{App, Overlay, keyboard};
 use crate::platform;
 use crate::platform::volumes::DriveKind;
 use crate::vfs::VfsPath;
-use crate::vfs::local::{self, Drive, DriveColumns};
+use crate::vfs::local::{Drive, DriveColumns};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DriveMenu {
     pub side: Side,
     pub drives: Vec<Drive>,
-    /// The plugins' items, on the lines after the drives and a separator.
+    /// far2l's bookmarks, the lines after the places and "Bookmarks" (`drive_menu_bookmarks`).
+    pub bookmarks: Vec<Bookmark>,
+    /// The plugins' items, on the lines after the drives (and bookmarks) and a separator.
     pub plugins: Vec<DiskItem>,
-    /// The line selected, of the drives, the separator and the items.
+    /// The line selected, of the drives, the separators, the bookmarks and the items.
     pub selected: usize,
     /// The columns the lines were read with.
     pub columns: DriveColumns,
@@ -33,111 +37,57 @@ pub struct DriveMenu {
     pub top: std::cell::Cell<usize>,
 }
 
-/// The F9 dialog's check boxes: (item index, label, column).
-const OPTIONS: [(&str, u16, Column); 13] = [
-    ("Show disk &type", 5, Column::Kind),
-    ("Show disk &label", 5, Column::Label),
-    ("Use shell na&me", 9, Column::ShellName),
-    ("Show &file system type", 5, Column::FileSystem),
-    ("Show &size", 5, Column::Size),
-    ("Show si&ze as a decimal fraction", 9, Column::SizeFloat),
-    (
-        "Show &network name / SUBST path / VHD name",
-        5,
-        Column::Path,
-    ),
-    ("Show &plugins", 5, Column::Plugins),
-    ("Sort plugins by &hotkey", 9, Column::SortPlugins),
-    ("Show &removable drive parameters", 5, Column::Removable),
-    ("Show &CD drive parameters", 5, Column::Cd),
-    ("Show n&etwork drive parameters", 5, Column::Network),
-    ("Detect virtual disks", 5, Column::Virtual),
-];
-/// The boxes of the label and the size in the F9 dialog.
-const LABEL: usize = 1;
-const SIZE: usize = 4;
-/// The OK button's item in the F9 dialog.
-const OK_BUTTON: usize = OPTIONS.len() + 1;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Column {
-    Kind,
-    Label,
-    ShellName,
-    FileSystem,
-    Size,
-    SizeFloat,
-    Path,
-    Plugins,
-    SortPlugins,
-    Removable,
-    Cd,
-    Network,
-    Virtual,
-}
-
-fn column(columns: &mut DriveColumns, which: Column) -> &mut bool {
-    match which {
-        Column::Kind => &mut columns.kind,
-        Column::Label => &mut columns.label,
-        Column::ShellName => &mut columns.shell_name,
-        Column::FileSystem => &mut columns.file_system,
-        Column::Size => &mut columns.size,
-        Column::SizeFloat => &mut columns.size_float,
-        Column::Path => &mut columns.associated_path,
-        Column::Plugins => &mut columns.plugins,
-        Column::SortPlugins => &mut columns.sort_plugins_by_hotkey,
-        Column::Removable => &mut columns.removable,
-        Column::Cd => &mut columns.cd,
-        Column::Network => &mut columns.network,
-        Column::Virtual => &mut columns.virtual_disks,
-    }
-}
-
 impl App {
     /// Alt+F1 / Alt+F2: the menu with the panel's drive selected; on a plugin's panel the drive of the
     /// folder it was opened from (FAR's `ChangeDisk` takes `GetCurDir`); the drives read on a worker.
     pub(super) fn open_drive_menu(&mut self, side: Side) {
-        let columns = self.config.drive_columns;
-        let panel = &self.panels[side.index()];
-        let path =
-            (panel.local_folder()).map_or_else(String::new, |path| path.display().to_string());
+        let columns = self.drive_reading();
+        let path = self.panels[side.index()]
+            .local_folder()
+            .map(Path::to_path_buf);
+        let other = self.other_folder(side);
         self.wait_for(Vec::new(), move || {
-            let drives = local::list_drives(&columns);
-            let selected = (drives.iter())
-                .position(|drive| {
-                    starts_with_ignoring_case(&path, drive.root.trim_end_matches('\\'))
-                })
-                .unwrap_or(0);
+            let (drives, selected) = super::drive_locations::read(&columns, path, other);
             Box::new(move |app: &mut App| app.show_drive_menu(side, drives, selected))
         });
-        self.label_waiting("Reading the drives…");
+        self.label_waiting(msg!(DriveReadingTheDrives, "Reading the drives…").text());
+    }
+
+    fn other_folder(&self, side: Side) -> Option<std::path::PathBuf> {
+        self.panels[side.other().index()]
+            .local_folder()
+            .map(Path::to_path_buf)
     }
 
     /// The menu again with the drives read anew, the selection kept (FAR's `RetCode = SelPos`).
     pub(super) fn reopen_drive_menu(&mut self, side: Side, selected: usize) {
-        let columns = self.config.drive_columns;
+        let columns = self.drive_reading();
+        let other = self.other_folder(side);
         self.wait_for(Vec::new(), move || {
-            let drives = local::list_drives(&columns);
+            let drives = super::drive_locations::list(&columns, other);
             Box::new(move |app: &mut App| app.show_drive_menu(side, drives, selected))
         });
-        self.label_waiting("Reading the drives…");
+        self.label_waiting(msg!(DriveReadingTheDrives, "Reading the drives…").text());
     }
 
     /// The menu with `drives` and the plugins' items, line `selected` (or the nearest one) selected.
-    fn show_drive_menu(&mut self, side: Side, drives: Vec<Drive>, selected: usize) {
+    pub(super) fn show_drive_menu(&mut self, side: Side, drives: Vec<Drive>, selected: usize) {
         self.plugins.host.refresh_items(super::plugins::ITEMS_WAIT);
         let plugins = self.disk_items(&drives);
         let mut menu = DriveMenu {
             side,
-            drives,
+            bookmarks: self.location_bookmarks(&drives),
+            drives: super::drive_location_keys::hotkeyed(
+                drives,
+                &self.config.location_menu.hotkeys,
+            ),
             plugins,
             selected,
             columns: self.config.drive_columns,
             top: std::cell::Cell::new(0),
         };
         menu.selected = menu.fit(selected);
-        self.overlay = Some(Overlay::DriveMenu(menu));
+        self.overlay = (!menu.is_empty()).then_some(Overlay::DriveMenu(menu));
     }
 
     pub(super) fn handle_drive_menu_key(&mut self, mut menu: DriveMenu, key: KeyEvent) {
@@ -199,8 +149,9 @@ impl App {
 
     /// A drive's letter or a plugin item's hotkey: chosen (true).
     fn drive_menu_hotkey(&mut self, menu: &DriveMenu, key: char) -> bool {
-        if let Some(letter) = latin_letter(key)
-            && let Some(drive) = menu.drives.iter().find(|d| d.letter == Some(letter))
+        let lettered = |letter| menu.drives.iter().find(|d| d.letter == Some(letter));
+        if let Some(drive) = (latin_letter(key).and_then(lettered))
+            .or_else(|| super::drive_locations::by_hotkey(&menu.drives, key))
         {
             self.choose_drive(menu.side, Some(&drive.clone()));
             return true;
@@ -215,8 +166,9 @@ impl App {
 
     /// Del, Shift+Del, Ins and Shift+F6 on the selected drive (`drive_actions`); false for other keys.
     fn drive_key(&mut self, menu: &DriveMenu, key: KeyEvent) -> bool {
-        let Some(drive) = menu.drives.get(menu.selected) else {
-            return false;
+        // A place of far2l's location menu has none of a drive's actions.
+        let Some(drive) = (menu.drives.get(menu.selected)).filter(|d| d.location.is_none()) else {
+            return self.location_key(menu, key);
         };
         let place = MenuPlace {
             side: menu.side,
@@ -295,7 +247,7 @@ impl App {
                 });
             })
         });
-        self.label_waiting("Reading the drive…");
+        self.label_waiting(msg!(DriveReadingTheDrive, "Reading the drive…").text());
     }
 
     /// The panel goes to `target`; already there, it is read again with the cursor and selection kept
@@ -411,75 +363,21 @@ impl App {
         self.wait_for(Vec::new(), move || {
             let target = folder.resolve();
             Box::new(move |app: &mut App| {
-                app.enter_drive_folder(side, &target, "Change directory");
+                app.enter_drive_folder(
+                    side,
+                    &target,
+                    msg!(DriveChangeDirectory, "Change directory").text(),
+                );
             })
         });
-        self.label_waiting("Reading the drive…");
+        self.label_waiting(msg!(DriveReadingTheDrive, "Reading the drive…").text());
     }
 
     fn open_in_explorer(&mut self, root: &str) {
-        self.open_by_system(std::path::PathBuf::from(root), "Change drive");
-    }
-
-    /// F9: FAR's "Change Drive Menu Options" dialog (`ConfigureChangeDriveMode`).
-    fn ask_drive_columns(&mut self, side: Side, selected: usize) {
-        let mut columns = self.config.drive_columns;
-        let mut items: Vec<Item> = OPTIONS
-            .iter()
-            .zip(2u16..)
-            .map(|(&(label, x, which), y)| {
-                let checked = match which {
-                    Column::Size => columns.shows_size(),
-                    _ => *column(&mut columns, which),
-                };
-                let check = Control::Check {
-                    label: label.to_string(),
-                    checked,
-                };
-                let item = Item::new(x, y, check);
-                // FAR's `LinkFlags`: the shell's name with the label, the fraction with the size.
-                match which {
-                    Column::ShellName => item.follows(LABEL),
-                    Column::SizeFloat => item.follows(SIZE),
-                    _ => item,
-                }
-            })
-            .collect();
-        let buttons_y = 3 + u16::try_from(OPTIONS.len()).unwrap_or(0);
-        let button = |label: &str, default| Control::Button {
-            label: label.to_string(),
-            default,
-        };
-        items.push(Item::new(0, buttons_y - 1, Control::Separator));
-        items.push(Item::new(0, buttons_y, button("OK", true)));
-        items.push(Item::new(0, buttons_y, button("Cancel", false)));
-        let form = Form::new("Change Drive Menu Options", 55, buttons_y + 3, items);
-        self.show_dialog(Dialog::Form {
-            form,
-            action: FormAction::DriveColumns { side, selected },
-        });
-    }
-
-    /// The F9 dialog closed: OK keeps its choices; the menu comes back either way.
-    pub(super) fn finish_drive_columns(
-        &mut self,
-        form: &Form,
-        button: Option<usize>,
-        side: Side,
-        selected: usize,
-    ) {
-        if button == Some(OK_BUTTON) {
-            let mut columns = self.config.drive_columns;
-            for (index, &(_, _, which)) in OPTIONS.iter().enumerate() {
-                *column(&mut columns, which) = form.is_checked(index);
-            }
-            // "Show size" with "decimal fraction" is the float style, without it megabytes.
-            let any_size = columns.size;
-            columns.size = any_size && !columns.size_float;
-            columns.size_float &= any_size;
-            self.config.drive_columns = columns;
-        }
-        self.reopen_drive_menu(side, selected);
+        self.open_by_system(
+            std::path::PathBuf::from(root),
+            msg!(ChangeDriveTitle, "Change drive").text(),
+        );
     }
 }
 
@@ -498,7 +396,7 @@ fn latin_letter(ch: char) -> Option<char> {
 }
 
 /// The title of the menu's errors.
-const CHANGE_DRIVE: &str = "Change drive";
+const CHANGE_DRIVE: Msg = msg!(ChangeDriveTitle, "Change drive");
 
 /// The folder a drive is entered at.
 enum DriveFolder {
@@ -526,7 +424,7 @@ impl DriveFolder {
 fn entered(side: Side, folder: DriveFolder, root: String) -> super::waiting::Then {
     match super::drive_retry::reachable(folder.resolve(), &root) {
         Ok(target) => Box::new(move |app: &mut App| {
-            app.enter_drive_folder(side, &target, CHANGE_DRIVE);
+            app.enter_drive_folder(side, &target, CHANGE_DRIVE.text());
         }),
         Err(error) => Box::new(move |app: &mut App| app.ask_drive_retry(side, root, &error)),
     }
@@ -536,61 +434,19 @@ fn entered(side: Side, folder: DriveFolder, root: String) -> super::waiting::The
 /// aside where it does not matter.
 pub(super) fn root_key(path: &Path) -> String {
     let root = path.ancestors().last().unwrap_or(path);
-    platform::files::fold_case(&root.to_string_lossy()).into_owned()
+    platform::files::fold_case(&root.text()).into_owned()
 }
 
-fn starts_with_ignoring_case(text: &str, prefix: &str) -> bool {
-    text.get(..prefix.len())
-        .is_some_and(|head| head.eq_ignore_ascii_case(prefix))
-}
+#[path = "drive_menu_options.rs"]
+mod options;
 
-/// The columns as the settings file keeps them.
-pub fn column_ids(columns: &DriveColumns) -> Vec<String> {
-    COLUMN_IDS
-        .iter()
-        .filter(|(_, get)| get(columns))
-        .map(|(id, _)| (*id).to_string())
-        .collect()
-}
+#[path = "drive_menu_columns.rs"]
+mod columns;
+pub use columns::{column_ids, columns_from_ids};
 
-pub fn columns_from_ids(ids: &[String]) -> DriveColumns {
-    let on = |id: &str| ids.iter().any(|saved| saved == id);
-    DriveColumns {
-        kind: on("type"),
-        associated_path: on("path"),
-        label: on("label"),
-        shell_name: on("shellName"),
-        file_system: on("fileSystem"),
-        size: on("size"),
-        size_float: on("sizeFloat"),
-        removable: on("removable"),
-        cd: on("cd"),
-        network: on("network"),
-        plugins: on("plugins"),
-        sort_plugins_by_hotkey: on("sortPluginsByHotkey"),
-        virtual_disks: on("virtual"),
-        unmounted: on("unmounted"),
-    }
-}
-
-type ColumnGetter = fn(&DriveColumns) -> bool;
-
-const COLUMN_IDS: [(&str, ColumnGetter); 14] = [
-    ("type", |c| c.kind),
-    ("path", |c| c.associated_path),
-    ("label", |c| c.label),
-    ("shellName", |c| c.shell_name),
-    ("fileSystem", |c| c.file_system),
-    ("size", |c| c.size),
-    ("sizeFloat", |c| c.size_float),
-    ("removable", |c| c.removable),
-    ("cd", |c| c.cd),
-    ("network", |c| c.network),
-    ("plugins", |c| c.plugins),
-    ("sortPluginsByHotkey", |c| c.sort_plugins_by_hotkey),
-    ("virtual", |c| c.virtual_disks),
-    ("unmounted", |c| c.unmounted),
-];
+#[path = "drive_menu_bookmarks.rs"]
+mod bookmarks;
+pub use bookmarks::{BOOKMARKS_TITLE, Bookmark};
 
 #[path = "drive_menu_plugins.rs"]
 mod plugins;

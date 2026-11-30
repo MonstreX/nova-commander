@@ -1,6 +1,7 @@
 //! What the engine asks of either end of an operation, on a disk or behind a provider (ADR-0013 §6).
 //! Every name on a disk goes to the OS exactly as the panel shows it: `a ` is not its sibling `a`.
 
+use crate::platform::files::AsText as _;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -122,6 +123,21 @@ pub(super) fn same_place(one: &VfsPath, other: &VfsPath) -> bool {
     one.root() == other.root()
 }
 
+/// Whether the file on a disk at `path` has other names (hard links): an overwrite then writes into it,
+/// so every name sees the new contents (a rename over one name would part it from the others).
+pub(super) fn has_other_names(path: &VfsPath) -> bool {
+    disk(path)
+        .is_some_and(|path| crate::platform::files::name_count(&path).is_ok_and(|count| count > 1))
+}
+
+/// The replacement `temp` of an overwritten file given its owner and group where the system lets it
+/// (far2l's overwrite keeps the file, so its owner): a best effort, the copy is whole either way.
+pub(super) fn keep_owner(target: &VfsPath, temp: &VfsPath) {
+    if let Some((target, temp)) = disks(target, temp) {
+        let _ = crate::platform::files::copy_owner(&target, &temp);
+    }
+}
+
 /// A file's size and last write time as the question shows them (of what a link leads to).
 pub(super) fn facts(path: &VfsPath) -> FileFacts {
     let (size, modified) = match disk(path) {
@@ -208,10 +224,10 @@ pub(super) fn free_name(path: &VfsPath) -> VfsPath {
     let name = Path::new(&name);
     let stem = name
         .file_stem()
-        .map_or_else(String::new, |stem| stem.to_string_lossy().into_owned());
+        .map_or_else(String::new, |stem| stem.text().into_owned());
     let extension = name
         .extension()
-        .map(|extension| format!(".{}", extension.to_string_lossy()));
+        .map(|extension| format!(".{}", extension.text()));
     (2u32..)
         .map(|n| {
             let extension = extension.as_deref().unwrap_or("");

@@ -11,9 +11,9 @@ fn values(items: &[DialogItem]) -> Vec<Value> {
 
 #[test]
 fn the_titles_are_netbox_s_with_the_plugins_name() {
-    assert_eq!(title_of(ITEMS[0]), "NetWay - Transfer settings");
-    assert_eq!(title_of(ITEMS[1]), "NetWay - Endurance settings");
-    assert_eq!(title_of(ITEMS[2]), "NetWay - Editor/viewer settings");
+    assert_eq!(title_of(ITEMS[0].text()), "NetWay - Transfer settings");
+    assert_eq!(title_of(ITEMS[1].text()), "NetWay - Endurance settings");
+    assert_eq!(title_of(ITEMS[2].text()), "NetWay - Editor/viewer settings");
 }
 
 #[test]

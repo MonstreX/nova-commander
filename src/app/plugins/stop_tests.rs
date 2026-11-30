@@ -1,7 +1,7 @@
 //! A plugin's call asked to stop (ADR-0019 §5, API 2), on the probe: past the quick wait its window shows
 //! the progress the plugin tells; Esc reaches the plugin, which ends with what it did; one that does not
 //! look is asked about after a while and abandoned. Each test names its probe alone.
-#![cfg(windows)]
+#![cfg(any(windows, target_os = "linux"))]
 
 use std::time::{Duration, Instant};
 
@@ -63,7 +63,7 @@ fn esc_asks_a_counting_plugin_to_stop_and_its_window_shows_how_far_it_is() {
     esc(&mut app);
     assert_eq!(
         last_line(&app).as_deref(),
-        Some(STOPPING),
+        Some(STOPPING.text()),
         "asked, not let go"
     );
     tick_until(&mut app, |app| !app.plugin_key_waits());
@@ -85,7 +85,7 @@ fn a_plugin_that_does_not_stop_is_asked_about_and_abandoned() {
     tick_until(&mut app, |app| app.held_window().is_some());
     esc(&mut app);
     tick_until(&mut app, |app| {
-        last_line(app).as_deref() == Some(NOT_ANSWERING[1])
+        last_line(app).as_deref() == Some(NOT_ANSWERING[1].text())
     });
     esc(&mut app);
     assert!(!app.plugin_key_waits(), "abandoned");

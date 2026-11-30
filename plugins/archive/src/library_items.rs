@@ -44,7 +44,24 @@ fn item(archive: &Archive, index: u32, default_name: &str, file: &FileInfo) -> I
         created: time(prop::CREATED, file.created),
         accessed: time(prop::ACCESSED, file.accessed),
         attributes: attributes(&archive.property(index, prop::ATTRIBUTES), is_dir),
+        mode: mode(
+            &archive.property(index, prop::ATTRIBUTES),
+            &archive.property(index, prop::POSIX_ATTRIBUTES),
+        ),
         encrypted: archive.property(index, prop::ENCRYPTED) == Prop::Bool(true),
+    }
+}
+
+/// arclite's `get_posix_and_nt_attributes`, its Unix half: the attributes' high half when any of their
+/// top four bits is set (p7zip's marker), the archive's own `kpidPosixAttrib` over it.
+pub(crate) fn mode(attributes: &Prop, posix: &Prop) -> u32 {
+    let from_attributes = match attributes {
+        Prop::U32(raw) if raw & 0xF000_0000 != 0 => raw >> 16,
+        _ => 0,
+    };
+    match posix {
+        Prop::U32(mode) => *mode,
+        _ => from_attributes,
     }
 }
 

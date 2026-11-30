@@ -47,6 +47,32 @@ pub struct Entry {
     /// A provider's texts for its modes' columns (a plugin's `C0`..`C99` and `Z`); boxed, as most entries
     /// have none.
     pub texts: Option<Box<EntryTexts>>,
+    /// Its owner's and group's names where the system keeps them (Unix: far2l's `O` and `U`); boxed, as
+    /// a folder's thousands of entries keep them.
+    pub owners: Option<Box<Owners>>,
+}
+
+/// The names of an entry's owner and group (a number for one without a name).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Owners {
+    pub owner: String,
+    pub group: String,
+}
+
+impl Entry {
+    /// Its owner's name; empty where none is kept.
+    pub fn owner(&self) -> &str {
+        self.owners
+            .as_deref()
+            .map_or("", |owners| owners.owner.as_str())
+    }
+
+    /// Its group's name; empty where none is kept.
+    pub fn group(&self) -> &str {
+        self.owners
+            .as_deref()
+            .map_or("", |owners| owners.group.as_str())
+    }
 }
 
 /// What a provider gives an entry for its own columns (FAR's `CustomColumnData` and `Description`).

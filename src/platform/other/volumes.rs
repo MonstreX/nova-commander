@@ -1,20 +1,13 @@
-//! The volumes' stubs: no drive letters, Recycle Bin or network drives until the port.
+//! The volumes' stubs on every OS but Windows: no drive letters, Recycle Bin or network drives (Linux
+//! replaces what it has: `platform/linux/volumes.rs`, `mounts.rs`, `trash.rs`).
 
 use std::io;
 use std::path::{Path, PathBuf};
 
 use super::unsupported;
-use crate::platform::volumes::{DriveKind, HotplugDevice, VolumeFacts, VolumeId, VolumeRoot};
-
-/// The freedesktop Trash and the Finder's Trash come with the port.
-pub fn has_recycle_bin(_root: &str) -> bool {
-    false
-}
-
-/// No Recycle Bin here: nothing to measure.
-pub fn recycle_bin_capacity(_root: &str) -> Option<u64> {
-    None
-}
+#[cfg(not(target_os = "linux"))]
+use crate::platform::volumes::{DriveKind, VolumeFacts};
+use crate::platform::volumes::{HotplugDevice, VolumeId, VolumeRoot};
 
 pub fn connect_network_drive(
     _root: &str,
@@ -32,10 +25,12 @@ pub fn disconnect_network_drive(_root: &str, _forget: bool) -> io::Result<()> {
     unsupported()
 }
 
+#[cfg(not(target_os = "linux"))]
 pub fn disk_size(_root: &str) -> Option<(u64, u64)> {
     None
 }
 
+#[cfg(not(target_os = "linux"))]
 pub fn drive_kind(_root: &str) -> DriveKind {
     DriveKind::Unknown
 }
@@ -44,6 +39,7 @@ pub fn eject_media(_root: &str, _removable: bool) -> io::Result<()> {
     unsupported()
 }
 
+#[cfg(not(target_os = "linux"))]
 pub fn free_space(_dir: &Path) -> Option<u64> {
     None
 }
@@ -89,19 +85,25 @@ pub fn storage_device(_root: &str) -> Option<crate::platform::volumes::StorageDe
 }
 
 /// The disks' kinds come with the port: none is taken for a local one.
+#[cfg(not(target_os = "linux"))]
 pub fn on_local_disk(_path: &std::path::Path) -> bool {
     false
 }
 
 /// The names come with the port; nothing is known here.
+#[cfg(not(target_os = "linux"))]
 pub fn system_facts(
     _names: crate::platform::system::NameFormats,
 ) -> crate::platform::system::SystemFacts {
     crate::platform::system::SystemFacts::default()
 }
 
-/// The sound comes with the port.
-pub fn beep() {}
+/// The terminal's bell (far2l's console beep): BEL to it.
+pub fn beep() {
+    use std::io::Write;
+    let mut out = std::io::stdout().lock();
+    let _ = out.write_all(b"\x07").and_then(|()| out.flush());
+}
 
 pub fn virtual_disk_file(_root: &str) -> Option<String> {
     None
@@ -116,10 +118,6 @@ pub fn set_volume_label(_root: &str, _label: &str) -> io::Result<()> {
 }
 
 pub fn shell_name(_root: &str) -> Option<String> {
-    None
-}
-
-pub fn cluster_size(_root: &str) -> Option<u64> {
     None
 }
 
@@ -139,6 +137,7 @@ pub fn unmounted_volumes() -> Vec<String> {
     Vec::new()
 }
 
+#[cfg(not(target_os = "linux"))]
 pub fn volume_facts(_root: &str) -> Option<VolumeFacts> {
     None
 }
@@ -149,9 +148,10 @@ pub fn take_device_changes() -> Vec<String> {
 }
 
 pub fn volume_id(path: &Path) -> VolumeId {
-    VolumeId::Root(volume_of(path))
+    VolumeId::Root(crate::platform::volumes::volume_of(path))
 }
 
+#[cfg(not(target_os = "linux"))]
 pub fn volume_of(path: &Path) -> PathBuf {
     path.ancestors()
         .last()

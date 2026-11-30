@@ -4,7 +4,7 @@
 //! title "NetWay: Stored sessions [/folder]", every mode the sessions' names under "Session name", the key
 //! bar's labels.
 
-use nc_plugin_sdk::{FileEntry, PanelKey, PanelMode};
+use nc_plugin_sdk::{FileEntry, Msg, PanelKey, PanelMode, msg};
 
 use crate::store::{Item, joined};
 
@@ -13,7 +13,10 @@ pub const TITLE: &str = "NetWay";
 /// The panel's kind as the copy dialog names it (NetBox's `netbox`).
 pub const FORMAT: &str = "netway";
 /// NetBox's `NB_NEW_SESSION_HINT`, the line of a folder with no session.
-pub const HINT: &str = "Press Shift-F4 to create new session item";
+pub const HINT: Msg = msg!(
+    PressShiftF4ToCreate,
+    "Press Shift-F4 to create new session item"
+);
 
 /// The keys FAR's key bar shows empty on the sessions (NetBox's `ClearKeyBarTitle`), left to the program:
 /// F6 copies out as F5 does (NetBox's export takes no move).
@@ -50,7 +53,7 @@ pub fn entries(items: &[Item]) -> Vec<FileEntry> {
 
 /// NetBox's `NB_STORED_SESSION_TITLE` with the folder: "NetWay: Stored sessions [/Work]".
 pub fn title(path: &str) -> String {
-    format!("{TITLE}: Stored sessions [{}]", path_of(folder_of(path)))
+    msg!(StoredSessions2, "{0}: Stored sessions [{1}]").fill(&[&TITLE, &path_of(folder_of(path))])
 }
 
 /// NetBox's `TSessionPanelItem::SetPanelModes`: all ten modes the names alone under "Session name".
@@ -58,7 +61,7 @@ pub fn modes() -> Vec<Option<PanelMode>> {
     let mode = PanelMode {
         columns: "N".to_string(),
         widths: "0".to_string(),
-        titles: vec![Some("Session name".to_string())],
+        titles: vec![Some(msg!(SessionName, "Session name").to_string())],
         ..PanelMode::default()
     };
     vec![Some(mode); 10]
@@ -70,10 +73,10 @@ pub fn keys() -> Vec<PanelKey> {
     let mut keys = vec![
         PanelKey::new("Enter", ""),
         PanelKey::new("F4", ""),
-        PanelKey::new(EXPORT_KEY, "Export"),
+        PanelKey::new(EXPORT_KEY, msg!(Export, "Export").text()),
         PanelKey::new("Shift+F4", "NewSes"),
-        PanelKey::new("Shift+F5", "Duplicate"),
-        PanelKey::new("Shift+F6", "Rename"),
+        PanelKey::new("Shift+F5", msg!(Duplicate, "Duplicate").text()),
+        PanelKey::new("Shift+F6", msg!(Rename2, "Rename").text()),
         PanelKey::new("Ctrl+F", ""),
     ];
     // A label of a space: the key bar's place shown empty.

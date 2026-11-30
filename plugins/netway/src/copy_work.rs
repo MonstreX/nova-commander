@@ -7,6 +7,7 @@
 //! progress through [`Progress`], and the user's stop ends it at the next piece, the file at hand removed
 //! when it was being written anew. Downloads: `download`; uploads: `upload`.
 
+use nc_plugin_sdk::msg;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
@@ -337,7 +338,7 @@ impl Job<'_> {
         file: &str,
         fault: Fault,
     ) -> Result<bool, Halted> {
-        let headline = format!("Error transferring file '{file}'.");
+        let headline = msg!(ErrorTransferringFile, "Error transferring file '{0}'.").fill(&[&file]);
         self.failed_about(answers, &headline, fault).await
     }
 
@@ -383,7 +384,7 @@ impl Job<'_> {
         file: &str,
         work: impl AsyncFnMut() -> Result<T, Fault>,
     ) -> Result<Option<T>, Halted> {
-        let headline = format!("Error transferring file '{file}'.");
+        let headline = msg!(ErrorTransferringFile, "Error transferring file '{0}'.").fill(&[&file]);
         self.retrying_about(answers, &headline, work).await
     }
 

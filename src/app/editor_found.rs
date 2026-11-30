@@ -4,6 +4,8 @@
 //! the match marked. Enter goes to the match and closes it, Ctrl+Enter goes to it and keeps it, F5
 //! makes it as big as it needs, Shift+F5 hides or shows the columns (FAR's `ToggleFixedColumns`).
 
+use crate::lang::msg;
+use crate::platform::files::AsText as _;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::{App, Overlay, PluginMenu, Screen};
@@ -27,9 +29,7 @@ const ALT_NAMES: &str = "*.txt,*.log,*.md,*.csv,*.ini,*.cmd,*.map";
 /// FAR's `GetSearchAllFileName`: `<name><.ext>.Filtered.txt` (`MEditSearchAllFileNameFormat`), or
 /// `<name>.Filtered<.ext>` for a name of [`ALT_NAMES`] (`MEditSearchAllFileNameFormatAlt`).
 fn filtered_name(path: &std::path::Path) -> std::path::PathBuf {
-    let name = path
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned());
+    let name = path.file_name().map(|name| name.text().into_owned());
     let name = name.unwrap_or_default();
     let mask = crate::vfs::FileMask::parse_with(ALT_NAMES, &|_| None, "");
     let alt = mask.is_some_and(|mask| mask.matches(&name));
@@ -90,7 +90,8 @@ impl FoundAll {
     fn title(&self) -> String {
         let mut lines: Vec<u64> = self.found.iter().map(|found| found.line).collect();
         lines.dedup();
-        format!("Occurrences: {}, lines: {}", self.found.len(), lines.len())
+        msg!(EditSearchStatistics, "Occurrences: {0}, lines: {1}")
+            .fill(&[&self.found.len(), &lines.len()])
     }
 
     /// The menu with the cursor on `selected`, low on a screen `height` rows high (FAR's `m_MenuY1`
@@ -126,7 +127,7 @@ impl App {
         };
         let (encoding, floor) = (view.encoding().clone(), view.window().2);
         let source = super::editor_search::Source::of(editor);
-        let line = format!("Searching for {shown}");
+        let line = msg!(EditSearchingFor, "Searching for {0}").fill(&[&shown]);
         self.wait_for_stoppable(vec![line], move || {
             let found = super::editor_search::doc_file(&source, doc).and_then(|mut file| {
                 let stop = crate::vfs::stop::current();
@@ -137,8 +138,14 @@ impl App {
             });
             Box::new(move |app: &mut App| match found {
                 Ok(found) if found.is_empty() => {
-                    let lines = vec!["Could not find the string".to_string(), shown];
-                    app.show_dialog(super::Dialog::error("Search", lines));
+                    let lines = vec![
+                        msg!(EditNotFound, "Could not find the string").to_string(),
+                        shown,
+                    ];
+                    app.show_dialog(super::Dialog::error(
+                        msg!(SearchReplaceSearchTitle, "Search").text(),
+                        lines,
+                    ));
                 }
                 Ok(found) => {
                     let all = FoundAll {
@@ -149,7 +156,9 @@ impl App {
                     let menu = all.menu(0, app.height);
                     app.overlay = Some(Overlay::PluginMenu(Box::new(menu)));
                 }
-                Err(error) => app.show_error("Search", &error),
+                Err(error) => {
+                    app.show_error(msg!(SearchReplaceSearchTitle, "Search").text(), &error)
+                }
             })
         });
     }

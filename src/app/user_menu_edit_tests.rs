@@ -42,6 +42,11 @@ fn saved(temp: &tempfile::TempDir) -> String {
     std::fs::read_to_string(temp.path().join(MENU_FILE)).unwrap_or_default()
 }
 
+/// `text` (written with FAR's `\r\n`) with the system's line breaks, as the menu file is written.
+fn native(text: &str) -> String {
+    text.replace("\r\n", crate::platform::LINE_BREAK)
+}
+
 /// The item's dialog filled in and OK pressed.
 fn fill_and_ok(app: &mut App, hotkey: &str, label: &str, commands: &[&str]) {
     let form = form_mut(app);
@@ -75,7 +80,9 @@ fn ins_asks_command_or_menu_and_inserts_before_the_cursor() {
     assert_eq!(shown, ["&A   Alpha", "&B   Bravo"]);
     assert_eq!(
         saved(&temp),
-        "A:   Alpha\r\n     echo a\r\n     \r\n     echo c\r\nB:   Bravo\r\n     echo b\r\n"
+        native(
+            "A:   Alpha\r\n     echo a\r\n     \r\n     echo c\r\nB:   Bravo\r\n     echo b\r\n"
+        )
     );
 }
 
@@ -90,7 +97,7 @@ fn a_submenu_has_its_label_only_and_opens_empty() {
     fill_and_ok(&mut app, "T", "Tools", &[]);
     assert!(menu(&app).lines[0].submenu);
     assert!(
-        saved(&temp).starts_with("T:   Tools\r\n{\r\n}\r\n"),
+        saved(&temp).starts_with(&native("T:   Tools\r\n{\r\n}\r\n")),
         "{}",
         saved(&temp)
     );
@@ -113,7 +120,7 @@ fn f4_changes_the_item_and_a_wrong_one_comes_back_with_why() {
     fill_and_ok(&mut app, "F12", "Twelve", &[]);
     assert_eq!(menu(&app).lines[0].text, "F12 Twelve");
     assert!(
-        saved(&temp).starts_with("F12: Twelve\r\n"),
+        saved(&temp).starts_with(&native("F12: Twelve\r\n")),
         "{}",
         saved(&temp)
     );
@@ -166,7 +173,7 @@ fn ctrl_arrows_move_the_item() {
     press(&mut app, KeyCode::F(2));
     key(&mut app, KeyCode::Down, KeyModifiers::CONTROL);
     assert_eq!(menu(&app).selected, 1);
-    assert!(saved(&temp).starts_with("B:   Bravo\r\nA:   Alpha\r\n"));
+    assert!(saved(&temp).starts_with(&native("B:   Bravo\r\nA:   Alpha\r\n")));
     key(&mut app, KeyCode::Down, KeyModifiers::CONTROL);
     assert_eq!(menu(&app).selected, 1, "the last stays");
 }
@@ -195,7 +202,7 @@ fn a_move_that_cannot_be_saved_is_said_and_the_menu_comes_back() {
     let Some(Overlay::Dialog(Dialog::Message { title, .. })) = &app.overlay else {
         panic!("no error");
     };
-    assert_eq!(title, TITLE);
+    assert_eq!(title, TITLE.text());
     press(&mut app, KeyCode::Enter);
     assert_eq!(menu(&app).selected, 1, "the menu is back");
 }

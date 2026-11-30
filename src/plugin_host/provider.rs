@@ -125,7 +125,9 @@ fn gone(id: &str) -> io::Error {
 
 /// The plugin answered something else than the call asks for (never by the host's own calls).
 pub(super) fn unexpected() -> io::Error {
-    io::Error::other("The plugin's answer does not fit the call")
+    io::Error::other(
+        crate::lang::msg!(PlgAnswerUnfit, "The plugin's answer does not fit the call").text(),
+    )
 }
 
 impl Provider for PluginProvider {
@@ -222,7 +224,7 @@ impl Provider for PluginProvider {
             Removal::Trash => {
                 return Err(io::Error::new(
                     io::ErrorKind::Unsupported,
-                    format!("{path} has no Recycle Bin"),
+                    format!("{path} has no {}", crate::platform::files::TRASH_NAME),
                 ));
             }
         };

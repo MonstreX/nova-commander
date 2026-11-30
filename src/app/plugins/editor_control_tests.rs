@@ -1,6 +1,6 @@
 //! A plugin's editor commands (API 10): F11 in the editor lists the plugins' editor items; one chosen
 //! runs with the editor up and reads and changes it through `NcHost::editor` (FAR's `EditorControl`).
-#![cfg(windows)]
+#![cfg(any(windows, target_os = "linux"))]
 
 use std::time::{Duration, Instant};
 
@@ -15,7 +15,7 @@ use crate::plugin_host::tests::{install_probe, load as load_plugins};
 fn editing(name: &str, text: &str) -> (tempfile::TempDir, App, std::path::PathBuf) {
     let temp = tempfile::tempdir().unwrap();
     let manifest =
-        format!(r#"{{"name": "{name}", "version": "1", "api": 11, "library": "probe"}}"#);
+        format!(r#"{{"name": "{name}", "version": "1", "api": 12, "library": "probe"}}"#);
     install_probe(temp.path(), name, &manifest);
     let path = temp.path().join("e.txt");
     std::fs::write(&path, text).unwrap();
@@ -538,19 +538,32 @@ fn an_editor_key_goes_to_its_plugins_in_turn() {
     press(&mut app, KeyCode::Char('x'));
     let waited = |app: &App| (app.plugins.key_wait.as_ref()).map(|wait| wait.plugin.clone());
     assert_eq!(waited(&app).as_deref(), Some("wrapa"), "the first told");
+    let first = app.plugins.key_serial;
     let rest = app.plugins.editor_key_rest.as_ref().unwrap();
     assert_eq!(rest.takers.len(), 1, "the second not yet");
     press(&mut app, KeyCode::Char('y'));
     let deadline = Instant::now() + Duration::from_secs(10);
-    while waited(&app).as_deref() != Some("wrapb") {
+    while app.plugins.key_serial == first {
         assert!(Instant::now() < deadline, "the second never told");
         app.tick();
         std::thread::sleep(Duration::from_millis(2));
     }
-    let held = &app.plugins.key_wait.as_ref().unwrap().held.keys;
-    assert_eq!(held.len(), 1, "y still held for the second");
+    // The second's call may end within the tick that makes it (y then goes on at once): it is looked
+    // at when it is still waited for, and the calls' numbers tell their order.
+    if let Some(wait) = (app.plugins.key_wait.as_ref()).filter(|wait| wait.serial == first + 1) {
+        assert_eq!(
+            wait.plugin, "wrapb",
+            "x's second call is the second plugin's"
+        );
+        assert_eq!(wait.held.keys.len(), 1, "y still held for the second");
+    }
     settle(&mut app);
     assert!(app.plugins.editor_key_rest.is_none());
+    assert_eq!(
+        app.plugins.key_serial,
+        first + 3,
+        "x heard by both, then y by both: y did not go on before the second heard x"
+    );
     press(&mut app, KeyCode::F(2));
     settle(&mut app);
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "xyone\r\n");

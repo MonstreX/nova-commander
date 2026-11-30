@@ -1,6 +1,7 @@
 {
   "name": "proclist",
   "version": "0.1.0",
-  "api": 11,
-  "library": "proclist"
+  "api": 12,
+  "library": "proclist",
+  "systems": ["windows"]
 }

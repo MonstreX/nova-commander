@@ -1,5 +1,6 @@
 //! Who holds a file, in the words of FAR's `OperationFailed`: the lines an error question shows.
 
+use crate::lang::msg;
 use std::io;
 
 use crate::platform::files::{self, HoldNote, Holders};
@@ -18,10 +19,10 @@ fn lines(holders: &Holders) -> Vec<String> {
     if holders.programs.is_empty() && holders.notes.is_empty() {
         return Vec::new();
     }
-    let mut lines = vec!["Object is being opened in:".to_string()];
+    let mut lines = vec![msg!(ObjectLockedText, "Object is being opened in:").to_string()];
     lines.extend(holders.programs.iter().cloned());
     if holders.more > 0 {
-        lines.push(format!("and {} more processes.", holders.more));
+        lines.push(msg!(ObjectLockedMore, "and {0} more processes.").fill(&[&holders.more]));
     }
     for note in &holders.notes {
         lines.extend(note_text(*note).split('\n').map(str::to_string));
@@ -32,12 +33,26 @@ fn lines(holders: &Holders) -> Vec<String> {
 fn note_text(note: HoldNote) -> &'static str {
     match note {
         // Two lines: the dialogs have no room for it in one.
-        HoldNote::OtherSession => {
+        HoldNote::OtherSession => msg!(
+            ObjectLockedReasonOtherSession,
             "One or more processes are running\nin another Terminal Services session."
-        }
-        HoldNote::CriticalProcess => "One or more processes are critical processes.",
-        HoldNote::CriticalService => "One or more services are critical services.",
-        HoldNote::ThisProcess => "The file is opened by the current process.",
+        )
+        .text(),
+        HoldNote::CriticalProcess => msg!(
+            ObjectLockedReasonCriticalProcess,
+            "One or more processes are critical processes."
+        )
+        .text(),
+        HoldNote::CriticalService => msg!(
+            ObjectLockedReasonCriticalService,
+            "One or more services are critical services."
+        )
+        .text(),
+        HoldNote::ThisProcess => msg!(
+            ObjectLockedReasonDetectedSelf,
+            "The file is opened by the current process."
+        )
+        .text(),
     }
 }
 

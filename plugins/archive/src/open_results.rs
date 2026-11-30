@@ -4,20 +4,33 @@
 //! its physical size. A test tells them with its own failures (arclite's `test_files`, `bulk_test`).
 
 use nc_plugin_sdk::sevenzip::{Archive, Prop, prop};
+use nc_plugin_sdk::{Msg, msg};
 
 /// 7-Zip's `kpv_ErrorFlags_*` and arclite's words for each (`flags2texts`).
-const FLAGS: [(u32, &str); 11] = [
-    (1, "Is not archive"),
-    (2, "Headers Error"),
-    (4, "EncryptedHeadersError"),
-    (8, "Unavailable data"),
-    (16, "UnconfirmedStart"),
-    (32, "Unexpected end of data"),
-    (64, "There are some data after the end of the payload data"),
-    (128, "Unsupported compression method"),
-    (256, "UnsupportedFeature"),
-    (512, "Data error"),
-    (1024, "CRC check failed"),
+const FLAGS: [(u32, Msg); 11] = [
+    (1, msg!(IsNotArchive, "Is not archive")),
+    (2, msg!(HeadersError, "Headers Error")),
+    (4, msg!(EncryptedHeadersError, "EncryptedHeadersError")),
+    (8, msg!(UnavailableData, "Unavailable data")),
+    (16, msg!(UnconfirmedStart, "UnconfirmedStart")),
+    (32, msg!(UnexpectedEndOfData, "Unexpected end of data")),
+    (
+        64,
+        msg!(
+            ThereAreSomeDataAfter,
+            "There are some data after the end of the payload data"
+        ),
+    ),
+    (
+        128,
+        msg!(
+            UnsupportedCompressionMethod,
+            "Unsupported compression method"
+        ),
+    ),
+    (256, msg!(UnsupportedFeature, "UnsupportedFeature")),
+    (512, msg!(DataError, "Data error")),
+    (1024, msg!(CrcCheckFailed, "CRC check failed")),
 ];
 
 const UNEXPECTED_END: u32 = 32;
@@ -41,7 +54,7 @@ pub fn flag_texts(flags: u32) -> Vec<String> {
         }
     }
     if left != 0 {
-        texts.push(format!("Unknown error: {left}"));
+        texts.push(msg!(UnknownError, "Unknown error: {0}").fill(&[&left]));
     }
     texts
 }

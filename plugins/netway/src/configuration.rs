@@ -7,7 +7,9 @@
 //! not asked while every save uploads), between them "Endurance settings" (`endurance`). NetBox's other
 //! items come with their steps (S6.8's background); "Allow more than one edited file" is not there: the program's editor has one file.
 
-use nc_plugin_sdk::{Controls, Dialog, DialogEvent, DialogItem, Host, Menu, MenuItem, Value};
+use nc_plugin_sdk::{
+    Controls, Dialog, DialogEvent, DialogItem, Host, Menu, MenuItem, Msg, Value, msg,
+};
 
 use crate::copy_params::Attrs;
 use crate::options::{self, EditorOptions};
@@ -15,10 +17,10 @@ use crate::sessions::TITLE;
 use crate::transfer_settings;
 
 /// NetBox's menu items in their order.
-pub const ITEMS: [&str; 3] = [
-    "&Transfer settings",
-    "En&durance settings",
-    "&Editor/viewer settings",
+pub const ITEMS: [Msg; 3] = [
+    msg!(TransferSettings, "&Transfer settings"),
+    msg!(EnduranceSettings, "En&durance settings"),
+    msg!(EditorViewerSettings, "&Editor/viewer settings"),
 ];
 
 /// NetBox's dialogs' titles: "NetWay - <item>".
@@ -45,22 +47,45 @@ fn titled(title: &str) -> DialogItem {
 pub fn editor_items(options: EditorOptions) -> Vec<DialogItem> {
     let same_enabled = !options.upload_on_save;
     vec![
-        DialogItem::check("Upload after every &save", options.upload_on_save),
-        titled(" When downloading to editor/viewer "),
-        DialogItem::radio("Use default &download options", options.download_default).group(),
+        DialogItem::check(
+            msg!(UploadAfterEverySave, "Upload after every &save").text(),
+            options.upload_on_save,
+        ),
+        titled(
+            msg!(
+                WhenDownloadingToEditorViewer,
+                " When downloading to editor/viewer "
+            )
+            .text(),
+        ),
         DialogItem::radio(
-            "Display download &options dialog",
+            msg!(UseDefaultDownloadOptions, "Use default &download options").text(),
+            options.download_default,
+        )
+        .group(),
+        DialogItem::radio(
+            msg!(
+                DisplayDownloadOptionsDialog,
+                "Display download &options dialog"
+            )
+            .text(),
             !options.download_default,
         ),
-        titled(" When uploading from editor "),
-        DialogItem::radio("Use sa&me options as for download", options.upload_same)
-            .group()
-            .disabled(!same_enabled),
-        DialogItem::radio("Display &upload options dialog", !options.upload_same)
-            .disabled(!same_enabled),
+        titled(msg!(WhenUploadingFromEditor, " When uploading from editor ").text()),
+        DialogItem::radio(
+            msg!(UseSameOptionsAsFor, "Use sa&me options as for download").text(),
+            options.upload_same,
+        )
+        .group()
+        .disabled(!same_enabled),
+        DialogItem::radio(
+            msg!(DisplayUploadOptionsDialog, "Display &upload options dialog").text(),
+            !options.upload_same,
+        )
+        .disabled(!same_enabled),
         DialogItem::separator(),
-        DialogItem::button("&Ok").default_button(),
-        DialogItem::button("&Cancel"),
+        DialogItem::button(msg!(Ok3, "&Ok").text()).default_button(),
+        DialogItem::button(msg!(Cancel2, "&Cancel").text()),
     ]
 }
 
@@ -84,7 +109,7 @@ fn follow(controls: &mut Controls) {
 /// The editor dialog: true when it was closed by OK (the options kept).
 fn editor_dialog(host: &Host) -> bool {
     let options = options::editor_options(host);
-    let dialog = Dialog::new(&title_of(ITEMS[2]), editor_items(options));
+    let dialog = Dialog::new(&title_of(ITEMS[2].text()), editor_items(options));
     let closed = host.dialog_with(&dialog, |event, controls| {
         if let DialogEvent::Changed(_) = event {
             follow(controls);
@@ -101,7 +126,7 @@ fn editor_dialog(host: &Host) -> bool {
 /// NetBox's `TransferConfigurationDialog`: the default transfer settings, all of them open.
 fn transfer_dialog(host: &Host) -> bool {
     let params = options::copy_params(host);
-    let title = title_of(ITEMS[0]);
+    let title = title_of(ITEMS[0].text());
     match transfer_settings::ask(host, &title, &params, Attrs::default(), false) {
         Some(changed) => {
             options::save_copy_params(host, &changed);
@@ -124,7 +149,7 @@ pub fn configure(host: &Host) -> bool {
         selected = item;
         changed |= match item {
             0 => transfer_dialog(host),
-            1 => crate::endurance::ask(host, &title_of(ITEMS[1])),
+            1 => crate::endurance::ask(host, &title_of(ITEMS[1].text())),
             _ => editor_dialog(host),
         };
     }

@@ -8,13 +8,16 @@
 use super::super::App;
 use super::super::dialog::{WaitBar, WaitWindow};
 use super::keys::PLUGIN_WORKING;
+use crate::lang::msg;
 use crate::plugin_host::CallProgress;
 
 /// The window's lines for a call that tells its progress: its plugin's title, the item at hand, how far.
 fn progress_lines(title: String, told: &CallProgress) -> Vec<String> {
     let count = match told.done.saturating_mul(100).checked_div(told.total) {
-        Some(percent) => format!("{} of {} ({percent}%)", told.done, told.total),
-        None => format!("{} done", told.done),
+        Some(percent) => {
+            msg!(PlProgressOf, "{0} of {1} ({2}%)").fill(&[&told.done, &told.total, &percent])
+        }
+        None => msg!(PlProgressDone, "{0} done").fill(&[&told.done]),
     };
     let item = Some(told.text.clone()).filter(|text| !text.is_empty());
     std::iter::once(title).chain(item).chain([count]).collect()

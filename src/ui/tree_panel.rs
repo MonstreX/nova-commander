@@ -5,6 +5,7 @@
 //! its worker reads, the separator says so with the folders known (ADR-0014: no modal message).
 
 use crate::app::text_cut::cut_right;
+use crate::platform::files::AsText as _;
 use ratatui::Frame;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
@@ -18,13 +19,14 @@ use crate::app::tree_panel::{TreeItem, TreePanel};
 /// that is the last of its parent, one that is not.
 const LINES: [&str; 4] = ["  ", "\u{2502} ", "\u{2514}\u{2500}", "\u{251c}\u{2500}"];
 
+/// A line's name: the root's the system's separator (FAR's `\`, far2l's `/`).
 fn name_of(item: &TreeItem) -> String {
     if item.depth == 0 {
-        return "\\".to_string();
+        return std::path::MAIN_SEPARATOR_STR.to_string();
     }
     item.path
         .file_name()
-        .map_or_else(String::new, |name| name.to_string_lossy().into_owned())
+        .map_or_else(String::new, |name| name.text().into_owned())
 }
 
 /// The lines before a folder's name.
@@ -98,7 +100,8 @@ pub fn rows_of(area: Rect, modal: bool) -> usize {
 
 pub fn draw(frame: &mut Frame, area: Rect, tree: &mut TreePanel, focused: bool) {
     tree.set_rows(rows_of(area, false));
-    draw_box(frame, area, tree, focused, " Tree ", false);
+    let title = format!(" {} ", crate::lang::msg!(TreeTitle, "Tree"));
+    draw_box(frame, area, tree, focused, &title, false);
 }
 
 /// The frame, its title, the lines, the separator (saying "Reading" while the worker reads) and the
@@ -134,7 +137,8 @@ pub fn draw_box(
         theme::panel_border(),
     );
     if tree.reading {
-        let text = format!(" Reading: {} ", tree.count);
+        let reading = crate::lang::msg!(TreeReading, "Reading: {0}").fill(&[&tree.count]);
+        let text = format!(" {reading} ");
         let x = area.x + area.width.saturating_sub(width_of(&text)) / 2;
         set_text(buffer, x, separator_y, &text, theme::panel_border());
     }
@@ -145,7 +149,7 @@ pub fn draw_box(
         }
     }
     if let Some(item) = tree.current() {
-        let path = cut_right(&item.path.to_string_lossy(), inner);
+        let path = cut_right(&item.path.text(), inner);
         set_text(buffer, area.x + 1, area.bottom() - 2, &path, theme::panel());
     }
 }

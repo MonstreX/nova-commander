@@ -12,6 +12,9 @@ pub struct DialogSwitches {
     /// FAR's `ShowMenuScrollbar` (no dialog): a menu longer than its box shows a scroll bar.
     #[serde(rename = "menus.scrollbar")]
     pub menu_scrollbar: bool,
+    /// FAR's `Layout.FullscreenHelp` (no dialog): the help on the whole screen, its F5 (ADR-0034).
+    #[serde(rename = "help.fullScreen")]
+    pub help_full_screen: bool,
 }
 
 impl Default for DialogSwitches {
@@ -19,6 +22,7 @@ impl Default for DialogSwitches {
         Self {
             edit_history: true,
             menu_scrollbar: true,
+            help_full_screen: false,
         }
     }
 }

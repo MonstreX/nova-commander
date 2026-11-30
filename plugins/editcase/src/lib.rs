@@ -5,21 +5,21 @@
 //! (`ECTL_GETINFO`, `ECTL_SETPOSITION`, `ECTL_GETSTRING`, `ECTL_SETSTRING`), the cursor and the screen put
 //! back after a block. Its extra word dividers are its setting `AddWordDiv` (`#`).
 
-use nc_plugin_sdk::{Block, Host, Info, Menu, MenuItem, Plugin, Position, export_plugin};
+use nc_plugin_sdk::{Block, Host, Info, Menu, MenuItem, Msg, Plugin, Position, export_plugin, msg};
 
 pub mod case;
 
 use case::{ADD_WORD_DIV, Case, Dividers, change_case, find_bounds, next_case};
 
 /// Its item in the editor's plugin commands and its menu's title (FAR's `MCaseConversion`).
-const ITEM: &str = "Change Case";
+const ITEM: Msg = msg!(ChangeCase, "Change Case");
 /// FAR's menu items (`MCaseLower` ... `MCaseCyclic`).
-const CASES: [&str; 5] = [
-    "&L. lower case",
-    "&T. Title Case",
-    "&U. UPPER CASE",
-    "&G. tOGGLE cASE",
-    "&C. Cyclic change",
+const CASES: [Msg; 5] = [
+    msg!(LowerCase, "&L. lower case"),
+    msg!(TitleCase, "&T. Title Case"),
+    msg!(UpperCase, "&U. UPPER CASE"),
+    msg!(ToggleCase, "&G. tOGGLE cASE"),
+    msg!(CyclicChange, "&C. Cyclic change"),
 ];
 
 pub struct EditCase {
@@ -48,7 +48,10 @@ impl Plugin for EditCase {
     }
 
     fn run_editor_item(&mut self, _index: usize) -> Result<(), String> {
-        let mut menu = Menu::new(ITEM, CASES.iter().map(|text| MenuItem::new(text)).collect());
+        let mut menu = Menu::new(
+            ITEM.text(),
+            CASES.iter().map(|text| MenuItem::new(text)).collect(),
+        );
         menu.auto_hotkeys = true;
         menu.wrap = true;
         let Some(item) = self.host.menu(&menu).and_then(|chosen| chosen.item) else {

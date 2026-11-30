@@ -3,6 +3,8 @@
 //! (ADR-0025, R7 review E14): a wide character takes two, a combining one none; one that would cross
 //! the edge is left out whole.
 
+use crate::platform::files::AsText as _;
+
 const DOTS: char = '…';
 
 /// How many cells the screen gives `ch` (ADR-0025: `ratatui`'s widths): 0 for a combining one, 2 for a
@@ -109,7 +111,7 @@ fn root_cells(path: &str) -> usize {
         .take_while(|component| matches!(component, Component::Prefix(_) | Component::RootDir))
         .map(|component| match component {
             Component::RootDir => 1,
-            other => cells(&other.as_os_str().to_string_lossy()),
+            other => cells(&other.as_os_str().text()),
         })
         .sum()
 }

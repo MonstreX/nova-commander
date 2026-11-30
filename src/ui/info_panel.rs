@@ -7,6 +7,7 @@
 //! "Plugin" section, `InfoLines`).
 
 use crate::app::text_cut::truncate_left;
+use crate::platform::files::AsText as _;
 use ratatui::Frame;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
@@ -16,6 +17,7 @@ use super::drive_menu::cd_name;
 use super::size_format::{SizeStyle, format_size};
 use super::theme;
 use crate::app::{Description, InfoPanel, Section};
+use crate::lang::{Msg, msg};
 use crate::platform;
 use crate::platform::locale::NumberFormat;
 use crate::platform::system::{
@@ -47,10 +49,10 @@ pub fn draw(frame: &mut Frame, area: Rect, info: &InfoPanel, focused: bool) {
         return;
     }
     let buffer = frame.buffer_mut();
-    let title = " Information ";
-    let title_width = width_of(title);
+    let title = format!(" {} ", msg!(InfoTitle, "Information"));
+    let title_width = width_of(&title);
     let x = area.x + area.width.saturating_sub(title_width) / 2;
-    set_text(buffer, x, area.y, title, theme::panel_title(focused));
+    set_text(buffer, x, area.y, &title, theme::panel_title(focused));
     let time_separator = platform::locale::date_format().time_separator;
     let rows = rows(info, platform::locale::number_format(), time_separator);
     // Clicks find the description only where it is drawn this time.
@@ -126,19 +128,25 @@ pub(super) fn rows(info: &InfoPanel, numbers: NumberFormat, time_separator: char
     let title = if disk_shown {
         disk_title(&read.disk)
     } else {
-        "Disk".to_string()
+        msg!(InfoDiskTitle, "Disk").to_string()
     };
     rows.push(Row::Title(title, disk_shown));
     if disk_shown {
         rows.extend(disk_rows(&read.disk, numbers));
     }
     let memory_shown = sections.shows(Section::Memory);
-    rows.push(Row::Title("Memory".to_string(), memory_shown));
+    rows.push(Row::Title(
+        msg!(InfoMemory, "Memory").to_string(),
+        memory_shown,
+    ));
     if let (true, Some(memory)) = (memory_shown, &read.system.memory) {
         rows.extend(memory_rows(memory, numbers));
     }
     let power_shown = sections.shows(Section::Power);
-    rows.push(Row::Title("Power Status".to_string(), power_shown));
+    rows.push(Row::Title(
+        msg!(InfoPowerStatus, "Power Status").to_string(),
+        power_shown,
+    ));
     if let (true, Some(power)) = (power_shown, &read.system.power) {
         rows.extend(power_rows(power, time_separator));
     }
@@ -152,7 +160,7 @@ pub(super) fn rows(info: &InfoPanel, numbers: NumberFormat, time_separator: char
 
 /// FAR's "Plugin" section beside a plugin's panel: its `InfoLines`, a separator's title in its middle.
 fn plugin_rows(shown: bool, lines: &[crate::vfs::InfoLine]) -> Vec<Row> {
-    let mut rows = vec![Row::Title("Plugin".to_string(), shown)];
+    let mut rows = vec![Row::Title(msg!(InfoPlugin, "Plugin").to_string(), shown)];
     if shown {
         rows.extend(lines.iter().map(|line| match line.separator {
             true => Row::Separator(line.text.clone()),
@@ -169,47 +177,74 @@ fn description_rows(info: &InfoPanel) -> Vec<Row> {
     let title = file
         .and_then(|description| description.path.file_name())
         .map_or_else(
-            || "Description".to_string(),
-            |name| name.to_string_lossy().into_owned(),
+            || msg!(InfoDescription, "Description").to_string(),
+            |name| name.text().into_owned(),
         );
     let mut rows = vec![Row::Title(title, shown)];
     match (shown, file) {
         (false, _) => {}
         (true, Some(_)) => rows.push(Row::Description),
-        (true, None) => rows.push(line("Folder description file is absent", "")),
+        (true, None) => rows.push(line(
+            msg!(InfoDizAbsent, "Folder description file is absent"),
+            "",
+        )),
     }
     rows
 }
 
-fn line(name: &str, value: impl Into<String>) -> Row {
-    Row::Line(name.to_string(), value.into())
+fn line(name: impl Into<String>, value: impl Into<String>) -> Row {
+    Row::Line(name.into(), value.into())
 }
 
 fn system_rows(system: &SystemFacts) -> Vec<Row> {
-    let mut rows = vec![line("Computer name", system.computer_name.clone())];
+    let mut rows = vec![line(
+        msg!(InfoCompName, "Computer name"),
+        system.computer_name.clone(),
+    )];
     if let Some(description) = &system.computer_description {
-        rows.push(line("Computer description", description.clone()));
+        rows.push(line(
+            msg!(InfoCompDescription, "Computer description"),
+            description.clone(),
+        ));
     }
-    rows.push(line("User name", system.user_name.clone()));
+    rows.push(line(
+        msg!(InfoUserName, "User name"),
+        system.user_name.clone(),
+    ));
     if let Some(description) = &system.user_description {
-        rows.push(line("User description", description.clone()));
+        rows.push(line(
+            msg!(InfoUserDescription, "User description"),
+            description.clone(),
+        ));
     }
     if let Some(level) = system.access_level {
         let level = match level {
-            AccessLevel::Guest => "Guest",
-            AccessLevel::User => "User",
-            AccessLevel::Administrator => "Administrator",
-            AccessLevel::Unknown => "Unknown",
+            AccessLevel::Guest => msg!(InfoUserAccessLevelGuest, "Guest"),
+            AccessLevel::User => msg!(InfoUserAccessLevelUser, "User"),
+            AccessLevel::Administrator => {
+                msg!(InfoUserAccessLevelAdministrator, "Administrator")
+            }
+            AccessLevel::Unknown => msg!(InfoUserAccessLevelUnknown, "Unknown"),
         };
-        rows.push(line("Access level", level));
+        rows.push(line(msg!(InfoUserAccessLevel, "Access level"), level));
     }
-    let elevated = if system.elevated { "Yes" } else { "No" };
+    let elevated = if system.elevated {
+        msg!(Yes, "Yes")
+    } else {
+        msg!(No, "No")
+    };
     let elevated = match system.elevation {
-        Some(Elevation::Limited) => format!("{elevated} (Limited)"),
-        Some(Elevation::Full) => format!("{elevated} (Full)"),
+        Some(Elevation::Limited) => format!(
+            "{elevated} ({})",
+            msg!(InfoUserAccessElevationTypeLimited, "Limited")
+        ),
+        Some(Elevation::Full) => format!(
+            "{elevated} ({})",
+            msg!(InfoUserAccessElevationTypeFull, "Full")
+        ),
         None => elevated.to_string(),
     };
-    rows.push(line("Elevated", elevated));
+    rows.push(line(msg!(InfoUserAccessElevated, "Elevated"), elevated));
     rows
 }
 
@@ -218,8 +253,11 @@ fn disk_title(disk: &DiskInfo) -> String {
     let Some(volume) = &disk.volume else {
         return disk.root.clone();
     };
-    let kind = disk.kind.map_or("Unknown", kind_name);
-    let mut title = format!("{kind} disk {} ({})", disk.root, volume.file_system);
+    let kind = disk
+        .kind
+        .map_or(msg!(InfoUnknown, "Unknown").text(), kind_name);
+    let disk_word = msg!(InfoDisk, "disk");
+    let mut title = format!("{kind} {disk_word} {} ({})", disk.root, volume.file_system);
     if let Some(associated) = &disk.associated {
         title.push(' ');
         title.push_str(associated);
@@ -230,32 +268,36 @@ fn disk_title(disk: &DiskInfo) -> String {
 /// FAR's `MInfo*` names of the kinds.
 fn kind_name(kind: DriveType) -> &'static str {
     match kind {
-        DriveType::Removable => "Removable",
-        DriveType::Fixed => "Fixed",
-        DriveType::Network | DriveType::Disconnected => "Network",
+        DriveType::Removable => msg!(InfoRemovable, "Removable").text(),
+        DriveType::Fixed => msg!(InfoFixed, "Fixed").text(),
+        DriveType::Network | DriveType::Disconnected => msg!(InfoNetwork, "Network").text(),
         DriveType::Cd(cd) => cd_name(cd),
-        DriveType::RamDisk => "RAM",
-        DriveType::Subst => "Subst",
-        DriveType::Virtual => "Virtual",
+        DriveType::RamDisk => msg!(InfoRAM, "RAM").text(),
+        DriveType::Subst => msg!(InfoSUBST, "Subst").text(),
+        DriveType::Virtual => msg!(InfoVirtual, "Virtual").text(),
     }
 }
 
 fn disk_rows(disk: &DiskInfo, numbers: NumberFormat) -> Vec<Row> {
     let mut rows = Vec::new();
     if let Some((total, available)) = disk.size {
-        rows.extend(metric_rows("Space", Amount { total, available }, numbers));
+        rows.extend(metric_rows(
+            msg!(InfoDiskSpace, "Space"),
+            Amount { total, available },
+            numbers,
+        ));
     }
     let volume = disk.volume.as_ref();
     let label = volume
         .map(|volume| volume.label.clone())
         .unwrap_or_default();
-    rows.push(line("Volume label", label));
+    rows.push(line(msg!(InfoDiskLabel, "Volume label"), label));
     let serial = volume
         .and_then(|volume| volume.serial)
         .map_or_else(String::new, |serial| {
             format!("{:04X}-{:04X}", serial >> 16, serial & 0xFFFF)
         });
-    rows.push(line("Serial number", serial));
+    rows.push(line(msg!(InfoDiskNumber, "Serial number"), serial));
     // Ours (owner, 2026-11-09): the device the volume is on.
     if let Some(device) = &disk.device {
         let name = [device.vendor.as_str(), device.product.as_str()]
@@ -269,23 +311,41 @@ fn disk_rows(disk: &DiskInfo, numbers: NumberFormat) -> Vec<Row> {
         } else {
             format!("{name} ({})", device.bus)
         };
-        rows.push(line("Device", text));
+        rows.push(line(msg!(InfoDevice, "Device"), text));
     }
     rows
 }
 
 fn memory_rows(memory: &MemoryFacts, numbers: NumberFormat) -> Vec<Row> {
-    let mut rows = metric_rows("Committable", memory.committable, numbers);
-    rows.extend(metric_rows("Addressable", memory.addressable, numbers));
-    rows.extend(metric_rows("Physical", memory.physical, numbers));
+    let physical = msg!(InfoMemoryPhysical, "Physical");
+    let mut rows = metric_rows(
+        msg!(InfoMemoryCommittable, "Committable"),
+        memory.committable,
+        numbers,
+    );
+    if let Some(addressable) = memory.addressable {
+        rows.extend(metric_rows(
+            msg!(InfoMemoryAddressable, "Addressable"),
+            addressable,
+            numbers,
+        ));
+    }
+    rows.extend(metric_rows(physical, memory.physical, numbers));
+    if let Some(swap) = memory.swap {
+        rows.extend(metric_rows(msg!(InfoMemorySwap, "Swap"), swap, numbers));
+    }
     if let Some(installed) = memory.installed {
-        rows.push(line("Physical, installed", size_text(installed, numbers)));
+        let name = format!(
+            "{physical}, {}",
+            msg!(InfoMetricMemoryInstalled, "installed")
+        );
+        rows.push(line(name, size_text(installed, numbers)));
     }
     rows
 }
 
 /// FAR's `PrintMetric`: total, available and used, the last two with their percentage.
-fn metric_rows(kind: &str, amount: Amount, numbers: NumberFormat) -> Vec<Row> {
+fn metric_rows(kind: Msg, amount: Amount, numbers: NumberFormat) -> Vec<Row> {
     let percent = if amount.total == 0 {
         0
     } else {
@@ -293,13 +353,16 @@ fn metric_rows(kind: &str, amount: Amount, numbers: NumberFormat) -> Vec<Row> {
     };
     let used = amount.total.saturating_sub(amount.available);
     vec![
-        line(&format!("{kind}, total"), size_text(amount.total, numbers)),
         line(
-            &format!("{kind}, available"),
+            format!("{kind}, {}", msg!(InfoMetricTotal, "total")),
+            size_text(amount.total, numbers),
+        ),
+        line(
+            format!("{kind}, {}", msg!(InfoMetricAvailable, "available")),
             format!("{percent}%, {}", size_text(amount.available, numbers)),
         ),
         line(
-            &format!("{kind}, used"),
+            format!("{kind}, {}", msg!(InfoMetricUsed, "used")),
             format!(
                 "{}%, {}",
                 100u128.saturating_sub(percent),
@@ -325,28 +388,32 @@ pub(super) fn size_text(size: u64, numbers: NumberFormat) -> String {
 
 fn power_rows(power: &PowerFacts, separator: char) -> Vec<Row> {
     let ac = match power.ac_line {
-        AcLine::Offline => "Offline",
-        AcLine::Online => "Online",
-        AcLine::BackupPower => "Backup power",
-        AcLine::Unknown => "Unknown",
+        AcLine::Offline => msg!(InfoPowerStatusACOffline, "Offline"),
+        AcLine::Online => msg!(InfoPowerStatusACOnline, "Online"),
+        AcLine::BackupPower => msg!(InfoPowerStatusACBackUp, "Backup power"),
+        AcLine::Unknown => msg!(InfoPowerStatusACUnknown, "Unknown"),
     };
     let battery = power.battery.map_or_else(
-        || "Unknown".to_string(),
+        || msg!(InfoPowerStatusBCUnknown, "Unknown").to_string(),
         |battery| {
             let charge = match battery.charge {
-                Charge::High => "High",
-                Charge::Medium => "Medium",
-                Charge::Low => "Low",
-                Charge::Critical => "Critical",
-                Charge::NoBattery => "No system battery",
-                Charge::Unknown => "Unknown",
+                Charge::High => msg!(InfoPowerStatusBCHigh, "High"),
+                Charge::Medium => msg!(InfoPowerStatusBCMedium, "Medium"),
+                Charge::Low => msg!(InfoPowerStatusBCLow, "Low"),
+                Charge::Critical => msg!(InfoPowerStatusBCCritical, "Critical"),
+                Charge::NoBattery => msg!(InfoPowerStatusBCNoSysBat, "No system battery"),
+                Charge::Unknown => msg!(InfoPowerStatusBCUnknown, "Unknown"),
             };
-            let percent = battery
-                .percent
-                .map_or_else(|| "unknown".to_string(), |percent| format!("{percent}%"));
+            let percent = battery.percent.map_or_else(
+                || msg!(InfoPowerStatusBCLifePercentUnknown, "unknown").to_string(),
+                |percent| format!("{percent}%"),
+            );
             let mut text = format!("{charge} ({percent})");
             if battery.charging {
-                text.push_str(", charging");
+                text.push_str(&format!(
+                    ", {}",
+                    msg!(InfoPowerStatusBCCharging, "charging")
+                ));
             }
             text
         },
@@ -360,13 +427,19 @@ fn power_rows(power: &PowerFacts, separator: char) -> Vec<Row> {
             seconds % 60
         ),
         None if power.ac_line == AcLine::Online => "-".to_string(),
-        None => "Unknown".to_string(),
+        None => msg!(InfoPowerStatusBCTimeUnknown, "Unknown").to_string(),
     };
     vec![
-        line("AC power status", ac),
-        line("Battery charge status", battery),
-        line("Battery life time", time(power.life)),
-        line("Battery full time", time(power.full_life)),
+        line(msg!(InfoPowerStatusAC, "AC power status"), ac),
+        line(msg!(InfoPowerStatusBC, "Battery charge status"), battery),
+        line(
+            msg!(InfoPowerStatusBCTimeRem, "Battery life time"),
+            time(power.life),
+        ),
+        line(
+            msg!(InfoPowerStatusBCFullTimeRem, "Battery full time"),
+            time(power.full_life),
+        ),
     ]
 }
 

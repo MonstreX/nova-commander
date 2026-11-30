@@ -2,6 +2,7 @@
 //! were read (none: not read yet), and the folders in it. A folder is known by its path under the root,
 //! whatever its case; the first spelling met stays.
 
+use crate::platform::files::AsText as _;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -77,7 +78,7 @@ impl Nodes {
         let rest = path.strip_prefix(&self.root).ok()?;
         Some(
             (rest.components())
-                .map(|part| part.as_os_str().to_string_lossy().into_owned())
+                .map(|part| part.as_os_str().text().into_owned())
                 .collect(),
         )
     }

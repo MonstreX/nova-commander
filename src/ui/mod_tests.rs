@@ -6,7 +6,7 @@ use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-fn render(app: &mut App, width: u16, height: u16) -> String {
+pub(super) fn render(app: &mut App, width: u16, height: u16) -> String {
     let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
     terminal.draw(|frame| draw(frame, app)).unwrap();
     let buffer = terminal.backend().buffer();
@@ -20,7 +20,7 @@ fn render(app: &mut App, width: u16, height: u16) -> String {
     text
 }
 
-fn app(width: u16, height: u16) -> (tempfile::TempDir, App) {
+pub(super) fn app(width: u16, height: u16) -> (tempfile::TempDir, App) {
     let temp = tempfile::tempdir().unwrap();
     std::fs::create_dir(temp.path().join("folder")).unwrap();
     std::fs::write(temp.path().join("file.txt"), "text").unwrap();
@@ -28,7 +28,7 @@ fn app(width: u16, height: u16) -> (tempfile::TempDir, App) {
     (temp, app)
 }
 
-fn press(app: &mut App, code: KeyCode) {
+pub(super) fn press(app: &mut App, code: KeyCode) {
     app.handle_key(KeyEvent::new(code, KeyModifiers::NONE));
 }
 
@@ -61,8 +61,9 @@ fn menu_and_dialogs_render() {
     press(&mut app, KeyCode::F(7));
     assert!(render(&mut app, 100, 30).contains("Make folder"));
     press(&mut app, KeyCode::Esc);
+    // The help (ADR-0034): no help file beside a test's program, FAR's message says so.
     press(&mut app, KeyCode::F(1));
-    assert!(render(&mut app, 100, 30).contains("switch panel"));
+    assert!(render(&mut app, 100, 30).contains("Cannot open the file"));
 }
 
 #[test]
@@ -272,7 +273,8 @@ fn ctrl_o_hides_the_panels_over_the_user_screen_and_brings_them_back() {
     let screen = render(&mut app, 100, 30);
     assert!(!screen.contains("╔"));
     assert!(screen.contains("1Help"), "FAR keeps the key bar");
-    assert!(screen.contains(&format!("{}>", temp.path().display())));
+    let mark = crate::platform::process::prompt_mark();
+    assert!(screen.contains(&format!("{}{mark}", temp.path().display())));
     app.handle_key(ctrl_o);
     assert!(render(&mut app, 100, 30).contains("╔"));
 }
@@ -386,7 +388,8 @@ fn hidden_panels_split_and_key_bar_follow_the_far_keys() {
     let screen = render(&mut app, 100, 30);
     let lines: Vec<&str> = screen.lines().collect();
     assert!(!screen.contains("1Help"));
-    assert!(lines[29].contains('>'), "the command line on the last row");
+    let mark = crate::platform::process::prompt_mark().trim_end();
+    assert!(lines[29].contains(mark), "the command line on the last row");
     assert!(lines[28].contains('╚'));
 }
 
@@ -406,7 +409,12 @@ fn f5_shows_fars_copy_dialog() {
         "",
         "Already existing files: Ask",
         "[ ] Preserve all timestamps",
-        "[ ] Copy contents of symbolic links",
+        // far2l's list on Unix (R7L.6c).
+        if crate::platform::files::LINK_COPY_CHOICE {
+            "With symlinks:"
+        } else {
+            "[ ] Copy contents of symbolic links"
+        },
         "[ ] Process multiple destinations",
         "",
         "[ ] Use filter",
@@ -554,44 +562,4 @@ fn a_button_standing_at_its_own_column_is_found_too() {
     assert_eq!(area.controls.len(), 1);
     let text = control_text(terminal.backend().buffer(), area.controls[0].cells);
     assert!(text.contains("More"), "{text}");
-}
-
-#[test]
-fn the_menu_checks_the_view_or_the_info_panel_of_its_side() {
-    let (_temp, mut app) = app(100, 30);
-    app.execute(crate::app::Command::OpenMenu);
-    let row_of = |text: &str, wanted: &str| -> String {
-        text.lines()
-            .find(|line| line.contains(wanted))
-            .unwrap_or_default()
-            .to_string()
-    };
-    let screen = render(&mut app, 100, 30);
-    assert!(row_of(&screen, "Medium").contains('√'), "{screen}");
-    app.overlay = None;
-    app.execute(crate::app::Command::InfoPanel(crate::app::Side::Left));
-    app.execute(crate::app::Command::OpenMenu);
-    let screen = render(&mut app, 100, 30);
-    assert!(row_of(&screen, "Info panel").contains('√'), "{screen}");
-    assert!(!row_of(&screen, "Medium").contains('√'), "{screen}");
-}
-
-#[test]
-fn the_copy_dialog_waits_under_its_tree() {
-    use crate::app::tree_panel::{FolderTree, Purpose, TreePanel};
-    let (temp, mut app) = app(100, 30);
-    press(&mut app, KeyCode::End);
-    press(&mut app, KeyCode::F(5));
-    let Some(Overlay::Dialog(dialog)) = app.overlay.take() else {
-        panic!("no copy dialog")
-    };
-    let tree = TreePanel::showing(crate::app::Side::Left, temp.path(), vec![]);
-    let mut found = FolderTree::showing(tree, "");
-    found.purpose = Purpose::Target(Box::new(dialog));
-    app.overlay = Some(Overlay::FolderTree(Box::new(found)));
-    let screen = render(&mut app, 100, 30);
-    assert!(screen.contains(" Find folder "), "{screen}");
-    let rows: Vec<&str> = screen.lines().collect();
-    let prompt = rows.iter().find(|row| row.contains("Access rights:"));
-    assert!(prompt.is_some(), "the dialog's left part shows: {screen}");
 }

@@ -2,6 +2,7 @@
 //! exec): each command on a channel of its own, its output, error output and exit status collected; a
 //! path quoted as WinSCP quotes it (`"..."` with `\`, `$`, `` ` `` and `"` escaped).
 
+use nc_plugin_sdk::msg;
 use std::sync::Arc;
 
 use russh::ChannelMsg;
@@ -28,7 +29,11 @@ impl Output {
             err => err,
         };
         match text {
-            "" => format!("Command failed with return code {}.", self.status),
+            "" => msg!(
+                CommandFailedWithReturn,
+                "Command failed with return code {0}."
+            )
+            .fill(&[&self.status]),
             text => text.to_string(),
         }
     }
@@ -98,7 +103,7 @@ impl Commands {
         (channel.exec(true, line).await).map_err(|error| error.to_string())?;
         match granted(&mut channel).await {
             true => Ok(channel),
-            false => Err(format!("Cannot execute '{command}'.")),
+            false => Err(msg!(CannotExecute2, "Cannot execute '{0}'.").fill(&[&command])),
         }
     }
 

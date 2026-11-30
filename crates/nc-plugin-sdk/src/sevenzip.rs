@@ -71,8 +71,8 @@ pub mod prop {
     pub const CHANGED: u32 = 98;
 }
 
-/// The format properties (`NArchive::NHandlerPropID`), read where the library is loaded (Windows).
-#[cfg(windows)]
+/// The format properties (`NArchive::NHandlerPropID`), read where the library is loaded.
+#[cfg(any(windows, target_os = "linux"))]
 pub(crate) mod handler {
     pub const NAME: u32 = 0;
     pub const CLASS_ID: u32 = 1;
@@ -276,50 +276,67 @@ pub trait Updating {
     fn set_size(&mut self, size: u64) -> std::io::Result<()>;
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[path = "sevenzip_com.rs"]
 mod com;
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
+#[path = "sevenzip_wide.rs"]
+mod wide;
+
+#[cfg(any(windows, target_os = "linux"))]
 #[path = "sevenzip_update.rs"]
 mod update;
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[path = "sevenzip_stream.rs"]
 mod stream;
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[path = "sevenzip_marshal.rs"]
 mod marshal;
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[path = "sevenzip_open.rs"]
 mod open;
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[path = "sevenzip_load.rs"]
 mod load;
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[path = "sevenzip_extract.rs"]
 mod extract;
+
+#[cfg(any(windows, target_os = "linux"))]
+#[path = "sevenzip_archive.rs"]
+mod archive;
 
 #[cfg(windows)]
 #[path = "sevenzip_codepage.rs"]
 mod codepage;
 
-#[cfg(windows)]
-#[path = "sevenzip_archive.rs"]
-mod archive;
+#[cfg(target_os = "linux")]
+#[path = "sevenzip_codepage_unix.rs"]
+mod codepage;
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub use archive::{Archive, Library};
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub use stream::InStream;
 
-#[cfg(not(windows))]
+/// The tests' library, `plugin_folder` the plugin's: on Windows the installed 7-Zip's; on Linux that of
+/// `NC_TEST_7Z`'s folder when set (7-Zip 23+'s own build), else the system's (p7zip): one interface per
+/// test process.
+#[cfg(all(test, any(windows, target_os = "linux")))]
+pub(crate) fn test_library(plugin_folder: &std::path::Path) -> Library {
+    let preferred = std::env::var_os("NC_TEST_7Z").map(std::path::PathBuf::from);
+    Library::find_preferring(preferred.as_deref(), plugin_folder)
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 #[path = "sevenzip_other.rs"]
 mod other;
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 pub use other::{Archive, InStream, Library};

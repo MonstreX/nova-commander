@@ -9,6 +9,7 @@ use crate::app::App;
 use crate::app::dialog::{Dialog, FormAction};
 use crate::app::form::{Control, EditHistory, Form, Item};
 use crate::app::line_input::LineInput;
+use crate::lang::msg;
 
 /// A name and password typed for a network drive; a debug print never shows the password.
 #[derive(Clone, PartialEq, Eq)]
@@ -48,13 +49,21 @@ fn login_form(share: &str) -> Form {
         )
     };
     let items = vec![
-        Item::new(5, 2, Control::Label("User name".to_string())),
+        Item::new(
+            5,
+            2,
+            Control::Label(msg!(NetUserName, "User name").to_string()),
+        ),
         edit(3).with_history(EditHistory::new("NetworkUser").use_last()),
-        Item::new(5, 4, Control::Label("User password".to_string())),
+        Item::new(
+            5,
+            4,
+            Control::Label(msg!(NetUserPassword, "User password").to_string()),
+        ),
         edit(5).password(),
         Item::new(0, 6, Control::Separator),
-        button("OK", true),
-        button("Cancel", false),
+        button(msg!(Ok, "OK").text(), true),
+        button(msg!(Cancel, "Cancel").text(), false),
     ];
     Form::new(share, 76, 10, items)
 }

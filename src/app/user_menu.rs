@@ -4,6 +4,8 @@
 //! and Esc go back, Shift+F10 closes it all); a letter, a digit or F1..F24 is an item's hotkey. Ins,
 //! F4, Del, Ctrl+Up / Ctrl+Down and Alt+F4 change the menu (`user_menu_edit`), saved at once.
 
+use crate::lang::msg;
+use crate::platform::files::AsText as _;
 use std::cell::Cell;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -134,7 +136,7 @@ fn panel_facts(panel: &Panel) -> PanelFacts {
     // A plugin's entry of a real file names that file (FAR's real names, P2.4).
     let named = |entry: &crate::vfs::Entry| {
         (entry.real_path.as_ref())
-            .map_or_else(|| entry.name.clone(), |real| real.display().to_string())
+            .map_or_else(|| entry.name.clone(), |real| real.text().into_owned())
     };
     let current = panel
         .current()
@@ -252,10 +254,10 @@ impl App {
             let (place, file, items) = find(look, main.as_deref());
             Box::new(move |app: &mut App| match items {
                 Ok(items) => app.show_user_menu(place, file, items),
-                Err(error) => app.show_error("User menu", &error),
+                Err(error) => app.show_error(msg!(UserMenuTitle, "User menu").text(), &error),
             })
         });
-        self.label_waiting("Reading the user menu…");
+        self.label_waiting(msg!(UserReadingTheUserMenu, "Reading the user menu…").text());
     }
 
     fn show_user_menu(&mut self, place: MenuPlace, file: PathBuf, items: Vec<Item>) {
@@ -293,8 +295,8 @@ impl App {
             })
             .collect();
         let mut title = match menu.place {
-            MenuPlace::Local(_) => "Local menu".to_string(),
-            MenuPlace::Main => "Main menu".to_string(),
+            MenuPlace::Local(_) => msg!(LocalMenuTitle, "Local menu").to_string(),
+            MenuPlace::Main => msg!(MainMenuTitle, "Main menu").to_string(),
         };
         let mut items = &menu.items[..];
         for &at in &menu.open {
@@ -448,9 +450,13 @@ impl App {
     /// Commands > Edit user menu: FAR's question, the main menu or this folder's.
     pub(super) fn ask_user_menu_type(&mut self) {
         self.show_dialog(super::Dialog::Confirm {
-            title: "User menu".to_string(),
-            lines: vec!["Choose user menu type to edit".to_string()],
-            buttons: vec!["&Main", "&Local", "Cancel"],
+            title: msg!(UserMenuTitle, "User menu").to_string(),
+            lines: vec![msg!(ChooseMenuType, "Choose user menu type to edit").to_string()],
+            buttons: vec![
+                msg!(ChooseMenuMain, "&Main").text(),
+                msg!(ChooseMenuLocal, "&Local").text(),
+                msg!(Cancel, "Cancel").text(),
+            ],
             focused: 0,
             danger: false,
             action: super::dialog::ConfirmAction::ChooseUserMenu,

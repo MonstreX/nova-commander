@@ -8,7 +8,7 @@ use std::path::Path;
 /// `big.bin`'s size: 251's pattern whole, past 20 MiB.
 const BIG: u64 = 20_971_552;
 
-use nc_plugin_sdk::sevenzip::{InStream, Library, Opening, Prop, prop};
+use nc_plugin_sdk::sevenzip::{InStream, Opening, Prop, prop};
 
 use super::*;
 
@@ -18,7 +18,7 @@ impl Opening for NoAsk {}
 fn opened(folder: &Path, (name, format): (&str, &str), bytes: &[u8]) -> Archive {
     let path = folder.join(name);
     std::fs::write(&path, bytes).unwrap();
-    let library = Library::find(folder);
+    let library = crate::test_archives::library_in(folder);
     let found = (library.formats().iter())
         .position(|known| known.name == format)
         .unwrap();
@@ -54,7 +54,7 @@ fn piece(spool: &mut Spool, archive: &Archive, (offset, limit): (u64, usize)) ->
 fn a_file_is_read_from_an_offset() {
     let temp = tempfile::tempdir().unwrap();
     let archive = seven(temp.path(), include_bytes!("../testdata/a.7z"));
-    let readme = index_of(&archive, r"docs\readme.txt");
+    let readme = index_of(&archive, &crate::test_archives::native(r"docs\readme.txt"));
     let mut spool = Spool::new(readme);
     assert_eq!(spool.item(), readme);
     assert_eq!(piece(&mut spool, &archive, (0, 100)), b"hello");
@@ -211,7 +211,10 @@ fn each_extraction_goes_far_enough() {
     assert_eq!(matches!(told.store, Store::File(_)), told.have > KEPT);
     let other = tempfile::tempdir().unwrap();
     let small = seven(other.path(), include_bytes!("../testdata/a.7z"));
-    let mut readme = Spool::new(index_of(&small, r"docs\readme.txt"));
+    let mut readme = Spool::new(index_of(
+        &small,
+        &crate::test_archives::native(r"docs\readme.txt"),
+    ));
     readme.read(&small, (0, &mut buffer), (0, None)).unwrap();
     assert!(readme.whole);
     assert_eq!(readme.have, 5);
@@ -309,7 +312,7 @@ fn the_panels_reads_are_each_files_own() {
     let opened_at = |folder: &Path, bytes: &[u8]| {
         let path = folder.join("a.7z");
         std::fs::write(&path, bytes).unwrap();
-        let library = Library::find(folder);
+        let library = crate::test_archives::library_in(folder);
         let formats = library.formats();
         let enabled: Vec<usize> = (0..formats.len()).collect();
         let request = Request {
@@ -323,7 +326,7 @@ fn the_panels_reads_are_each_files_own() {
     };
     let item = |opened: &Opened, name: &str| {
         (opened.items.iter())
-            .position(|item| item.path.join("\\") == name)
+            .position(|item| item.path.join(std::path::MAIN_SEPARATOR_STR) == name)
             .unwrap()
     };
     let read = |opened: &mut Opened, item: usize, offset: u64| {
@@ -335,7 +338,10 @@ fn the_panels_reads_are_each_files_own() {
     };
     let temp = tempfile::tempdir().unwrap();
     let mut opened = opened_at(temp.path(), include_bytes!("../testdata/a.7z"));
-    let (readme, top) = (item(&opened, r"docs\readme.txt"), item(&opened, "top.txt"));
+    let (readme, top) = (
+        item(&opened, &crate::test_archives::native(r"docs\readme.txt")),
+        item(&opened, "top.txt"),
+    );
     assert_eq!(read(&mut opened, readme, 0).unwrap(), b"hello");
     assert_eq!(read(&mut opened, top, 0).unwrap(), b"top");
     assert_eq!(read(&mut opened, readme, 1).unwrap(), b"ello");

@@ -2,6 +2,7 @@
 //! with Ok, Filter and Cancel. A mask with errors says so and the dialog comes back; Filter opens the
 //! Select area's filters and, once that menu closes, selects by them (folders as the filters take them).
 
+use crate::lang::{Msg, msg};
 use std::time::SystemTime;
 
 use super::App;
@@ -17,7 +18,7 @@ const OK: usize = 2;
 const FILTER: usize = 3;
 
 /// FAR's `filemasks::ErrorMessage`.
-const MASK_ERRORS: &str = "File-mask string contains errors";
+const MASK_ERRORS: Msg = msg!(IncorrectMask, "File-mask string contains errors");
 
 impl App {
     /// The menu's Select and Unselect group: the active panel's, when it shows files.
@@ -37,11 +38,15 @@ impl App {
         let items = vec![
             (Item::new(5, 2, mask).wide(45)).with_history(EditHistory::new("Masks")),
             Item::new(0, 3, Control::Separator),
-            Item::new(0, 4, button("Ok", true)),
-            Item::new(0, 4, button("&Filter", false)),
-            Item::new(0, 4, button("Cancel", false)),
+            Item::new(0, 4, button(msg!(SelectOk, "Ok").text(), true)),
+            Item::new(0, 4, button(msg!(SelectFilter, "&Filter").text(), false)),
+            Item::new(0, 4, button(msg!(Cancel, "Cancel").text(), false)),
         ];
-        let title = if on { "Select" } else { "Deselect" };
+        let title = if on {
+            msg!(SelectTitle, "Select").text()
+        } else {
+            msg!(UnselectTitle, "Deselect").text()
+        };
         self.show_dialog(Dialog::Form {
             form: Form::new(title, 55, 7, items),
             action: FormAction::SelectGroup { side, on },
@@ -67,11 +72,10 @@ impl App {
             // FAR's loop: the warning, then the dialog again as it was.
             self.filters.dialog =
                 Some((Box::new(form.clone()), FormAction::SelectGroup { side, on }));
-            self.show_dialog(Dialog::Message {
-                title: "Warning".to_string(),
-                lines: vec![MASK_ERRORS.to_string()],
-                error: true,
-            });
+            self.show_dialog(Dialog::error(
+                msg!(Warning, "Warning").text(),
+                vec![MASK_ERRORS.to_string()],
+            ));
             return;
         }
         self.select_group(side, on, &text);

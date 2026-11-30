@@ -83,6 +83,9 @@ pub enum Control {
     /// FAR's `DI_VTEXT` with `DIF_SEPARATORUSER`: a line down this many rows, joined to the separators
     /// at its ends (`┬`, `│`, `┴`).
     VRule(u16),
+    /// FAR's `DI_VTEXT` with `DIF_BOXCOLOR`: a plain line down this many rows in the frame's colour, joined
+    /// to nothing (far2l's lines between the permissions' columns).
+    VLine(u16),
     /// A line across this many columns from a vertical one to the box (`├`, `─`, `╢`).
     HRule(u16),
     /// FAR's `DI_SINGLEBOX` as wide as its item: a frame this many rows high with its title in its top's
@@ -126,6 +129,7 @@ impl Control {
                 | Self::Separator
                 | Self::TitledSeparator { .. }
                 | Self::VRule(_)
+                | Self::VLine(_)
                 | Self::HRule(_)
                 | Self::Box { .. }
         )
@@ -154,6 +158,27 @@ impl Control {
 /// The hotkey `&` marks, lower case (FAR's `HiTextBase`: `&&` an `&` shown, `&&&` the hotkey `&`).
 pub fn hotkey_of(label: &str) -> Option<char> {
     super::vmenu_keys::marked_hotkey(label)
+}
+
+/// The columns a label takes as shown (FAR's `HiStrlen`: its hotkey's `&` none, `&&` one), for an item
+/// placed after a label of the language shown.
+pub fn shown_width(label: &str) -> u16 {
+    let shown = super::user_menu::without_marks(label).chars().count();
+    u16::try_from(shown).unwrap_or(u16::MAX)
+}
+
+/// A dialog's width for its boxes' and radio buttons' labels of the language shown, `least` at least
+/// (FAR's `DialogBuilder` sizing a dialog to its texts): each ends a blank, the frame and its margin
+/// before the edge.
+pub fn labels_width(items: &[Item], least: u16) -> u16 {
+    (items.iter())
+        .filter_map(|item| match &item.control {
+            Control::Check { label, .. }
+            | Control::Tristate { label, .. }
+            | Control::Radio { label, .. } => Some(item.x + 4 + shown_width(label) + 6),
+            _ => None,
+        })
+        .fold(least, u16::max)
 }
 
 /// Where a button stands in its row.
@@ -443,11 +468,10 @@ impl Form {
     /// FAR's hotkeys: the letter acts on that item; a text's hotkey moves to the item after it. `None`
     /// when no item has it.
     fn hotkey(&mut self, ch: char) -> Option<FormOutcome> {
-        let ch = super::vmenu_keys::lower(ch);
-        let index = self
-            .items
-            .iter()
-            .position(|item| !item.hidden && !item.disabled && item.control.hotkey() == Some(ch))?;
+        let hotkeys: Vec<Option<char>> = (self.items.iter())
+            .map(|item| (!item.hidden && !item.disabled).then(|| item.control.hotkey())?)
+            .collect();
+        let index = super::vmenu_keys::hotkey_at(&hotkeys, ch)?;
         let index = if matches!(self.items[index].control, Control::Text(_)) {
             match (index + 1..self.items.len()).find(|&next| self.items[next].focusable()) {
                 Some(next) => next,

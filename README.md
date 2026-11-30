@@ -5,7 +5,7 @@
 A console file manager in the style of [FAR Manager](https://github.com/FarGroup/FarManager), written in Rust:
 two panels, an embedded terminal, a built-in viewer and editor, native plugins.
 
-> **Alpha.** Version 0.1.0-alpha.2 is an early public build. It is used daily by its author, but expect
+> **Alpha.** Version 0.1.0-alpha.3 is an early public build. It is used daily by its author, but expect
 > rough edges; please report what you find in the issues.
 
 ## Why
@@ -14,7 +14,8 @@ FAR Manager is the reference for keyboard-driven file management: its panels, ke
 what Nova Commander follows, closely enough that FAR's users feel at home from the first minute. Nova Commander is a
 new implementation of that idea, not a port: it keeps FAR's way of working and rebuilds the inside around
 what a file manager meets today - huge files, slow network shares, remote servers, modern shells - with a
-portable core meant to run on more than one system.
+portable core meant to run on more than one system. On Linux, where FAR itself does not run, it follows
+[far2l](https://github.com/elfmz/far2l), FAR's port to Unix.
 
 ## What it does differently
 
@@ -50,17 +51,18 @@ file attributes, links, elevation, themes.
 
 ## Requirements
 
-- Windows 10 or 11, x64 - the platform built so far. Every system call sits behind one portable layer
-  (`src/platform`), so other systems are added there; Linux is planned.
-- [7-Zip](https://www.7-zip.org/) installed, for the archive plugin (its `7z.dll` is found as FAR's
-  ArcLite finds it).
-- The classic Windows console (conhost) is recommended: Windows Terminal takes some of FAR's keys for
+- Windows 10 or 11, x64, or Linux x86-64 (built on Ubuntu 22.04: glibc 2.35 or later). Every system call
+  sits behind one portable layer (`src/platform`), so other systems are added there.
+- [7-Zip](https://www.7-zip.org/) installed, for the archive plugin: on Windows its `7z.dll` is found as
+  FAR's ArcLite finds it, on Linux `7z.so` where far2l looks for it (`p7zip-full` or `7zip` packages).
+- On Windows the classic console (conhost) is recommended: Windows Terminal takes some of FAR's keys for
   itself (F11, Alt+F4, Ctrl+Shift+digits).
 
 ## Installing
 
 Unpack the release archive into a folder you can write to (for example `D:\Programs\NC`; not
-`Program Files`, the settings are kept beside the program) and run `nova-commander.exe`.
+`Program Files`, the settings are kept beside the program) and run `nova-commander.exe`. On Linux unpack
+the `.tar.gz` (for example into `~/nova-commander`) and run `nova-commander` from a terminal.
 
 The alpha's program is not signed yet, so Windows SmartScreen may warn on its first start ("Windows
 protected your PC"): choose "More info", then "Run anyway".
@@ -79,7 +81,8 @@ the Font tab.
 ## Status
 
 Alpha: the file manager, the viewer, the editor and the shipped plugins are complete enough for daily use.
-Next come the program's own help (F1), the Linux port and whatever daily use brings up.
+Linux and the languages (English, Russian) came with alpha.3; next come the rest of the help's topics (F1)
+and whatever daily use brings up.
 
 ## License
 

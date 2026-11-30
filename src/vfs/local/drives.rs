@@ -105,6 +105,145 @@ pub struct Drive {
     /// The label, file system and size were looked for (FAR's `ShowDiskInfo`): a label missing then
     /// is "not available".
     pub volume_read: bool,
+    /// A place of far2l's location menu (Linux), shown as far2l shows it.
+    pub location: Option<Location>,
+}
+
+/// What far2l's location menu shows of a place besides its path (`Mounts::Enum`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Location {
+    /// far2l's default hot keys: `-` the other panel's folder, `~` home, `/` the root.
+    pub hotkey: Option<char>,
+    /// The third column of a place that is no mount: "Other panel", "Home", "Root".
+    pub note: Option<&'static str>,
+    /// A mount's device (`$D`).
+    pub device: String,
+    /// A mount's state (`$S`): ` `, `!` read only, `?` no answer.
+    pub state: char,
+    /// A line of far2l's `favorites` file: its second and third columns as written.
+    pub written: Option<(String, String)>,
+    /// A mount's second and third columns to expand (far2l's `DriveColumn2`, `DriveColumn3`).
+    pub columns: Option<(String, String)>,
+    /// A mount's room free for the user (`$A`).
+    pub available: Option<u64>,
+}
+
+/// What far2l's location menu shows of the mounts: the masks it leaves out and their two columns.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MountColumns {
+    pub exceptions: String,
+    pub column2: String,
+    pub column3: String,
+}
+
+impl Drive {
+    /// A separator line of far2l's `favorites` file (`-` for its path), the third column its title.
+    pub fn is_separator(&self) -> bool {
+        self.root == "-" && (self.location.as_ref()).is_some_and(|place| place.written.is_some())
+    }
+}
+
+/// far2l's location menu (`Mounts::Enum`): the other panel's folder, home, the root (when no mount
+/// nor favourite is), then the mounts, the root's with `/`, then the lines of the `favorites` file
+/// (`platform::volumes::favorite_lines`, `location_rules`); without `mounts` (far2l's `DRIVE_SHOW_MOUNTS` off) none is
+/// read.
+pub fn list_locations(
+    other: Option<String>,
+    mounts: Option<&MountColumns>,
+    favorites: Option<&std::path::Path>,
+) -> Vec<Drive> {
+    let home = std::env::var("HOME").ok().filter(|home| !home.is_empty());
+    let read = mounts.map_or_else(Vec::new, super::location_rules::mounts);
+    let columns = mounts.map(|shown| (shown.column2.clone(), shown.column3.clone()));
+    let favorites = super::location_rules::favorites(favorites);
+    let mut places = locations_of(other, home, (read, columns), &favorites);
+    places.extend(favorites.into_iter().map(favorite_place));
+    places
+}
+
+/// A line of the `favorites` file as a place: the root's key for `/`, no device nor room.
+fn favorite_place(favorite: platform::volumes::FavoritePlace) -> Drive {
+    let location = Location {
+        hotkey: (favorite.path == "/").then_some('/'),
+        note: None,
+        device: String::new(),
+        state: ' ',
+        written: Some((favorite.column2, favorite.column3)),
+        columns: None,
+        available: None,
+    };
+    location_drive(favorite.path, None, location)
+}
+
+fn locations_of(
+    other: Option<String>,
+    home: Option<String>,
+    (mounts, columns): (Vec<platform::volumes::MountPoint>, Option<(String, String)>),
+    favorites: &[platform::volumes::FavoritePlace],
+) -> Vec<Drive> {
+    let place = |path: String, hotkey: char, note: &'static str| {
+        location_drive(
+            path,
+            None,
+            Location {
+                hotkey: Some(hotkey),
+                note: Some(note),
+                device: String::new(),
+                state: ' ',
+                written: None,
+                columns: None,
+                available: None,
+            },
+        )
+    };
+    let mut places = Vec::new();
+    places.extend(other.map(|other| place(other, '-', "Other panel")));
+    places.extend(home.map(|home| place(home, '~', "Home")));
+    let rooted = (mounts.iter().map(|mount| &mount.path))
+        .chain(favorites.iter().map(|favorite| &favorite.path))
+        .any(|path| path == "/");
+    if !rooted {
+        places.push(place("/".to_string(), '/', "Root"));
+    }
+    for mount in mounts {
+        let state = match mount.space {
+            None => '?',
+            Some(space) if space.read_only => '!',
+            Some(_) => ' ',
+        };
+        let size = mount.space.map(|space| (space.total, space.free));
+        let location = Location {
+            hotkey: (mount.path == "/").then_some('/'),
+            note: None,
+            device: mount.device,
+            state,
+            written: None,
+            columns: columns.clone(),
+            available: mount.space.map(|space| space.available),
+        };
+        let mut drive = location_drive(mount.path, size, location);
+        drive.file_system = Some(mount.file_system);
+        places.push(drive);
+    }
+    places
+}
+
+fn location_drive(path: String, size: Option<(u64, u64)>, location: Location) -> Drive {
+    Drive {
+        root: path,
+        letter: None,
+        kind: DriveKind::Fixed,
+        disconnected: false,
+        subst: None,
+        image: None,
+        drive_type: None,
+        label: None,
+        file_system: None,
+        size,
+        associated_path: None,
+        volume_read: false,
+        location: Some(location),
+    }
 }
 
 /// The drives in FAR's order: letters A to Z, then the volumes with no letter.
@@ -183,6 +322,7 @@ fn describe(volume: VolumeRoot, columns: &DriveColumns) -> Drive {
         file_system: None,
         size: None,
         volume_read: reads_volume(kind, columns),
+        location: None,
     };
     if drive.volume_read {
         read_volume(&mut drive, columns);
@@ -263,6 +403,79 @@ fn read_volume(drive: &mut Drive, columns: &DriveColumns) {
 mod tests {
     use super::*;
 
+    fn mount(path: &str, read_only: Option<bool>) -> platform::volumes::MountPoint {
+        platform::volumes::MountPoint {
+            path: path.to_string(),
+            device: format!("dev{}", path.len()),
+            file_system: "ext4".to_string(),
+            space: read_only.map(|read_only| platform::volumes::MountSpace {
+                total: 100,
+                free: 40,
+                available: 30,
+                read_only,
+            }),
+        }
+    }
+
+    #[test]
+    fn far2ls_places_come_first_then_the_mounts() {
+        let other = Some("/srv/other".to_string());
+        let home = Some("/home/me".to_string());
+        let mounts = vec![mount("/data", Some(true)), mount("/net", None)];
+        let columns = Some(("$U".to_string(), "$D".to_string()));
+        let places = locations_of(other, home, (mounts, columns.clone()), &[]);
+        let roots: Vec<&str> = places.iter().map(|place| place.root.as_str()).collect();
+        assert_eq!(roots, ["/srv/other", "/home/me", "/", "/data", "/net"]);
+        let keys: Vec<Option<char>> = (places.iter())
+            .map(|place| place.location.as_ref().and_then(|place| place.hotkey))
+            .collect();
+        assert_eq!(keys, [Some('-'), Some('~'), Some('/'), None, None]);
+        let data = places[3].location.as_ref().unwrap();
+        assert_eq!((data.state, data.device.as_str()), ('!', "dev5"));
+        assert_eq!(places[3].size, Some((100, 40)));
+        assert_eq!(
+            (data.available, &data.columns),
+            (Some(30), &columns),
+            "the mounts' templates"
+        );
+        assert_eq!(
+            places[0].location.as_ref().unwrap().columns,
+            None,
+            "a place has none"
+        );
+        assert_eq!(places[4].location.as_ref().unwrap().state, '?');
+        assert_eq!(places[2].location.as_ref().unwrap().note, Some("Root"));
+    }
+
+    #[test]
+    fn a_mounted_root_takes_the_roots_key_in_its_place() {
+        let places = locations_of(None, None, (vec![mount("/", Some(false))], None), &[]);
+        assert_eq!(places.len(), 1);
+        let root = places[0].location.as_ref().unwrap();
+        assert_eq!((root.hotkey, root.note, root.state), (Some('/'), None, ' '));
+    }
+
+    #[test]
+    fn favourites_are_places_and_a_dash_a_separator() {
+        let favorite = |path: &str, column3: &str| platform::volumes::FavoritePlace {
+            path: path.to_string(),
+            column2: "two".to_string(),
+            column3: column3.to_string(),
+        };
+        let favorites = [favorite("-", "Servers"), favorite("/", "")];
+        assert!(
+            locations_of(None, None, (Vec::new(), None), &favorites).is_empty(),
+            "rooted"
+        );
+        let places: Vec<Drive> = favorites.into_iter().map(favorite_place).collect();
+        assert!(places[0].is_separator());
+        assert!(!places[1].is_separator());
+        let root = places[1].location.as_ref().unwrap();
+        assert_eq!(root.hotkey, Some('/'));
+        assert_eq!(root.written, Some(("two".to_string(), String::new())));
+    }
+
+    #[cfg(windows)]
     fn system_drive() -> char {
         std::env::var("SystemDrive")
             .ok()
@@ -271,6 +484,8 @@ mod tests {
             .to_ascii_uppercase()
     }
 
+    /// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+    #[cfg(windows)]
     #[test]
     fn the_system_drive_is_listed_with_what_the_columns_ask_for() {
         let letter = system_drive();

@@ -54,9 +54,14 @@ fn a_line_given_again_keeps_its_lock() {
         locked: true,
         ..entry(NOW - 5, "dir")
     };
-    let kept = compact(vec![locked.clone(), entry(NOW, "DIR")], NOW);
+    // Given again: in another case where case does not matter (Windows), as it was elsewhere.
+    let again = match crate::platform::files::NAMES_DIFFER_BY_CASE {
+        false => "DIR",
+        true => "dir",
+    };
+    let kept = compact(vec![locked.clone(), entry(NOW, again)], NOW);
     assert_eq!(kept.len(), 1);
-    assert!(kept[0].locked && kept[0].text == "DIR");
+    assert!(kept[0].locked && kept[0].text == again);
 
     let mut histories = Histories::default();
     histories.add(List::Commands, locked);

@@ -249,6 +249,8 @@ fn ctrl_digits_switch_view_modes() {
     assert!(app.command_line.is_empty());
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn cd_in_command_line_changes_panel_directory() {
     let (temp, mut app) = app_with_files();
@@ -309,8 +311,9 @@ fn f4_on_a_folder_opens_its_attributes() {
         assert!(
             matches!(
                 &app.overlay,
+                // FAR's dialog, or far2l's on Unix.
                 Some(Overlay::Dialog(Dialog::Form {
-                    action: FormAction::Attributes(_),
+                    action: FormAction::Attributes(_) | FormAction::UnixAttributes(_),
                     ..
                 }))
             ),

@@ -10,6 +10,7 @@
 //! one of its masks) open it with a list's paths or show the list as a menu (`command`, `listfile`,
 //! `menu_list`, `run`); Alt+F7's "Panel" puts the found files on it (`find_list`).
 
+use nc_plugin_sdk::{Msg, msg};
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -37,7 +38,7 @@ pub use options::Options;
 pub const PANELS: usize = 10;
 
 /// The item's name in F11's menu and the drive menu.
-const ITEM: &str = "Temporary panel";
+const ITEM: Msg = msg!(Title, "Temporary panel");
 
 /// Its own mode's key (FAR's TmpPanel opens in its mode 4).
 const OWN_MODE: usize = 4;
@@ -74,14 +75,15 @@ impl TmpPanel {
         if instance != COMMON && !local {
             return Err(Error::new(
                 ErrorKind::NotFound,
-                format!("No temporary panel {instance}"),
+                nc_plugin_sdk::msg!(NoPanel, "No temporary panel {0}").fill(&[&instance]),
             ));
         }
         // A panel of its own that is closed (or from an earlier run) is none, whatever the option is now.
         if local && !self.locals.contains_key(instance) {
             return Err(Error::new(
                 ErrorKind::NotFound,
-                format!("The temporary panel {instance} is closed"),
+                nc_plugin_sdk::msg!(PanelClosed, "The temporary panel {0} is closed")
+                    .fill(&[&instance]),
             ));
         }
         if self.options.common_panel {
@@ -96,7 +98,8 @@ impl TmpPanel {
         self.locals.get_mut(instance).ok_or_else(|| {
             Error::new(
                 ErrorKind::NotFound,
-                format!("The temporary panel {instance} is closed"),
+                nc_plugin_sdk::msg!(PanelClosed, "The temporary panel {0} is closed")
+                    .fill(&[&instance]),
             )
         })
     }
@@ -270,7 +273,8 @@ impl Plugin for TmpPanel {
         if path != "/" {
             return Err(Error::new(
                 ErrorKind::NotFound,
-                format!("The temporary panel has no folder {path}"),
+                nc_plugin_sdk::msg!(NoFolder, "The temporary panel has no folder {0}")
+                    .fill(&[&path]),
             ));
         }
         let (any, safe) = (self.options.any_in_panel, self.options.safe_mode_panel);
@@ -287,7 +291,7 @@ impl Plugin for TmpPanel {
         (found.then(|| list::shown(item, any, safe)).flatten()).ok_or_else(|| {
             Error::new(
                 ErrorKind::NotFound,
-                format!("{} is not there", item.display()),
+                nc_plugin_sdk::msg!(NotThere, "{0} is not there").fill(&[&item.display()]),
             )
         })
     }
@@ -358,7 +362,7 @@ impl Plugin for TmpPanel {
         } else {
             Err(Error::new(
                 ErrorKind::NotFound,
-                format!("{} is not there", item.display()),
+                nc_plugin_sdk::msg!(NotThere, "{0} is not there").fill(&[&item.display()]),
             ))
         }
     }

@@ -24,6 +24,10 @@ pub(super) struct Config {
     pub(super) delete_settings: delete::DeleteSettings,
     /// What the drive menu shows (FAR's `DriveMenuMode`).
     pub(super) drive_columns: crate::vfs::local::DriveColumns,
+    /// far2l's location menu's hot keys by place (`drive_location_keys`) and blocks shown.
+    pub(super) location_menu: crate::settings::LocationMenuSettings,
+    /// far2l's `favorites` file, beside the settings (`drive_locations`).
+    pub(super) favorites_file: Option<PathBuf>,
     /// The info panel's names' formats and CD parameters (Options > InfoPanel settings).
     pub(super) info_options: crate::vfs::local::InfoOptions,
     /// FAR's "Folder description files".
@@ -39,6 +43,8 @@ impl Config {
             auto_update_remote_drives: settings.auto_update_remote_drives,
             delete_settings: delete::DeleteSettings::saved(settings),
             drive_columns: drive_menu::columns_from_ids(&settings.drive_menu),
+            location_menu: settings.location_menu.clone(),
+            favorites_file: None,
             info_options: persist::info_options(settings),
             description_files: settings.info_panel.description_files.clone(),
         }
@@ -60,6 +66,8 @@ pub(super) struct Work {
     pub(super) task_ended_signal: bool,
     /// When a running task's progress was last drawn (`pumps`).
     pub(super) progress_drawn: Instant,
+    /// `sudo`'s questions for the helper's password (Linux).
+    pub(super) sudo: super::elevation_question::SudoPasswords,
 }
 
 impl Default for Work {
@@ -71,6 +79,7 @@ impl Default for Work {
             quit_when_idle: false,
             task_ended_signal: false,
             progress_drawn: Instant::now(),
+            sudo: super::elevation_question::SudoPasswords::default(),
         }
     }
 }
@@ -88,6 +97,8 @@ pub(super) struct Remembered {
     pub(super) info_sections: InfoSections,
     /// Which panels Ctrl+O shows again (FAR's `m_StateBeforeHide`).
     pub(super) panels_before_hide: [bool; 2],
+    /// The help's last search (FAR's shared `SearchReplaceDlgParams` of the help).
+    pub(super) help_search: super::viewer::search::SearchParams,
 }
 
 impl Remembered {
@@ -98,6 +109,7 @@ impl Remembered {
             last_menu_item: None,
             info_sections: persist::info_sections(settings),
             panels_before_hide: [true, true],
+            help_search: Default::default(),
         }
     }
 }

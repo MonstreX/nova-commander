@@ -2,6 +2,7 @@
 //! `SfxVersionInfo`, `SfxInstallConfig`; archive.cpp `SfxModules`, `c_known_sfx_modules`; options.cpp
 //! `load_sfx_options`, `save_sfx_options` under `sfx.*`; sfx.cpp `generate_install_config`).
 
+use nc_plugin_sdk::{Msg, msg};
 use std::path::{Path, PathBuf};
 
 use nc_plugin_sdk::Host;
@@ -13,7 +14,7 @@ pub const SFX_EXT: &str = ".exe";
 pub const DEFAULT_MODULE: &str = "7z.sfx";
 
 /// arclite's `MSG_SFX_OPTIONS_DLG_WRONG_MODULE`.
-pub const WRONG_MODULE: &str = "Select SFX module";
+pub const WRONG_MODULE: Msg = msg!(SelectSfxModule, "Select SFX module");
 
 /// A new 7z's module and options (arclite's `create_sfx` with `sfx_options`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -199,13 +200,33 @@ impl SfxOptions {
 
 /// arclite's `c_known_sfx_modules`: each module's name, description, whether it has every codec, and
 /// whether it takes an install configuration.
-const KNOWN: [(&str, &str, bool, bool); 6] = [
-    ("7z.sfx", "Standard GUI", true, false),
-    ("7zCon.sfx", "Standard console", true, false),
-    ("7zS.sfx", "Installer GUI (static)", false, true),
-    ("7zSD.sfx", "Installer GUI", false, true),
-    ("7zS2.sfx", "Small installer GUI", false, false),
-    ("7zS2con.sfx", "Small installer console", false, false),
+const KNOWN: [(&str, Msg, bool, bool); 6] = [
+    ("7z.sfx", msg!(StandardGui, "Standard GUI"), true, false),
+    (
+        "7zCon.sfx",
+        msg!(StandardConsole, "Standard console"),
+        true,
+        false,
+    ),
+    (
+        "7zS.sfx",
+        msg!(InstallerGuiStatic, "Installer GUI (static)"),
+        false,
+        true,
+    ),
+    ("7zSD.sfx", msg!(InstallerGui, "Installer GUI"), false, true),
+    (
+        "7zS2.sfx",
+        msg!(SmallInstallerGui, "Small installer GUI"),
+        false,
+        false,
+    ),
+    (
+        "7zS2con.sfx",
+        msg!(SmallInstallerConsole, "Small installer console"),
+        false,
+        false,
+    ),
 ];
 
 /// A path's file name, as text.
@@ -215,7 +236,7 @@ fn file_name(path: &Path) -> String {
         .unwrap_or_default()
 }
 
-fn known(path: &Path) -> Option<&'static (&'static str, &'static str, bool, bool)> {
+fn known(path: &Path) -> Option<&'static (&'static str, Msg, bool, bool)> {
     let name = file_name(path);
     KNOWN
         .iter()
@@ -236,7 +257,7 @@ impl Modules {
     pub fn description(&self, at: usize) -> String {
         let path = &self.0[at];
         known(path).map_or_else(
-            || format!("Unknown [{}]", file_name(path)),
+            || msg!(UnknownModule, "Unknown [{0}]").fill(&[&file_name(path)]),
             |known| known.1.to_string(),
         )
     }

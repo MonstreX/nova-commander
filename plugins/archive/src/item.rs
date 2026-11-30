@@ -24,6 +24,9 @@ pub struct Item {
     pub accessed: Option<SystemTime>,
     /// Windows' `FILE_ATTRIBUTE_*` bits.
     pub attributes: u32,
+    /// The Unix mode the archive keeps (`kpidPosixAttrib`, or the high half of the attributes p7zip
+    /// writes), 0 when it keeps none.
+    pub mode: u32,
     pub encrypted: bool,
 }
 

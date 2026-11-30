@@ -12,7 +12,7 @@ use nc_plugin_sdk::system::network::{
     ERROR_INVALID_PASSWORD, ERROR_LOGON_FAILURE, ERROR_LOGON_TYPE_NOT_GRANTED, NetResource,
     USAGE_CONTAINER,
 };
-use nc_plugin_sdk::{KeyAnswer, KeyGo, KeyPress, Message, PanelKey};
+use nc_plugin_sdk::{KeyAnswer, KeyGo, KeyPress, Message, PanelKey, msg};
 
 use crate::NetworkPlugin;
 use crate::asking::{SystemConnections, Windows};
@@ -238,7 +238,9 @@ impl NetworkPlugin {
     /// FAR's `FMSG_ERRORTYPE` message: "Error" and the system's reason.
     pub(crate) fn error(&self, error: &io::Error) {
         let text = system_text(error);
-        let message = Message::new("Error", &[&text]).warning().buttons(&["Ok"]);
+        let message = Message::new(msg!(Error, "Error").text(), &[&text])
+            .warning()
+            .buttons(&[msg!(OkPlain, "Ok").text()]);
         self.host.show(&message);
     }
 }

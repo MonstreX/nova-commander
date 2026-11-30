@@ -253,6 +253,35 @@ pub fn volume_of(path: &Path) -> std::path::PathBuf {
     std::path::PathBuf::from(root.to_uppercase())
 }
 
+/// The panels' owner and group come from Unix only (FAR's `O` reads the owner apart).
+pub fn owner_names(_metadata: &std::fs::Metadata) -> Option<(String, String)> {
+    None
+}
+
+/// Removes a file or a link (never followed).
+pub fn remove_file(path: &Path) -> io::Result<()> {
+    std::fs::remove_file(path)
+}
+
+/// Removes an empty folder or a link to one: a link to a folder is no folder on Unix (a junction is one
+/// on Windows).
+pub fn remove_empty_dir(path: &Path) -> io::Result<()> {
+    match std::fs::remove_dir(path) {
+        Err(error)
+            if error.kind() == io::ErrorKind::NotADirectory
+                && std::fs::symlink_metadata(path).is_ok_and(|own| own.is_symlink()) =>
+        {
+            std::fs::remove_file(path)
+        }
+        removed => removed,
+    }
+}
+
+/// Makes one folder; fails if anything has the name.
+pub fn create_dir(path: &Path) -> io::Result<()> {
+    std::fs::create_dir(path)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

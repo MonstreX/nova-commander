@@ -18,11 +18,22 @@ pub enum Setting {
     RemoveReparsePoint,
     Attributes(Attributes),
     Times(FileTimes),
+    /// Unix (far2l's `ESetFileGroup`).
+    Group(String),
+    /// Unix's permission bits (far2l's `ESetFileMode`).
+    Mode(u32),
+    /// chattr's flags (far2l's `ApplyFSFileFlags`).
+    Immutable(bool),
+    Append(bool),
 }
 
 impl Setting {
     pub fn apply(&self, path: &Path) -> io::Result<()> {
         match self {
+            Self::Group(name) => super::set_group(path, name),
+            Self::Mode(mode) => super::set_mode(path, *mode),
+            Self::Immutable(on) => super::set_immutable(path, *on),
+            Self::Append(on) => super::set_append(path, *on),
             Self::LinkTarget(target) => super::modify_link(path, target),
             Self::Owner(name) => super::set_owner(path, name),
             Self::Compressed(on) => super::set_compressed(path, *on),

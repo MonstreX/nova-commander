@@ -5,6 +5,8 @@
 //! there; with the panel hidden, and in a dialog's edit line, the folder is put into the line (FAR's
 //! `Edit::ProcessInsPath`). Commands > Folder shortcuts shows the ten (`shortcuts_menu`).
 
+use crate::lang::msg;
+use crate::platform::files::AsText as _;
 use ratatui::crossterm::event::KeyEvent;
 
 use super::console_input::{ctrl_shift_digit as add_digit, right_ctrl_digit};
@@ -32,6 +34,8 @@ pub(super) enum Target {
     CommandLine,
     /// Into the focused edit line of this dialog, which comes back.
     Dialog(Box<Dialog>),
+    /// This panel goes there: a bookmark of its location menu (far2l's `ExecShortcutFolder`).
+    Panel(super::Side),
 }
 
 /// The lists and the menus that come back.
@@ -44,6 +48,8 @@ pub(super) struct ShortcutState {
     pub(super) all: Option<ShortcutMenu>,
     /// The menu a dialog of it stands over.
     pub(super) behind: Option<ShortcutMenu>,
+    /// The location menu they were opened from, back when they close (`drive_menu_bookmarks`).
+    pub(super) drive_menu: Option<super::drive_actions::MenuPlace>,
 }
 
 impl ShortcutState {
@@ -110,7 +116,7 @@ impl App {
     /// folder under its cursor (FAR's `TreeList::GetCurDir`).
     pub(super) fn shortcut_of_panel(&self) -> FolderShortcut {
         let folder = match self.tree_target() {
-            Some(Some(folder)) => folder.display().to_string(),
+            Some(Some(folder)) => folder.text().into_owned(),
             _ => self.active_panel().path.to_string(),
         };
         FolderShortcut {
@@ -142,6 +148,13 @@ impl App {
         let folder = self.environment.expand(folder);
         match target {
             Target::Go => self.go_to_shortcut(&folder),
+            Target::Panel(side) => {
+                self.enter_drive_folder(
+                    side,
+                    &VfsPath::parse(&folder),
+                    msg!(DriveChangeDirectory, "Change directory").text(),
+                );
+            }
             Target::CommandLine => self.command_line.insert_str(&folder),
             Target::Dialog(mut dialog) => {
                 if let Some(input) = focused_input(&mut dialog) {
@@ -168,7 +181,10 @@ impl App {
         };
         let path = VfsPath::parse(folder);
         if let Err(error) = self.panels[side.index()].change_dir(&path, None) {
-            self.show_error("Change directory", &error);
+            self.show_error(
+                msg!(DriveChangeDirectory, "Change directory").text(),
+                &error,
+            );
         }
     }
 }

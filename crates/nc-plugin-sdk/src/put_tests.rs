@@ -107,11 +107,9 @@ fn the_request_comes_as_the_host_made_it() {
 fn a_stop_a_failure_and_no_request_have_their_codes() {
     let host = host(API_VERSION);
     let table = table::<Taker>(&host);
-    assert_eq!(call(table, &[r"C:\stop"], (0, 0), ""), ERROR_CANCELLED);
-    assert_eq!(
-        call(table, &[r"C:\fail"], (0, 0), ""),
-        crate::api::ERROR_OTHER
-    );
+    // Paths whose name is `stop` / `fail` on every system.
+    assert_eq!(call(table, &["/stop"], (0, 0), ""), ERROR_CANCELLED);
+    assert_eq!(call(table, &["/fail"], (0, 0), ""), crate::api::ERROR_OTHER);
     // SAFETY: the table's own state.
     assert_eq!(text(unsafe { (table.last_error)(table.state) }), "it broke");
     // SAFETY: the table's own state; no request at all.

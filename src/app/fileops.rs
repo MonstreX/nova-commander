@@ -2,6 +2,8 @@
 //! delete run as jobs (`transfer`, ADR-0009; `delete`, FAR's `delete.cpp`); the safety rules live in
 //! `jobs` and `vfs::local::ops`.
 
+use crate::lang::msg;
+use crate::platform::files::AsText as _;
 use std::path::{Path, PathBuf};
 
 use super::App;
@@ -42,6 +44,11 @@ impl App {
                 self.answer_delete(task, form, &replies, button);
             }
             FormAction::Attributes(session) => self.finish_attributes(*session, form, button),
+            FormAction::SudoPassword => self.finish_sudo_password(form, button),
+            FormAction::LocationOptions(place) => self.finish_location_options(form, button, place),
+            FormAction::UnixAttributes(session) => {
+                self.finish_unix_attributes(*session, form, button);
+            }
             FormAction::AttributesMore { session, main } => {
                 self.finish_more(*session, *main, form, button);
             }
@@ -49,6 +56,11 @@ impl App {
             FormAction::Options(page) => self.finish_options(form, button, page),
             FormAction::Plugin(window) => self.finish_plugin_form(window, form, button),
             FormAction::PluginHotkey(edit) => self.finish_plugin_hotkey(*edit, form, button),
+            FormAction::LocationHotkey {
+                name,
+                side,
+                selected,
+            } => self.finish_location_hotkey((name, side, selected), form, button),
             FormAction::PluginInfo(menu, selected, side) => {
                 self.plugin_info_closed(menu, selected, side);
             }
@@ -210,8 +222,8 @@ impl App {
         self.prefs.multi_make_dir = multiple;
         let names = names(form.edit_text(NAME), multiple);
         if names.is_empty() {
-            let lines = vec!["Incorrect folders list".to_string()];
-            return self.show_dialog(Dialog::error("Warning", lines));
+            let lines = vec![msg!(IncorrectDirList, "Incorrect folders list").to_string()];
+            return self.show_dialog(Dialog::error(msg!(Warning, "Warning").text(), lines));
         }
         let link =
             link_of(form.chosen(LINK_TYPE)).map(|kind| (kind, form.edit_text(TARGET).to_string()));
@@ -272,7 +284,7 @@ impl App {
                 None => {}
             })
         });
-        self.label_waiting("Making the folder…");
+        self.label_waiting(msg!(TrMakingTheFolder, "Making the folder…").text());
     }
 
     pub(super) fn made_dir(&mut self, parent: &Path, made: std::io::Result<PathBuf>) {
@@ -285,7 +297,7 @@ impl App {
                     .strip_prefix(parent)
                     .ok()
                     .and_then(|relative| relative.components().next())
-                    .map(|first| first.as_os_str().to_string_lossy().into_owned());
+                    .map(|first| first.as_os_str().text().into_owned());
                 // Made from the tree, it is in no panel's list yet.
                 let panel = self.active_panel_mut();
                 let shown = panel.path.as_local() == Some(parent);
@@ -298,7 +310,7 @@ impl App {
             Err(error) => {
                 // The names made before the failure shown (FAR's `Update` after its loop).
                 self.reread_panels();
-                self.show_error("Make directory", &error);
+                self.show_error(msg!(TrMakeDirectory, "Make directory").text(), &error);
             }
         }
     }
@@ -360,7 +372,10 @@ pub(super) fn report_dialog(
         Some(request) => Dialog::Confirm {
             title: title.to_string(),
             lines,
-            buttons: vec!["OK", "Retry skipped"],
+            buttons: vec![
+                msg!(Ok, "OK").text(),
+                msg!(TrRetrySkipped, "Retry skipped").text(),
+            ],
             focused: 0,
             danger: true,
             action: ConfirmAction::RetrySkipped(Box::new(request)),
@@ -376,7 +391,7 @@ pub(super) fn report_lines(report: &Report) -> Vec<String> {
     let count = report.failures.len() + report.not_kept.len();
     let mut lines: Vec<String> = all.take(REPORT_LINES).cloned().collect();
     if count > REPORT_LINES {
-        lines.push(format!("…and {} more", count - REPORT_LINES));
+        lines.push(msg!(AskDeleteAndMore, "…and {0} more").fill(&[&(count - REPORT_LINES)]));
     }
     lines
 }

@@ -5,7 +5,7 @@
 
 use std::path::Path;
 
-use nc_plugin_sdk::{Dialog, DialogEvent, KeyAnswer, KeyPress, Message, Which};
+use nc_plugin_sdk::{Dialog, DialogEvent, KeyAnswer, KeyPress, Message, Msg, Which, msg};
 
 use crate::NetWay;
 use crate::copy_panel::Work;
@@ -15,9 +15,9 @@ use crate::sync_dialog::{self, Chosen};
 use crate::sync_work::{checklist_menu, local_tree, remote_tree, toggled};
 
 /// NetBox's `NB_FULL_SYNCHRONIZE_TITLE`, `NB_SYNCHRONIZE_PROGRESS_COMPARE_TITLE`, `NB_COMPARE_NO_DIFFERENCES`.
-const TITLE: &str = "Synchronize";
-const COMPARING: &str = "Comparing";
-const NO_DIFFERENCES: &str = "No differences found.";
+const TITLE: Msg = msg!(Synchronize2, "Synchronize");
+const COMPARING: Msg = msg!(Comparing, "Comparing");
+const NO_DIFFERENCES: Msg = msg!(NoDifferencesFound, "No differences found.");
 
 /// The tree's first level kept to the `names` selected (no names: all).
 fn only(nodes: Vec<Node>, names: &[String]) -> Vec<Node> {
@@ -53,7 +53,7 @@ impl NetWay {
     fn say(&self, title: &str, text: &str) {
         let lines: Vec<&str> = text.split('\n').collect();
         self.host
-            .show(&Message::new(title, &lines).buttons(&["&OK"]));
+            .show(&Message::new(title, &lines).buttons(&[msg!(Ok, "&OK").text()]));
     }
 
     /// The dialog: what the user chose, none on Cancel; the options kept when asked (and the direction
@@ -74,7 +74,7 @@ impl NetWay {
             (mode, params),
             (times, !self.both_selections(press).is_empty()),
         );
-        let dialog = Dialog::new(TITLE, items).size(76, 21);
+        let dialog = Dialog::new(TITLE.text(), items).size(76, 21).fit_texts();
         let closed = self.host.dialog_with(&dialog, |event, controls| {
             if matches!(event, DialogEvent::Init | DialogEvent::Changed(_)) {
                 sync_dialog::update(controls);
@@ -88,7 +88,8 @@ impl NetWay {
         if chosen.save {
             let overridden = kept_mode.is_none() && chosen.settings.mode != mode;
             let lines: Vec<&str> = sync_dialog::SAVE_MODE.split('\n').collect();
-            let question = Message::new("Confirm", &lines).buttons(&["&Yes", "&No"]);
+            let question = Message::new(msg!(Confirm, "Confirm").text(), &lines)
+                .buttons(&[msg!(Yes, "&Yes").text(), msg!(No, "&No").text()]);
             let mode_too =
                 kept_mode.is_some() || (overridden && self.host.show(&question) == Some(0));
             sync_dialog::keep(&self.host, &chosen, mode_too);
@@ -101,16 +102,19 @@ impl NetWay {
         let (remote, runtime) = (self.remotes.get(instance)?, self.runtime.as_ref()?);
         let host = self.host;
         host.busy(
-            COMPARING,
+            COMPARING.text(),
             &[
-                &format!("Local:  {}", chosen.local),
-                &format!("Remote: {}", chosen.remote),
+                &msg!(Local, "Local:  {0}").fill(&[&chosen.local]),
+                &msg!(Remote, "Remote: {0}").fill(&[&chosen.remote]),
             ],
         );
         let local = match local_tree(Path::new(&chosen.local)) {
             Ok(tree) => only(tree, names),
             Err(error) => {
-                self.say("Error", &format!("{}: {error}", chosen.local));
+                self.say(
+                    msg!(Error, "Error").text(),
+                    &format!("{}: {error}", chosen.local),
+                );
                 return None;
             }
         };
@@ -119,7 +123,7 @@ impl NetWay {
         let server = match listed {
             Ok(Ok(tree)) => only(tree, names),
             Ok(Err(error)) => {
-                self.say("Error", &error);
+                self.say(msg!(Error, "Error").text(), &error);
                 return None;
             }
             Err(_) => return None,
@@ -148,7 +152,10 @@ impl NetWay {
         use crate::keep_up_to_date as keep;
         let other = self.host.panel(Which::Passive);
         if !crate::browsing::regular(other.as_ref()) {
-            self.say("Error", crate::browsing::LOCAL_REQUIRED);
+            self.say(
+                msg!(Error, "Error").text(),
+                crate::browsing::LOCAL_REQUIRED.text(),
+            );
             return KeyAnswer::default();
         }
         let local = other.map(|state| state.folder).unwrap_or_default();
@@ -166,7 +173,9 @@ impl NetWay {
             (params, options),
             !self.both_selections(press).is_empty(),
         );
-        let dialog = Dialog::new(keep::TITLE, items).size(76, 15);
+        let dialog = Dialog::new(keep::TITLE.text(), items)
+            .size(76, 15)
+            .fit_texts();
         let closed = self.host.dialog(&dialog);
         if closed.button != Some(keep::START) {
             return KeyAnswer::default();
@@ -183,7 +192,7 @@ impl NetWay {
             moving: false,
             temporary: false,
             remote_source: false,
-            operation: Some("Synchronizing"),
+            operation: Some(msg!(Synchronizing, "Synchronizing").text()),
         };
         let work = Work::KeepUpToDate {
             watch: &watch,
@@ -205,7 +214,10 @@ impl NetWay {
     pub(crate) fn synchronize(&mut self, instance: &str, press: &KeyPress) -> KeyAnswer {
         let other = self.host.panel(Which::Passive);
         if !crate::browsing::regular(other.as_ref()) {
-            self.say("Error", crate::browsing::LOCAL_REQUIRED);
+            self.say(
+                msg!(Error, "Error").text(),
+                crate::browsing::LOCAL_REQUIRED.text(),
+            );
             return KeyAnswer::default();
         }
         let local = other.map(|state| state.folder).unwrap_or_default();
@@ -232,7 +244,7 @@ impl NetWay {
             false => !items.iter().any(|item| item.checked),
         };
         if nothing {
-            self.say(TITLE, NO_DIFFERENCES);
+            self.say(TITLE.text(), NO_DIFFERENCES.text());
             return KeyAnswer::default();
         }
         if chosen.preview && !self.checklist(&mut items) {
@@ -242,7 +254,7 @@ impl NetWay {
             moving: false,
             temporary: false,
             remote_source: true,
-            operation: Some("Synchronizing"),
+            operation: Some(msg!(Synchronizing, "Synchronizing").text()),
         };
         let work = Work::Synchronize {
             items: &items,

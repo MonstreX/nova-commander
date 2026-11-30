@@ -2,7 +2,7 @@
 //! run for, a name that cannot be a path's part, the panel's folders and title read through its provider
 //! (the plugin's entries copied as they are, its failures by kind), its end told once to its plugin, a
 //! plugin dropped or loaded again. Each test names its probe alone: the providers' list is the program's.
-#![cfg(windows)]
+#![cfg(any(windows, target_os = "linux"))]
 
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, UNIX_EPOCH};
@@ -14,7 +14,7 @@ use crate::plugin_host::run::opened;
 fn probe_named(name: &str, disks: &str) -> (tempfile::TempDir, PluginHost) {
     let temp = tempfile::tempdir().unwrap();
     let manifest =
-        format!(r#"{{"name": "{name}", "version": "1", "api": 11, "library": "probe"}}"#);
+        format!(r#"{{"name": "{name}", "version": "1", "api": 12, "library": "probe"}}"#);
     let place = install_probe(temp.path(), name, &manifest);
     std::fs::write(place.join("disks.txt"), disks).unwrap();
     let host = load(temp.path(), &|_| true);
@@ -34,7 +34,10 @@ fn listed(path: &VfsPath) -> io::Result<Vec<Entry>> {
 
 fn names(path: &VfsPath) -> Vec<String> {
     let entries = listed(path).unwrap();
-    entries.into_iter().map(|entry| entry.name).collect()
+    // As the plugin named them (`names`: a whole path's `/`s are the program's stand-ins).
+    (entries.into_iter())
+        .map(|entry| super::super::names::plain(&entry.name).into_owned())
+        .collect()
 }
 
 fn title(path: &VfsPath) -> Option<String> {
@@ -364,14 +367,13 @@ fn the_temporary_panel_looks_as_far_s_tmppanel() {
 /// failure told as the plugin's (review R49, as for a source).
 #[test]
 fn a_put_from_a_folder_not_unicode_puts_nothing() {
-    use std::os::windows::ffi::OsStringExt;
     let temp = tempfile::tempdir().unwrap();
     super::tests::install_shipped(temp.path(), "tmppanel", "hosttmpodd");
     let host = load(temp.path(), &|_| true);
     let files = tempfile::tempdir().unwrap();
     let a = files.path().join("a.txt");
     std::fs::write(&a, "hello").unwrap();
-    let odd = PathBuf::from(std::ffi::OsString::from_wide(&[0xD800, u16::from(b'x')]));
+    let odd = crate::platform::files::paths::not_unicode("x");
     let root = VfsPath::in_session("hosttmpodd", "common", "/");
     host.put(&root, vec![a], (false, 0), Some(&odd));
     let Event::Failed { plugin, error, .. } = next_event(&host) else {

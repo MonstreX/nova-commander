@@ -9,6 +9,7 @@
 //! A list opened from the ten is FAR's raw one: its title and separator lines are shown as the lines
 //! they are, and Enter, Esc or another list's key go back to the ten.
 
+use crate::lang::{Msg, msg};
 use std::cell::Cell;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -21,7 +22,7 @@ use super::{App, Overlay};
 /// The keys in the ten's bottom frame; a list has [`super::EDIT_LIST_KEYS`].
 pub const SHORTCUTS_KEYS: &str = "Ins, Del, F4";
 
-const TITLE: &str = "Folder shortcuts";
+const TITLE: Msg = msg!(FolderShortcutsTitle, "Folder shortcuts");
 
 /// A line of a menu.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -93,9 +94,10 @@ impl ShortcutMenu {
     }
 
     fn hotkey_line(&self, ch: char) -> Option<usize> {
-        let ch = ch.to_lowercase().next()?;
-        (self.lines.iter())
-            .position(|line| !line.separator && vmenu_keys::marked_hotkey(&line.text) == Some(ch))
+        let hotkeys: Vec<Option<char>> = (self.lines.iter())
+            .map(|line| (!line.separator).then(|| vmenu_keys::marked_hotkey(&line.text))?)
+            .collect();
+        vmenu_keys::hotkey_at(&hotkeys, ch)
     }
 }
 
@@ -177,7 +179,7 @@ impl App {
     /// FAR's `FillMenu`: outside the raw mode a line with no folder is a separator (`--`) or, before
     /// any line, the title; the lines' hotkeys are given (`VMENU_AUTOHIGHLIGHT`).
     fn fill_list_lines(&self, menu: &mut ShortcutMenu, list: usize) {
-        menu.title = format!("{TITLE} ({list})");
+        menu.title = format!("{} ({list})", TITLE.text());
         for (at, shortcut) in self.shortcuts.lists[list].iter().enumerate() {
             let name = shown_name(&self.environment, shortcut);
             if name.is_empty() {
@@ -209,7 +211,7 @@ impl App {
         menu.title = TITLE.to_string();
         for (list, shortcuts) in self.shortcuts.lists.iter().enumerate().take(LISTS) {
             let first = (shortcuts.first()).map_or_else(
-                || "<none>".to_string(),
+                || msg!(ShortcutNone, "<none>").to_string(),
                 |first| shown_name(&self.environment, first),
             );
             menu.lines.push(ShortcutLine {
@@ -307,10 +309,14 @@ impl App {
         };
         let count = self.shortcuts.lists[list].len();
         match act {
-            Act::Close => return,
+            // Opened from far2l's location menu, it comes back.
+            Act::Close => return self.back_to_location_menu(),
             // FAR's ten take no RCtrl digits: the menu stays.
             Act::OtherList(_) => {}
-            Act::Choose => return self.use_shortcut(list, Target::Go),
+            Act::Choose => {
+                self.shortcuts.drive_menu = None;
+                return self.use_shortcut(list, Target::Go);
+            }
             Act::Insert if count == 0 => {
                 let shortcut = self.shortcut_of_panel();
                 self.shortcuts.lists[list].push(shortcut);

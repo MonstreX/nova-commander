@@ -58,7 +58,7 @@ fn a_refused_proxy_login_fails_and_the_loopback_goes_straight() {
     let (done, _) = started(&linked(server.port, &known, wrong), &[]);
     let failure = done.map(|started| started.folder).unwrap_err();
     assert!(
-        matches!(&failure, Failure::Connection(text) if text == crate::proxy::AUTHENTICATION_FAILED),
+        matches!(&failure, Failure::Connection(text) if text.as_str() == crate::proxy::AUTHENTICATION_FAILED),
         "{failure:?}"
     );
     let straight = Link {
@@ -95,7 +95,7 @@ fn the_session_runs_through_its_tunnel() {
         .filter(|question| matches!(question, Question::Status(_)))
         .collect();
     assert!(
-        matches!(statuses.first(), Some(Question::Status(text)) if text == OPENING_TUNNEL),
+        matches!(statuses.first(), Some(Question::Status(text)) if text.as_str() == OPENING_TUNNEL),
         "{statuses:?}"
     );
 }

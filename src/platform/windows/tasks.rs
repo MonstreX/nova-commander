@@ -166,6 +166,26 @@ pub fn terminate_process(pid: u32) -> io::Result<()> {
     Ok(())
 }
 
+/// Windows' task list is FAR's of windows (`task_windows`); far2l's of processes is Linux's.
+pub fn processes() -> io::Result<Vec<crate::platform::process::ProcessFacts>> {
+    Err(io::Error::from(io::ErrorKind::Unsupported))
+}
+
+/// Windows has no signals: either way FAR's `terminate_other`.
+pub fn end_process(pid: u32, _signal: crate::platform::process::EndSignal) -> io::Result<()> {
+    terminate_process(pid)
+}
+
+/// Asked only after far2l's `SIGTERM`, which Windows has not.
+pub fn process_alive(_pid: u32) -> bool {
+    false
+}
+
+/// Windows shows no process as a folder.
+pub fn process_folder(_pid: u32) -> Option<std::path::PathBuf> {
+    None
+}
+
 /// FAR's `SwitchToWindow`: to the front, restored when minimized. A window gone is refused by the
 /// system.
 pub fn switch_to_window(window: usize) {

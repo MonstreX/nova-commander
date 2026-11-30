@@ -14,6 +14,7 @@ use crate::app::dialog::{ConfirmAction, Dialog};
 use crate::app::{App, Screen};
 use crate::editor::view::hex_cursor::HexMove;
 use crate::editor::view::{Mode, Move};
+use crate::lang::msg;
 use crate::vfs::local::ops::write_bytes_in_place as write_bytes;
 
 /// The cursor's move of a key (none: not one).
@@ -64,9 +65,9 @@ impl Viewer {
     /// F2's label in hex: "Edit", "Save" while editing.
     pub(super) fn f2_hex_label(&self) -> &'static str {
         match self.typed_bytes() {
-            Some(_) => "Save",
+            Some(_) => msg!(EditF2, "Save").text(),
             None if self.copy => "",
-            None => "Edit",
+            None => msg!(ViewF6, "Edit").text(),
         }
     }
 
@@ -122,12 +123,12 @@ impl App {
         }
         let path = viewer.path.clone();
         let read = viewer.text.view().map(|view| view.len());
-        let line = format!("Saving the file {}", path.display());
+        let line = msg!(EditSaving, "Saving the file {0}").fill(&[&path.display()]);
         self.wait_for_stoppable(vec![line], move || {
             let written = write_bytes(&path, &changed, read);
             Box::new(move |app: &mut App| match written {
                 Ok(()) => app.viewer_bytes_written(&path, stop),
-                Err(error) => app.show_error("Viewer", &error),
+                Err(error) => app.show_error(msg!(ViewerTitle, "Viewer").text(), &error),
             })
         });
     }
@@ -151,9 +152,19 @@ impl App {
     /// Esc with bytes typed: save them, let them go, or go on.
     pub(in crate::app) fn ask_viewer_bytes(&mut self) {
         self.show_dialog(Dialog::Confirm {
-            title: "Viewer".to_string(),
-            lines: vec!["The bytes have been modified. Save?".to_string()],
-            buttons: vec!["&Yes", "&No", "&Cancel"],
+            title: msg!(ViewerTitle, "Viewer").to_string(),
+            lines: vec![
+                msg!(
+                    ViewTheBytesHaveBeenModified,
+                    "The bytes have been modified. Save?"
+                )
+                .to_string(),
+            ],
+            buttons: vec![
+                msg!(HYes, "&Yes").text(),
+                msg!(HNo, "&No").text(),
+                msg!(HCancel, "&Cancel").text(),
+            ],
             focused: 0,
             danger: false,
             action: ConfirmAction::ViewerBytes,

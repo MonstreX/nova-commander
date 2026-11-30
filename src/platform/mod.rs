@@ -16,6 +16,9 @@ pub mod system;
 pub mod volumes;
 
 mod date_text;
+/// A terminal's input as the console's records: Linux reads it; tested everywhere.
+#[cfg(any(target_os = "linux", test))]
+mod tty;
 
 #[cfg(target_os = "linux")]
 mod linux;

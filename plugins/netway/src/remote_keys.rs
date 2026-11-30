@@ -8,6 +8,7 @@
 //! after it. The rights of new folders kept with "Use same settings next time" (WinSCP's
 //! `NewDirectoryProperties`).
 
+use nc_plugin_sdk::msg;
 use nc_plugin_sdk::{
     Error, ErrorKind, GetMode, KeyAnswer, KeyGo, KeyPress, Menu, MenuItem, PanelKey,
 };
@@ -30,9 +31,9 @@ const BLANK_KEYS: [&str; 3] = ["Shift+F1", "Shift+F2", "Shift+F3"];
 /// The panel's own keys with NetBox's labels.
 pub fn keys() -> Vec<PanelKey> {
     let mut keys = vec![
-        PanelKey::new("Shift+F5", "Duplicate"),
-        PanelKey::new("Shift+F6", "MoveTo"),
-        PanelKey::new("Alt+Shift+F6", "Rename"),
+        PanelKey::new("Shift+F5", msg!(Duplicate, "Duplicate").text()),
+        PanelKey::new("Shift+F6", msg!(MoveToKey, "MoveTo").text()),
+        PanelKey::new("Alt+Shift+F6", msg!(Rename2, "Rename").text()),
         PanelKey::new("Ctrl+A", ""),
         PanelKey::new("Alt+F6", ""),
         PanelKey::new("Ctrl+Alt+F", ""),
@@ -40,8 +41,8 @@ pub fn keys() -> Vec<PanelKey> {
         PanelKey::new("Ctrl+G", ""),
         PanelKey::new("Alt+Shift+W", ""),
         PanelKey::new("Ctrl+Alt+B", ""),
-        PanelKey::new("Alt+Shift+F11", "EditHs"),
-        PanelKey::new("Alt+Shift+F12", "OpenFld"),
+        PanelKey::new("Alt+Shift+F11", msg!(EditHsKey, "EditHs").text()),
+        PanelKey::new("Alt+Shift+F12", msg!(OpenFldKey, "OpenFld").text()),
     ];
     keys.extend(BLANK_KEYS.iter().map(|key| PanelKey::new(key, " ")));
     keys
@@ -101,7 +102,15 @@ impl NetWay {
                     target: (&target, &mask),
                     duplicate: !moving,
                 };
-                self.operate(instance, if moving { "Moving" } else { "Copying" }, work)
+                self.operate(
+                    instance,
+                    if moving {
+                        msg!(Moving, "Moving").text()
+                    } else {
+                        msg!(Copying, "Copying").text()
+                    },
+                    work,
+                )
             }
             "Alt+Shift+F6" => match &press.current {
                 Some(name) => self.rename(instance, path, name),
@@ -131,29 +140,8 @@ impl NetWay {
     fn commands_menu(&mut self, instance: &str, path: &str, press: &KeyPress) -> KeyAnswer {
         let no_edits = (self.remotes.get(instance)).is_none_or(|remote| remote.edits.is_empty());
         let synchronized = (self.remotes.get(instance)).is_some_and(|remote| remote.synchronized);
-        let items = vec![
-            MenuItem::new("View/change file a&ttributes  Ctrl-A"),
-            MenuItem::new("Create/edit &link             Alt-F6"),
-            MenuItem::new("Apply co&mmand                Ctrl-G"),
-            MenuItem::new("&Synchronize"),
-            MenuItem::new("&Keep Remote Directory Up To Date"),
-            MenuItem::new("Compare directories"),
-            MenuItem::new("Server and protocol &information"),
-            // No session log is kept (NetBox's item while logging is off).
-            MenuItem::new("Display session log &file").disabled(true),
-            MenuItem::new("&Edit history                 Alt-Shift-F11").disabled(no_edits),
-            MenuItem::separator(),
-            MenuItem::new("Add &bookmark"),
-            MenuItem::new("&Open directory               Alt-Shift-F12"),
-            MenuItem::new("Location &Profiles"),
-            MenuItem::new("&Home directory"),
-            MenuItem::new("Synchronize bro&wsing         Ctrl-Alt-B").checked(synchronized),
-            MenuItem::separator(),
-            MenuItem::new("&Configure"),
-            MenuItem::new("Generate &URL"),
-            MenuItem::new("&Cleanup Configuration"),
-        ];
-        let menu = Menu::new("NetBox commands", items).wrap();
+        let items = commands_items(no_edits, synchronized);
+        let menu = Menu::new(msg!(NetboxCommands, "NetBox commands").text(), items).wrap();
         let chosen = self.host.menu(&menu).and_then(|chosen| chosen.item);
         let targets = press.targets();
         match chosen {
@@ -203,7 +191,7 @@ impl NetWay {
             target: (path, &new),
             duplicate: false,
         };
-        self.operate(instance, "Moving", work)
+        self.operate(instance, msg!(Moving, "Moving").text(), work)
     }
 
     /// What "Attributes" shows of `names` in `folder`, read from the server.
@@ -259,7 +247,11 @@ impl NetWay {
             names,
             properties,
         };
-        self.operate(instance, "Setting properties", work)
+        self.operate(
+            instance,
+            msg!(SettingProperties, "Setting properties").text(),
+            work,
+        )
     }
 
     /// NetBox's `RemoteCreateLink`: a link under the cursor edited (deleted, then made anew), else a new
@@ -292,7 +284,12 @@ impl NetWay {
                 names: &names,
             };
             // The new link only once the old one went (stopped or failed: nothing more, said once).
-            let deleted = self.transfer(instance, shown("Deleting"), CopyParams::default(), delete);
+            let deleted = self.transfer(
+                instance,
+                shown(msg!(Deleting, "Deleting").text()),
+                CopyParams::default(),
+                delete,
+            );
             if let Err(error) = deleted {
                 if error.kind != ErrorKind::Cancelled {
                     self.error(&error.message);
@@ -306,7 +303,7 @@ impl NetWay {
             point_to: &link.point_to,
             symbolic: link.symbolic,
         };
-        self.operate(instance, "Copying", work)
+        self.operate(instance, msg!(Copying, "Copying").text(), work)
     }
 
     /// NetBox's `GetFullFilePath`: the session's address and the item's path.
@@ -347,16 +344,22 @@ impl NetWay {
         mode: GetMode,
     ) -> Result<(), Error> {
         if names.is_empty() || (!mode.silent && !remote_dialogs::ask_delete(&self.host, names)) {
-            return Err(Error::new(ErrorKind::Cancelled, "Cancelled"));
+            return Err(Error::new(
+                ErrorKind::Cancelled,
+                msg!(Cancelled, "Cancelled"),
+            ));
         }
         if !self.reopen(instance, path) {
-            return Err(Error::new(ErrorKind::Cancelled, "Cancelled"));
+            return Err(Error::new(
+                ErrorKind::Cancelled,
+                msg!(Cancelled, "Cancelled"),
+            ));
         }
         let work = Work::Delete {
             folder: path,
             names,
         };
-        let shown = shown("Deleting");
+        let shown = shown(msg!(Deleting, "Deleting").text());
         self.transfer(instance, shown, CopyParams::default(), work)
     }
 
@@ -370,7 +373,10 @@ impl NetWay {
         mode: GetMode,
     ) -> Result<String, Error> {
         if !self.reopen(instance, path) {
-            return Err(Error::new(ErrorKind::Cancelled, "Cancelled"));
+            return Err(Error::new(
+                ErrorKind::Cancelled,
+                msg!(Cancelled, "Cancelled"),
+            ));
         }
         let kept = self.host.bool_setting(NEW_FOLDER_SET, false);
         let rights = (self.host.setting(NEW_FOLDER_RIGHTS).as_deref())
@@ -383,7 +389,7 @@ impl NetWay {
                 save: false,
             },
             (false, name) => remote_dialogs::ask_folder(&self.host, name, rights)
-                .ok_or_else(|| Error::new(ErrorKind::Cancelled, "Cancelled"))?,
+                .ok_or_else(|| Error::new(ErrorKind::Cancelled, msg!(Cancelled, "Cancelled")))?,
         };
         if made.save {
             self.host.set_bool(NEW_FOLDER_SET, made.rights.is_some());
@@ -402,7 +408,7 @@ impl NetWay {
             path: &at,
             rights: made.rights,
         };
-        let shown = shown("Creating folder");
+        let shown = shown(msg!(CreatingFolder, "Creating folder").text());
         self.transfer(instance, shown, CopyParams::default(), work)?;
         Ok(made.name)
     }
@@ -415,6 +421,71 @@ fn same(values: &[Option<u32>]) -> Option<u32> {
         .iter()
         .all(|value| *value == Some(first))
         .then_some(first)
+}
+
+/// NetBox's "NetBox commands" items: the edit history only with edits, the browsing's check.
+fn commands_items(no_edits: bool, synchronized: bool) -> Vec<MenuItem> {
+    vec![
+        MenuItem::new(
+            msg!(
+                ViewChangeFileAttributesCtrl,
+                "View/change file a&ttributes  Ctrl-A"
+            )
+            .text(),
+        ),
+        MenuItem::new(msg!(CreateEditLinkAltF6, "Create/edit &link             Alt-F6").text()),
+        MenuItem::new(msg!(ApplyCommandCtrlG, "Apply co&mmand                Ctrl-G").text()),
+        MenuItem::new(msg!(Synchronize, "&Synchronize").text()),
+        MenuItem::new(
+            msg!(
+                KeepRemoteDirectoryUpTo2,
+                "&Keep Remote Directory Up To Date"
+            )
+            .text(),
+        ),
+        MenuItem::new(msg!(CompareDirectories2, "Compare directories").text()),
+        MenuItem::new(
+            msg!(
+                ServerAndProtocolInformation2,
+                "Server and protocol &information"
+            )
+            .text(),
+        ),
+        // No session log is kept (NetBox's item while logging is off).
+        MenuItem::new(msg!(DisplaySessionLogFile, "Display session log &file").text())
+            .disabled(true),
+        MenuItem::new(
+            msg!(
+                EditHistoryAltShiftF11,
+                "&Edit history                 Alt-Shift-F11"
+            )
+            .text(),
+        )
+        .disabled(no_edits),
+        MenuItem::separator(),
+        MenuItem::new(msg!(AddBookmark, "Add &bookmark").text()),
+        MenuItem::new(
+            msg!(
+                OpenDirectoryAltShiftF12,
+                "&Open directory               Alt-Shift-F12"
+            )
+            .text(),
+        ),
+        MenuItem::new(msg!(LocationProfiles2, "Location &Profiles").text()),
+        MenuItem::new(msg!(HomeDirectory, "&Home directory").text()),
+        MenuItem::new(
+            msg!(
+                SynchronizeBrowsingCtrlAltB,
+                "Synchronize bro&wsing         Ctrl-Alt-B"
+            )
+            .text(),
+        )
+        .checked(synchronized),
+        MenuItem::separator(),
+        MenuItem::new(msg!(Configure, "&Configure").text()),
+        MenuItem::new(msg!(GenerateUrl2, "Generate &URL").text()),
+        MenuItem::new(msg!(CleanupConfiguration2, "&Cleanup Configuration").text()),
+    ]
 }
 
 #[cfg(test)]

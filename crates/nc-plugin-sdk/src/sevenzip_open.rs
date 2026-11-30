@@ -11,37 +11,37 @@ use std::ptr::NonNull;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, PoisonError};
 
-use windows_sys::core::{BSTR, GUID, HRESULT};
+use std::ffi::c_void;
 
 use super::com::{
-    Com, E_ABORT, E_FAIL, E_NOINTERFACE, IID_CRYPTO_GET_TEXT_PASSWORD, IID_OPEN_CALLBACK,
-    IID_OPEN_VOLUME_CALLBACK, IID_UNKNOWN, PropVariant, Raw, S_FALSE, S_OK, Unknown, new_bstr,
-    same,
+    Bstr, Com, E_ABORT, E_FAIL, E_NOINTERFACE, Guid, HResult, IID_CRYPTO_GET_TEXT_PASSWORD,
+    IID_OPEN_CALLBACK, IID_OPEN_VOLUME_CALLBACK, IID_UNKNOWN, PropVariant, Raw, S_FALSE, S_OK,
+    Tables, Unknown, Wide, new_bstr, same,
 };
 use super::stream::InStream;
 use super::{Opening, Prop, prop};
 
 /// `IArchiveOpenCallback`'s table.
 #[repr(C)]
+#[derive(Clone, Copy)]
 struct OpenTable {
-    unknown: Unknown,
-    set_total: unsafe extern "system" fn(Raw, *const u64, *const u64) -> HRESULT,
-    set_completed: unsafe extern "system" fn(Raw, *const u64, *const u64) -> HRESULT,
+    set_total: unsafe extern "system" fn(Raw, *const u64, *const u64) -> HResult,
+    set_completed: unsafe extern "system" fn(Raw, *const u64, *const u64) -> HResult,
 }
 
 /// `IArchiveOpenVolumeCallback`'s table.
 #[repr(C)]
+#[derive(Clone, Copy)]
 struct VolumeTable {
-    unknown: Unknown,
-    property: unsafe extern "system" fn(Raw, u32, *mut PropVariant) -> HRESULT,
-    stream: unsafe extern "system" fn(Raw, *const u16, *mut Raw) -> HRESULT,
+    property: unsafe extern "system" fn(Raw, u32, *mut PropVariant) -> HResult,
+    stream: unsafe extern "system" fn(Raw, *const Wide, *mut Raw) -> HResult,
 }
 
 /// `ICryptoGetTextPassword`'s table.
 #[repr(C)]
+#[derive(Clone, Copy)]
 struct PasswordTable {
-    unknown: Unknown,
-    password: unsafe extern "system" fn(Raw, *mut BSTR) -> HRESULT,
+    password: unsafe extern "system" fn(Raw, *mut Bstr) -> HResult,
 }
 
 /// A file of the disk as the volume callback tells it (arclite's `volume_file_info`).
@@ -57,6 +57,7 @@ struct VolumeFile {
 }
 
 impl VolumeFile {
+    #[cfg(windows)]
     fn of(path: &Path) -> Option<Self> {
         use std::os::windows::fs::MetadataExt;
         let metadata = std::fs::metadata(path).ok()?;
@@ -68,6 +69,39 @@ impl VolumeFile {
             created: metadata.creation_time(),
             accessed: metadata.last_access_time(),
             modified: metadata.last_write_time(),
+        })
+    }
+
+    /// 7-Zip's Unix attributes (`FILE_ATTRIBUTE_UNIX_EXTENSION`: the mode in the high word) and times as
+    /// `FILETIME`s (its `NWindows::NFile::NFind` on Unix).
+    #[cfg(not(windows))]
+    fn of(path: &Path) -> Option<Self> {
+        use std::os::unix::fs::MetadataExt;
+        const DIRECTORY: u32 = 0x10;
+        const ARCHIVE: u32 = 0x20;
+        const UNIX_EXTENSION: u32 = 0x8000;
+        let metadata = std::fs::metadata(path).ok()?;
+        let kind = if metadata.is_dir() {
+            DIRECTORY
+        } else {
+            ARCHIVE
+        };
+        let file_time = |time: std::io::Result<std::time::SystemTime>| {
+            // 100 ns ticks from 1601 to 1970.
+            const EPOCH: u64 = 116_444_736_000_000_000;
+            let since = time.ok()?.duration_since(std::time::UNIX_EPOCH).ok()?;
+            u64::try_from(since.as_nanos() / 100)
+                .ok()?
+                .checked_add(EPOCH)
+        };
+        Some(Self {
+            name: path.file_name()?.to_string_lossy().into_owned(),
+            is_dir: metadata.is_dir(),
+            size: metadata.len(),
+            attributes: kind | UNIX_EXTENSION | (metadata.mode() << 16),
+            created: file_time(metadata.created()).unwrap_or(0),
+            accessed: file_time(metadata.accessed()).unwrap_or(0),
+            modified: file_time(metadata.modified()).unwrap_or(0),
         })
     }
 
@@ -98,9 +132,9 @@ struct State {
 
 #[repr(C)]
 struct OpenerObject {
-    open: *const OpenTable,
-    volume: *const VolumeTable,
-    password: *const PasswordTable,
+    open: *const c_void,
+    volume: *const c_void,
+    password: *const c_void,
     refs: AtomicU32,
     state: Mutex<State>,
 }
@@ -113,9 +147,9 @@ impl Opener {
     pub fn new(path: Option<&Path>) -> Self {
         let volume = path.and_then(VolumeFile::of).unwrap_or_default();
         let object = Box::new(OpenerObject {
-            open: &OPEN_TABLE,
-            volume: &VOLUME_TABLE,
-            password: &PASSWORD_TABLE,
+            open: OPEN_TABLE.pick(),
+            volume: VOLUME_TABLE.pick(),
+            password: PASSWORD_TABLE.pick(),
             refs: AtomicU32::new(1),
             state: Mutex::new(State {
                 asker: None,
@@ -163,34 +197,38 @@ impl Opener {
     }
 }
 
-static OPEN_TABLE: OpenTable = OpenTable {
-    unknown: Unknown {
+static OPEN_TABLE: Tables<OpenTable> = Tables::new(
+    Unknown {
         query: open_query,
         add_ref: open_add_ref,
         release: open_release,
     },
-    set_total,
-    set_completed,
-};
+    OpenTable {
+        set_total,
+        set_completed,
+    },
+);
 
-static VOLUME_TABLE: VolumeTable = VolumeTable {
-    unknown: Unknown {
+static VOLUME_TABLE: Tables<VolumeTable> = Tables::new(
+    Unknown {
         query: volume_query,
         add_ref: volume_add_ref,
         release: volume_release,
     },
-    property: volume_property,
-    stream: volume_stream,
-};
+    VolumeTable {
+        property: volume_property,
+        stream: volume_stream,
+    },
+);
 
-static PASSWORD_TABLE: PasswordTable = PasswordTable {
-    unknown: Unknown {
+static PASSWORD_TABLE: Tables<PasswordTable> = Tables::new(
+    Unknown {
         query: password_query,
         add_ref: password_add_ref,
         release: password_release,
     },
-    password,
-};
+    PasswordTable { password },
+);
 
 /// The object of an interface pointer of it, by the place of that interface's table in it.
 ///
@@ -215,7 +253,7 @@ unsafe fn base(this: Raw, at: usize) -> *mut OpenerObject {
 ///
 /// # Safety
 /// `object` must be a live `OpenerObject`.
-unsafe fn query(object: *mut OpenerObject, iid: *const GUID, out: *mut Raw) -> HRESULT {
+unsafe fn query(object: *mut OpenerObject, iid: *const Guid, out: *mut Raw) -> HResult {
     if out.is_null() || iid.is_null() {
         return E_FAIL;
     }
@@ -270,7 +308,7 @@ unsafe fn release(object: *mut OpenerObject) -> u32 {
 /// The three interfaces' `IUnknown` functions, each finding the object from its own table's place.
 macro_rules! unknown_of {
     ($field:ident, $query:ident, $add_ref:ident, $release:ident) => {
-        unsafe extern "system" fn $query(this: Raw, iid: *const GUID, out: *mut Raw) -> HRESULT {
+        unsafe extern "system" fn $query(this: Raw, iid: *const Guid, out: *mut Raw) -> HResult {
             // SAFETY: the library calls through this interface's pointer into a live object.
             unsafe { query(base(this, offset_of!(OpenerObject, $field)), iid, out) }
         }
@@ -290,7 +328,7 @@ unknown_of!(volume, volume_query, volume_add_ref, volume_release);
 unknown_of!(password, password_query, password_add_ref, password_release);
 
 /// `call` with the plugin's asker; `E_ABORT` when the open call is over, `E_FAIL` when it panics.
-fn ask(object: &OpenerObject, call: impl FnOnce(&mut dyn Opening) -> HRESULT) -> HRESULT {
+fn ask(object: &OpenerObject, call: impl FnOnce(&mut dyn Opening) -> HResult) -> HResult {
     let asker = object
         .state
         .lock()
@@ -311,7 +349,7 @@ fn count(value: *const u64) -> Option<u64> {
     (!value.is_null()).then(|| unsafe { *value })
 }
 
-unsafe extern "system" fn set_total(this: Raw, files: *const u64, bytes: *const u64) -> HRESULT {
+unsafe extern "system" fn set_total(this: Raw, files: *const u64, bytes: *const u64) -> HResult {
     // SAFETY: the library calls through the open callback's pointer into a live object.
     let object = unsafe { object(this, offset_of!(OpenerObject, open)) };
     let (files, bytes) = (count(files), count(bytes));
@@ -322,18 +360,18 @@ unsafe extern "system" fn set_completed(
     this: Raw,
     files: *const u64,
     bytes: *const u64,
-) -> HRESULT {
+) -> HResult {
     // SAFETY: as above.
     let object = unsafe { object(this, offset_of!(OpenerObject, open)) };
     let (files, bytes) = (count(files), count(bytes));
     ask(object, |asker| answer(asker.set_completed(files, bytes)))
 }
 
-fn answer(go_on: bool) -> HRESULT {
+fn answer(go_on: bool) -> HResult {
     if go_on { S_OK } else { E_ABORT }
 }
 
-unsafe extern "system" fn password(this: Raw, out: *mut BSTR) -> HRESULT {
+unsafe extern "system" fn password(this: Raw, out: *mut Bstr) -> HResult {
     if out.is_null() {
         return E_FAIL;
     }
@@ -349,7 +387,7 @@ unsafe extern "system" fn password(this: Raw, out: *mut BSTR) -> HRESULT {
     })
 }
 
-unsafe extern "system" fn volume_property(this: Raw, id: u32, out: *mut PropVariant) -> HRESULT {
+unsafe extern "system" fn volume_property(this: Raw, id: u32, out: *mut PropVariant) -> HResult {
     // SAFETY: the library calls through the volume callback's pointer into a live object.
     let object = unsafe { object(this, offset_of!(OpenerObject, volume)) };
     let value = (object.state.lock().unwrap_or_else(PoisonError::into_inner))
@@ -360,14 +398,14 @@ unsafe extern "system" fn volume_property(this: Raw, id: u32, out: *mut PropVari
     S_OK
 }
 
-unsafe extern "system" fn volume_stream(this: Raw, name: *const u16, out: *mut Raw) -> HRESULT {
+unsafe extern "system" fn volume_stream(this: Raw, name: *const Wide, out: *mut Raw) -> HResult {
     if out.is_null() || name.is_null() {
         return E_FAIL;
     }
     // SAFETY: the library calls through the volume callback's pointer into a live object.
     let object = unsafe { object(this, offset_of!(OpenerObject, volume)) };
     // SAFETY: the library's NUL-terminated name.
-    let name = unsafe { wide_text(name) };
+    let name = unsafe { super::wide::wide_text(name) };
     let mut state = object.state.lock().unwrap_or_else(PoisonError::into_inner);
     let Some(path) = state.folder.as_ref().map(|folder| folder.join(&name)) else {
         return S_FALSE;
@@ -385,18 +423,6 @@ unsafe extern "system" fn volume_stream(this: Raw, name: *const u16, out: *mut R
     // SAFETY: the library's place for the stream; its reference is the one `stream` held.
     unsafe { *out = raw };
     S_OK
-}
-
-/// A NUL-terminated wide text.
-///
-/// # Safety
-/// `text` must point at a NUL-terminated wide string.
-unsafe fn wide_text(text: *const u16) -> String {
-    // SAFETY: the caller's: the units up to the NUL are readable.
-    unsafe {
-        let length = (0..).take_while(|&at| *text.add(at) != 0).count();
-        String::from_utf16_lossy(std::slice::from_raw_parts(text, length))
-    }
 }
 
 #[cfg(test)]

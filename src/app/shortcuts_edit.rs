@@ -8,10 +8,11 @@ use super::dialog::{ConfirmAction, Dialog, FormAction};
 use super::form::{Control, EditHistory, Form, Item};
 use super::line_input::LineInput;
 use super::shortcuts::SEPARATOR;
+use crate::lang::{Msg, msg};
 use crate::settings::FolderShortcut;
 use crate::vfs::VfsPath;
 
-const TITLE: &str = "Folder shortcuts";
+const TITLE: Msg = msg!(FolderShortcutsTitle, "Folder shortcuts");
 const NAME: usize = 1;
 const PATH: usize = 3;
 /// FAR's `AddEditField(.., 50)`.
@@ -37,15 +38,23 @@ fn button(label: &str, default: bool) -> Item {
 /// FAR's dialog (`DialogBuilder` with two text and edit pairs and OK, Cancel).
 fn shortcut_form(shortcut: &FolderShortcut) -> Form {
     let items = vec![
-        Item::new(5, 2, Control::Text("Title:".to_string())),
+        Item::new(
+            5,
+            2,
+            Control::Text(msg!(FSShortcutName, "Title:").to_string()),
+        ),
         edit(3, &shortcut.name).with_history(EditHistory::new("FS_Name")),
-        Item::new(5, 4, Control::Text("Path:".to_string())),
+        Item::new(
+            5,
+            4,
+            Control::Text(msg!(FSShortcutPath, "Path:").to_string()),
+        ),
         edit(5, &shortcut.folder).with_history(EditHistory::new("FS_Path")),
         Item::new(0, 6, Control::Separator),
-        button("OK", true),
-        button("Cancel", false),
+        button(msg!(Ok, "OK").text(), true),
+        button(msg!(Cancel, "Cancel").text(), false),
     ];
-    Form::new(TITLE, EDIT_WIDTH + 10, 10, items)
+    Form::new(TITLE.text(), EDIT_WIDTH + 10, 10, items)
 }
 
 impl App {
@@ -96,7 +105,7 @@ impl App {
                 Err(error) => app.ask_save_shortcut(list, at, shortcut, &error),
             })
         });
-        self.label_waiting("Looking for the folder…");
+        self.label_waiting(msg!(UserLookingForTheFolder, "Looking for the folder…").text());
     }
 
     /// FAR's warning with the system's words, the path and the question.
@@ -110,12 +119,12 @@ impl App {
         let lines = vec![
             error.to_string(),
             shortcut.folder.clone(),
-            "Save this shortcut?".to_string(),
+            msg!(SaveThisShortcut, "Save this shortcut?").to_string(),
         ];
         self.show_dialog(Dialog::Confirm {
-            title: "Error".to_string(),
+            title: msg!(Error, "Error").to_string(),
             lines,
-            buttons: vec!["Yes", "No"],
+            buttons: vec![msg!(Yes, "Yes").text(), msg!(No, "No").text()],
             focused: 0,
             danger: true,
             action: ConfirmAction::SaveShortcut {

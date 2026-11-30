@@ -140,7 +140,7 @@ pub fn full_path(name: &str, folder: Option<&Path>) -> PathBuf {
         Some(folder) => folder.join(name),
         None => PathBuf::from(name),
     };
-    std::path::absolute(&joined).unwrap_or(joined)
+    nc_plugin_sdk::system::whole_path(&joined)
 }
 
 /// FAR's devices a line may name (`GetFileInfoAndValidate`): `\\.\X:`, `\\.\PhysicalDriveN`, `\\.\cdromN`.

@@ -1,0 +1,27 @@
+﻿.Language=Russian,Russian (Русский)
+
+// The filecase plugin's Russian texts (ADR-0033), by key as FAR's language files; FAR's own
+// plugin's Russian where the English is FAR's.
+
+Cancel="Отменить"
+CaseConversion="Преобразование регистра"
+Converting="Преобразование регистра имён файлов"
+ExtFirst="&8. Первая прописная"
+ExtLower="&6. все строчные"
+ExtNone="&0. Не менять"
+ExtTitle="&9. Начинать С Прописных"
+ExtUpper="&7. ВСЕ ПРОПИСНЫЕ"
+Extension="Расширение"
+FolderNames="Обрабат&ывать имена папок"
+Name="Имя"
+NameFirst="&3. Первая прописная"
+NameLower="&1. все строчные"
+NameNone="&5. Не менять"
+NameTitle="&4. Начинать С Прописных"
+NameUpper="&2. ВСЕ ПРОПИСНЫЕ"
+Ok="Продолжить"
+Reset="С&брос"
+RunOnly="Только для теку&щего преобразования"
+SkipMixed="Не обрабатывать файлы со &смешанным регистром"
+Subfolders="Обрабатывать вложенные &папки"
+WordDelimiters="Символы-&разделители слов:"

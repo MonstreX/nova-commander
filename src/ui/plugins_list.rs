@@ -41,7 +41,7 @@ pub fn draw(
         top,
         rows: &shown,
         title,
-        bottom_title: PLUGINS_KEYS,
+        bottom_title: PLUGINS_KEYS.text(),
         rows_left: PLUGIN_MENU_ROWS_LEFT,
     };
     let drawn = draw_at(frame, area, &menu, MenuPlace::default())?;
@@ -72,7 +72,7 @@ fn states(
             (false, PluginState::Disabled | PluginState::NotLoaded) => theme::menu_disabled(false),
         };
         let word = plugin.state.shown();
-        let at = room.saturating_sub(word.len());
+        let at = room.saturating_sub(word.chars().count());
         let y = frame.y + 1 + to_u16(row - drawn.first);
         let name: String = match plugin.name.chars().count() < at {
             true => plugin.name.clone(),

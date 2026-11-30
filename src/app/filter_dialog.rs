@@ -6,6 +6,7 @@
 //! dates shown into UTC and back, Reset gives FAR's defaults; OK checks the sizes (FAR's
 //! "File size field is incorrectly filled") and the mask (the caller, with the groups).
 
+use crate::lang::{Msg, msg};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use super::form::{Control, EditHistory, Form, Item, ListLine, Place};
@@ -15,9 +16,9 @@ use crate::jobs::attributes::times::{self, TimeFormat};
 use crate::settings::Filter;
 use crate::vfs::filter::DIRECTORY;
 
-pub const FILTER_TITLE: &str = "Filter";
+pub const FILTER_TITLE: Msg = msg!(FileFilterTitle, "Filter");
 /// FAR's message of a size it cannot read.
-pub const BAD_SIZE: &str = "File size field is incorrectly filled";
+pub const BAD_SIZE: Msg = msg!(BadFileSizeFormat, "File size field is incorrectly filled");
 const WIDTH: u16 = 80;
 const HEIGHT: u16 = 15;
 const SECONDS_A_DAY: u64 = 86_400;
@@ -48,36 +49,88 @@ pub(in crate::app) const OK: usize = 31;
 pub(in crate::app) const RESET: usize = 32;
 
 /// The kinds of date: as kept (`Filter::date_type`) and FAR's lines.
-const DATE_TYPES: [(&str, &str); 4] = [
-    ("modified", "&write"),
-    ("created", "&creation"),
-    ("accessed", "&access"),
-    ("changed", "c&hange"),
+const DATE_TYPES: [(&str, Msg); 4] = [
+    ("modified", msg!(FileFilterWrite, "&write")),
+    ("created", msg!(FileFilterCreation, "&creation")),
+    ("accessed", msg!(FileFilterAccess, "&access")),
+    ("changed", msg!(FileFilterChange, "c&hange")),
 ];
 
-/// FAR's `AttributeMapping`: the check boxes of the filter's "Attributes" dialog, Windows' bits.
-pub const FILTER_ATTRIBUTES: [(u32, &str); 21] = [
-    (0x0000_0001, "&Read only"),
-    (0x0000_0020, "&Archive"),
-    (0x0000_0002, "&Hidden"),
-    (0x0000_0004, "&System"),
-    (0x0000_0800, "&Compressed"),
-    (0x0000_4000, "&Encrypted"),
-    (0x0000_2000, "Not &indexed"),
-    (DIRECTORY, "&Directory"),
-    (0x0000_0200, "S&parse"),
-    (0x0000_0100, "Temporar&y"),
-    (0x0000_1000, "O&ffline"),
-    (0x0000_0400, "Reparse poin&t"),
-    (0x0001_0000, "&Virtual"),
-    (0x0000_8000, "Inte&grity stream"),
-    (0x0002_0000, "No scru&b data"),
-    (0x0008_0000, "Pi&nned"),
-    (0x0010_0000, "&Unpinned"),
-    (0x0004_0000, "Recal&l on open"),
-    (0x0040_0000, "Recall &on data access"),
-    (0x2000_0000, "Strictly se&quential"),
-    (0x0000_0040, "Device"),
+/// The check boxes of the filter's "Attributes" dialog: FAR's on Windows, far2l's on Unix.
+pub const FILTER_ATTRIBUTES: &[(u32, Msg)] = if crate::platform::files::WINDOWS_ATTRIBUTES {
+    &WINDOWS_ATTRIBUTES
+} else {
+    &UNIX_ATTRIBUTES
+};
+
+/// far2l's (`FillAttrStr`'s) that Unix has: read only, hidden, folder, link, a file one may run, a
+/// broken link, the devices' kinds (review of the Linux implementation D3).
+const UNIX_ATTRIBUTES: [(u32, Msg); 10] = [
+    (0x0000_0001, msg!(FileFilterAttrReadOnly, "&Read only")),
+    (0x0000_0002, msg!(FileFilterAttrHidden, "&Hidden")),
+    (DIRECTORY, msg!(FileFilterAttrDirectory, "&Directory")),
+    (0x0000_0400, msg!(FilterSymbolicLink, "Symbolic &link")),
+    (
+        crate::platform::files::EXECUTABLE,
+        msg!(FilterExecutable, "E&xecutable"),
+    ),
+    (
+        crate::platform::files::BROKEN,
+        msg!(FilterBrokenLink, "&Broken link"),
+    ),
+    (
+        crate::platform::files::DEVICE_CHAR,
+        msg!(FilterCharacterDevice, "&Character device"),
+    ),
+    (
+        crate::platform::files::DEVICE_BLOCK,
+        msg!(FilterBlockDevice, "Bloc&k device"),
+    ),
+    (
+        crate::platform::files::DEVICE_FIFO,
+        msg!(FilterFifo, "&FIFO"),
+    ),
+    (
+        crate::platform::files::DEVICE_SOCK,
+        msg!(FilterSocket, "&Socket"),
+    ),
+];
+
+/// FAR's `AttributeMapping`, Windows' bits.
+const WINDOWS_ATTRIBUTES: [(u32, Msg); 21] = [
+    (0x0000_0001, msg!(FileFilterAttrReadOnly, "&Read only")),
+    (0x0000_0020, msg!(FileFilterAttrArcive, "&Archive")),
+    (0x0000_0002, msg!(FileFilterAttrHidden, "&Hidden")),
+    (0x0000_0004, msg!(FileFilterAttrSystem, "&System")),
+    (0x0000_0800, msg!(FileFilterAttrCompressed, "&Compressed")),
+    (0x0000_4000, msg!(FileFilterAttrEncrypted, "&Encrypted")),
+    (0x0000_2000, msg!(FileFilterAttrNotIndexed, "Not &indexed")),
+    (DIRECTORY, msg!(FileFilterAttrDirectory, "&Directory")),
+    (0x0000_0200, msg!(FileFilterAttrSparse, "S&parse")),
+    (0x0000_0100, msg!(FileFilterAttrTemporary, "Temporar&y")),
+    (0x0000_1000, msg!(FileFilterAttrOffline, "O&ffline")),
+    (0x0000_0400, msg!(FileFilterAttrReparse, "Reparse poin&t")),
+    (0x0001_0000, msg!(FileFilterAttrVirtual, "&Virtual")),
+    (
+        0x0000_8000,
+        msg!(FileFilterAttrIntegrityStream, "Inte&grity stream"),
+    ),
+    (
+        0x0002_0000,
+        msg!(FileFilterAttrNoScrubData, "No scru&b data"),
+    ),
+    (0x0008_0000, msg!(FileFilterAttrPinned, "Pi&nned")),
+    (0x0010_0000, msg!(FileFilterAttrUnpinned, "&Unpinned")),
+    (0x0004_0000, msg!(FilterRecallOnOpen, "Recal&l on open")),
+    (
+        0x0040_0000,
+        msg!(FilterRecallOnDataAccess, "Recall &on data access"),
+    ),
+    (
+        0x2000_0000,
+        msg!(FilterStrictlySequential, "Strictly se&quential"),
+    ),
+    (0x0000_0040, msg!(FileFilterAttrDevice, "Device")),
 ];
 
 /// Each attribute of [`FILTER_ATTRIBUTES`]: set, clear, or either (`None`).
@@ -128,8 +181,8 @@ pub fn attributes_form(states: &[Option<bool>]) -> Form {
         .collect();
     let rows = u16::try_from(FILTER_ATTRIBUTES.len()).unwrap_or(0);
     items.push(Item::new(0, 2 + rows, Control::Separator));
-    items.push(button(3 + rows, "OK", true));
-    items.push(button(3 + rows, "Cancel", false));
+    items.push(button(3 + rows, msg!(Ok, "OK").text(), true));
+    items.push(button(3 + rows, msg!(Cancel, "Cancel").text(), false));
     // FAR's `DialogBuilder`: the widest box ("[ ] Recall on data access") and its margins.
     let widest = FILTER_ATTRIBUTES
         .iter()
@@ -137,7 +190,12 @@ pub fn attributes_form(states: &[Option<bool>]) -> Form {
         .max()
         .unwrap_or(0);
     let width = u16::try_from(widest + 4 + 10).unwrap_or(40);
-    Form::new("Attributes", width, 6 + rows, items)
+    Form::new(
+        msg!(FileFilterAttr, "Attributes").text(),
+        width,
+        6 + rows,
+        items,
+    )
 }
 
 /// What the attributes dialog was given.
@@ -150,37 +208,62 @@ pub fn read_attributes(form: &Form) -> Vec<Option<bool>> {
 /// FAR's `FileFilterConfig` for `filter`, the dates in local time.
 pub fn filter_form(filter: &Filter, format: TimeFormat) -> Form {
     let mut items = vec![
-        text(5, 2, "&Name:"),
+        text(5, 2, msg!(FileFilterName, "&Name:").text()),
         edit(11, 2, 64, &filter.title).with_history(EditHistory::new("FilterName")),
         Item::new(0, 3, Control::Separator),
-        check(5, 4, "&Mask:", filter.use_mask),
+        check(
+            5,
+            4,
+            msg!(FileFilterMatchMask, "&Mask:").text(),
+            filter.use_mask,
+        ),
         edit(15, 4, 60, &filter.mask).with_history(EditHistory::new("FilterMasks")),
         Item::new(0, 5, Control::Separator),
-        check(5, 6, "Si&ze:", filter.use_size),
+        check(5, 6, msg!(FileFilterSize, "Si&ze:").text(), filter.use_size),
         text(7, 7, ">&="),
         edit(10, 7, 11, &filter.size_above),
         text(7, 8, "&<="),
         edit(10, 8, 11, &filter.size_below),
-        check(24, 6, "Date&/Time:", filter.use_date),
+        check(
+            24,
+            6,
+            msg!(FileFilterDate, "Date&/Time:").text(),
+            filter.use_date,
+        ),
         date_types(&filter.date_type),
-        check(24, 8, "Relat&ive", filter.date_relative),
+        check(
+            24,
+            8,
+            msg!(FileFilterDateRelative, "Relat&ive").text(),
+            filter.date_relative,
+        ),
     ];
     items.extend(date_fields(filter, format));
     items.extend([
-        button_at(46, 6, "C&urrent"),
-        button_at(58, 6, "B&lank"),
+        button_at(46, 6, msg!(FileFilterCurrent, "C&urrent").text()),
+        button_at(58, 6, msg!(FileFilterBlank, "B&lank").text()),
         check(68, 6, "UTC", false),
         Item::new(0, 9, Control::Separator),
         Item::new(22, 5, Control::VRule(5)),
-        check(5, 10, "Attri&butes", filter.use_attributes),
+        check(
+            5,
+            10,
+            msg!(FileFilterAttr2, "Attri&butes").text(),
+            filter.use_attributes,
+        ),
         button_at(20, 10, "&..."),
-        check(41, 10, "Has more than one hardlin&k", filter.use_hard_links),
+        check(
+            41,
+            10,
+            msg!(FileHardLinksCount, "Has more than one hardlin&k").text(),
+            filter.use_hard_links,
+        ),
         Item::new(0, 11, Control::Separator),
-        button(12, "OK", true),
-        button(12, "&Reset", false),
-        button(12, "Cancel", false),
+        button(12, msg!(Ok, "OK").text(), true),
+        button(12, msg!(FileFilterReset, "&Reset").text(), false),
+        button(12, msg!(Cancel, "Cancel").text(), false),
     ]);
-    let mut form = Form::new(FILTER_TITLE, WIDTH, HEIGHT, items);
+    let mut form = Form::new(&FILTER_TITLE, WIDTH, HEIGHT, items);
     form.focus = NAME;
     // The fields of the kind of dates kept are the ones shown: nothing is cleared at the start.
     form.items[DAYS_BEFORE].hidden = !filter.date_relative;
@@ -271,7 +354,7 @@ pub fn read_filter(
     let (size_above, size_below) = (size(SIZE_FROM), size(SIZE_TO));
     let readable = |size: &str| size.is_empty() || size_format(size);
     if use_size && !(readable(&size_above) && readable(&size_below)) {
-        return Err(BAD_SIZE);
+        return Err(BAD_SIZE.text());
     }
     let relative = form.is_checked(RELATIVE);
     let utc = form.is_checked(UTC);

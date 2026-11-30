@@ -31,4 +31,6 @@ pub enum Overlay {
     FolderTree(Box<FolderTree>),
     /// A plugin's menu: the plugin waits for the choice.
     PluginMenu(Box<PluginMenu>),
+    /// F1: the help, over what was in front (ADR-0034).
+    Help(Box<super::help::HelpWindow>),
 }

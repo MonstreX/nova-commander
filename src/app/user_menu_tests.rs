@@ -62,7 +62,7 @@ fn texts(app: &App) -> Vec<String> {
 }
 
 fn variable(app: &App) -> Option<String> {
-    app.environment.get("NC_MENU")
+    app.environment.value_set("NC_MENU")
 }
 
 #[test]
@@ -98,6 +98,8 @@ fn enter_runs_the_items_commands_and_closes_the_menu() {
     assert_eq!(variable(&app).as_deref(), Some("alpha"));
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn hotkeys_and_function_keys_run_their_items() {
     let (_temp, mut app) = app(LOCAL);
@@ -214,7 +216,13 @@ fn an_items_f4_or_f10_runs_it_and_ctrl_with_its_key_does_not() {
 
 #[test]
 fn a_separators_label_is_as_written_and_labels_get_the_environment() {
-    let (_temp, mut app) = app("--:  Files !.!\nA:   Home %NC_LABEL_HOME%\n");
+    // The variable in the system's words: cmd's on Windows, the shell's elsewhere.
+    let variable = if cfg!(windows) {
+        "%NC_LABEL_HOME%"
+    } else {
+        "$NC_LABEL_HOME"
+    };
+    let (_temp, mut app) = app(&format!("--:  Files !.!\nA:   Home {variable}\n"));
     app.environment.set("NC_LABEL_HOME", "here");
     press(&mut app, KeyCode::F(2));
     assert_eq!(texts(&app), ["Files !.!", "&A   Home here"]);

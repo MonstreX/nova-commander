@@ -3,10 +3,10 @@
 //! writes the panel modes too, as FAR's `SavePanelModes` does. The panel's start mode and sort
 //! (`StartPanelMode`, `SortMode`) are saved as a panel closes.
 
-use nc_plugin_sdk::{Closed, Dialog, DialogItem, Host};
+use nc_plugin_sdk::{Closed, Dialog, DialogItem, Host, Msg, msg};
 
 /// The plugin's title: its menus' item and its panel's title (FAR's `MPlistPanel`).
-pub const TITLE: &str = "Process list";
+pub const TITLE: Msg = msg!(ProcessList, "Process list");
 
 /// FAR's settings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -113,39 +113,84 @@ impl Options {
     /// FAR's `Config` dialog: the check boxes from column 5, the unnamed handles' indented by 4.
     pub fn dialog(&self) -> Dialog {
         let check = |label: &str, on: bool, x: i32, y: i32| {
-            let x2 = x + i32::try_from(label.len()).unwrap_or(0) + 4;
+            let x2 = x + i32::try_from(label.chars().count()).unwrap_or(0) + 4;
             DialogItem::check(label, on).at(x, y, x2, y)
         };
         let text = |label: &str, y: i32| {
-            let x2 = 5 + i32::try_from(label.len()).unwrap_or(0) - 1;
+            let x2 = 5 + i32::try_from(label.chars().count()).unwrap_or(0) - 1;
             DialogItem::text(label).at(5, y, x2, y)
         };
-        let items = vec![
-            check("&Add to Disks menu", self.add_to_disks, 5, 2),
-            check("Add to &Plugins menu", self.add_to_plugins, 5, 3),
-            DialogItem::separator().at(-1, 4, -1, 4),
-            text("Include in the additional information:", 5),
-            check("&Environment (local only)", self.export_environment, 5, 6),
-            check("&Module info", self.export_module_info, 5, 7),
+        let mut items = vec![
             check(
-                "Module &versions and descriptions",
+                msg!(AddToDisksMenu, "&Add to Disks menu").text(),
+                self.add_to_disks,
+                5,
+                2,
+            ),
+            check(
+                msg!(AddToPluginsMenu, "Add to &Plugins menu").text(),
+                self.add_to_plugins,
+                5,
+                3,
+            ),
+            DialogItem::separator().at(-1, 4, -1, 4),
+            text(
+                msg!(
+                    IncludeInTheAdditionalInformation,
+                    "Include in the additional information:"
+                )
+                .text(),
+                5,
+            ),
+            check(
+                msg!(EnvironmentLocalOnly, "&Environment (local only)").text(),
+                self.export_environment,
+                5,
+                6,
+            ),
+            check(
+                msg!(ModuleInfo, "&Module info").text(),
+                self.export_module_info,
+                5,
+                7,
+            ),
+            check(
+                msg!(
+                    ModuleVersionsAndDescriptions,
+                    "Module &versions and descriptions"
+                )
+                .text(),
                 self.export_module_version,
                 5,
                 8,
             ),
-            check("Pe&rformance data", self.export_performance, 5, 9),
-            check("&Handles (local only)", self.export_handles, 5, 10),
             check(
-                "Include unnamed handles",
+                msg!(PerformanceData, "Pe&rformance data").text(),
+                self.export_performance,
+                5,
+                9,
+            ),
+            check(
+                msg!(HandlesLocalOnly, "&Handles (local only)").text(),
+                self.export_handles,
+                5,
+                10,
+            ),
+            check(
+                msg!(IncludeUnnamedHandles, "Include unnamed handles").text(),
                 self.export_handles_unnamed,
                 9,
                 11,
             ),
             DialogItem::separator().at(-1, 12, -1, 12),
-            DialogItem::button("Ok").default_button().at(15, 13, 20, 13),
-            DialogItem::button("Cancel").at(22, 13, 31, 13),
         ];
-        Dialog::new("Process list - config", items).size(48, 16)
+        items.extend(ok_cancel(13));
+        Dialog::new(
+            msg!(ProcessListConfig, "Process list - config").text(),
+            items,
+        )
+        .size(48, 16)
+        .fit_texts()
     }
 
     /// The settings the dialog closed by "Ok" gives.
@@ -170,9 +215,10 @@ impl Options {
             item.place.3 -= 3;
         }
         items.push(DialogItem::separator().at(-1, 9, -1, 9));
-        items.push(DialogItem::button("Ok").default_button().at(15, 10, 20, 10));
-        items.push(DialogItem::button("Cancel").at(22, 10, 31, 10));
-        Dialog::new("View with Options...", items).size(48, 13)
+        items.extend(ok_cancel(10));
+        Dialog::new(msg!(ViewWithOptions, "View with Options...").text(), items)
+            .size(48, 13)
+            .fit_texts()
     }
 
     /// The options Shift+F3's dialog closed by "Ok" gives: the menus' as they are.
@@ -195,6 +241,11 @@ impl Options {
 
 /// Shift+F3's "Ok".
 pub const VIEW_OK: usize = 8;
+
+/// FAR's OK and Cancel on row `y`, centred together.
+fn ok_cancel(y: i32) -> [DialogItem; 2] {
+    DialogItem::ok_cancel(msg!(Ok, "Ok").text(), msg!(Cancel, "Cancel").text(), y)
+}
 
 #[cfg(test)]
 #[path = "options_tests.rs"]

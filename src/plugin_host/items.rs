@@ -48,6 +48,15 @@ impl PluginHost {
         changed
     }
 
+    /// The language chosen changed to `name` (Options > Languages; FAR's `ReloadLanguage`): each
+    /// plugin reads its texts again on its thread; its items and information are asked again as the
+    /// menus open.
+    pub fn language_changed(&self, name: &str) {
+        for plugin in &self.plugins {
+            plugin.worker.send(Job::Language(name.to_string()));
+        }
+    }
+
     /// The late answers taken (each tick). Whether any plugin's items changed.
     pub fn pump_items(&mut self) -> bool {
         let mut changed = false;
@@ -82,9 +91,12 @@ impl Plugin {
                 .map_err(|error| error == TryRecvError::Disconnected),
         };
         match got {
-            Ok(items) => {
+            Ok(told) => {
                 self.items_asked = None;
-                self.set_items(items)
+                // Its information too: a title in the language chosen since.
+                let info_changed = self.info != told.info;
+                self.info = told.info;
+                self.set_items(told.items) || info_changed
             }
             Err(gone) => {
                 if gone {

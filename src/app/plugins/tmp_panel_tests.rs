@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::app::{ColumnKind, ViewMode};
+use crate::plugin_host::names::plain;
 use crate::plugin_host::tests::install_shipped;
 
 /// The common panel's instance (`tmppanel::COMMON`).
@@ -82,18 +83,20 @@ fn copy(app: &mut App, code: KeyCode) {
     app.handle_key(key(KeyCode::Enter));
 }
 
-/// The panel of `side` with its cursor on the entry named `name`.
+/// The panel of `side` with its cursor on the entry named `name` (as the plugin names it: a whole
+/// path's `/`s are the program's stand-ins, `plugin_host::names`).
 fn point(app: &mut App, side: Side, name: &str) {
     let panel = &mut app.panels[side.index()];
     panel.cursor = (panel.entries.iter())
-        .position(|entry| entry.name == name)
+        .position(|entry| plain(&entry.name) == name)
         .unwrap();
 }
 
+/// The names as the plugin gave them.
 fn names(app: &App, side: Side) -> Vec<String> {
     (app.panels[side.index()].entries.iter())
         .filter(|entry| !entry.is_parent)
-        .map(|entry| entry.name.clone())
+        .map(|entry| plain(&entry.name).into_owned())
         .collect()
 }
 
@@ -274,7 +277,7 @@ fn the_programs_modes_show_its_names_only_sorted_by_them() {
     let files_only = |app: &App| -> Vec<String> {
         (app.panels[0].entries.iter())
             .filter(|entry| !entry.is_dir)
-            .map(|entry| entry.name.clone())
+            .map(|entry| plain(&entry.name).into_owned())
             .collect()
     };
     assert_eq!(

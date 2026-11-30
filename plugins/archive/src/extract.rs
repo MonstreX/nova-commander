@@ -11,7 +11,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use nc_plugin_sdk::system::{SetTimes, set_attributes, set_times};
+use nc_plugin_sdk::system::{SetTimes, set_attributes, set_times, set_unix_mode};
 
 use crate::extract_options::{ExtractOptions, Overwrite};
 use crate::names::{auto_rename, corrected};
@@ -220,7 +220,8 @@ impl Extraction<'_> {
         let set = self.attempt(false, || {
             set_times(target, times).map_err(|error| Fault::system(&error, target))?;
             set_attributes(target, item.attributes & SETTABLE)
-                .map_err(|error| Fault::system(&error, target))
+                .map_err(|error| Fault::system(&error, target))?;
+            unix_mode(target, item.mode)
         })?;
         Ok(matches!(set, Tried::Done(())))
     }
@@ -241,11 +242,14 @@ impl Extraction<'_> {
                 accessed: entry.accessed,
                 modified: entry.modified,
             };
+            let mode =
+                (self.opened.tree.nodes[node].item).map_or(0, |at| self.opened.items[at].mode);
             self.attempt(true, || {
                 let _ = set_attributes(&path, 0);
                 set_times(&path, times).map_err(|error| Fault::system(&error, &path))?;
                 set_attributes(&path, entry.attributes & SETTABLE)
-                    .map_err(|error| Fault::system(&error, &path))
+                    .map_err(|error| Fault::system(&error, &path))?;
+                unix_mode(&path, mode)
             })?;
         }
         Ok(())
@@ -267,6 +271,15 @@ fn create(target: &Path, action: Overwrite) -> Result<File, Fault> {
     }
     let _ = std::fs::remove_file(target);
     File::create(target).map_err(fault)
+}
+
+/// The Unix permissions the archive keeps for `path` (arclite's `extract_access_rights`, on by default:
+/// `chmod` of the mode's low twelve bits); none kept leaves what the system gave it.
+fn unix_mode(path: &Path, mode: u32) -> Result<(), Fault> {
+    if mode & 0o7777 == 0 {
+        return Ok(());
+    }
+    set_unix_mode(path, mode).map_err(|error| Fault::system(&error, path))
 }
 
 /// Whether the file at `path` has the name's very case (its folder's listing tells).

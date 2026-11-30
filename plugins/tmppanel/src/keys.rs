@@ -8,7 +8,7 @@
 
 use std::path::{Path, PathBuf};
 
-use nc_plugin_sdk::{Error, KeyAnswer, KeyGo, KeyPress, PanelKey};
+use nc_plugin_sdk::{Error, KeyAnswer, KeyGo, KeyPress, PanelKey, msg};
 
 use crate::{Options, PANELS, TmpPanel};
 
@@ -52,12 +52,15 @@ const SAFE_SWALLOWED: [&str; 14] = [
 /// `MAltShiftF12`; Switch and its keys only with the common panel, `TmpClass.cpp:135-136, 615`).
 pub fn keys(options: &Options) -> Vec<PanelKey> {
     let mut keys = vec![
-        PanelKey::new("F7", "Remove"),
+        PanelKey::new("F7", msg!(Remove, "Remove").text()),
         PanelKey::new("Alt+Shift+F2", "SavLst"),
-        PanelKey::new("Alt+Shift+F3", "Goto"),
+        PanelKey::new("Alt+Shift+F3", msg!(Goto, "Goto").text()),
     ];
     if options.common_panel {
-        keys.push(PanelKey::new("Alt+Shift+F12", "Switch"));
+        keys.push(PanelKey::new(
+            "Alt+Shift+F12",
+            msg!(Switch, "Switch").text(),
+        ));
         keys.extend((0..PANELS).map(|panel| PanelKey::new(&format!("Alt+Shift+{panel}"), "")));
     }
     for number in FILE_KEYS {

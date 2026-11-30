@@ -2,6 +2,7 @@
 //! program its console window; a pseudo console cannot be handed over, so the command keeps its user
 //! screen and becomes a line of the Screens list (F12). The next command gets a new user screen.
 
+use crate::lang::msg;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::terminal_keys;
@@ -94,7 +95,7 @@ impl App {
         }
         if let Some((index, error)) = failed {
             self.detached[index].broken = true;
-            self.show_error("Command line", &error);
+            self.show_error(msg!(UserCommandLine, "Command line").text(), &error);
             return true;
         }
         let failure = self
@@ -160,7 +161,7 @@ impl App {
         if let Some(command) = self.detached.get_mut(index)
             && let Err(error) = command.screen.send(&bytes)
         {
-            self.show_error("Command line", &error);
+            self.show_error(msg!(UserCommandLine, "Command line").text(), &error);
         }
     }
 
@@ -172,7 +173,7 @@ impl App {
             .map(|command| command.screen.resize(rows, cols))
             .collect();
         if let Some(error) = results.into_iter().find_map(Result::err) {
-            self.show_error("Terminal", &error);
+            self.show_error(msg!(UserTerminal, "Terminal").text(), &error);
         }
     }
 }
@@ -181,7 +182,9 @@ impl App {
 mod tests {
     use super::*;
     use crate::app::Overlay;
-    use crate::app::dialog::{Dialog, ListAction};
+    use crate::app::dialog::Dialog;
+    #[cfg(windows)]
+    use crate::app::dialog::ListAction;
     use crate::app::screens::ScreenEntry;
     use crate::app::user_screen_link::tests::tick_until;
     use std::path::Path;
@@ -243,6 +246,8 @@ mod tests {
         assert_eq!(app.detached_running(), 1);
     }
 
+    /// A command detached from the runners' screen (Windows'): Linux's lines are its back shell's.
+    #[cfg(windows)]
     #[test]
     fn its_line_in_the_screens_list_shows_it_and_keys_go_to_it() {
         let temp = tempfile::tempdir().unwrap();
@@ -365,6 +370,8 @@ mod tests {
         assert_eq!(app.main_view, MainView::Panels);
     }
 
+    /// A command detached from the runners' screen (Windows'): Linux's lines are its back shell's.
+    #[cfg(windows)]
     #[test]
     fn a_failure_waits_for_the_screen_and_comes_one_at_a_time() {
         use crate::platform::process::ExecuteFailure;

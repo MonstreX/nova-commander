@@ -3,10 +3,12 @@
 //! of the items not disabled, as FAR saves them. Subfolders and contents are off for a plugin's panel,
 //! "selected items only" off when neither panel has a selection.
 
-use nc_plugin_sdk::{Closed, Controls, Dialog, DialogEvent, DialogItem, Host};
+use nc_plugin_sdk::{
+    Closed, Controls, Dialog, DialogEvent, DialogItem, Host, Msg, msg, shown_width,
+};
 
 /// The plugin's title, its dialog's and its messages'.
-pub const TITLE: &str = "Advanced compare";
+pub const TITLE: Msg = msg!(Title, "Advanced compare");
 
 /// The options of one comparison.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -111,59 +113,76 @@ impl Options {
     /// FAR's dialog: `plugins` (a plugin's panel among the two) turns subfolders and contents off,
     /// `selection` (either panel has selected items) lets "selected items only" on.
     pub fn dialog(&self, plugins: bool, selection: bool) -> Dialog {
-        let check = |label: &str, on: bool, (x, y): (i32, i32)| {
-            let x2 = x + i32::try_from(label.len()).unwrap_or(0) + 4;
-            DialogItem::check(label, on).at(x, y, x2, y)
-        };
-        let radio = |label: &str, on: bool, y: i32| {
-            let x2 = 13 + i32::try_from(label.len()).unwrap_or(0) + 4;
-            DialogItem::radio(label, on).at(13, y, x2, y)
-        };
+        let depth = msg!(MaxDepth, "&maximum folder depth:").text();
+        // FAR's: the depth's field after its check box's label.
+        let depth_at = 9 + shown_width(depth) + 5;
         let line = |y: i32| DialogItem::separator().at(-1, y, -1, y);
         let subfolders = self.subfolders && !plugins;
         let contents = self.contents && !plugins;
         let ignore = contents && self.contents_ignore;
-        let items = vec![
-            DialogItem::text("Process:").at(5, 2, 12, 2),
-            check("sub&folders", subfolders, (5, 3)).disabled(plugins),
-            check("&maximum folder depth:", self.use_max_depth, (9, 4)).disabled(!subfolders),
+        let mut items = vec![
+            DialogItem::text(msg!(Process, "Process:").text()).at(5, 2, 12, 2),
+            check(msg!(Subfolders, "sub&folders").text(), subfolders, (5, 3)).disabled(plugins),
+            check(depth, self.use_max_depth, (9, 4)).disabled(!subfolders),
             DialogItem::fixed("99999", &self.max_depth.to_string())
-                .at(35, 4, 39, 4)
+                .at(depth_at, 4, depth_at + 4, 4)
                 .disabled(!subfolders),
             check(
-                "s&elected items only",
+                msg!(SelectedOnly, "s&elected items only").text(),
                 self.selected_only && selection,
                 (5, 5),
             )
             .disabled(!selection),
             line(6),
-            DialogItem::text("Compare:").at(5, 7, 12, 7),
-            check("&time", self.time, (5, 8)),
-            check("two seconds &precision", self.low_precision, (9, 9)).disabled(!self.time),
+            DialogItem::text(msg!(CompareBox, "Compare:").text()).at(5, 7, 12, 7),
+            check(msg!(Time, "&time").text(), self.time, (5, 8)),
             check(
-                "&ignore possible time zone differences",
+                msg!(LowPrecision, "two seconds &precision").text(),
+                self.low_precision,
+                (9, 9),
+            )
+            .disabled(!self.time),
+            check(
+                msg!(IgnoreTimeZone, "&ignore possible time zone differences").text(),
                 self.ignore_time_zone,
                 (9, 10),
             )
             .disabled(!self.time),
-            check("&size", self.size, (5, 11)),
-            check("&contents", contents, (5, 12)).disabled(plugins),
-            check("i&gnore:", self.contents_ignore, (9, 13)).disabled(!contents),
-            radio("differences in new &line characters", !self.whitespace, 14)
-                .group()
-                .disabled(!ignore),
-            radio("&whitespace", self.whitespace, 15).disabled(!ignore),
+            check(msg!(Size, "&size").text(), self.size, (5, 11)),
+            check(msg!(Contents, "&contents").text(), contents, (5, 12)).disabled(plugins),
+            check(
+                msg!(Ignore, "i&gnore:").text(),
+                self.contents_ignore,
+                (9, 13),
+            )
+            .disabled(!contents),
+            radio(
+                msg!(IgnoreNewLines, "differences in new &line characters").text(),
+                !self.whitespace,
+                14,
+            )
+            .group()
+            .disabled(!ignore),
+            radio(
+                msg!(IgnoreWhitespace, "&whitespace").text(),
+                self.whitespace,
+                15,
+            )
+            .disabled(!ignore),
             line(16),
             check(
-                "Display a message if &no differences were found",
+                msg!(
+                    MessageWhenNoDiff,
+                    "Display a message if &no differences were found"
+                )
+                .text(),
                 self.message_when_no_difference,
                 (5, 17),
             ),
             line(18),
-            DialogItem::button("Ok").default_button().at(24, 19, 29, 19),
-            DialogItem::button("Cancel").at(31, 19, 40, 19),
         ];
-        let mut dialog = Dialog::new(TITLE, items).size(66, 22);
+        items.extend(buttons());
+        let mut dialog = Dialog::new(TITLE.text(), items).size(66, 22).fit_texts();
         // FAR's focus: the first check box not disabled.
         if let Some(first) = (dialog.items.iter_mut())
             .find(|item| item.kind == nc_plugin_sdk::ItemKind::Check && !item.disabled)
@@ -265,6 +284,34 @@ pub fn saved(closed: &Closed, plugins: bool, selection: bool) -> Vec<(&'static s
             Some((key, text))
         })
         .collect()
+}
+
+/// A label's characters as the dialog's columns count them (its `&` too, as the port always did).
+fn chars(label: &str) -> i32 {
+    i32::try_from(label.chars().count()).unwrap_or(0)
+}
+
+/// FAR's OK and Cancel, centred together (`DIF_CENTERGROUP`).
+fn buttons() -> [DialogItem; 2] {
+    [
+        DialogItem::button(msg!(Ok, "Ok").text())
+            .default_button()
+            .at(24, 19, 29, 19)
+            .center_group(),
+        DialogItem::button(msg!(Cancel, "Cancel").text())
+            .at(31, 19, 40, 19)
+            .center_group(),
+    ]
+}
+
+/// A check box at `x`, `y`, its last column after its label.
+fn check(label: &str, on: bool, (x, y): (i32, i32)) -> DialogItem {
+    DialogItem::check(label, on).at(x, y, x + chars(label) + 4, y)
+}
+
+/// A radio button of the "ignore" group, at column 13.
+fn radio(label: &str, on: bool, y: i32) -> DialogItem {
+    DialogItem::radio(label, on).at(13, y, 13 + chars(label) + 4, y)
 }
 
 #[cfg(test)]

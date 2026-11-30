@@ -9,8 +9,9 @@ use ratatui::layout::{Position, Rect};
 use super::{theme, tree_panel, vmenu};
 use crate::app::Cells;
 use crate::app::tree_panel::FolderTree;
+use crate::lang::{Msg, msg};
 
-const SEARCH: &str = "Search:";
+const SEARCH: Msg = msg!(FoldTreeSearch, "Search:");
 
 /// The window's place on a screen of `screen` (FAR's `SetCoords`): Alt+F10's from the fifth column,
 /// a dialog's from a third of the screen to the eighth column from its right edge.
@@ -40,7 +41,8 @@ pub fn fit(found: &mut FolderTree, screen: Rect) {
 /// The window; the cursor's place in the search line.
 pub fn draw(frame: &mut Frame, screen: Rect, found: &FolderTree) -> Option<Position> {
     let rect = place(screen, found);
-    tree_panel::draw_box(frame, rect, &found.tree, true, " Find folder ", true);
+    let title = format!(" {} ", msg!(FindFolderTitle, "Find folder"));
+    tree_panel::draw_box(frame, rect, &found.tree, true, &title, true);
     if !found.full_screen {
         vmenu::draw_shadow(frame.buffer_mut(), rect, screen);
     }
@@ -49,8 +51,8 @@ pub fn draw(frame: &mut Frame, screen: Rect, found: &FolderTree) -> Option<Posit
     }
     let y = rect.bottom() - 3;
     let buffer = frame.buffer_mut();
-    vmenu::set_text(buffer, rect.x + 1, y, SEARCH, theme::panel());
-    let left = rect.x + 1 + width_of(SEARCH) + 2;
+    vmenu::set_text(buffer, rect.x + 1, y, SEARCH.text(), theme::panel());
+    let left = rect.x + 1 + width_of(SEARCH.text()) + 2;
     let right = (rect.right() - 2).min(rect.x + 25);
     let width = usize::from(right.saturating_sub(left) + 1);
     let from = found.search.shown_from(width);

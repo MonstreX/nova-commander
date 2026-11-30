@@ -4,6 +4,7 @@
 //! over FAR (ADR-0015 addendum): a trailing `l` makes it a line's number, found by the line index (its
 //! count waited for with Esc while it goes on).
 
+use crate::lang::{Msg, msg};
 use std::sync::Arc;
 
 use super::Viewer;
@@ -18,7 +19,7 @@ const EDIT: usize = 0;
 const HEX: usize = 2;
 const OK: usize = 4;
 /// The waiting window's line while the count goes on.
-pub(super) const COUNTING: &str = "Counting lines...";
+pub(super) const COUNTING: Msg = msg!(ViewCountingLines, "Counting lines...");
 
 /// One side of what was typed (FAR's `goto_coord`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -121,15 +122,15 @@ pub fn form(hex: bool) -> Form {
             5,
             4,
             Control::Check {
-                label: "&Hex value".to_string(),
+                label: msg!(GoToHex, "&Hex value").to_string(),
                 checked: hex,
             },
         ),
         Item::new(0, 5, Control::Separator),
-        button("OK", true),
-        button("Cancel", false),
+        button(msg!(Ok, "OK").text(), true),
+        button(msg!(Cancel, "Cancel").text(), false),
     ];
-    Form::new("Go to", 38, 9, items)
+    Form::new(msg!(GoTo, "Go to").text(), 38, 9, items)
 }
 
 /// The dialog answered with OK: what it says (none: Cancel, or not a number).

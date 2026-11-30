@@ -183,7 +183,7 @@ fn a_partition_is_named_and_opened() {
         .map(|item| item.path.join("/"))
         .collect();
     assert_eq!(names, ["0.mbr.fat", "1.mbr.fat"]);
-    let library = Library::find(temp.path());
+    let library = crate::test_archives::library_in(temp.path());
     let formats = library.formats();
     let (chain, _) = opened.library().unwrap();
     let mode = chain

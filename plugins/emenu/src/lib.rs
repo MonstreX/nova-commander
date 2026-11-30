@@ -15,7 +15,7 @@ pub use menu::{line, panel_targets};
 pub use options::{Extra, Gui, Options, SAVE, TITLE};
 pub use params::{Target, expand, names, one_folder, title};
 
-use nc_plugin_sdk::{Error, Host, Info, KeyAnswer, Message, Plugin, Which, export_plugin};
+use nc_plugin_sdk::{Error, Host, Info, KeyAnswer, Message, Plugin, Which, export_plugin, msg};
 
 /// How a menu ended (FAR's `EDoMenu`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,12 +52,14 @@ pub const PREFIXES: [&str; 7] = [
 /// FAR's messages for each end (`OpenPlugin`): none for a cancel or a command done.
 pub fn message_for(outcome: Outcome) -> Option<&'static str> {
     Some(match outcome {
-        Outcome::DifferentFolders => {
+        Outcome::DifferentFolders => msg!(
+            DifferentFolders,
             "Can't show the menu because files come from different folders."
-        }
-        Outcome::CannotShow => "Can't show the menu.",
-        Outcome::CannotInvoke => "Can't invoke menu command.",
-        Outcome::Stopped => "Stopped: the shell did not answer.",
+        )
+        .text(),
+        Outcome::CannotShow => msg!(CannotShow, "Can't show the menu.").text(),
+        Outcome::CannotInvoke => msg!(CannotInvoke, "Can't invoke menu command.").text(),
+        Outcome::Stopped => msg!(Stopped, "Stopped: the shell did not answer.").text(),
         Outcome::Done | Outcome::Cancelled | Outcome::Back => return None,
     })
 }
@@ -145,7 +147,7 @@ impl EMenu {
             if self.options.silent {
                 return;
             }
-            let message = Message::new(TITLE, lines).buttons(&["OK"]);
+            let message = Message::new(TITLE.text(), lines).buttons(&[msg!(Ok, "OK").text()]);
             let message = if warning { message.warning() } else { message };
             let _ = self.host.show(&message);
         };
@@ -156,7 +158,10 @@ impl EMenu {
             return;
         }
         if self.options.wait {
-            say(&["Press \"OK\" to continue..."], false);
+            say(
+                &[msg!(PressOk, "Press \"OK\" to continue...").text()],
+                false,
+            );
         }
         if self.options.clear_selection {
             let _ = self.host.reread(Which::Active, false);

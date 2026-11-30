@@ -2,6 +2,7 @@
 //! double frame with the path, column titles, the sort-mode letter, entries in columns and stripes,
 //! the status line of the current entry, totals on the bottom frame and the selection size.
 
+use crate::platform::files::AsText as _;
 use ratatui::Frame;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
@@ -148,7 +149,7 @@ pub fn draw(
     // FAR's "Reading: N files" while a folder is read in the background.
     let title = panel.reading().map_or_else(
         || (panel.look.title.clone()).unwrap_or_else(|| panel.path.to_string()),
-        |read| format!("Reading: {read} files"),
+        |read| crate::lang::msg!(ReadingFiles, "Reading: {0} files").fill(&[&read]),
     );
     draw_title(buffer, area, &title, focused, clock_x);
     (layout.height > 0).then(|| ListArea {
@@ -374,7 +375,7 @@ fn draw_status(buffer: &mut Buffer, layout: &Layout, spec: &ModeSpec, panel: &Pa
     {
         entry.link_target = platform::files::link_target(&dir.join(&entry.name))
             .ok()
-            .map(|target| target.display().to_string());
+            .map(|target| target.text().into_owned());
     }
     let entry = &entry;
     let mut columns = columns::layout(&spec.status, width);
@@ -398,6 +399,10 @@ fn draw_status(buffer: &mut Buffer, layout: &Layout, spec: &ModeSpec, panel: &Pa
     );
 }
 
+/// FAR's `MListFileSize`: "Bytes: 1.21 M, files: 12, folders: 3".
+const TOTALS: crate::lang::Msg =
+    crate::lang::msg!(ListFileSize, "Bytes: {0}, files: {1}, folders: {2}");
+
 /// "Bytes: 1.21 M, files: 12, folders: 3" centred on the bottom frame.
 fn draw_totals(buffer: &mut Buffer, layout: &Layout, panel: &Panel) {
     let totals = panel.totals();
@@ -413,7 +418,7 @@ fn draw_totals(buffer: &mut Buffer, layout: &Layout, panel: &Panel) {
         },
         platform::locale::number_format(),
     );
-    let text = format!("Bytes: {}, files: {files}, folders: {folders}", size.trim());
+    let text = TOTALS.fill(&[&size.trim(), &files, &folders]);
     draw_centered(buffer, layout, layout.bottom(), &text, theme::total_info());
 }
 
@@ -432,7 +437,7 @@ fn draw_selected_info(buffer: &mut Buffer, layout: &Layout, panel: &Panel) {
     );
     let numbers = platform::locale::number_format();
     let available = usize::from(layout.area.width).saturating_sub(4);
-    let message = |size: String| format!("Bytes: {size}{mark}, files: {files}, folders: {folders}");
+    let message = |size: String| TOTALS.fill(&[&format!("{size}{mark}"), &files, &folders]);
     let mut text = message(group_digits(bytes, numbers.thousands_separator));
     if text.chars().count() > available {
         let plain = bytes.to_string();
@@ -544,6 +549,7 @@ mod tests {
         assert!(top.contains("Reading: 2 files"), "{top}");
     }
 
+    #[cfg(windows)]
     #[test]
     fn long_unc_paths_keep_the_share() {
         let path = r"\\server\share\projects\novacmd";
@@ -551,6 +557,16 @@ mod tests {
         assert_eq!(truncate_path(path, 0), "");
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn long_paths_keep_the_root_slash_and_the_end() {
+        let path = "/home/me/projects/novacmd";
+        assert_eq!(truncate_path("/short", 20), "/short");
+        assert_eq!(truncate_path(path, 16), "/…ojects/novacmd");
+        assert_eq!(truncate_path(path, 0), "");
+    }
+
+    #[cfg(windows)]
     #[test]
     fn long_paths_keep_root_and_end() {
         assert_eq!(truncate_path("C:\\short", 20), "C:\\short");

@@ -3,17 +3,18 @@
 //! moving, ignoring errors, files open for writing.
 
 use nc_plugin_sdk::Host;
+use nc_plugin_sdk::{Msg, msg};
 
 use crate::extract_options::Overwrite;
 
 /// arclite's `c_levels`: each level's name and number.
-pub const LEVELS: [(&str, u32); 6] = [
-    ("Store", 0),
-    ("Fastest", 1),
-    ("Fast", 3),
-    ("Normal", 5),
-    ("Maximum", 7),
-    ("Ultra", 9),
+pub const LEVELS: [(Msg, u32); 6] = [
+    (msg!(Store, "Store"), 0),
+    (msg!(Fastest, "Fastest"), 1),
+    (msg!(Fast, "Fast"), 3),
+    (msg!(Normal, "Normal"), 5),
+    (msg!(Maximum, "Maximum"), 7),
+    (msg!(Ultra, "Ultra"), 9),
 ];
 
 /// The method a zip gets when none fits (arclite's default for a zip, `c_method_deflate`).

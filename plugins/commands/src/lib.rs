@@ -4,6 +4,7 @@
 //! command's help, which the program has not yet). Its configuration is FAR's dialog at its places
 //! (`ConfigureW`, the labels of `FARCmdsEng.lng`). A command's output (`<command`): `output`.
 
+use nc_plugin_sdk::{Msg, msg};
 use std::path::{Path, PathBuf};
 
 use nc_plugin_sdk::{
@@ -21,7 +22,7 @@ pub mod text;
 use parse::{Catch, Command, Screen};
 
 /// Its title, its configuration's and its messages'.
-const TITLE: &str = "Command prefixes";
+const TITLE: Msg = msg!(Title, "Command prefixes");
 /// FAR's default size of the data read (`MaxDataSize`: 1 MB).
 const MOST: u64 = 1_048_576;
 /// The configuration's items that matter.
@@ -89,27 +90,68 @@ pub fn dialog(options: &Options) -> Dialog {
     let screen = options.screen.index();
     let catch = options.catch.index();
     let items = vec![
-        radio("&Hide external command output", screen == 0, 2).group(),
-        radio("&Keep external command output", screen == 1, 3),
-        radio("D&uplicate Intercepted output to screen", screen == 2, 4),
+        radio(
+            msg!(HideOutput, "&Hide external command output").text(),
+            screen == 0,
+            2,
+        )
+        .group(),
+        radio(
+            msg!(KeepOutput, "&Keep external command output").text(),
+            screen == 1,
+            3,
+        ),
+        radio(
+            msg!(EchoOutput, "D&uplicate Intercepted output to screen").text(),
+            screen == 2,
+            4,
+        ),
         line(5),
-        radio("Intercept &both stdout and stderr", catch == 0, 6).group(),
-        radio("Intercept std&out only", catch == 1, 7),
-        radio("Intercept std&err only", catch == 2, 8),
-        radio("Intercept stdout &and stderr separately", catch == 3, 9),
-        DialogItem::check("View/edit e&mpty files", options.empty_files).at(5, 10, 5, 10),
+        radio(
+            msg!(CatchAllInOne, "Intercept &both stdout and stderr").text(),
+            catch == 0,
+            6,
+        )
+        .group(),
+        radio(
+            msg!(CatchStdOutput, "Intercept std&out only").text(),
+            catch == 1,
+            7,
+        ),
+        radio(
+            msg!(CatchStdError, "Intercept std&err only").text(),
+            catch == 2,
+            8,
+        ),
+        radio(
+            msg!(CatchSeparate, "Intercept stdout &and stderr separately").text(),
+            catch == 3,
+            9,
+        ),
+        DialogItem::check(
+            msg!(ViewZeroFiles, "View/edit e&mpty files").text(),
+            options.empty_files,
+        )
+        .at(5, 10, 5, 10),
         line(11),
-        DialogItem::check("Edit &new files", options.new_files).at(5, 12, 5, 12),
+        DialogItem::check(
+            msg!(EditNewFiles, "Edit &new files").text(),
+            options.new_files,
+        )
+        .at(5, 12, 5, 12),
         line(13),
-        DialogItem::text("The &size of read data").at(5, 14, 26, 14),
+        DialogItem::text(msg!(MaxDataSize, "The &size of read data").text()).at(5, 14, 26, 14),
         DialogItem::fixed("9999999999", &options.most.to_string()).at(28, 14, 37, 14),
         line(15),
-        DialogItem::button("&OK")
+        DialogItem::button(msg!(Ok, "&OK").text())
             .default_button()
-            .at(18, 16, 23, 16),
-        DialogItem::button("Cancel").at(25, 16, 34, 16),
+            .at(18, 16, 23, 16)
+            .center_group(),
+        DialogItem::button(msg!(Cancel, "Cancel").text())
+            .at(25, 16, 34, 16)
+            .center_group(),
     ];
-    Dialog::new(TITLE, items).size(53, 19)
+    Dialog::new(TITLE.text(), items).size(53, 19).fit_texts()
 }
 
 /// The options the dialog's OK left (`values` one per item); the separator as it was.
@@ -212,8 +254,11 @@ impl Commands {
             .as_deref()
             .is_some_and(|file| file.trim().is_empty())
         {
-            let lines = ["run: needs the file for the output", "run:filename<command"];
-            let _ = self.host.message(TITLE, &lines);
+            let lines = [
+                msg!(RunNeedsFile, "run: needs the file for the output").text(),
+                "run:filename<command",
+            ];
+            let _ = self.host.message(TITLE.text(), &lines);
             return;
         }
         let into = |which: &str| match &command.run_file {
@@ -224,7 +269,7 @@ impl Commands {
             out: take_out.then(|| into("out")),
             err: take_err.then(|| into("err")),
         };
-        let ran = output::run(&self.host, TITLE, &line, &run_in, &files, both);
+        let ran = output::run(&self.host, TITLE.text(), &line, &run_in, &files, both);
         self.finish_output(command, files, &ran);
     }
 
@@ -234,9 +279,13 @@ impl Commands {
         let prefix = command.prefix.as_str();
         match ran {
             output::Ran::Failed(why) => {
-                let _ = self
-                    .host
-                    .show(&Message::new(TITLE, &["Cannot run the command", why]).warning());
+                let _ = self.host.show(
+                    &Message::new(
+                        TITLE.text(),
+                        &[msg!(CannotRun, "Cannot run the command").text(), why],
+                    )
+                    .warning(),
+                );
                 if prefix == "run" {
                     // A file it made and nothing wrote goes (FAR's `killTemp`).
                     for file in [&files.out, &files.err].into_iter().flatten() {
@@ -249,12 +298,15 @@ impl Commands {
             }
             output::Ran::Stopped => {
                 let what = match prefix {
-                    "clip" => "The clipboard is as it was.",
-                    "run" => "Its file holds what it wrote.",
-                    _ => "What it wrote is shown.",
+                    "clip" => msg!(ClipboardKept, "The clipboard is as it was."),
+                    "run" => msg!(FileHoldsOutput, "Its file holds what it wrote."),
+                    _ => msg!(OutputShown, "What it wrote is shown."),
                 };
-                let lines = ["The command was ended with all it started.", what];
-                let _ = self.host.show(&Message::new("Stopped", &lines));
+                let lines = [
+                    msg!(EndedAll, "The command was ended with all it started.").text(),
+                    what.text(),
+                ];
+                let _ = (self.host).show(&Message::new(msg!(Stopped, "Stopped").text(), &lines));
             }
             output::Ran::Done => {}
         }
@@ -366,7 +418,7 @@ impl Commands {
 
     fn link(&self, command: &Command, folder: &Path) {
         let Some(asked) = link::parse(&command.object) else {
-            let _ = self.host.message(TITLE, &syntax("link"));
+            let _ = self.host.message(TITLE.text(), &syntax("link"));
             return;
         };
         let source = text::full_path(&text::expand(&asked.source), folder);
@@ -392,15 +444,18 @@ impl Commands {
         let shown = path.display().to_string();
         let lines = match kind {
             link::Kind::Mount => vec![
-                format!("Attempt to volume mount '{source}'"),
-                format!("at '{shown}' failed"),
+                msg!(MountFailed, "Attempt to volume mount '{0}'").fill(&[&source]),
+                msg!(MountFailed2, "at '{0}' failed").fill(&[&shown]),
             ],
-            _ => vec!["Cannot create the link".to_string(), shown],
+            _ => vec![
+                msg!(CannotCreateLink, "Cannot create the link").to_string(),
+                shown,
+            ],
         };
         let mut lines = lines;
         lines.push(error.to_string());
         let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-        let message = Message::new("Error", &lines).warning();
+        let message = Message::new(msg!(Error, "Error").text(), &lines).warning();
         let _ = self.host.show(&message);
     }
 }
@@ -441,7 +496,7 @@ impl Plugin for Commands {
             Some(command) => self.run(&command, &folder),
             None => {
                 self.host
-                    .message(TITLE, &syntax(&prefix.to_ascii_lowercase()));
+                    .message(TITLE.text(), &syntax(&prefix.to_ascii_lowercase()));
             }
         }
         Ok(KeyAnswer::default())

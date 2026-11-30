@@ -5,7 +5,7 @@
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::*;
-use crate::app::dialog::DialogOutcome;
+use crate::app::dialog::{DialogOutcome, FormAction};
 use crate::app::fileops::tests::{app_in, submit_dialog};
 use crate::app::waiting::finish_waiting;
 use crate::app::{DriveMenu, Overlay};
@@ -24,6 +24,7 @@ fn drive(letter: char, kind: DriveKind) -> Drive {
         size: None,
         associated_path: None,
         volume_read: false,
+        location: None,
     }
 }
 
@@ -51,6 +52,7 @@ fn press_on(app: &mut App, drives: Vec<Drive>, code: KeyCode, modifiers: KeyModi
     let menu = DriveMenu {
         side: Side::Right,
         drives,
+        bookmarks: Vec::new(),
         plugins: Vec::new(),
         selected: 1,
         columns: crate::vfs::local::DriveColumns::default(),
@@ -61,6 +63,7 @@ fn press_on(app: &mut App, drives: Vec<Drive>, code: KeyCode, modifiers: KeyModi
 }
 
 /// A button of the dialog, and the work it starts ended.
+#[cfg(windows)]
 fn answer(app: &mut App, outcome: DialogOutcome) {
     submit_dialog(app, outcome);
     finish_waiting(app);
@@ -91,6 +94,8 @@ fn del_asks_before_a_subst_drive_and_no_brings_the_menu_back() {
     assert!(menu_is_back(&mut app));
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn del_asks_before_a_virtual_disk_is_detached_and_no_brings_the_menu_back() {
     let temp = tempfile::tempdir().unwrap();
@@ -127,6 +132,8 @@ fn del_asks_before_a_virtual_disk_is_detached_and_no_brings_the_menu_back() {
     assert!(menu_is_back(&mut app));
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn shift_del_detaches_a_virtual_disk_without_asking_and_a_failure_names_it() {
     let temp = tempfile::tempdir().unwrap();
@@ -183,6 +190,8 @@ fn del_ins_and_shift_del_leave_a_fixed_disk_alone() {
     }
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn a_failure_offers_retry_and_cancel_brings_the_menu_back() {
     let temp = tempfile::tempdir().unwrap();
@@ -216,6 +225,8 @@ fn a_failure_offers_retry_and_cancel_brings_the_menu_back() {
     assert!(menu_is_back(&mut app));
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn shift_f6_asks_for_the_label_and_esc_brings_the_menu_back() {
     let temp = tempfile::tempdir().unwrap();
@@ -322,6 +333,8 @@ fn esc_while_a_drive_action_runs_brings_the_menu_back_after_the_notice() {
     assert!(menu_is_back(&mut app), "the menu read again");
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn a_refused_name_or_password_asks_for_them_and_cancel_brings_the_menu_back() {
     let temp = tempfile::tempdir().unwrap();

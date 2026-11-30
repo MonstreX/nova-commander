@@ -6,6 +6,8 @@
 //!
 //! Ported from Colorer-library (MIT; Copyright (c) 2009 Igor Russkih, 2009 and present Aleksey Dobrunov).
 
+use crate::platform::files::AsText as _;
+
 mod keywords;
 mod links;
 mod load;
@@ -301,7 +303,7 @@ impl Library {
         let mut files: Vec<PathBuf> = entries
             .filter_map(|entry| entry.ok().map(|entry| entry.path()))
             .filter(|file| {
-                let name = file.to_string_lossy();
+                let name = file.text();
                 name.ends_with(".hrc") && !name.ends_with(".ent.hrc")
             })
             .collect();

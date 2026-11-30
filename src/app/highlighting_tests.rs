@@ -36,6 +36,58 @@ fn index(name: &str) -> Option<u8> {
     Paint::parse(name).fg
 }
 
+/// Review of the Linux implementation D3: far2l's default groups over Unix entries (by their modes):
+/// a broken link `!`, links `~` and `@`, a FIFO `|`, a file one may run `*` in green, a hidden file in
+/// cyan, a hidden folder and a folder `/`.
+#[test]
+fn far2l_s_default_groups_take_unix_kinds() {
+    let far2l = Highlighting::make(&HighlightGroups::far2l_defaults(), &plain_masks);
+    let now = SystemTime::now();
+    let unix = |name: &str, mode: u32, directory: bool, broken: bool| Entry {
+        name: name.to_string(),
+        is_dir: directory,
+        attributes: Attributes::from_mode(mode, name.starts_with('.'), directory, broken),
+        ..Entry::default()
+    };
+    let shown = |entry: Entry| {
+        let element = far2l.element(&entry, now).unwrap_or_default();
+        (element.name(HighlightState::Normal).fg, element.mark)
+    };
+    let mark = |text: &str| text.to_string();
+    assert_eq!(
+        shown(unix("gone", 0o120_777, false, true)),
+        (index("lightred"), mark("!"))
+    );
+    assert_eq!(
+        shown(unix("docs", 0o120_777, true, false)),
+        (index("white"), mark("~"))
+    );
+    assert_eq!(
+        shown(unix("lib.so", 0o120_777, false, false)),
+        (index("lightcyan"), mark("@"))
+    );
+    assert_eq!(
+        shown(unix("pipe", 0o010_644, false, false)),
+        (index("lightblue"), mark("|"))
+    );
+    assert_eq!(
+        shown(unix("run", 0o100_755, false, false)),
+        (index("green"), mark("*"))
+    );
+    assert_eq!(
+        shown(unix(".profile", 0o100_644, false, false)),
+        (index("cyan"), mark(""))
+    );
+    assert_eq!(
+        shown(unix(".cache", 0o040_755, true, false)),
+        (index("cyan"), mark("/"))
+    );
+    assert_eq!(
+        shown(unix("src", 0o040_755, true, false)),
+        (index("white"), mark("/"))
+    );
+}
+
 #[test]
 fn fars_default_groups_take_in_their_order() {
     let far = far();
@@ -151,7 +203,8 @@ fn colours_read_as_the_theme_files_write_them() {
 fn the_groups_are_saved_and_fars_come_when_none_are() {
     let temp = tempfile::tempdir().unwrap();
     let mut app = crate::app::fileops::tests::app_in(temp.path());
-    assert_eq!(app.highlighting.kept, HighlightGroups::far_defaults());
+    // FAR's on Windows, far2l's on Unix (review D3).
+    assert_eq!(app.highlighting.kept, HighlightGroups::defaults());
     app.highlighting.kept.first.truncate(1);
     let saved = app.to_settings().highlighting.unwrap();
     assert_eq!(saved.first.len(), 1);

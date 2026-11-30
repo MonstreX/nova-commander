@@ -2,12 +2,18 @@ use nc_plugin_sdk::{GetMode, ItemKind, Value};
 
 use super::*;
 
+/// The folder the dialog starts on, alone and as its line shows it, and another one typed, as the
+/// system writes them.
+const OUT: &str = if cfg!(windows) { r"C:\out" } else { "/out" };
+const OUT_LINE: &str = if cfg!(windows) { r"C:\out\" } else { "/out/" };
+const TO: &str = if cfg!(windows) { r"D:\to" } else { "/to" };
+
 fn options() -> ExtractOptions {
     let settings = ExtractSettings {
         overwrite: Overwrite::Rename,
         ..ExtractSettings::default()
     };
-    ExtractOptions::starting(PathBuf::from(r"C:\out"), GetMode::default(), &settings)
+    ExtractOptions::starting(PathBuf::from(OUT), GetMode::default(), &settings)
 }
 
 /// The dialog's values as its items start, `changes` put over them.
@@ -38,7 +44,7 @@ fn the_dialog_is_arclites() {
     let dialog = dialog(&options());
     assert_eq!(dialog.title, "Extract files");
     let line = &dialog.items[DST_DIR];
-    assert_eq!(line.text, r"C:\out\");
+    assert_eq!(line.text, OUT_LINE);
     assert_eq!(line.history, "arclite.extract_dir");
     assert_eq!(dialog.items[FIRST_ANSWER + 3].text, "&Rename");
     assert_eq!(dialog.items[FIRST_ANSWER + 3].state, 1, "the kept answer");
@@ -59,12 +65,12 @@ fn the_dialog_is_arclites() {
 #[test]
 fn the_answers_are_read_as_arclite_reads_them() {
     let same = answers(&options(), &closed(OK, &[])).unwrap();
-    assert_eq!(same.dst_dir, PathBuf::from(r"C:\out\"));
+    assert_eq!(same.dst_dir, PathBuf::from(OUT_LINE));
     assert_eq!(same.overwrite, Overwrite::Rename);
     let changed = closed(
         OK,
         &[
-            (DST_DIR, 0, r#" "D:\to" "#),
+            (DST_DIR, 0, &format!(" \"{TO}\" ")),
             (FIRST_ANSWER + 3, 0, "&Rename"),
             (FIRST_ANSWER + 2, 1, "&Skip"),
             (IGNORE_ERRORS, 1, "&Ignore errors"),
@@ -75,7 +81,7 @@ fn the_answers_are_read_as_arclite_reads_them() {
         ],
     );
     let read = answers(&options(), &changed).unwrap();
-    assert_eq!(read.dst_dir, PathBuf::from(r"D:\to"));
+    assert_eq!(read.dst_dir, PathBuf::from(TO));
     assert_eq!(read.overwrite, Overwrite::Skip);
     assert!(read.ignore_errors && read.delete_archive);
     assert_eq!(read.separate_dir, Tri::True);
@@ -100,7 +106,7 @@ fn each_index_is_its_item() {
         .collect();
     let expected = [
         (0, Text, "&Extract files to:", false),
-        (DST_DIR, Edit, r"C:\out\", false),
+        (DST_DIR, Edit, OUT_LINE, false),
         (2, Separator, "", false),
         (IGNORE_ERRORS, Check, "&Ignore errors", false),
         (4, Text, "When destination file exists:", false),
@@ -220,10 +226,12 @@ fn dialog_of(overwrite: Overwrite) -> Dialog {
     })
 }
 
-/// The folder's closing `\` added once: kept after `\` or `/`, none for an empty one.
+/// The folder's closing separator (the system's) added once: kept after `\` or `/`, none for an empty
+/// one.
 #[test]
 fn the_folder_gets_its_closing_slash_once() {
-    assert_eq!(with_slash(r"C:\a"), r"C:\a\");
+    assert_eq!(with_slash(OUT), OUT_LINE);
+    assert_eq!(with_slash(OUT_LINE), OUT_LINE);
     assert_eq!(with_slash(r"C:\a\"), r"C:\a\");
     assert_eq!(with_slash("C:/a/"), "C:/a/");
     assert_eq!(with_slash(""), "");

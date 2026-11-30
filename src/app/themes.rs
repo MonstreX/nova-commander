@@ -1,6 +1,7 @@
 //! Options > Themes (ADR-0008): the chosen theme, the one shown while the list is open, and the user's
 //! theme files (`<name>.json` in the themes folder). Drawing turns the name into colours (`ui::theme`).
 
+use crate::lang::msg;
 use std::path::PathBuf;
 
 use super::App;
@@ -38,8 +39,19 @@ impl Themes {
         if name.is_empty() || name.contains(['/', '\\', ':']) || name.starts_with('.') {
             return None;
         }
-        let path = self.dir.as_ref()?.join(format!("{name}.json"));
-        std::fs::read_to_string(path).ok()
+        let dir = self.dir.as_ref()?;
+        let path = dir.join(format!("{name}.json"));
+        if let Ok(text) = std::fs::read_to_string(&path) {
+            return Some(text);
+        }
+        // `.JSON` or any case of it, as `names` lists them (a name's case matters on Unix).
+        let own = (std::fs::read_dir(dir).ok()?.flatten())
+            .map(|entry| entry.path())
+            .find(|path| {
+                path.file_stem().is_some_and(|stem| stem == name)
+                    && (path.extension()).is_some_and(|ext| ext.eq_ignore_ascii_case("json"))
+            })?;
+        std::fs::read_to_string(own).ok()
     }
 
     /// The built-in themes, then the user's files.
@@ -76,7 +88,7 @@ impl App {
             .position(|name| *name == self.themes.chosen)
             .unwrap_or(0);
         self.show_dialog(Dialog::List {
-            title: "Themes".to_string(),
+            title: msg!(MiscThemes, "Themes").to_string(),
             items,
             cursor,
             top: Default::default(),
@@ -103,7 +115,7 @@ impl App {
             return;
         }
         let lines = std::mem::take(&mut self.themes.problems);
-        self.show_dialog(Dialog::error("Theme", lines));
+        self.show_dialog(Dialog::error(msg!(MiscTheme, "Theme").text(), lines));
     }
 }
 

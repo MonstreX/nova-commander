@@ -313,7 +313,7 @@ fn windows_come_one_at_a_time_in_their_order() {
 }
 
 /// The probe's window commands through the program, as the user meets them.
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn the_probes_menu_is_shown_and_its_break_key_heard() {
     let folder = crate::plugin_host::tests::probe_with_markers(&["windows"]);
@@ -444,8 +444,14 @@ fn an_input_lines_answer_follows_its_options() {
         answered(&mut app, empty_taken, &[clear, enter]),
         Ok(Answer::Text(String::new()))
     );
+    // The variable in the system's words: cmd's on Windows, the shell's elsewhere.
+    let variable = if cfg!(windows) {
+        "%NC_TEST_NAME%"
+    } else {
+        "$NC_TEST_NAME"
+    };
     let expanded = InputRequest {
-        text: "hi %NC_TEST_NAME%".to_string(),
+        text: format!("hi {variable}"),
         expand_env: true,
         ..input_request()
     };
@@ -460,7 +466,7 @@ fn an_input_lines_answer_follows_its_options() {
     // FAR expands no password line (`dialog.cpp`).
     assert_eq!(
         answered(&mut app, secret, &[enter]),
-        Ok(Answer::Text("hi %NC_TEST_NAME%".to_string()))
+        Ok(Answer::Text(format!("hi {variable}")))
     );
     let with_buttons = InputRequest {
         buttons: true,

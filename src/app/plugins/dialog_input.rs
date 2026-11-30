@@ -8,6 +8,7 @@
 //! answering never keeps the user in it. Also here: the dialog drawn anew told (FAR's `DN_DRAWDIALOG`,
 //! `DN_RESIZECONSOLE`), and the dialog put where the plugin asked.
 
+use crate::lang::msg;
 use std::time::Instant;
 
 use ratatui::crossterm::event::KeyEvent;
@@ -106,7 +107,7 @@ impl App {
                     self.keep_form_histories(&mut form, false);
                 }
                 let lines = PLUGIN_STOPPED.iter().map(ToString::to_string).collect();
-                self.show_dialog(Dialog::message("Stopped", lines));
+                self.show_dialog(Dialog::message(msg!(ScrStopped, "Stopped").text(), lines));
                 self.end_plugin_dialog();
             }
             return true;

@@ -68,7 +68,7 @@ fn search_part(results: &FindResults) -> String {
 /// What a command in the background says.
 fn command_part(line: &str, ended: bool) -> String {
     if ended {
-        format!("[done] {line}")
+        crate::lang::msg!(StatusCommandDone, "[done] {0}").fill(&[&line])
     } else {
         line.to_string()
     }
@@ -93,12 +93,13 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &App) {
             .iter()
             .map(|command| command_part(&command.line, command.ended)),
     );
-    let hint = "F12 Screens ";
-    let room = width.saturating_sub(hint.len() + 2);
+    let hint = format!("F12 {} ", crate::lang::msg!(StatusScreensHint, "Screens"));
+    let hint = hint.as_str();
+    let room = width.saturating_sub(hint.chars().count() + 2);
     buffer.set_string(area.x + 1, area.y, fit_parts(&parts, room), style);
     let hint_x = area
         .right()
-        .saturating_sub(u16::try_from(hint.len()).unwrap_or(0));
+        .saturating_sub(u16::try_from(hint.chars().count()).unwrap_or(0));
     buffer.set_string(hint_x, area.y, hint, theme::menu_bar_hotkey());
 }
 

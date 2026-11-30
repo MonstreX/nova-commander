@@ -6,7 +6,7 @@
 
 use std::path::{Path, PathBuf};
 
-use nc_plugin_sdk::{ButtonSet, Error, ErrorKind, Host, Message};
+use nc_plugin_sdk::{ButtonSet, Error, ErrorKind, Host, Message, msg};
 
 use crate::asking::{HostAsks, fault_lines};
 use crate::create_dialog::CreateDialog;
@@ -30,7 +30,7 @@ pub struct Request<'a> {
 }
 
 fn stopped() -> Error {
-    Error::new(ErrorKind::Cancelled, "Stopped")
+    Error::new(ErrorKind::Cancelled, msg!(Stopped, "Stopped"))
 }
 
 fn failed(fault: &Fault) -> Error {
@@ -212,7 +212,11 @@ pub fn create(
     if archive.exists() {
         let question = Message::new(
             TITLE,
-            &["Target file already exists. Do you want to overwrite it?"],
+            &[msg!(
+                TargetFileAlreadyExistsDo,
+                "Target file already exists. Do you want to overwrite it?"
+            )
+            .text()],
         )
         .button_set(ButtonSet::YesNo);
         if host.show(&question) != Some(0) {

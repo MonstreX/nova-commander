@@ -92,11 +92,6 @@ pub struct Panel {
     pub(super) kept: super::panel_totals::Kept,
 }
 
-/// A whole path's last name (FAR's `PointToName`).
-fn last_name(name: &str) -> &str {
-    name.rsplit(std::path::is_separator).next().unwrap_or(name)
-}
-
 /// What `Panel::poll` found.
 #[derive(Debug)]
 pub enum Polled {
@@ -268,7 +263,7 @@ impl Panel {
         // cursor on the name of the entry it was on (`GoToPanelFile`, `PopPrevData`'s `FindFile`).
         let real_name = (self.current())
             .filter(|entry| entry.real_path.is_some())
-            .map(|entry| last_name(&entry.name).to_string());
+            .map(|entry| crate::vfs::last_name(&entry.name).to_string());
         let Some((back, host_file)) = self.pop_plugin() else {
             return Ok(());
         };
@@ -404,7 +399,7 @@ impl Panel {
     }
 
     /// Whether a share's root shows ".." (`set_share_parent`).
-    #[cfg(test)]
+    #[cfg(all(test, windows))]
     pub fn share_parent(&self) -> bool {
         self.share_parent
     }

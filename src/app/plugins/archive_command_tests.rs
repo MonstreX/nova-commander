@@ -42,7 +42,8 @@ fn c_makes_and_u_adds_from_the_command_line() {
     let (_plugins, files, _out, mut app) = app_with_archives("cmdc");
     std::fs::create_dir(files.path().join("sub")).unwrap();
     std::fs::write(files.path().join("sub").join("deep.txt"), "deep").unwrap();
-    run_line(&mut app, r"arc:c -l:0 made.zip plain.txt sub\deep.txt");
+    let deep = format!("sub{}deep.txt", std::path::MAIN_SEPARATOR);
+    run_line(&mut app, &format!("arc:c -l:0 made.zip plain.txt {deep}"));
     let made = files.path().join("made.zip");
     tick_until(&mut app, |app| settled(app) && names_in(&made).len() == 2);
     assert_eq!(names_in(&made), ["plain.txt", "sub/deep.txt"]);
@@ -161,6 +162,8 @@ fn a_missing_profile_a_file_no_archive_and_another_format_are_told() {
 
 /// `arc:c -sfx`: a 7z (the format of the name's extension, as arclite takes it) after 7-Zip's `7z.sfx`
 /// (arclite's default module), opened again as the 7z.
+/// The self-extracting module is Windows' own (7z.sfx).
+#[cfg(windows)]
 #[test]
 fn a_command_makes_a_self_extracting_7z() {
     let (_plugins, files, _out, mut app) = app_with_archives("cmdsfx");

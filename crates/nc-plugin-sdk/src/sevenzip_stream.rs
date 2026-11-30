@@ -9,11 +9,9 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, PoisonError};
 
-use windows_sys::core::{GUID, HRESULT};
-
 use super::com::{
-    Com, E_FAIL, E_NOINTERFACE, IID_IN_STREAM, IID_SEQUENTIAL_IN_STREAM, IID_UNKNOWN,
-    InStreamTable, Raw, S_OK, Unknown,
+    Com, E_FAIL, E_NOINTERFACE, Guid, HResult, IID_IN_STREAM, IID_SEQUENTIAL_IN_STREAM,
+    IID_UNKNOWN, InStreamTable, Raw, S_OK, Tables, Unknown,
 };
 
 /// `STREAM_SEEK_SET`, `_CUR`, `_END`.
@@ -21,7 +19,7 @@ const SEEK_SET: u32 = 0;
 const SEEK_CUR: u32 = 1;
 const SEEK_END: u32 = 2;
 /// `HRESULT_FROM_WIN32(ERROR_NEGATIVE_SEEK)`, 7-Zip's answer to a place before the start.
-const NEGATIVE_SEEK: HRESULT = 0x8007_0083_u32.cast_signed();
+const NEGATIVE_SEEK: HResult = 0x8007_0083_u32.cast_signed();
 
 /// A stream the library reads: one of the program's or one the library gave.
 #[derive(Debug, Clone)]
@@ -60,7 +58,7 @@ impl InStream {
 
     fn of(backing: Backing) -> Self {
         let object = Box::new(StreamObject {
-            table: &TABLE,
+            table: TABLE.pick(),
             refs: AtomicU32::new(1),
             backing: Mutex::new(backing),
         });
@@ -143,7 +141,7 @@ impl Backing {
     }
 
     /// arclite's `Seek`: a sub-stream's place from its start is its base's less its offset.
-    fn seek(&mut self, offset: i64, origin: u32) -> Result<u64, HRESULT> {
+    fn seek(&mut self, offset: i64, origin: u32) -> Result<u64, HResult> {
         match self {
             Self::File { size, position, .. } => {
                 let from = match origin {
@@ -180,20 +178,19 @@ impl Backing {
 /// A stream of the program's as the library sees it.
 #[repr(C)]
 struct StreamObject {
-    table: *const InStreamTable,
+    table: *const c_void,
     refs: AtomicU32,
     backing: Mutex<Backing>,
 }
 
-static TABLE: InStreamTable = InStreamTable {
-    unknown: Unknown {
+static TABLE: Tables<InStreamTable> = Tables::new(
+    Unknown {
         query,
         add_ref,
         release,
     },
-    read,
-    seek,
-};
+    InStreamTable { read, seek },
+);
 
 /// The object behind `this`.
 ///
@@ -204,7 +201,7 @@ unsafe fn object<'a>(this: Raw) -> &'a StreamObject {
     unsafe { &*this.cast::<StreamObject>() }
 }
 
-unsafe extern "system" fn query(this: Raw, iid: *const GUID, out: *mut Raw) -> HRESULT {
+unsafe extern "system" fn query(this: Raw, iid: *const Guid, out: *mut Raw) -> HResult {
     if out.is_null() || iid.is_null() {
         return E_FAIL;
     }
@@ -240,7 +237,7 @@ unsafe extern "system" fn release(this: Raw) -> u32 {
     left
 }
 
-unsafe extern "system" fn read(this: Raw, data: *mut c_void, size: u32, done: *mut u32) -> HRESULT {
+unsafe extern "system" fn read(this: Raw, data: *mut c_void, size: u32, done: *mut u32) -> HResult {
     if !done.is_null() {
         // SAFETY: the library's place for the count.
         unsafe { *done = 0 };
@@ -271,7 +268,7 @@ unsafe extern "system" fn read(this: Raw, data: *mut c_void, size: u32, done: *m
     }
 }
 
-unsafe extern "system" fn seek(this: Raw, offset: i64, origin: u32, at: *mut u64) -> HRESULT {
+unsafe extern "system" fn seek(this: Raw, offset: i64, origin: u32, at: *mut u64) -> HResult {
     // SAFETY: a live object of this module's.
     let object = unsafe { object(this) };
     let mut backing = object
@@ -291,7 +288,7 @@ unsafe extern "system" fn seek(this: Raw, offset: i64, origin: u32, at: *mut u64
 }
 
 /// A system error as an `HRESULT` (`HRESULT_FROM_WIN32`); one that is already an `HRESULT` as it is.
-fn hresult_of(code: i32) -> HRESULT {
+fn hresult_of(code: i32) -> HResult {
     if code <= 0 {
         code
     } else {

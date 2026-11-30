@@ -5,6 +5,7 @@
 //! labels as the mode is, its keys (`Viewer::ProcessKey`) of text, hex and dump (S2d.1b: F4, F2 in hex,
 //! Shift+F4's "View mode"), the wheel.
 
+use crate::platform::files::AsText as _;
 use std::path::{Path, PathBuf};
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventState, KeyModifiers};
@@ -13,6 +14,7 @@ use super::quick_view_text::{Facts, FileText};
 use crate::app::text_cut::{cut_right, truncate_path};
 use crate::editor::view::{Mode, Move};
 use crate::jobs::line_index::{LineIndex, Units};
+use crate::lang::msg;
 use crate::vfs::VfsPath;
 
 /// FAR's Ctrl+Left / Ctrl+Right in text mode: twenty columns.
@@ -126,7 +128,7 @@ impl Viewer {
             syntax: super::editor_syntax::TextSyntax::new(
                 &path
                     .file_name()
-                    .map(|name| name.to_string_lossy().into_owned())
+                    .map(|name| name.text().into_owned())
                     .unwrap_or_default(),
             ),
         }
@@ -381,7 +383,7 @@ impl Viewer {
             mode: Mode::Text,
         });
         status_line(
-            &self.path.display().to_string(),
+            &self.path.text(),
             (&self.text.code_page_name(), facts),
             width,
             clock,
@@ -397,21 +399,25 @@ impl Viewer {
 
     /// Shift+F2's label: the wrapping it would switch to (FAR's `shiftf2_label`).
     pub fn shift_f2_label(&self) -> &'static str {
-        if self.text.words() { "Wrap" } else { "WWrap" }
+        if self.text.words() {
+            msg!(ViewF2, "Wrap").text()
+        } else {
+            msg!(ViewShiftF2, "WWrap").text()
+        }
     }
 
     /// F2's, F4's and F8's labels (FAR's `UpdateViewKeyBar`: what each would do; F8 the code page it
     /// would switch to).
     pub fn labels(&self) -> [&'static str; 3] {
         let name = |mode| match mode {
-            Mode::Text => "Text",
-            Mode::Hex => "Hex",
-            Mode::Dump => "Dump",
+            Mode::Text => msg!(ViewF4Text, "Text").text(),
+            Mode::Hex => msg!(ViewF4, "Hex").text(),
+            Mode::Dump => msg!(ViewF4Dump, "Dump").text(),
         };
         let f2 = match self.text.mode() {
-            Mode::Text if self.text.wrapped() => "Unwrap",
-            Mode::Text if self.text.words() => "WWrap",
-            Mode::Text => "Wrap",
+            Mode::Text if self.text.wrapped() => msg!(ViewF2Unwrap, "Unwrap").text(),
+            Mode::Text if self.text.words() => msg!(ViewShiftF2, "WWrap").text(),
+            Mode::Text => msg!(ViewF2, "Wrap").text(),
             // ADR-0027: F2 in hex edits the bytes (FAR's goes to dump).
             Mode::Hex => self.f2_hex_label(),
             _ => name(self.f2_mode()),
@@ -425,12 +431,17 @@ impl super::App {
     /// `VMENU_AUTOHIGHLIGHT`), its cursor on the mode shown, at most the screen's rows less four.
     pub(super) fn show_viewer_mode_menu(&mut self, mode: Mode) {
         use crate::plugin_host::windows::{MenuLine, MenuRequest};
-        let lines = ["Text", "Hex", "Dump"].map(|text| MenuLine {
+        let lines = [
+            msg!(ViewF4Text, "Text").text(),
+            msg!(ViewF4, "Hex").text(),
+            msg!(ViewF4Dump, "Dump").text(),
+        ]
+        .map(|text| MenuLine {
             text: text.to_string(),
             ..MenuLine::default()
         });
         let request = MenuRequest {
-            title: "View mode".to_string(),
+            title: msg!(ViewMode, "View mode").to_string(),
             lines: lines.to_vec(),
             selected: MODES.iter().position(|it| *it == mode).unwrap_or(0),
             auto_hotkeys: true,
@@ -505,8 +516,9 @@ pub(super) fn status_line(
         Mode::Dump => 'd',
     };
     let line = format!(
-        "│{mode}│{page:5}│{:<10}│Col {:<3}│{:<4}",
+        "│{mode}│{page:5}│{:<10}│{} {:<3}│{:<4}",
         facts.len,
+        msg!(ViewerStatusCol, "Col"),
         facts.left,
         format!("{percent}%")
     );

@@ -6,7 +6,7 @@
 
 use std::path::PathBuf;
 
-use nc_plugin_sdk::{ButtonSet, Error, Message};
+use nc_plugin_sdk::{ButtonSet, Error, Message, msg};
 
 use crate::{ITEM, TmpPanel};
 
@@ -19,7 +19,10 @@ impl TmpPanel {
         self.list(instance)?;
         // TmpPanel's `BeginPutFiles`: its message first, kept while the paths go in;
         // `Opt.SelectedCopyContents = Opt.CopyContents` for this put.
-        self.host.busy(ITEM, &["Sending files to temporary panel"]);
+        self.host.busy(
+            ITEM.text(),
+            &[msg!(Sending, "Sending files to temporary panel").text()],
+        );
         let mut contents = match self.options.copy_contents {
             0 => Some(false),
             ASK => None,
@@ -56,6 +59,10 @@ impl TmpPanel {
 
 /// FAR's question (`TmpClass.cpp:195-199`, `TmpEng.lng` `MWarning`, `MCopyContensMsg`): Yes only.
 fn ask_contents(host: nc_plugin_sdk::Host) -> bool {
-    let message = Message::new("Warning", &["Copy folder contents?"]).button_set(ButtonSet::YesNo);
+    let message = Message::new(
+        msg!(Warning, "Warning").text(),
+        &[msg!(CopyContentsQuestion, "Copy folder contents?").text()],
+    )
+    .button_set(ButtonSet::YesNo);
     host.show(&message) == Some(0)
 }

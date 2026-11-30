@@ -245,7 +245,7 @@ impl App {
             match std::fs::remove_file(&file) {
                 // A file gone already is what was wanted.
                 Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-                    self.show_error("Delete", &error);
+                    self.show_error(crate::lang::msg!(DeleteTitle, "Delete").text(), &error);
                 }
                 _ => {}
             }

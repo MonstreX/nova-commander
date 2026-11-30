@@ -4,6 +4,7 @@
 //! active panel's folder (only while it waits at its prompt) with the command line typed at its prompt;
 //! on leaving, what is typed there comes back to the command line and its `cd` moves the panel.
 
+use crate::lang::msg;
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -23,8 +24,11 @@ impl App {
         match Session::spawn(self.shell.clone(), &cwd, rows, cols) {
             Ok(session) => self.guest = Some(session),
             Err(error) => self.show_dialog(Dialog::error(
-                "Guest shell",
-                vec![format!("Cannot start {}: {error}", self.shell.title())],
+                msg!(TrGuestShell, "Guest shell").text(),
+                vec![
+                    msg!(TrCannotStart, "Cannot start {0}: {1}")
+                        .fill(&[&self.shell.title(), &error]),
+                ],
             )),
         }
     }
@@ -48,7 +52,7 @@ impl App {
         let changed = match guest.pump() {
             Ok(received) => received,
             Err(error) => {
-                self.show_error("Guest shell", &error);
+                self.show_error(msg!(TrGuestShell, "Guest shell").text(), &error);
                 true
             }
         };
@@ -101,7 +105,7 @@ impl App {
         }
         // Out of the user's folders while the panels are shown, so they can be moved and deleted.
         if let Err(error) = sent.and_then(|()| guest.leave_dir()) {
-            self.show_error("Guest shell", &error);
+            self.show_error(msg!(TrGuestShell, "Guest shell").text(), &error);
         }
         if let Some(dir) = moved {
             self.follow_guest_folder(dir);
@@ -121,11 +125,14 @@ impl App {
                 let side = app.command_side();
                 let path = crate::vfs::VfsPath::local(&dir);
                 if let Err(error) = app.panels[side.index()].change_dir(&path, None) {
-                    app.show_error("Change directory", &error);
+                    app.show_error(
+                        msg!(DriveChangeDirectory, "Change directory").text(),
+                        &error,
+                    );
                 }
             })
         });
-        self.label_waiting("Looking for the folder…");
+        self.label_waiting(msg!(UserLookingForTheFolder, "Looking for the folder…").text());
     }
 
     /// The command line moves into the shell's input line, the cursor at the same place; only at the
@@ -153,7 +160,7 @@ impl App {
                 let text = self.command_line.take();
                 self.given_input = Some((text, cursor, Instant::now()));
             }
-            Err(error) => self.show_error("Guest shell", &error),
+            Err(error) => self.show_error(msg!(TrGuestShell, "Guest shell").text(), &error),
         }
     }
 
@@ -173,7 +180,7 @@ impl App {
         if let Some(guest) = &mut self.guest
             && let Err(error) = guest.send(&bytes)
         {
-            self.show_error("Guest shell", &error);
+            self.show_error(msg!(TrGuestShell, "Guest shell").text(), &error);
         }
     }
 
@@ -231,6 +238,7 @@ mod tests {
     }
 
     /// The text after the prompt on the shell's cursor line.
+    #[cfg(windows)]
     fn guest_input(app: &App) -> Option<String> {
         app.guest
             .as_ref()
@@ -273,6 +281,8 @@ mod tests {
         assert!(app.guest.is_some(), "the shell keeps running");
     }
 
+    /// cmd's prompt (`dir>`) and line editing (Windows'): a POSIX guest's prompt ends in `$`, its keys are its own.
+    #[cfg(windows)]
     #[test]
     fn esc_at_the_empty_prompt_returns_to_the_panels() {
         let temp = tempfile::tempdir().unwrap();
@@ -291,6 +301,8 @@ mod tests {
         assert_eq!(app.main_view, MainView::Panels);
     }
 
+    /// cmd's prompt (`dir>`) and line editing (Windows'): a POSIX guest's prompt ends in `$`, its keys are its own.
+    #[cfg(windows)]
     #[test]
     fn typed_text_moves_between_the_guest_and_the_command_line() {
         let temp = tempfile::tempdir().unwrap();
@@ -317,6 +329,8 @@ mod tests {
             == Some("echo half-done")));
     }
 
+    /// cmd's prompt (`dir>`) and line editing (Windows'): a POSIX guest's prompt ends in `$`, its keys are its own.
+    #[cfg(windows)]
     #[test]
     fn a_quick_second_alt_shift_t_keeps_the_text_the_shell_has_not_echoed_yet() {
         let temp = tempfile::tempdir().unwrap();
@@ -332,6 +346,8 @@ mod tests {
         assert_eq!(app.command_line.cursor(), 8);
     }
 
+    /// cmd's prompt (`dir>`) and line editing (Windows'): a POSIX guest's prompt ends in `$`, its keys are its own.
+    #[cfg(windows)]
     #[test]
     fn the_guest_moves_to_the_panels_folder_and_its_cd_moves_the_panel() {
         let temp = tempfile::tempdir().unwrap();
@@ -363,6 +379,8 @@ mod tests {
         assert_eq!(app.active_panel().path, temp.path());
     }
 
+    /// cmd's prompt (`dir>`) and line editing (Windows'): a POSIX guest's prompt ends in `$`, its keys are its own.
+    #[cfg(windows)]
     #[test]
     fn the_guest_leaves_the_folder_under_the_panels_and_comes_back_even_at_once() {
         let temp = tempfile::tempdir().unwrap();

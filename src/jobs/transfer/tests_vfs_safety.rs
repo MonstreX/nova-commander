@@ -13,6 +13,8 @@ fn skip() -> Script {
     Script::answering(&[Reply::once(Answer::Skip)])
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn a_name_from_a_provider_never_leaves_the_target_on_a_disk() {
     for bad in ["..\\..\\victim.txt", "C:\\victim.txt", "a:stream", ".."] {
@@ -52,6 +54,8 @@ fn a_listing_cannot_climb_out_of_the_target_on_another_provider_either() {
     );
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn a_selected_object_with_such_a_name_is_refused_too() {
     let root = tree::root("slip-top");
@@ -69,6 +73,8 @@ fn a_selected_object_with_such_a_name_is_refused_too() {
     assert!(!temp.path().join("victim.txt").exists());
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn a_moved_folder_stays_with_what_could_not_go() {
     let root = tree::root("slip-move");

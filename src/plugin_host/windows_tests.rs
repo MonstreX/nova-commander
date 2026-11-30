@@ -1,7 +1,7 @@
 //! The windows the probe asks for with `windows` in its folder (ADR-0016 5b-1), through the host: what
 //! reaches the program and what the probe hears back (it tells the answer in a message and its log).
 
-#![cfg(windows)]
+#![cfg(any(windows, target_os = "linux"))]
 
 use super::tests::{load, next_event, probe_with_markers};
 use super::windows::{

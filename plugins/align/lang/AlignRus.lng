@@ -1,0 +1,12 @@
+﻿.Language=Russian,Russian (Русский)
+
+// The align plugin's Russian texts (ADR-0033), by key as FAR's language files; FAR's own
+// plugin's Russian where the English is FAR's.
+
+Align="Выровнять блок"
+Cancel="Отменить"
+Justify="&Выровнять правую границу"
+Ok="Продолжить"
+Reformat="&Переформатировать блок"
+RightMargin="&Отступ справа"
+SmartMode="Не оставлять &короткие слова в конце строк"

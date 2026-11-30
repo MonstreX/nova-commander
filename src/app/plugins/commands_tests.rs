@@ -1,6 +1,6 @@
 //! The command prefixes (FAR's farcmds, P6.2a) through the program's command line, the plugin's library
 //! as it is shipped: goto:, whereis:, clip:, link:, view:, and a command's syntax when it is wrong.
-#![cfg(windows)]
+#![cfg(any(windows, target_os = "linux"))]
 
 use std::time::{Duration, Instant};
 
@@ -80,6 +80,8 @@ fn goto_takes_the_active_panel_to_the_file_its_cursor_on_it() {
     tick_until(&mut app, |app| under_cursor(app) == "c.txt");
 }
 
+/// Windows' `PATHEXT`: Unix programs have no extension to find them by.
+#[cfg(windows)]
 #[test]
 fn whereis_finds_a_program_by_its_extension_in_the_current_folder() {
     let (_plugins, _folder, mut app) = app_with("cmdtwo", &["a.txt", "tool.cmd", "z.txt"]);
@@ -169,7 +171,12 @@ fn a_commands_output_goes_to_the_viewer_the_clipboard_and_a_file() {
 fn esc_ends_a_command_that_runs_long() {
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     let (_plugins, _folder, mut app) = app_with("cmdseven", &[]);
-    run_line(&mut app, "clip:<ping -n 60 127.0.0.1");
+    let long = if cfg!(windows) {
+        "clip:<ping -n 60 127.0.0.1"
+    } else {
+        "clip:<sleep 60"
+    };
+    run_line(&mut app, long);
     tick_until(&mut app, |app| app.plugins.host.in_call("cmdseven"));
     std::thread::sleep(crate::app::held::QUICK);
     app.tick();
@@ -202,7 +209,12 @@ fn the_streams_shown_follow_the_catch() {
         viewed(&mut app, "view:<echo both 1>&2").contains("both"),
         "* takes the errors too"
     );
-    let apart = viewed(&mut app, "view:<? cmd /c echo oops 1>&2");
+    let errors_only = if cfg!(windows) {
+        "view:<? cmd /c echo oops 1>&2"
+    } else {
+        "view:<? sh -c 'echo oops 1>&2'"
+    };
+    let apart = viewed(&mut app, errors_only);
     assert!(
         apart.contains("oops"),
         "an empty output: the errors shown: {apart:?}"

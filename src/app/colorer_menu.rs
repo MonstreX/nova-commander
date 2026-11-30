@@ -9,6 +9,7 @@
 //! settings are not taken, ADR-0008). The pairs' and the regions' items are `app::colorer_actions`, the
 //! outline's `app::colorer_outline`.
 
+use crate::lang::{Msg, msg};
 use ratatui::crossterm::event::KeyEvent;
 
 use super::dialog::{Dialog, FormAction};
@@ -22,7 +23,7 @@ use crate::plugin_host::windows::{MenuLine, MenuRequest};
 use crate::settings::SyntaxTypeSettings;
 
 /// The editor's F11 item (FarColorer's `mName`, the program's name for it).
-pub(super) const ITEM: &str = "Colorer";
+pub(super) const ITEM: Msg = msg!(ScrColorer, "Colorer");
 /// Its place among F11's commands: no plugin's.
 pub(super) const COLORER: usize = usize::MAX;
 
@@ -44,20 +45,50 @@ pub enum Action {
 }
 
 /// FarColorer's items (`mListTypes`...), none for its separator.
-const FULL: [(Option<Action>, &str); 13] = [
-    (Some(Action::ListTypes), "&1 List types"),
-    (Some(Action::MatchPair), "&2 Match pair"),
-    (Some(Action::SelectBlock), "&3 Select block"),
-    (Some(Action::SelectPair), "&4 Select pair"),
-    (Some(Action::Outliner), "&5 Outliner list"),
-    (Some(Action::Errors), "&6 Errors list"),
-    (Some(Action::SelectRegion), "&7 Select region"),
-    (Some(Action::RegionInfo), "&A Region info"),
-    (Some(Action::FindFunction), "&8 Find Function"),
-    (None, ""),
-    (Some(Action::Update), "&9 Update highlighting"),
-    (Some(Action::Reload), "&R Reload schema library"),
-    (Some(Action::Configure), "&C Configure"),
+const FULL: [(Option<Action>, Msg); 13] = [
+    (
+        Some(Action::ListTypes),
+        msg!(Scr1ListTypes, "&1 List types"),
+    ),
+    (
+        Some(Action::MatchPair),
+        msg!(Scr2MatchPair, "&2 Match pair"),
+    ),
+    (
+        Some(Action::SelectBlock),
+        msg!(Scr3SelectBlock, "&3 Select block"),
+    ),
+    (
+        Some(Action::SelectPair),
+        msg!(Scr4SelectPair, "&4 Select pair"),
+    ),
+    (
+        Some(Action::Outliner),
+        msg!(Scr5OutlinerList, "&5 Outliner list"),
+    ),
+    (Some(Action::Errors), msg!(Scr6ErrorsList, "&6 Errors list")),
+    (
+        Some(Action::SelectRegion),
+        msg!(Scr7SelectRegion, "&7 Select region"),
+    ),
+    (
+        Some(Action::RegionInfo),
+        msg!(ScrARegionInfo, "&A Region info"),
+    ),
+    (
+        Some(Action::FindFunction),
+        msg!(Scr8FindFunction, "&8 Find Function"),
+    ),
+    (None, Msg::new("", "")),
+    (
+        Some(Action::Update),
+        msg!(Scr9UpdateHighlighting, "&9 Update highlighting"),
+    ),
+    (
+        Some(Action::Reload),
+        msg!(ScrRReloadSchemaLibrary, "&R Reload schema library"),
+    ),
+    (Some(Action::Configure), msg!(ScrCConfigure, "&C Configure")),
 ];
 
 /// What a line of the type menu stands for.
@@ -81,14 +112,26 @@ pub enum ColorerMenu {
 /// The main menu's lines for the highlighting `enabled` and a type taken (`on`).
 fn main_lines(enabled: bool, on: bool) -> Vec<(Option<Action>, &'static str)> {
     match (enabled, on) {
-        (true, true) => FULL.to_vec(),
+        (true, true) => FULL.map(|(action, label)| (action, label.text())).to_vec(),
         (true, false) => vec![
-            (Some(Action::ListTypes), "&1 List types"),
+            (
+                Some(Action::ListTypes),
+                msg!(Scr1ListTypes, "&1 List types").text(),
+            ),
             (None, ""),
-            (Some(Action::Reload), "&R Reload schema library"),
-            (Some(Action::Configure), "&C Configure"),
+            (
+                Some(Action::Reload),
+                msg!(ScrRReloadSchemaLibrary, "&R Reload schema library").text(),
+            ),
+            (
+                Some(Action::Configure),
+                msg!(ScrCConfigure, "&C Configure").text(),
+            ),
         ],
-        (false, _) => vec![(Some(Action::Configure), "&C Configure")],
+        (false, _) => vec![(
+            Some(Action::Configure),
+            msg!(ScrCConfigure, "&C Configure").text(),
+        )],
     }
 }
 
@@ -106,9 +149,15 @@ pub(super) fn type_lines(
         format!("{mark} {}: {}", entry.name, entry.description)
     };
     let mut out = vec![
-        (plain("&A Automatic detection"), TypeLine::Auto),
-        (plain("&D Disable"), TypeLine::Off),
-        (separator("Favorites"), TypeLine::Separator),
+        (
+            plain(msg!(ScrAAutomaticDetection, "&A Automatic detection").text()),
+            TypeLine::Auto,
+        ),
+        (plain(msg!(ScrDDisable, "&D Disable").text()), TypeLine::Off),
+        (
+            separator(msg!(GetCodePageFavorites, "Favorites").text()),
+            TypeLine::Separator,
+        ),
     ];
     let favorite = |entry: &&TypeEntry| settings.favorites.contains(&entry.name);
     for entry in types.iter().filter(favorite) {
@@ -253,8 +302,8 @@ impl App {
         let types = editor_syntax::types();
         let (lines, entries) = type_lines(&types, &self.syntax_types);
         let request = MenuRequest {
-            title: "Select syntax".to_string(),
-            bottom: format!("Total {} types", types.len()),
+            title: msg!(ScrSelectSyntax, "Select syntax").to_string(),
+            bottom: msg!(ScrTotalTypes, "Total {0} types").fill(&[&types.len()]),
             selected: line_of(&entries, name),
             lines,
             break_keys: ["Ins", "Del", "F4"].map(String::from).to_vec(),
@@ -316,7 +365,11 @@ impl App {
     fn ask_type_hotkey(&mut self, name: &str) {
         let current = self.syntax_types.hotkeys.get(name).cloned();
         let items = vec![
-            Item::new(6, 2, Control::Text("Press the desired key".to_string())),
+            Item::new(
+                6,
+                2,
+                Control::Text(msg!(DefineMacro, "Press the desired key").to_string()),
+            ),
             Item::new(
                 5,
                 3,
@@ -324,7 +377,7 @@ impl App {
             )
             .closes(),
         ];
-        let form = Form::new("Define key", 34, 6, items);
+        let form = Form::new(msg!(ScrDefineKey, "Define key").text(), 34, 6, items);
         let action = FormAction::SyntaxHotkey(name.to_string());
         self.show_dialog(Dialog::Form { form, action });
     }

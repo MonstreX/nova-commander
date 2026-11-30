@@ -1,0 +1,6 @@
+﻿.Language=Russian,Russian (Русский)
+
+// The probe's Russian texts (ADR-0033): the program's tests of a plugin's language.
+
+ProbeDescription="Модуль для тестов"
+ProbeLanguage="По-русски"

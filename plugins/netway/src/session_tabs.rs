@@ -5,29 +5,29 @@
 //! full timestamp", "Clear national variables"); what the protocol has no use for disabled
 //! (`UpdateControls`).
 
-use nc_plugin_sdk::{Controls, DialogItem, Value};
+use nc_plugin_sdk::{Controls, DialogItem, Msg, Value, msg};
 
 use crate::placed::{at, heading, line};
 use crate::session::Protocol;
 use crate::session_options::{DstMode, Options};
 
 /// The tabs' names (NetBox's `NB_LOGIN_TAB_*`), in their items' order (the bar's order is `there`'s).
-pub const NAMES: [&str; 15] = [
-    "Session",
-    "Environment",
-    "Directories",
-    "SFTP",
-    "SCP/Shell",
-    "Connection",
-    "Proxy",
-    "Tunnel",
-    "SSH",
-    "KEX",
-    "Authentication",
-    "FTP(S)",
-    "TLS/SSL",
-    "WebDAV",
-    "S3",
+pub const NAMES: [Msg; 15] = [
+    msg!(Session, "Session"),
+    msg!(Environment, "Environment"),
+    msg!(Directories, "Directories"),
+    msg!(SftpTab, "SFTP"),
+    msg!(ScpShell, "SCP/Shell"),
+    msg!(Connection, "Connection"),
+    msg!(Proxy, "Proxy"),
+    msg!(Tunnel, "Tunnel"),
+    msg!(SshTab, "SSH"),
+    msg!(KexTab, "KEX"),
+    msg!(Authentication, "Authentication"),
+    msg!(FtpS, "FTP(S)"),
+    msg!(TlsSsl, "TLS/SSL"),
+    msg!(WebdavTab, "WebDAV"),
+    msg!(S3Tab, "S3"),
 ];
 pub const ENVIRONMENT: usize = 1;
 pub const DIRECTORIES: usize = 2;
@@ -80,7 +80,7 @@ const FULL_TIME: usize = 57;
 const NATIONAL: usize = 59;
 
 /// NetBox's "Default" of the SFTP server's and the shell's lines.
-const DEFAULT: &str = "Default";
+const DEFAULT: Msg = msg!(Default, "Default");
 
 const LEFT: i32 = 5;
 const WIDTH: i32 = 59;
@@ -125,42 +125,87 @@ pub fn there(protocol: Protocol, encrypted: bool) -> Vec<usize> {
 }
 
 fn shown_default(text: &str) -> &str {
-    if text.is_empty() { DEFAULT } else { text }
+    if text.is_empty() {
+        DEFAULT.text()
+    } else {
+        text
+    }
 }
 
 fn typed_default(text: &str) -> String {
     match text.trim() {
-        DEFAULT => String::new(),
+        default
+            if default.to_lowercase() == DEFAULT.text().to_lowercase()
+                || default.eq_ignore_ascii_case("Default") =>
+        {
+            String::new()
+        }
         text => text.to_string(),
     }
 }
 
 /// The Environment tab's items.
 fn environment(options: &Options) -> Vec<DialogItem> {
-    let dst = |mode: DstMode| options.dst_mode == mode;
     let (hours, minutes) = (options.time_difference / 60, options.time_difference % 60);
-    vec![
-        heading("Server environment", LEFT - 1, 3, WIDTH + 2),
+    let mut items = vec![
+        heading(
+            msg!(ServerEnvironment, "Server environment").text(),
+            LEFT - 1,
+            3,
+            WIDTH + 2,
+        ),
         at(
-            DialogItem::text("&End-of-line characters (if not known):"),
+            DialogItem::text(
+                msg!(
+                    EndOfLineCharactersIf,
+                    "&End-of-line characters (if not known):"
+                )
+                .text(),
+            ),
             LEFT,
             4,
         ),
         line(
-            DialogItem::list(&["LF", "CR/LF"], usize::from(options.eol_crlf)),
+            DialogItem::list(
+                &["LF", msg!(CrLf, "CR/LF").text()],
+                usize::from(options.eol_crlf),
+            ),
             56,
             4,
             7,
         ),
-        at(DialogItem::text("Server time&zone offset:"), LEFT, 5),
+        at(
+            DialogItem::text(msg!(ServerTimezoneOffset, "Server time&zone offset:").text()),
+            LEFT,
+            5,
+        ),
         line(DialogItem::fixed("###", &hours.to_string()), 31, 5, 3),
-        at(DialogItem::text("hours"), 35, 5),
+        at(DialogItem::text(msg!(Hours, "hours").text()), 35, 5),
         line(DialogItem::fixed("###", &minutes.to_string()), 41, 5, 3),
-        at(DialogItem::text("minutes"), 45, 5),
-        heading("Daylight saving time", LEFT - 1, 6, WIDTH + 2),
+        at(DialogItem::text(msg!(Minutes, "minutes").text()), 45, 5),
+    ];
+    items.extend(dst_items(options));
+    items.extend(recycle_items(options));
+    items
+}
+
+/// The Environment tab's daylight saving time.
+fn dst_items(options: &Options) -> Vec<DialogItem> {
+    let dst = |mode: DstMode| options.dst_mode == mode;
+    vec![
+        heading(
+            msg!(DaylightSavingTime, "Daylight saving time").text(),
+            LEFT - 1,
+            6,
+            WIDTH + 2,
+        ),
         at(
             DialogItem::radio(
-                "Adjust remote timestamp to local co&nventions (Unix)",
+                msg!(
+                    AdjustRemoteTimestampToLocal,
+                    "Adjust remote timestamp to local co&nventions (Unix)"
+                )
+                .text(),
                 dst(DstMode::Unix),
             )
             .group(),
@@ -169,23 +214,57 @@ fn environment(options: &Options) -> Vec<DialogItem> {
         ),
         at(
             DialogItem::radio(
-                "Adjust remote timestamp with &DST (Windows)",
+                msg!(
+                    AdjustRemoteTimestampWithDst,
+                    "Adjust remote timestamp with &DST (Windows)"
+                )
+                .text(),
                 dst(DstMode::Win),
             ),
             LEFT,
             8,
         ),
         at(
-            DialogItem::radio("Preser&ve remote timestamp (Unix)", dst(DstMode::Keep)),
+            DialogItem::radio(
+                msg!(
+                    PreserveRemoteTimestampUnix,
+                    "Preser&ve remote timestamp (Unix)"
+                )
+                .text(),
+                dst(DstMode::Keep),
+            ),
             LEFT,
             9,
         ),
-        at(DialogItem::button("Uni&x").no_close(), LEFT, 10),
-        at(DialogItem::button("&Windows").no_close(), LEFT + 9, 10),
-        heading("Recycle bin", LEFT - 1, 11, WIDTH + 2),
+        at(
+            DialogItem::button(msg!(Unix, "Uni&x").text()).no_close(),
+            LEFT,
+            10,
+        ),
+        at(
+            DialogItem::button(msg!(Windows, "&Windows").text()).no_close(),
+            LEFT + 9,
+            10,
+        ),
+    ]
+}
+
+/// The Environment tab's recycle bin.
+fn recycle_items(options: &Options) -> Vec<DialogItem> {
+    vec![
+        heading(
+            msg!(RecycleBin, "Recycle bin").text(),
+            LEFT - 1,
+            11,
+            WIDTH + 2,
+        ),
         at(
             DialogItem::check(
-                "&Preserve deleted remote files to recycle bin",
+                msg!(
+                    PreserveDeletedRemoteFilesTo,
+                    "&Preserve deleted remote files to recycle bin"
+                )
+                .text(),
                 options.delete_to_recycle_bin,
             ),
             LEFT,
@@ -193,71 +272,139 @@ fn environment(options: &Options) -> Vec<DialogItem> {
         ),
         at(
             DialogItem::check(
-                "Preserve &overwritten remote files to bin (SFTP only)",
+                msg!(
+                    PreserveOverwrittenRemoteFilesTo,
+                    "Preserve &overwritten remote files to bin (SFTP only)"
+                )
+                .text(),
                 options.overwritten_to_recycle_bin,
             ),
             LEFT,
             13,
         ),
-        at(DialogItem::text("&Remote recycle bin:"), LEFT, 14),
+        at(
+            DialogItem::text(msg!(RemoteRecycleBin, "&Remote recycle bin:").text()),
+            LEFT,
+            14,
+        ),
         line(DialogItem::edit(&options.recycle_bin_path), LEFT, 15, WIDTH),
     ]
 }
 
 /// The Directories, SFTP and SCP/Shell tabs' items.
 fn others(options: &Options) -> Vec<DialogItem> {
-    vec![
-        heading("Directories", LEFT - 1, 3, WIDTH + 2),
+    let mut items = vec![
+        heading(
+            msg!(Directories, "Directories").text(),
+            LEFT - 1,
+            3,
+            WIDTH + 2,
+        ),
         at(
-            DialogItem::check("Re&member last used directory", options.update_directories),
+            DialogItem::check(
+                msg!(RememberLastUsedDirectory, "Re&member last used directory").text(),
+                options.update_directories,
+            ),
             LEFT,
             4,
         ),
-        at(DialogItem::text("&Remote directory:"), LEFT, 5),
+        at(
+            DialogItem::text(msg!(RemoteDirectory, "&Remote directory:").text()),
+            LEFT,
+            5,
+        ),
         line(
             DialogItem::edit(&options.remote_directory).history("WinscpRemoteDirectory", false),
             LEFT,
             6,
             WIDTH,
         ),
-        heading("Directory reading options", LEFT - 1, 7, WIDTH + 2),
+        heading(
+            msg!(DirectoryReadingOptions, "Directory reading options").text(),
+            LEFT - 1,
+            7,
+            WIDTH + 2,
+        ),
         at(
-            DialogItem::check("Resolve &symbolic links", options.resolve_symlinks),
+            DialogItem::check(
+                msg!(ResolveSymbolicLinks, "Resolve &symbolic links").text(),
+                options.resolve_symlinks,
+            ),
             LEFT,
             8,
         ),
-        heading("Protocol options", LEFT - 1, 3, WIDTH + 2),
-        at(DialogItem::text("SFTP ser&ver:"), LEFT, 4),
+        heading(
+            msg!(ProtocolOptions, "Protocol options").text(),
+            LEFT - 1,
+            3,
+            WIDTH + 2,
+        ),
+        at(
+            DialogItem::text(msg!(SftpServer, "SFTP ser&ver:").text()),
+            LEFT,
+            4,
+        ),
         line(
             DialogItem::edit(shown_default(&options.sftp_server)),
             VALUES,
             4,
             36,
         ),
-        heading("Shell", LEFT - 1, 3, WIDTH + 2),
-        at(DialogItem::text("S&hell:"), LEFT, 4),
+    ];
+    items.extend(shell_items(options));
+    items
+}
+
+/// The SCP/Shell tab's items.
+fn shell_items(options: &Options) -> Vec<DialogItem> {
+    vec![
+        heading(msg!(Shell, "Shell").text(), LEFT - 1, 3, WIDTH + 2),
+        at(DialogItem::text(msg!(Shell2, "S&hell:").text()), LEFT, 4),
         line(
             DialogItem::edit(shown_default(&options.shell)),
             VALUES,
             4,
             36,
         ),
-        heading("Directory listing", LEFT - 1, 5, WIDTH + 2),
-        at(DialogItem::text("Listing &command:"), LEFT, 6),
+        heading(
+            msg!(DirectoryListing, "Directory listing").text(),
+            LEFT - 1,
+            5,
+            WIDTH + 2,
+        ),
+        at(
+            DialogItem::text(msg!(ListingCommand, "Listing &command:").text()),
+            LEFT,
+            6,
+        ),
         line(DialogItem::edit(&options.listing_command), VALUES, 6, 36),
         at(
-            DialogItem::check("Ignore LS &warnings", options.ignore_ls_warnings),
+            DialogItem::check(
+                msg!(IgnoreLsWarnings, "Ignore LS &warnings").text(),
+                options.ignore_ls_warnings,
+            ),
             LEFT,
             7,
         ),
         at(
-            DialogItem::check("Try to get &full timestamp", options.ls_full_time),
+            DialogItem::check(
+                msg!(TryToGetFullTimestamp, "Try to get &full timestamp").text(),
+                options.ls_full_time,
+            ),
             LEFT,
             8,
         ),
-        heading("Other options", LEFT - 1, 9, WIDTH + 2),
+        heading(
+            msg!(OtherOptions, "Other options").text(),
+            LEFT - 1,
+            9,
+            WIDTH + 2,
+        ),
         at(
-            DialogItem::check("Clear &national variables", options.unset_national_vars),
+            DialogItem::check(
+                msg!(ClearNationalVariables, "Clear &national variables").text(),
+                options.unset_national_vars,
+            ),
             LEFT,
             10,
         ),

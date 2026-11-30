@@ -165,6 +165,7 @@ pub(crate) fn host(version: u32) -> NcHost {
         data_folder: NcStr::new(r"C:\settings\Plugins\counter"),
         transfer: crate::program::tests::no_transfer,
         editor: crate::editor::tests::fake_editor,
+        texts: crate::lang::tests::no_texts,
     }
 }
 

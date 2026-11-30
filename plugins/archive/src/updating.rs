@@ -6,7 +6,7 @@
 
 use std::path::{Path, PathBuf};
 
-use nc_plugin_sdk::{Error, ErrorKind, GetMode, Host};
+use nc_plugin_sdk::{Error, ErrorKind, GetMode, Host, Msg, msg};
 
 use crate::asking::{HostAsks, fault_lines};
 use crate::extract::{Abort, Fault};
@@ -37,10 +37,16 @@ pub struct Written {
 
 /// arclite's `MSG_ERROR_NOT_UPDATABLE`: an archive its format's library does not write, or one inside
 /// another.
-pub const NOT_WRITTEN_YET: &str = "Archive modification not supported";
+pub const NOT_WRITTEN_YET: Msg = msg!(
+    ArchiveModificationNotSupported,
+    "Archive modification not supported"
+);
 
 /// arclite's `MSG_ERROR_UPDATE_UNSUPPORTED_FOR_SINGLEFILEARCHIVE`.
-pub const SINGLE_FILE: &str = "Can't change single file archive format";
+pub const SINGLE_FILE: Msg = msg!(
+    CanTChangeSingleFile,
+    "Can't change single file archive format"
+);
 
 /// arclite's `is_single_file_format`.
 pub fn is_single_file_format(format: &str) -> bool {
@@ -62,7 +68,7 @@ fn delete_after(moving: bool, log: &[Fault], skipped: bool) -> bool {
 }
 
 fn stopped() -> Error {
-    Error::new(ErrorKind::Cancelled, "Stopped")
+    Error::new(ErrorKind::Cancelled, msg!(Stopped, "Stopped"))
 }
 
 fn failed(fault: &Fault) -> Error {

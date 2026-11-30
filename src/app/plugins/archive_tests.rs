@@ -79,9 +79,11 @@ fn enter_on_a_zip_opens_it_and_dot_dot_at_its_root_comes_back_to_it() {
     enter(&mut app, Side::Left, "docs");
     tick_until(&mut app, |app| in_archive(app, "/docs"));
     assert_eq!(names(&app), ["readme.txt"]);
+    // The place inside with the system's separator (far2l's `a.zip:/docs`).
+    let separator = std::path::MAIN_SEPARATOR;
     assert_eq!(
         app.panels[0].look.title.as_deref(),
-        Some(r"Archive:zip:a.zip:\docs")
+        Some(format!("Archive:zip:a.zip:{separator}docs").as_str())
     );
     enter(&mut app, Side::Left, "..");
     tick_until(&mut app, |app| in_archive(app, "/"));

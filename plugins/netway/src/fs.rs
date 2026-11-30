@@ -4,6 +4,7 @@
 //! [`FsFile`]. The connection's commands, when the server runs them, also copy on the server for SFTP
 //! (WinSCP's secondary shell for `cp`).
 
+use nc_plugin_sdk::msg;
 use std::io::SeekFrom;
 
 use russh_sftp::client::SftpSession;
@@ -86,7 +87,10 @@ pub enum FsFile {
 }
 
 fn unsupported() -> std::io::Error {
-    std::io::Error::new(std::io::ErrorKind::Unsupported, "Operation not supported.")
+    std::io::Error::new(
+        std::io::ErrorKind::Unsupported,
+        msg!(OperationNotSupported, "Operation not supported.").text(),
+    )
 }
 
 impl FsFile {
@@ -359,7 +363,7 @@ impl Fs {
                 Err(FsError::Shell(unsupported().to_string()))
             }
             Files::Scp(scp) => (scp.entry(path, false).await?.link_to)
-                .ok_or_else(|| FsError::Shell(format!("{path}: not a link"))),
+                .ok_or_else(|| FsError::Shell(msg!(NotALink, "{0}: not a link").fill(&[&path]))),
         }
     }
 
@@ -460,7 +464,9 @@ impl Fs {
         let command = format!("cp -p -r -f {} {}", quoted(from), quoted(to));
         match run_if_allowed(commands, &command).await {
             None if matches!(self.files, Files::Sftp(_)) => Ok(false),
-            None => Err(FsError::Shell("Cannot execute command.".to_string())),
+            None => Err(FsError::Shell(
+                msg!(CannotExecuteCommand, "Cannot execute command.").to_string(),
+            )),
             Some(done) => done.map(|()| true).map_err(FsError::Shell),
         }
     }

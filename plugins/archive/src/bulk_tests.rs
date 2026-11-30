@@ -16,6 +16,8 @@ fn options(separate_dir: Tri, delete_archive: bool) -> ExtractOptions {
 
 /// arclite's `extract(arc_list)`: a folder of the archive's name when asked, or asked neither way for a
 /// root of more than one entry; the folder given itself otherwise.
+/// Windows only: Windows' paths (`C:\a`).
+#[cfg(windows)]
 #[test]
 fn an_archives_root_goes_into_its_own_folder_as_arclite_decides() {
     let temp = tempfile::tempdir().unwrap();

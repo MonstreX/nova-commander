@@ -95,7 +95,10 @@ fn files_there_are_asked_about() {
     assert!(plan.skipped, "docs/a.txt skipped");
     assert_eq!(
         told.asked,
-        [PathBuf::from("top.txt"), PathBuf::from(r"docs\a.txt")]
+        [
+            PathBuf::from("top.txt"),
+            PathBuf::from("docs").join("a.txt")
+        ]
     );
 }
 
@@ -171,6 +174,8 @@ fn cancel_and_failures() {
 
 /// The sources' folder: the one given when they are all in it (whatever its case), else the folder they
 /// share.
+/// Windows only: Windows' paths (`C:\Data`).
+#[cfg(windows)]
 #[test]
 fn the_sources_folder_is_found() {
     let given = Path::new(r"C:\Data");

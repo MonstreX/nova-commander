@@ -6,6 +6,7 @@
 //! tab's "Enable compression" the listings and whole downloads are asked gzipped. Times and rights are not
 //! set (WebDAV has no way for them).
 
+use nc_plugin_sdk::msg;
 use std::io::Write;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -66,7 +67,13 @@ fn proxy_of(host: &str, link: &Link) -> Result<Option<reqwest::Proxy>, String> {
         (ProxyMethod::Socks5, ProxyDns::No) => "socks5",
         (ProxyMethod::Socks5, _) => "socks5h",
         (ProxyMethod::Http, _) => "http",
-        _ => return Err("WebDAV goes through SOCKS and HTTP proxies only.".to_string()),
+        _ => {
+            return Err(msg!(
+                WebdavGoesThroughSocksAnd,
+                "WebDAV goes through SOCKS and HTTP proxies only."
+            )
+            .to_string());
+        }
     };
     let address = format!("{scheme}://{}:{}", link.proxy_host, link.proxy_port);
     let proxy = reqwest::Proxy::all(address).map_err(|error| error.to_string())?;
@@ -279,7 +286,7 @@ impl Dav {
             },
         };
         let mut entry = (found.pop())
-            .ok_or_else(|| format!("{path}: No such file"))?
+            .ok_or_else(|| msg!(NoSuchFile, "{0}: No such file").fill(&[&path]))?
             .entry;
         if path.trim_end_matches('/').is_empty() {
             entry.name = "/".to_string();
@@ -297,7 +304,7 @@ impl Dav {
         let entry = self.entry(&path).await?;
         match entry.is_dir {
             true => Ok(path),
-            false => Err(format!("{path}: not a folder")),
+            false => Err(msg!(NotAFolder, "{0}: not a folder").fill(&[&path])),
         }
     }
 
@@ -380,7 +387,11 @@ impl DavFile {
         };
         let response = (self.dav.fetch((b"GET", &self.path), build).await).map_err(io)?;
         if offset > 0 && response.status() != StatusCode::PARTIAL_CONTENT {
-            return Err(io("The server cannot resume the transfer.".to_string()));
+            return Err(io(msg!(
+                TheServerCannotResumeThe,
+                "The server cannot resume the transfer."
+            )
+            .to_string()));
         }
         if gzipped(&response) {
             self.inflater = Some(flate2::write::GzDecoder::new(Vec::new()));
@@ -448,7 +459,7 @@ impl DavFile {
             _ if offset == 0 => Ok(0),
             _ => Err(std::io::Error::new(
                 std::io::ErrorKind::Unsupported,
-                "Operation not supported.",
+                msg!(OperationNotSupported, "Operation not supported.").text(),
             )),
         }
     }

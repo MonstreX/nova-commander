@@ -39,6 +39,10 @@ fn every_change_travels_whole() {
         Setting::RemoveReparsePoint,
         Setting::Attributes(Attributes::from_windows_bits(0x0000_0023)),
         Setting::Times(times),
+        Setting::Group("staff".to_string()),
+        Setting::Mode(0o4755),
+        Setting::Immutable(true),
+        Setting::Append(false),
     ] {
         let request = set(path, setting);
         assert_eq!(round_trip(&request), request);

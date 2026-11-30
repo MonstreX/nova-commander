@@ -3,6 +3,7 @@
 //! free space for the user, the SUBST folder, share or image file it stands for, and the device it is on
 //! (ours, owner 2026-11-09). One call reads it all, off the UI thread (ADR-0012 §4).
 
+use crate::platform::files::AsText as _;
 use std::path::Path;
 
 use super::can_be_virtual;
@@ -84,7 +85,7 @@ pub fn disk_info(folder: &Path, show_cd_info: bool) -> DiskInfo {
         .then(|| platform::volumes::storage_device(&root))
         .flatten();
     DiskInfo {
-        size: platform::volumes::disk_size(&folder.to_string_lossy()),
+        size: platform::volumes::disk_size(&folder.text()),
         associated: subst.or(image).or(network),
         root,
         kind,
@@ -114,12 +115,10 @@ fn root_of(folder: &Path) -> String {
     let target = platform::files::link_target(folder).ok();
     let place = target.as_deref().unwrap_or(folder);
     let drive_root = place.ancestors().last().unwrap_or(place);
-    if platform::volumes::drive_kind(&drive_root.to_string_lossy()) == DriveKind::Remote {
-        return drive_root.to_string_lossy().into_owned();
+    if platform::volumes::drive_kind(&drive_root.text()) == DriveKind::Remote {
+        return drive_root.text().into_owned();
     }
-    platform::volumes::volume_of(place)
-        .to_string_lossy()
-        .into_owned()
+    platform::volumes::volume_of(place).text().into_owned()
 }
 
 /// Windows only: the stubs of other systems give no disk data yet.
@@ -138,7 +137,7 @@ mod tests {
                 .ancestors()
                 .last()
                 .unwrap()
-                .to_string_lossy()
+                .text()
                 .to_lowercase()
         );
         assert_eq!(disk.kind, Some(DriveType::Fixed));

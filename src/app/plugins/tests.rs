@@ -239,6 +239,7 @@ fn load_failures_wait_for_the_window_up_and_come_one_at_a_time() {
             title,
             lines,
             error,
+            ..
         } = shown(&app)
         else {
             panic!("FAR's error");
@@ -373,6 +374,7 @@ fn two_plugins_failing_show_one_window_at_a_time() {
             title,
             lines,
             error,
+            ..
         } = window
         else {
             panic!("a failure");
@@ -437,7 +439,7 @@ fn the_temporary_panels_drive_menu_hotkey_is_set_once() {
     let temp = tempfile::tempdir().unwrap();
     let mut app = App::new(temp.path(), 100, 30, &crate::settings::Settings::default());
     app.set_plugins(crate::plugin_host::PluginHost::default());
-    let key = "plugins.tmppanel.hotkeys.disks.Temporary panel";
+    let key = "plugins.tmppanel.hotkeys.disks.0";
     assert_eq!(
         app.plugins.kept_settings.get(key),
         Some(&serde_json::json!("1"))

@@ -1,11 +1,14 @@
 use super::*;
 
+/// A disk's folder as the system writes one.
+const WORK: &str = if cfg!(windows) { r"C:\work" } else { "/work" };
+
 fn transfer(upload: bool, names: &[&str]) -> TransferRequest {
     TransferRequest {
         instance: "sftp-1".to_string(),
         folder: "/home/u".to_string(),
         names: names.iter().map(|name| name.to_string()).collect(),
-        disk: r"C:\work".to_string(),
+        disk: WORK.to_string(),
         upload,
         moving: false,
     }
@@ -23,7 +26,7 @@ fn a_plugins_copy_becomes_the_programs_request() {
             VfsPath::in_session("netway", "sftp-1", "/home/u/dir"),
         ]
     );
-    assert_eq!(down.target, VfsPath::local(r"C:\work"));
+    assert_eq!(down.target, VfsPath::local(WORK));
     assert!(!down.move_);
     assert_eq!(down.existing, Existing::Ask);
     let up = request_of(
@@ -34,7 +37,8 @@ fn a_plugins_copy_becomes_the_programs_request() {
         },
     )
     .unwrap();
-    assert_eq!(up.sources, [VfsPath::local(r"C:\work\b.txt")]);
+    let b = std::path::Path::new(WORK).join("b.txt");
+    assert_eq!(up.sources, [VfsPath::local(b)]);
     assert_eq!(
         up.target,
         VfsPath::in_session("netway", "sftp-1", "/home/u")
@@ -57,7 +61,13 @@ fn nothing_named_is_no_task() {
 /// with / or \ is no task - not one source left out, the whole copy refused.
 #[test]
 fn names_outside_the_folder_a_relative_disk_or_a_bad_panel_are_no_task() {
-    for name in [r"x\..\..\y", "a/b", r"C:\Windows"] {
+    // A `\` parts names on Windows only: elsewhere it is a character of one name.
+    let outside: &[&str] = if cfg!(windows) {
+        &[r"x\..\..\y", "a/b", r"C:\Windows"]
+    } else {
+        &["x/../../y", "a/b", "/etc"]
+    };
+    for &name in outside {
         let up = transfer(true, &["b.txt", name]);
         assert!(request_of("netway", &up).is_none(), "{name}");
     }

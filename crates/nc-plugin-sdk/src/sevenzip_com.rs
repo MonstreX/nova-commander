@@ -1,34 +1,60 @@
 //! 7-Zip's interfaces as its library lays them out (`IArchive.h`, `IStream.h`, `IPassword.h`,
 //! `IProgress.h`, `IDecl.h`; arclite's `7z\h`): the ids, the tables of the functions called, an owned
-//! interface pointer, and `PROPVARIANT` as 7-Zip's Windows build fills it (`VT_BSTR` from `SysAllocString`,
-//! binary data in a `BSTR` by its byte length).
+//! interface pointer, and `PROPVARIANT` as 7-Zip fills it (`VT_BSTR` from its `BSTR`, binary data in a
+//! `BSTR` by its byte length). The one place where the systems' libraries differ (ADR-0022 addendum
+//! S7.5e): `IUnknown` with a virtual destructor (p7zip and 7-Zip before 23 on Unix: two more slots in
+//! every table, [`VIRTUAL_DESTRUCTOR`]), `PROPVARIANT`'s size, `wchar_t` and `BSTR` ([`super::wide`]).
 
 use std::ffi::c_void;
 use std::io;
 use std::ptr::null_mut;
-
-use windows_sys::Win32::Foundation::{SysAllocStringLen, SysFreeString, SysStringByteLen};
-use windows_sys::core::{BSTR, GUID, HRESULT};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::Prop;
+pub(super) use super::wide::{Bstr, Wide, bstr_text, new_bstr, take_bstr};
 
 /// A COM object's pointer.
 pub(super) type Raw = *mut c_void;
 
-pub(super) const S_OK: HRESULT = 0;
-pub(super) const S_FALSE: HRESULT = 1;
+/// A COM result: negative is a failure.
+pub(super) type HResult = i32;
+
+/// A COM interface's id, laid out as Windows' `GUID`.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Guid {
+    pub data1: u32,
+    pub data2: u16,
+    pub data3: u16,
+    pub data4: [u8; 8],
+}
+
+impl Guid {
+    /// The id as it is written (`{data1-data2-data3-data4}`) as one number.
+    pub const fn from_u128(value: u128) -> Self {
+        Self {
+            data1: (value >> 96) as u32,
+            data2: (value >> 80) as u16,
+            data3: (value >> 64) as u16,
+            data4: (value as u64).to_be_bytes(),
+        }
+    }
+}
+
+pub(super) const S_OK: HResult = 0;
+pub(super) const S_FALSE: HResult = 1;
 /// `E_ABORT`.
-pub(super) const E_ABORT: HRESULT = 0x8000_4004_u32.cast_signed();
+pub(super) const E_ABORT: HResult = 0x8000_4004_u32.cast_signed();
 /// `E_NOINTERFACE`.
-pub(super) const E_NOINTERFACE: HRESULT = 0x8000_4002_u32.cast_signed();
+pub(super) const E_NOINTERFACE: HResult = 0x8000_4002_u32.cast_signed();
 /// `E_FAIL`.
-pub(super) const E_FAIL: HRESULT = 0x8000_4005_u32.cast_signed();
+pub(super) const E_FAIL: HResult = 0x8000_4005_u32.cast_signed();
 /// `HRESULT_FROM_WIN32(ERROR_INVALID_DATA)`: arclite reads it from `Open` as "not this format".
-pub(super) const INVALID_DATA: HRESULT = 0x8007_000D_u32.cast_signed();
+pub(super) const INVALID_DATA: HResult = 0x8007_000D_u32.cast_signed();
 
 /// 7-Zip's interface `group`, `sub`: `{23170F69-40C1-278A-0000-00gg00ss0000}`.
-const fn seven(group: u8, sub: u8) -> GUID {
-    GUID {
+const fn seven(group: u8, sub: u8) -> Guid {
+    Guid {
         data1: 0x2317_0F69,
         data2: 0x40C1,
         data3: 0x278A,
@@ -36,26 +62,26 @@ const fn seven(group: u8, sub: u8) -> GUID {
     }
 }
 
-pub(super) const IID_UNKNOWN: GUID = GUID::from_u128(0x0000_0000_0000_0000_c000_0000_0000_0046);
-pub(super) const IID_PROGRESS: GUID = seven(0, 0x05);
-pub(super) const IID_SEQUENTIAL_IN_STREAM: GUID = seven(3, 0x01);
-pub(super) const IID_SEQUENTIAL_OUT_STREAM: GUID = seven(3, 0x02);
-pub(super) const IID_IN_STREAM: GUID = seven(3, 0x03);
-pub(super) const IID_CRYPTO_GET_TEXT_PASSWORD: GUID = seven(5, 0x10);
-pub(super) const IID_ALLOW_TAIL: GUID = seven(6, 0x05);
-pub(super) const IID_OPEN_CALLBACK: GUID = seven(6, 0x10);
-pub(super) const IID_EXTRACT_CALLBACK: GUID = seven(6, 0x20);
-pub(super) const IID_OPEN_VOLUME_CALLBACK: GUID = seven(6, 0x30);
-pub(super) const IID_GET_STREAM: GUID = seven(6, 0x40);
-pub(super) const IID_IN_ARCHIVE: GUID = seven(6, 0x60);
-pub(super) const IID_OUT_STREAM: GUID = seven(3, 0x04);
-pub(super) const IID_CRYPTO_GET_TEXT_PASSWORD2: GUID = seven(5, 0x11);
-pub(super) const IID_SET_PROPERTIES: GUID = seven(6, 0x03);
-pub(super) const IID_UPDATE_CALLBACK: GUID = seven(6, 0x80);
-pub(super) const IID_OUT_ARCHIVE: GUID = seven(6, 0xA0);
+pub(super) const IID_UNKNOWN: Guid = Guid::from_u128(0x0000_0000_0000_0000_c000_0000_0000_0046);
+pub(super) const IID_PROGRESS: Guid = seven(0, 0x05);
+pub(super) const IID_SEQUENTIAL_IN_STREAM: Guid = seven(3, 0x01);
+pub(super) const IID_SEQUENTIAL_OUT_STREAM: Guid = seven(3, 0x02);
+pub(super) const IID_IN_STREAM: Guid = seven(3, 0x03);
+pub(super) const IID_CRYPTO_GET_TEXT_PASSWORD: Guid = seven(5, 0x10);
+pub(super) const IID_ALLOW_TAIL: Guid = seven(6, 0x05);
+pub(super) const IID_OPEN_CALLBACK: Guid = seven(6, 0x10);
+pub(super) const IID_EXTRACT_CALLBACK: Guid = seven(6, 0x20);
+pub(super) const IID_OPEN_VOLUME_CALLBACK: Guid = seven(6, 0x30);
+pub(super) const IID_GET_STREAM: Guid = seven(6, 0x40);
+pub(super) const IID_IN_ARCHIVE: Guid = seven(6, 0x60);
+pub(super) const IID_OUT_STREAM: Guid = seven(3, 0x04);
+pub(super) const IID_CRYPTO_GET_TEXT_PASSWORD2: Guid = seven(5, 0x11);
+pub(super) const IID_SET_PROPERTIES: Guid = seven(6, 0x03);
+pub(super) const IID_UPDATE_CALLBACK: Guid = seven(6, 0x80);
+pub(super) const IID_OUT_ARCHIVE: Guid = seven(6, 0xA0);
 
 /// An id as one number, its parts in the order it is written.
-pub(super) fn id_number(id: &GUID) -> u128 {
+pub(super) fn id_number(id: &Guid) -> u128 {
     (u128::from(id.data1) << 96)
         | (u128::from(id.data2) << 80)
         | (u128::from(id.data3) << 64)
@@ -63,64 +89,140 @@ pub(super) fn id_number(id: &GUID) -> u128 {
 }
 
 /// Whether two ids are one.
-pub(super) fn same(one: &GUID, other: &GUID) -> bool {
+pub(super) fn same(one: &Guid, other: &Guid) -> bool {
     id_number(one) == id_number(other)
 }
 
-/// `IUnknown`'s functions, first in every interface's table (Windows' `IUnknown`: no destructor).
+/// Whether the libraries' `IUnknown` has a virtual destructor (far2l's `bUseVirtualDestructor`): set by
+/// the first library loaded (its `GetModuleProp(kInterfaceType)`, none: p7zip's, with it); never on
+/// Windows.
+pub(super) static VIRTUAL_DESTRUCTOR: AtomicBool = AtomicBool::new(false);
+
+/// The slots between `IUnknown`'s three and an interface's own: the destructor's two (the Itanium ABI's
+/// complete and deleting destructors) when the libraries have it.
+fn destructor_slots() -> usize {
+    if VIRTUAL_DESTRUCTOR.load(Ordering::Relaxed) {
+        2
+    } else {
+        0
+    }
+}
+
+/// `IUnknown`'s functions, first in every interface's table.
 #[repr(C)]
+#[derive(Clone, Copy)]
 pub(super) struct Unknown {
-    pub query: unsafe extern "system" fn(Raw, *const GUID, *mut Raw) -> HRESULT,
+    pub query: unsafe extern "system" fn(Raw, *const Guid, *mut Raw) -> HResult,
     pub add_ref: unsafe extern "system" fn(Raw) -> u32,
     pub release: unsafe extern "system" fn(Raw) -> u32,
 }
 
-/// `ISequentialInStream` and `IInStream`'s table (`IInStream` adds `Seek`).
+/// A virtual destructor's slot of an object of the program's: never called (the library ends an object
+/// by `Release`, which is the program's).
+unsafe extern "C" fn no_destructor(_this: Raw) {}
+
+/// A table of the program's without the destructor's slots.
 #[repr(C)]
-pub(super) struct InStreamTable {
-    pub unknown: Unknown,
-    pub read: unsafe extern "system" fn(Raw, *mut c_void, u32, *mut u32) -> HRESULT,
-    pub seek: unsafe extern "system" fn(Raw, i64, u32, *mut u64) -> HRESULT,
+struct Plain<M> {
+    unknown: Unknown,
+    methods: M,
 }
 
-/// `IInArchive`'s table.
+/// A table of the program's with them.
+#[repr(C)]
+struct WithDestructor<M> {
+    unknown: Unknown,
+    destructor: [unsafe extern "C" fn(Raw); 2],
+    methods: M,
+}
+
+/// Both layouts of one of the program's interface tables; an object takes the libraries' ([`Self::pick`]).
+pub(super) struct Tables<M: 'static> {
+    plain: Plain<M>,
+    with_destructor: WithDestructor<M>,
+}
+
+impl<M: Copy> Tables<M> {
+    pub const fn new(unknown: Unknown, methods: M) -> Self {
+        Self {
+            plain: Plain { unknown, methods },
+            with_destructor: WithDestructor {
+                unknown,
+                destructor: [no_destructor, no_destructor],
+                methods,
+            },
+        }
+    }
+}
+
+impl<M> Tables<M> {
+    /// The table an object of the program's starts with, as the libraries lay theirs out.
+    pub fn pick(&'static self) -> *const c_void {
+        if destructor_slots() == 0 {
+            (&raw const self.plain).cast()
+        } else {
+            (&raw const self.with_destructor).cast()
+        }
+    }
+}
+
+/// `ISequentialInStream` and `IInStream`'s functions (`IInStream` adds `Seek`).
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub(super) struct InStreamTable {
+    pub read: unsafe extern "system" fn(Raw, *mut c_void, u32, *mut u32) -> HResult,
+    pub seek: unsafe extern "system" fn(Raw, i64, u32, *mut u64) -> HResult,
+}
+
+/// `IInArchive`'s functions.
 #[repr(C)]
 pub(super) struct InArchiveTable {
-    pub unknown: Unknown,
-    pub open: unsafe extern "system" fn(Raw, Raw, *const u64, Raw) -> HRESULT,
-    pub close: unsafe extern "system" fn(Raw) -> HRESULT,
-    pub number_of_items: unsafe extern "system" fn(Raw, *mut u32) -> HRESULT,
-    pub property: unsafe extern "system" fn(Raw, u32, u32, *mut PropVariant) -> HRESULT,
-    pub extract: unsafe extern "system" fn(Raw, *const u32, u32, i32, Raw) -> HRESULT,
-    pub archive_property: unsafe extern "system" fn(Raw, u32, *mut PropVariant) -> HRESULT,
-    pub number_of_properties: unsafe extern "system" fn(Raw, *mut u32) -> HRESULT,
+    pub open: unsafe extern "system" fn(Raw, Raw, *const u64, Raw) -> HResult,
+    pub close: unsafe extern "system" fn(Raw) -> HResult,
+    pub number_of_items: unsafe extern "system" fn(Raw, *mut u32) -> HResult,
+    pub property: unsafe extern "system" fn(Raw, u32, u32, *mut PropVariant) -> HResult,
+    pub extract: unsafe extern "system" fn(Raw, *const u32, u32, i32, Raw) -> HResult,
+    pub archive_property: unsafe extern "system" fn(Raw, u32, *mut PropVariant) -> HResult,
+    pub number_of_properties: unsafe extern "system" fn(Raw, *mut u32) -> HResult,
     pub property_info:
-        unsafe extern "system" fn(Raw, u32, *mut BSTR, *mut u32, *mut u16) -> HRESULT,
-    pub number_of_archive_properties: unsafe extern "system" fn(Raw, *mut u32) -> HRESULT,
+        unsafe extern "system" fn(Raw, u32, *mut Bstr, *mut u32, *mut u16) -> HResult,
+    pub number_of_archive_properties: unsafe extern "system" fn(Raw, *mut u32) -> HResult,
     pub archive_property_info:
-        unsafe extern "system" fn(Raw, u32, *mut BSTR, *mut u32, *mut u16) -> HRESULT,
+        unsafe extern "system" fn(Raw, u32, *mut Bstr, *mut u32, *mut u16) -> HResult,
 }
 
-/// `IInArchiveGetStream`'s table.
+/// `IInArchiveGetStream`'s functions.
 #[repr(C)]
 pub(super) struct GetStreamTable {
-    pub unknown: Unknown,
-    pub stream: unsafe extern "system" fn(Raw, u32, *mut Raw) -> HRESULT,
+    pub stream: unsafe extern "system" fn(Raw, u32, *mut Raw) -> HResult,
 }
 
-/// `IArchiveAllowTail`'s table.
+/// `IArchiveAllowTail`'s functions.
 #[repr(C)]
 pub(super) struct AllowTailTable {
-    pub unknown: Unknown,
-    pub allow_tail: unsafe extern "system" fn(Raw, i32) -> HRESULT,
+    pub allow_tail: unsafe extern "system" fn(Raw, i32) -> HResult,
 }
 
 /// A failed `HRESULT` as an error.
-pub(super) fn check(result: HRESULT) -> io::Result<()> {
+pub(super) fn check(result: HResult) -> io::Result<()> {
     if result < 0 {
         Err(io::Error::from_raw_os_error(result))
     } else {
         Ok(())
+    }
+}
+
+/// The functions of the interface `raw` points at as `T`: after `IUnknown`'s, and the destructor's when
+/// the libraries have it.
+///
+/// # Safety
+/// `raw` must be a live COM object; `T` the functions of its interface (or of one it derives from).
+pub(super) unsafe fn table_of<'a, T>(raw: Raw) -> &'a T {
+    // SAFETY: the caller's: a COM object starts with its table's pointer; the table holds `IUnknown`'s
+    // three slots, the destructor's as the libraries lay them out, then the interface's own.
+    unsafe {
+        let slots = (*raw.cast::<*const *const c_void>()).add(3 + destructor_slots());
+        &*slots.cast::<T>()
     }
 }
 
@@ -146,20 +248,27 @@ impl Com {
         raw
     }
 
-    /// Its table as `T`.
+    /// The interface's own functions as `T`: after `IUnknown`'s, and the destructor's when the libraries
+    /// have it.
     ///
     /// # Safety
-    /// `T` must be the table of the interface the pointer is of (or of one it derives from).
+    /// `T` must be the functions of the interface the pointer is of (or of one it derives from).
     pub unsafe fn table<T>(&self) -> &T {
-        // SAFETY: a COM object starts with its table's pointer; the caller names the table's type.
-        unsafe { &**self.0.cast::<*const T>() }
+        // SAFETY: the caller's.
+        unsafe { table_of(self.0) }
+    }
+
+    /// `IUnknown`'s functions, at the table's start.
+    fn unknown(&self) -> &Unknown {
+        // SAFETY: every interface's table starts with them.
+        unsafe { &**self.0.cast::<*const Unknown>() }
     }
 
     /// The object's interface `iid`; none when it has not.
-    pub fn query(&self, iid: &GUID) -> Option<Self> {
+    pub fn query(&self, iid: &Guid) -> Option<Self> {
         let mut out: Raw = null_mut();
-        // SAFETY: every interface starts with `IUnknown`'s table; the answer's place lives through it.
-        let result = unsafe { (self.table::<Unknown>().query)(self.0, iid, &raw mut out) };
+        // SAFETY: `IUnknown`'s `QueryInterface`; the answer's place lives through it.
+        let result = unsafe { (self.unknown().query)(self.0, iid, &raw mut out) };
         if result < 0 { None } else { Self::take(out) }
     }
 }
@@ -167,7 +276,7 @@ impl Com {
 impl Clone for Com {
     fn clone(&self) -> Self {
         // SAFETY: `IUnknown`'s `AddRef` on a live object; the copy releases it.
-        unsafe { (self.table::<Unknown>().add_ref)(self.0) };
+        unsafe { (self.unknown().add_ref)(self.0) };
         Self(self.0)
     }
 }
@@ -175,7 +284,7 @@ impl Clone for Com {
 impl Drop for Com {
     fn drop(&mut self) {
         // SAFETY: the one reference this owns, released once.
-        unsafe { (self.table::<Unknown>().release)(self.0) };
+        unsafe { (self.unknown().release)(self.0) };
     }
 }
 
@@ -194,19 +303,27 @@ const VT_INT: u16 = 22;
 const VT_UINT: u16 = 23;
 const VT_FILETIME: u16 = 64;
 
-/// `PROPVARIANT`: its type, three reserved words, its value (at most 16 bytes): the system's 24 bytes on
-/// 64-bit Windows, so an array of them (`SetProperties`' values) has the system's stride. A 32-bit build
-/// (the system's 16 bytes) would need its own layout: the program is built for 64 bits only.
+/// The words of a `PROPVARIANT`'s value: 16 bytes on Windows (the system's 24-byte `PROPVARIANT` on 64
+/// bits, so an array of them - `SetProperties`' values - has its stride), 8 in 7-Zip's own for Unix
+/// (`MyWindows.h`: no member past 8 bytes, 16 in all).
+#[cfg(windows)]
+const VALUE_WORDS: usize = 2;
+#[cfg(not(windows))]
+const VALUE_WORDS: usize = 1;
+
+/// `PROPVARIANT`: its type, three reserved words, its value. The program is built for 64 bits only.
 #[repr(C)]
 #[derive(Debug)]
 pub(super) struct PropVariant {
     vt: u16,
     reserved: [u16; 3],
-    value: [u64; 2],
+    value: [u64; VALUE_WORDS],
 }
 
-#[cfg(target_pointer_width = "64")]
+#[cfg(all(windows, target_pointer_width = "64"))]
 const _: () = assert!(std::mem::size_of::<PropVariant>() == 24);
+#[cfg(not(windows))]
+const _: () = assert!(std::mem::size_of::<PropVariant>() == 16);
 
 impl PropVariant {
     /// `VT_EMPTY`, as 7-Zip's callers set it before a call fills it.
@@ -214,7 +331,7 @@ impl PropVariant {
         Self {
             vt: VT_EMPTY,
             reserved: [0; 3],
-            value: [0; 2],
+            value: [0; VALUE_WORDS],
         }
     }
 
@@ -240,8 +357,8 @@ impl PropVariant {
             VT_I4 | VT_INT => Prop::I64(i64::from(low as u32 as i32)),
             VT_I8 => Prop::I64(low.cast_signed()),
             VT_FILETIME => Prop::Time(low),
-            VT_BSTR if binary => Prop::Bytes(bstr_bytes(low as usize as BSTR)),
-            VT_BSTR => Prop::Text(bstr_text(low as usize as BSTR)),
+            VT_BSTR if binary => Prop::Bytes(super::wide::bstr_bytes(low as usize as Bstr)),
+            VT_BSTR => Prop::Text(bstr_text(low as usize as Bstr)),
             VT_EMPTY => Prop::Empty,
             other => Prop::Other(other),
         }
@@ -265,10 +382,12 @@ impl PropVariant {
             Prop::Text(text) => (VT_BSTR, new_bstr(text) as usize as u64),
             Prop::Empty | Prop::Bytes(_) | Prop::Other(_) => (VT_EMPTY, 0),
         };
+        let mut words = [0; VALUE_WORDS];
+        words[0] = value;
         // SAFETY: the caller's `PROPVARIANT`, written whole (its type and its value's first word).
         unsafe {
             (*out).vt = vt;
-            (*out).value = [value, 0];
+            (*out).value = words;
         }
     }
 }
@@ -276,52 +395,10 @@ impl PropVariant {
 impl Drop for PropVariant {
     fn drop(&mut self) {
         if self.vt == VT_BSTR {
-            // SAFETY: the library's `BSTR`, from `SysAllocString*`, freed once (null does nothing).
-            unsafe { SysFreeString(self.value[0] as usize as BSTR) };
+            // SAFETY: the library's `BSTR` (or one of `new_bstr`), freed once (null does nothing).
+            unsafe { super::wide::free(self.value[0] as usize as Bstr) };
         }
     }
-}
-
-/// A new `BSTR` of `text` (null when the system has no memory).
-pub(super) fn new_bstr(text: &str) -> BSTR {
-    let wide: Vec<u16> = text.encode_utf16().collect();
-    let length = u32::try_from(wide.len()).unwrap_or(u32::MAX);
-    // SAFETY: `length` units of `wide` are read; the system adds the end.
-    unsafe { SysAllocStringLen(wide.as_ptr(), length) }
-}
-
-/// The bytes a `BSTR` holds (7-Zip's binary values: a class id, a signature).
-fn bstr_bytes(text: BSTR) -> Vec<u8> {
-    if text.is_null() {
-        return Vec::new();
-    }
-    // SAFETY: a live `BSTR`: its byte length is stored before it.
-    let length = unsafe { SysStringByteLen(text) } as usize;
-    // SAFETY: `length` bytes from its start belong to it.
-    unsafe { std::slice::from_raw_parts(text.cast::<u8>(), length) }.to_vec()
-}
-
-/// The text a `BSTR` holds.
-pub(super) fn bstr_text(text: BSTR) -> String {
-    let bytes = bstr_bytes(text);
-    let units: Vec<u16> = bytes
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
-        .collect();
-    String::from_utf16_lossy(&units)
-}
-
-/// A `BSTR` the library gave, read and freed.
-pub(super) fn take_bstr(text: BSTR) -> Option<String> {
-    if text.is_null() {
-        return None;
-    }
-    let read = bstr_text(text);
-    // SAFETY: the library's `BSTR`, now the caller's; freed once.
-    unsafe { SysFreeString(text) };
-    Some(read)
 }
 
 #[cfg(test)]

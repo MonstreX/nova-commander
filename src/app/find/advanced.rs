@@ -8,9 +8,10 @@ use super::super::dialog::{Dialog, FormAction};
 use super::super::form::{Control, Form, Item};
 use super::super::line_input::LineInput;
 use super::App;
+use crate::lang::{Msg, msg};
 use crate::vfs::filter::parse_size;
 
-pub(super) const ADVANCED_TITLE: &str = "Find file advanced options";
+pub(super) const ADVANCED_TITLE: Msg = msg!(FindFileAdvancedTitle, "Find file advanced options");
 pub(super) const SEARCH_FIRST: usize = 1;
 pub(super) const COLUMN_TYPES: usize = 4;
 pub(super) const COLUMN_WIDTHS: usize = 6;
@@ -47,20 +48,28 @@ impl App {
             Item::new(
                 5,
                 2,
-                Control::Text("Search only in the &first:".to_string()),
+                Control::Text(msg!(FindFileSearchFirst, "Search only in the &first:").to_string()),
             ),
             edit(3, &find.first),
             Item::new(0, 4, Control::Separator),
-            Item::new(5, 5, Control::Text("Column &types".to_string())),
+            Item::new(
+                5,
+                5,
+                Control::Text(msg!(FindAlternateModeTypes, "Column &types").to_string()),
+            ),
             edit(6, &find.column_types),
-            Item::new(5, 7, Control::Text("Column &widths".to_string())),
+            Item::new(
+                5,
+                7,
+                Control::Text(msg!(FindAlternateModeWidths, "Column &widths").to_string()),
+            ),
             edit(8, &find.column_widths),
             Item::new(0, 9, Control::Separator),
-            button("OK", true),
-            button("Cancel", false),
+            button(msg!(Ok, "OK").text(), true),
+            button(msg!(Cancel, "Cancel").text(), false),
         ];
         self.show_dialog(Dialog::Form {
-            form: Form::new(ADVANCED_TITLE, 52 + 4, 13, items),
+            form: Form::new(ADVANCED_TITLE.text(), 52 + 4, 13, items),
             action: FormAction::FindAdvanced,
         });
     }
@@ -72,8 +81,11 @@ impl App {
                 // FAR's `AdvancedDlgProc`: the warning, and the dialog stays.
                 self.find.advanced = Some(form.clone());
                 self.show_dialog(Dialog::error(
-                    ADVANCED_TITLE,
-                    vec!["File size field is incorrectly filled".to_string()],
+                    ADVANCED_TITLE.text(),
+                    vec![
+                        msg!(BadFileSizeFormat, "File size field is incorrectly filled")
+                            .to_string(),
+                    ],
                 ));
                 return;
             }

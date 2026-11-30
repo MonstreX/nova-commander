@@ -74,6 +74,14 @@ fn workspace() -> (Temp, PathBuf, PathBuf, PathBuf) {
     write(&schemes.join("base").join("c.hrc"), "c's scheme");
     write(&folder.join("hrc").join("base").join("c.hrc"), "an old c");
     write(&folder.join("hrc").join("mine.hrc"), "the user's");
+    write(
+        &root.join("src").join("main.rs"),
+        "const T: Msg = msg!(Title, \"Nova\");",
+    );
+    write(
+        &root.join("assets").join("lang").join("NovaRus.lng"),
+        ".Language=Russian,Russian\nTitle=\"Нова\"\n",
+    );
     std::fs::create_dir_all(root.join("plugins").join("unfinished")).unwrap();
     write(&built.join(exe()), "the program");
     write(&built.join(library("real_lib")), "real's code");
@@ -88,7 +96,7 @@ fn workspace() -> (Temp, PathBuf, PathBuf, PathBuf) {
 #[test]
 fn the_program_and_its_plugins_are_laid_out_without_the_test_ones() {
     let (_temp, root, built, folder) = workspace();
-    package(&root, &built, &folder, false).unwrap();
+    package(&root, &built, &folder, Plugins::Real).unwrap();
     assert_eq!(read(&folder.join(exe())), "the program");
     assert_eq!(
         read(&folder.join("LICENSE")),
@@ -140,9 +148,42 @@ fn the_program_and_its_plugins_are_laid_out_without_the_test_ones() {
 }
 
 #[test]
+fn the_language_files_lie_beside_the_program_english_made_from_the_code() {
+    let (_temp, root, built, folder) = workspace();
+    package(&root, &built, &folder, Plugins::Real).unwrap();
+    assert!(
+        read(&folder.join("NovaEng.lng")).ends_with("Title=\"Nova\"\n"),
+        "English made from the code"
+    );
+    assert!(read(&folder.join("NovaRus.lng")).contains("Нова"));
+}
+
+#[test]
+fn a_plugins_language_files_lie_beside_its_library_english_made_from_its_code() {
+    let (_temp, root, built, folder) = workspace();
+    let real = root.join("plugins").join("real");
+    write(
+        &real.join("src").join("lib.rs"),
+        "const T: Msg = msg!(RealTitle, \"Real\");",
+    );
+    write(
+        &real.join("lang").join("RealRus.lng"),
+        ".Language=Russian,Russian\nRealTitle=\"Настоящий\"\n",
+    );
+    write(&real.join("lang").join("notes.txt"), "not a language");
+    package(&root, &built, &folder, Plugins::Real).unwrap();
+    let place = folder.join("plugins").join("real");
+    let english = read(&place.join("RealEng.lng"));
+    assert!(english.ends_with("RealTitle=\"Real\"\n"), "{english}");
+    assert!(english.contains("`RealEng.lng.custom`"), "{english}");
+    assert!(read(&place.join("RealRus.lng")).contains("Настоящий"));
+    assert!(!place.join("notes.txt").exists());
+}
+
+#[test]
 fn the_test_plugins_come_when_asked() {
     let (_temp, root, built, folder) = workspace();
-    package(&root, &built, &folder, true).unwrap();
+    package(&root, &built, &folder, Plugins::WithTests).unwrap();
     let probe = folder.join("plugins").join("probe");
     assert_eq!(read(&probe.join("plugin.json")), PROBE);
     assert_eq!(read(&probe.join(library("probe"))), "probe's code");
@@ -158,13 +199,66 @@ fn the_test_plugins_come_when_asked() {
 }
 
 #[test]
+fn a_plugin_of_other_systems_is_left_out_and_one_of_this_system_laid_out() {
+    let (_temp, root, built, folder) = workspace();
+    let elsewhere =
+        r#"{"name": "elsewhere", "api": 2, "library": "elsewhere", "systems": ["no-such"]}"#;
+    let here = format!(
+        r#"{{"name": "here", "api": 2, "library": "here", "systems": ["no-such", "{}"]}}"#,
+        std::env::consts::OS
+    );
+    write(
+        &root.join("plugins").join("elsewhere").join("plugin.json"),
+        elsewhere,
+    );
+    write(
+        &root.join("plugins").join("here").join("plugin.json"),
+        &here,
+    );
+    write(&built.join(library("here")), "here's code");
+    write(
+        &folder.join("plugins").join("elsewhere").join("old.txt"),
+        "old",
+    );
+    package(&root, &built, &folder, Plugins::WithTests).unwrap();
+    let plugins = folder.join("plugins");
+    assert!(
+        !plugins.join("elsewhere").exists(),
+        "not built for this system; an earlier one goes"
+    );
+    assert_eq!(
+        read(&plugins.join("here").join(library("here"))),
+        "here's code"
+    );
+    assert_eq!(
+        read(&plugins.join("real").join(library("real_lib"))),
+        "real's code",
+        "no systems named: every one"
+    );
+}
+
+#[test]
+fn where_no_plugin_loads_none_is_laid_out_and_earlier_ones_go() {
+    let (_temp, root, built, folder) = workspace();
+    package(&root, &built, &folder, Plugins::None).unwrap();
+    assert_eq!(read(&folder.join(exe())), "the program");
+    let plugins = folder.join("plugins");
+    assert!(
+        !plugins.join("real").exists(),
+        "an earlier packaging's goes"
+    );
+    assert!(!plugins.join("probe").exists());
+    assert_eq!(read(&plugins.join("foreign").join("keep.txt")), "theirs");
+}
+
+#[test]
 fn the_builds_own_folder_gets_its_plugins_and_keeps_its_program() {
     let (_temp, root, built, _folder) = workspace();
     write(
         &built.join("plugins").join("real").join("plugin.json"),
         r#"{"name": "real", "api": 1, "library": "real_lib"}"#,
     );
-    package(&root, &built, &built, false).unwrap();
+    package(&root, &built, &built, Plugins::Real).unwrap();
     assert_eq!(
         read(&built.join(exe())),
         "the program",
@@ -183,7 +277,7 @@ fn the_builds_own_folder_gets_its_plugins_and_keeps_its_program() {
 fn a_new_folder_is_made() {
     let (_temp, root, built, folder) = workspace();
     let fresh = folder.join("deeper").join("still");
-    package(&root, &built, &fresh, false).unwrap();
+    package(&root, &built, &fresh, Plugins::Real).unwrap();
     assert!(fresh.join(exe()).is_file());
     assert!(
         fresh
@@ -198,10 +292,10 @@ fn a_new_folder_is_made() {
 fn what_is_not_built_stops_it_saying_which() {
     let (_temp, root, built, folder) = workspace();
     std::fs::remove_file(built.join(library("real_lib"))).unwrap();
-    let error = package(&root, &built, &folder, false).unwrap_err();
+    let error = package(&root, &built, &folder, Plugins::Real).unwrap_err();
     assert!(error.contains(&library("real_lib")), "{error}");
     std::fs::remove_file(built.join(exe())).unwrap();
-    let error = package(&root, &built, &folder, false).unwrap_err();
+    let error = package(&root, &built, &folder, Plugins::Real).unwrap_err();
     assert!(error.contains(&exe()), "{error}");
 }
 
@@ -219,7 +313,7 @@ fn a_library_not_named_plainly_stops_it() {
             &root.join("plugins").join("real").join("plugin.json"),
             manifest,
         );
-        let error = package(&root, &built, &folder, false).unwrap_err();
+        let error = package(&root, &built, &folder, Plugins::Real).unwrap_err();
         assert!(
             error.ends_with("no library named plainly"),
             "{manifest}: {error}"
@@ -231,18 +325,76 @@ fn a_library_not_named_plainly_stops_it() {
     }
 }
 
+/// The archive takes what was laid out under the folder's name, not the user's settings beside it nor
+/// a plugin of another's left there (review of the Linux implementation E16); it lies beside the folder.
+#[test]
+fn the_archive_holds_what_was_laid_out_only() {
+    let (_temp, root, built, folder) = workspace();
+    let laid_out = package(&root, &built, &folder, Plugins::Real).unwrap();
+    assert_eq!(laid_out, ["real"]);
+    write(&folder.join("settings").join("settings.json"), "{}");
+    write(
+        &folder.join("plugins").join("foreign").join("plugin.json"),
+        "{}",
+    );
+    let (parent, name, entries) = archive_entries(&folder, &laid_out).unwrap();
+    assert_eq!(
+        (parent.as_path(), name.as_str()),
+        (folder.parent().unwrap(), "portable")
+    );
+    assert_eq!(
+        entries,
+        [
+            "portable/LICENSE".to_string(),
+            "portable/THIRD-PARTY-NOTICES.md".to_string(),
+            "portable/hrc".to_string(),
+            "portable/NovaEng.lng".to_string(),
+            "portable/NovaRus.lng".to_string(),
+            format!("portable/{}", exe()),
+            "portable/plugins/real".to_string(),
+        ]
+    );
+    archive(&folder, &laid_out).unwrap();
+    let listed = Command::new("tar")
+        .args(["-tzf"])
+        .arg(folder.with_file_name("portable.tar.gz"))
+        .output()
+        .unwrap();
+    let listed = String::from_utf8_lossy(&listed.stdout);
+    assert!(
+        listed.lines().any(|line| line.ends_with(&exe())),
+        "{listed}"
+    );
+    assert!(listed.contains("plugins/real/plugin.json"), "{listed}");
+    assert!(!listed.contains("settings"), "{listed}");
+    assert!(!listed.contains("foreign"), "{listed}");
+    if cfg!(unix) {
+        let owners = Command::new("tar")
+            .args(["-tvzf"])
+            .arg(folder.with_file_name("portable.tar.gz"))
+            .arg("--numeric-owner")
+            .output()
+            .unwrap();
+        let owners = String::from_utf8_lossy(&owners.stdout);
+        assert!(
+            owners.lines().all(|line| line.contains(" 0/0 ")),
+            "{owners}"
+        );
+    }
+}
+
 #[test]
 fn a_broken_manifest_stops_it() {
     let (_temp, root, built, folder) = workspace();
     write(&root.join("plugins").join("real").join("plugin.json"), "{");
-    let error = package(&root, &built, &folder, false).unwrap_err();
+    let error = package(&root, &built, &folder, Plugins::Real).unwrap_err();
     assert!(error.contains("plugin.json"), "{error}");
 }
 
 #[test]
 fn a_task_is_named_with_its_folder() {
     let args = |args: &[&str]| run(&args.iter().map(ToString::to_string).collect::<Vec<_>>());
-    let usage = "usage: package <folder> [--release] [--test-plugins]";
+    let usage = "usage: package <folder> [--release] [--test-plugins] [--archive]";
     assert_eq!(args(&[]).unwrap_err(), usage);
     assert_eq!(args(&["package"]).unwrap_err(), usage);
     assert_eq!(

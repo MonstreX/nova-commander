@@ -96,12 +96,8 @@ pub fn handle_key(popup: &mut Popup, key: KeyEvent) -> PopupOutcome {
         KeyCode::Char('-') => return PopupOutcome::Choose(popup.selected, ChooseKey::Minus),
         KeyCode::Char('*') => return PopupOutcome::Choose(popup.selected, ChooseKey::Star),
         KeyCode::Char(ch) => {
-            let ch = super::vmenu_keys::lower(ch);
-            if let Some(index) = popup
-                .items
-                .iter()
-                .position(|item| item.hotkey() == Some(ch))
-            {
+            let hotkeys: Vec<Option<char>> = popup.items.iter().map(|item| item.hotkey()).collect();
+            if let Some(index) = super::vmenu_keys::hotkey_at(&hotkeys, ch) {
                 return PopupOutcome::Choose(index, ChooseKey::Enter);
             }
         }

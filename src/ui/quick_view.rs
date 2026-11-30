@@ -16,19 +16,20 @@ use super::info_panel::size_text;
 use super::theme;
 use crate::app::text_cut::{truncate_left, truncate_path};
 use crate::app::{FileText, FolderCounted as Counted, FolderLink, QuickView, Showing, Shown};
+use crate::lang::{Msg, msg};
 use crate::platform::files::LinkKind;
 use crate::platform::locale::{NumberFormat, group_digits};
 
-const TITLE: &str = " Quick view ";
+const TITLE: Msg = msg!(QuickViewTitle, "Quick view");
 /// FAR's `MQuickView*` labels, padded to the longest and a space (`ColumnSize`).
-const LABELS: [&str; 7] = [
-    "Folders:",
-    "Files:",
-    "Files size:",
-    "Allocated size:",
-    "Cluster size:",
-    "Files slack:",
-    "MFT overhead:",
+const LABELS: [Msg; 7] = [
+    msg!(QuickViewFolders, "Folders:"),
+    msg!(QuickViewFiles, "Files:"),
+    msg!(QuickViewBytes, "Files size:"),
+    msg!(QuickViewAllocated, "Allocated size:"),
+    msg!(QuickViewCluster, "Cluster size:"),
+    msg!(QuickViewSlack, "Files slack:"),
+    msg!(QuickViewMFTOverhead, "MFT overhead:"),
 ];
 
 pub fn draw(frame: &mut Frame, area: Rect, view: &QuickView, focused: bool) {
@@ -42,8 +43,9 @@ pub fn draw(frame: &mut Frame, area: Rect, view: &QuickView, focused: bool) {
         return;
     }
     let buffer = frame.buffer_mut();
-    let x = area.x + area.width.saturating_sub(width_of(TITLE)) / 2;
-    set_text(buffer, x, area.y, TITLE, theme::panel_title(focused));
+    let title = format!(" {TITLE} ");
+    let x = area.x + area.width.saturating_sub(width_of(&title)) / 2;
+    set_text(buffer, x, area.y, &title, theme::panel_title(focused));
     let inner = usize::from(area.width - 2);
     let separator = area.bottom() - 3;
     let line = format!("╟{}╢", "─".repeat(inner));
@@ -78,7 +80,7 @@ pub fn draw(frame: &mut Frame, area: Rect, view: &QuickView, focused: bool) {
 /// What a viewer or an editor shows while it reads its file with nothing to show yet (R7 review F9: a
 /// share that stopped answering left it blank).
 pub(super) fn reading_notice(reading: std::time::Duration) -> String {
-    format!("Reading the file\u{2026} {} s", reading.as_secs())
+    msg!(ViewReadingFile, "Reading the file\u{2026} {0} s").fill(&[&reading.as_secs()])
 }
 
 /// A file's rows (FAR's `QView->SetPosition` inside the box above the separator), the viewer's colour
@@ -141,9 +143,10 @@ pub(super) fn folder_lines(
         value: String::new(),
         unfinished: false,
     };
-    let room = inner.saturating_sub("Folder".len() + 5);
+    let folder = msg!(ListFolder, "Folder");
+    let room = inner.saturating_sub(folder.chars().count() + 5);
     let path = truncate_path(&shown.path.to_string(), room);
-    let mut lines = vec![text(2, &format!("Folder \"{path}\""))];
+    let mut lines = vec![text(2, &format!("{folder} \"{path}\""))];
     if let Some(link) = &counted.link {
         lines.push(text(3, &link_line(link, inner)));
     }
@@ -172,7 +175,7 @@ pub(super) fn folder_lines(
     let prefix = if counted.over { "" } else { "~" };
     lines.extend(values.into_iter().map(|(row, value)| Line {
         row,
-        label: label_of(row).to_string(),
+        label: label_of(row).text().to_string(),
         value: format!("{prefix}{value}"),
         unfinished: !counted.over,
     }));
@@ -185,17 +188,17 @@ pub(super) fn folder_lines(
 fn link_line(link: &FolderLink, inner: usize) -> String {
     let target = link.target.as_deref().unwrap_or_default();
     let kind = match link.kind {
-        LinkKind::Junction if target.starts_with(r"\\?\Volume{") => "Volume",
-        LinkKind::Junction => "Junction",
-        LinkKind::Symlink => "Symlink",
+        LinkKind::Junction if target.starts_with(r"\\?\Volume{") => msg!(ListVolMount, "Volume"),
+        LinkKind::Junction => msg!(ListJunction, "Junction"),
+        LinkKind::Symlink => msg!(ListSymlink, "Symlink"),
         kind => {
             return match kind.name() {
-                Some(name) => format!("Reparse point {name}"),
-                None => "Unknown reparse point".to_string(),
+                Some(name) => msg!(QuickViewReparsePointNamed, "Reparse point {0}").fill(&[&name]),
+                None => msg!(QuickViewUnknownReparsePoint, "Unknown reparse point").to_string(),
             };
         }
     };
-    let target = truncate_path(target, inner.saturating_sub(kind.len() + 5));
+    let target = truncate_path(target, inner.saturating_sub(kind.chars().count() + 5));
     format!("{kind} \"{target}\"")
 }
 
@@ -215,7 +218,11 @@ pub(super) fn to_percent(value: u64, base: u64) -> u128 {
 /// The folder's lines from two columns in, cut a column before the frame and above the separator
 /// (FAR's `PrintText`).
 fn draw_lines(buffer: &mut Buffer, area: Rect, lines: &[Line]) {
-    let column = LABELS.iter().map(|label| label.len()).max().unwrap_or(0) + 1;
+    let column = (LABELS.iter())
+        .map(|label| label.chars().count())
+        .max()
+        .unwrap_or(0)
+        + 1;
     let room = usize::from(area.width.saturating_sub(4));
     for line in lines {
         let y = area.y + line.row;

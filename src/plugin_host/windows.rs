@@ -148,6 +148,8 @@ pub struct DialogItem {
     pub edit_path: bool,
     /// `DIF_READONLY` (API 5).
     pub read_only: bool,
+    /// `DIF_CENTERGROUP` (API 12): a button of a placed dialog centred with its row's.
+    pub center_group: bool,
     /// A fixed line's mask (empty: none).
     pub mask: String,
     /// A list box's lines shown (0: as many as it has, up to 8).

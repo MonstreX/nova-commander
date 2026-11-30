@@ -31,6 +31,40 @@ use crate::platform::files::{Attributes, FileProperties, FileTimes, Flag, LinkFa
 const COMPRESSION_DEFAULT: u16 = 1;
 const COMPRESSION_NONE: u16 = 0;
 
+/// Unix's changes (far2l's dialog): Windows has no group, mode or chattr flags.
+fn unix_only() -> io::Result<()> {
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "not available on Windows",
+    ))
+}
+
+pub fn set_group(_path: &Path, _name: &str) -> io::Result<()> {
+    unix_only()
+}
+
+pub fn set_mode(_path: &Path, _mode: u32) -> io::Result<()> {
+    unix_only()
+}
+
+pub fn set_immutable(_path: &Path, _on: bool) -> io::Result<()> {
+    unix_only()
+}
+
+pub fn set_append(_path: &Path, _on: bool) -> io::Result<()> {
+    unix_only()
+}
+
+/// Windows' accounts are not listed: its owner is typed (FAR's dialog).
+pub fn accounts() -> crate::platform::files::Accounts {
+    crate::platform::files::Accounts::default()
+}
+
+/// far2l's word on a file (`file`'s) is Unix's; FAR's dialog has none.
+pub fn file_description(_path: &Path) -> Option<String> {
+    None
+}
+
 /// What the "Attributes" dialog shows of `path` (a link's own, not what it leads to).
 pub fn file_properties(path: &Path) -> io::Result<FileProperties> {
     let file = std::fs::OpenOptions::new()
@@ -58,6 +92,7 @@ pub fn file_properties(path: &Path) -> io::Result<FileProperties> {
         link: link_facts(path, attributes),
         names,
         name_count: standard.NumberOfLinks,
+        unix: None,
     })
 }
 

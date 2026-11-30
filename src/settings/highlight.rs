@@ -69,6 +69,81 @@ const SYSTEM: u32 = 0x4;
 const DIRECTORY: u32 = 0x10;
 
 impl HighlightGroups {
+    /// The groups a first start has: FAR's on Windows, far2l's on Unix.
+    pub fn defaults() -> Self {
+        if crate::platform::files::WINDOWS_ATTRIBUTES {
+            Self::far_defaults()
+        } else {
+            Self::far2l_defaults()
+        }
+    }
+
+    /// far2l's `SetHighlighting` (`hilight.cpp`'s `StdHighlightData`, review of the Linux implementation
+    /// D3): broken links `!`, links to folders `~` and to files `@`, the devices `-` `+` `|` `=`, files
+    /// one may run `*` (the groups after looked at too), hidden ones, folders `/`, `..`, then the groups
+    /// of masks by colour (its true colours as written, `0xBBGGRR` there); its disabled ones left out.
+    pub fn far2l_defaults() -> Self {
+        use crate::platform::files::{
+            BROKEN, DEVICE_BLOCK, DEVICE_CHAR, DEVICE_FIFO, DEVICE_SOCK, EXECUTABLE,
+        };
+        const LINK: u32 = 0x400;
+        let group =
+            |mask: &str, (set, clear): (u32, u32), (normal, cursor): (&str, &str), mark: &str| {
+                HighlightGroup {
+                    filter: Filter {
+                        use_mask: !mask.is_empty(),
+                        mask: if mask.is_empty() { "*" } else { mask }.to_string(),
+                        use_attributes: set != 0 || clear != 0,
+                        attributes_set: set,
+                        attributes_clear: clear,
+                        ..Filter::default()
+                    },
+                    colors: HighlightColors {
+                        normal: normal.to_string(),
+                        cursor: cursor.to_string(),
+                        ..HighlightColors::default()
+                    },
+                    mark: mark.to_string(),
+                    mark_inherit: mark.is_empty(),
+                    continue_processing: false,
+                }
+            };
+        let device = |bit: u32, mark: &str| group("", (bit, 0), ("lightblue", "blue"), mark);
+        let mut executable = group("", (EXECUTABLE, DIRECTORY), ("green", "green"), "*");
+        executable.continue_processing = true;
+        let mut system = group("", (SYSTEM, 0), ("cyan", "darkgray"), "\u{263C}");
+        system.continue_processing = true;
+        let files = |mask: &str, colors: (&str, &str)| group(mask, (0, DIRECTORY), colors, "");
+        Self {
+            first: vec![
+                group("", (BROKEN, 0), ("lightred", "lightred"), "!"),
+                group("", (LINK | DIRECTORY, 0), ("white", "white"), "~"),
+                group("", (LINK, DIRECTORY), ("lightcyan", "blue"), "@"),
+                device(DEVICE_CHAR, "-"),
+                device(DEVICE_BLOCK, "+"),
+                device(DEVICE_FIFO, "|"),
+                device(DEVICE_SOCK, "="),
+                group("", (EXECUTABLE | LINK, 0), ("green", "green"), ""),
+                executable,
+                group("", (HIDDEN, DIRECTORY), ("cyan", "darkgray"), ""),
+                group("", (HIDDEN | DIRECTORY, 0), ("cyan", "darkgray"), "/"),
+                group("*|..", (DIRECTORY, 0), ("white", "white"), "/"),
+                group("..", (DIRECTORY, 0), ("", ""), "/"),
+                system,
+                files("<exec>", ("lightgreen", "lightgreen")),
+                files("<shared>", ("#00b800", "#005500")),
+                files("<src>", ("#acbcff", "#000c8f")),
+                files("<pic>", ("#aeff00", "#2e4300")),
+                files("<3d>", ("#aeff00", "#2e4300")),
+                files("<arc>", ("lightmagenta", "lightmagenta")),
+                files("<temp>", ("brown", "brown")),
+                files("<video>", ("#ffb830", "#676700")),
+                files("<doc>", ("#cccccc", "#767676")),
+            ],
+            ..Self::default()
+        }
+    }
+
     /// FAR's `SetHighlighting`: hidden, system, folders, `<exec>`, `<arc>`, `<temp>`, each with its
     /// name colour normal and under the cursor, the rest transparent, the mark inherited.
     pub fn far_defaults() -> Self {

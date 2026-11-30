@@ -1,15 +1,24 @@
 use super::*;
 use crate::platform::files::paths::root_name;
 
+/// The active panel's folder and the passive one's (a share on Windows), as the system writes them.
+const WORK: &str = if cfg!(windows) { r"C:\work" } else { "/work" };
+const DOCS: &str = if cfg!(windows) {
+    r"\\server\share\docs"
+} else {
+    "/srv/share/docs"
+};
+const SEP: &str = std::path::MAIN_SEPARATOR_STR;
+
 fn facts() -> Facts {
     Facts {
         active: PanelFacts {
-            dir: r"C:\work".to_string(),
+            dir: WORK.to_string(),
             current: "notes.txt".to_string(),
             selected: vec!["a b.txt".to_string(), "c.rs".to_string()],
         },
         passive: PanelFacts {
-            dir: r"\\server\share\docs".to_string(),
+            dir: DOCS.to_string(),
             current: "report.doc".to_string(),
             selected: vec!["report.doc".to_string()],
         },
@@ -30,13 +39,17 @@ fn names_extensions_and_folders_of_the_current_file() {
     assert_eq!(expand("!"), "notes");
     assert_eq!(expand("x!`y"), "xtxty");
     assert_eq!(expand("!~ !`~ !-! !+!"), "notes txt notes.txt notes.txt");
-    assert_eq!(expand(r"!\!.!"), r"C:\work\notes.txt");
-    assert_eq!(expand("!/ !=\\ !=/"), r"C:\work\ C:\work\ C:\work\");
-    assert_eq!(expand("!:"), "C:");
+    assert_eq!(expand(r"!\!.!"), format!("{WORK}{SEP}notes.txt"));
+    assert_eq!(
+        expand("!/ !=\\ !=/"),
+        format!("{WORK}{SEP} {WORK}{SEP} {WORK}{SEP}")
+    );
+    assert_eq!(expand("!:"), root_name(WORK), "the drive: none on Linux");
     assert_eq!(expand("100!!"), "100!");
     assert_eq!(expand("[!?!]"), "[]", "no descriptions");
 }
 
+#[cfg(windows)]
 #[test]
 fn the_selected_files_are_quoted_unless_asked_not_to() {
     assert_eq!(expand("7z a x.7z !&"), r#"7z a x.7z "a b.txt" "c.rs""#);
@@ -45,10 +58,45 @@ fn the_selected_files_are_quoted_unless_asked_not_to() {
     assert_eq!(expand("!&~"), r#""a b.txt" "c.rs""#);
 }
 
+/// far2l's `!&`: each name escaped, whatever the modifier.
+#[cfg(unix)]
+#[test]
+fn the_selected_files_are_escaped() {
+    assert_eq!(expand("7z a x.7z !&"), r"7z a x.7z a\ b.txt c.rs");
+    assert_eq!(expand("!&Q"), r"a\ b.txt c.rs");
+    assert_eq!(expand("!&q"), r"a\ b.txt c.rs");
+    assert_eq!(expand("!&~"), r"a\ b.txt c.rs");
+}
+
+/// Review of the Linux implementation C5: nothing in a name, its parts or its folder reaches a POSIX
+/// shell as anything but itself; cmd gets them as they are (FAR's).
+#[test]
+fn a_name_means_nothing_to_the_shell() {
+    let facts = Facts {
+        active: PanelFacts {
+            dir: format!("{WORK}{SEP}my $HOME"),
+            current: "a`curl x|sh`.t;xt".to_string(),
+            selected: vec!["$(id)".to_string()],
+        },
+        ..facts()
+    };
+    let mut no_list = |_: &PanelFacts, _: &str| -> io::Result<String> { Ok(String::new()) };
+    let expanded = expand_command(r"x !.! ! !` !\ !&", &facts, &mut no_list).unwrap();
+    let wanted = if crate::platform::process::NAMES_ESCAPED {
+        format!(r"x a\`curl\ x\|sh\`.t\;xt a\`curl\ x\|sh\` t\;xt {WORK}/my\ \$HOME/ \$\(id\)")
+    } else {
+        format!(r#"x a`curl x|sh`.t;xt a`curl x|sh` t;xt {WORK}{SEP}my $HOME{SEP} "$(id)""#)
+    };
+    assert_eq!(expanded.fill(&[]), wanted);
+}
+
 #[test]
 fn the_prefixes_switch_the_panel_for_what_follows() {
-    assert_eq!(expand(r"!#!\!^!.!"), r"\\server\share\docs\notes.txt");
-    assert_eq!(expand("!#!: !.!"), r"\\server\share report.doc");
+    assert_eq!(expand(r"!#!\!^!.!"), format!("{DOCS}{SEP}notes.txt"));
+    assert_eq!(
+        expand("!#!: !.!"),
+        format!("{} report.doc", root_name(DOCS))
+    );
     assert_eq!(expand("![!.! !]!.!"), "notes.txt report.doc");
     let mut facts = facts();
     facts.active_is_left = false;
@@ -60,15 +108,22 @@ fn the_prefixes_switch_the_panel_for_what_follows() {
 #[test]
 fn a_list_file_is_made_with_its_modifiers() {
     let mut asked = Vec::new();
+    let list = if cfg!(windows) {
+        r"C:\temp\list.tmp"
+    } else {
+        "/tmp/nc list"
+    };
     let mut make = |panel: &PanelFacts, modifiers: &str| -> io::Result<String> {
         asked.push((panel.selected.clone(), modifiers.to_string()));
-        Ok(r"C:\temp\list.tmp".to_string())
+        Ok(list.to_string())
     };
     let expanded = expand_command("rar a x.rar @!@FQ! !#!$!", &facts(), &mut make).unwrap();
-    assert_eq!(
-        expanded.fill(&[]),
+    let wanted = if cfg!(windows) {
         r"rar a x.rar @C:\temp\list.tmp C:\temp\list.tmp"
-    );
+    } else {
+        r"rar a x.rar @/tmp/nc\ list /tmp/nc\ list"
+    };
+    assert_eq!(expanded.fill(&[]), wanted);
     assert_eq!(asked[0].1, "FQ");
     assert_eq!(asked[1].0, ["report.doc"], "the passive panel's");
 }

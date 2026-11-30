@@ -2,6 +2,7 @@
 
 use std::time::SystemTime;
 
+use super::UnixRequest;
 use super::times::row_times;
 use crate::jobs::elevation::Verb;
 pub use crate::platform::files::Setting as Change;
@@ -16,8 +17,11 @@ pub fn failure(change: &Change) -> &'static str {
         Change::Encrypted(_) => "Cannot set attribute ENCRYPTED for",
         Change::Sparse(_) => "Cannot set attribute SPARSE for",
         Change::RemoveReparsePoint => "Cannot remove reparse point for",
-        Change::Attributes(_) => "Cannot set attributes for",
+        Change::Attributes(_) | Change::Mode(_) | Change::Immutable(_) | Change::Append(_) => {
+            "Cannot set attributes for"
+        }
         Change::Times(_) => "Cannot set file time for",
+        Change::Group(_) => "Cannot set group for",
     }
 }
 
@@ -25,10 +29,12 @@ pub fn failure(change: &Change) -> &'static str {
 /// file through the helper ask "to open", the others say what they do.
 pub fn verb(change: &Change) -> Verb {
     match change {
-        Change::Owner(_) => Verb::SetOwner,
+        Change::Owner(_) | Change::Group(_) => Verb::SetOwner,
         Change::Encrypted(true) => Verb::Encrypt,
         Change::Encrypted(false) => Verb::Decrypt,
-        Change::Attributes(_) => Verb::SetAttributes,
+        Change::Attributes(_) | Change::Mode(_) | Change::Immutable(_) | Change::Append(_) => {
+            Verb::SetAttributes
+        }
         Change::LinkTarget(_)
         | Change::Compressed(_)
         | Change::Sparse(_)
@@ -77,19 +83,75 @@ pub fn changes(
     if (Flag::ALL.iter()).any(|flag| !own.contains(flag) && changed(*flag)) {
         changes.push(Change::Attributes(new));
     }
+    changes.extend(new_times(properties, time));
+    changes
+}
+
+/// The lines' new times that differ from the object's own (write, creation, access, change).
+fn new_times(
+    properties: &FileProperties,
+    time: impl Fn(usize, Option<SystemTime>) -> Option<SystemTime>,
+) -> Option<Change> {
     let originals = row_times(&properties.times);
     let mut new_times = [None; 4];
     for (row, original) in originals.iter().enumerate() {
         new_times[row] = time(row, *original).filter(|new| Some(*new) != *original);
     }
-    if new_times.iter().any(Option::is_some) {
-        let [modified, created, accessed, changed] = new_times;
-        changes.push(Change::Times(FileTimes {
+    let [modified, created, accessed, changed] = new_times;
+    new_times
+        .iter()
+        .any(Option::is_some)
+        .then_some(Change::Times(FileTimes {
             created,
             accessed,
             modified,
             changed,
-        }));
+        }))
+}
+
+/// The permission bits of an object (far2l's `FileMode`): read with it, or as its folder listed it.
+fn current_mode(properties: &FileProperties) -> u32 {
+    properties.unix.as_ref().map_or_else(
+        || properties.attributes.unix_mode() & 0o7777,
+        |unix| unix.mode,
+    )
+}
+
+/// far2l's changes of one object (`ShellSetFileAttributes`): the owner, the group, the access and
+/// modification times, the permissions (`(mode | set) & !clear`), then chattr's flags, last as an
+/// immutable file refuses everything else. A blank owner or group leaves it; one unread (an object
+/// inside a folder) is given.
+pub fn unix_changes(
+    properties: &FileProperties,
+    owner: &str,
+    unix: &UnixRequest,
+    time: impl Fn(usize, Option<SystemTime>) -> Option<SystemTime>,
+) -> Vec<Change> {
+    let mut changes = Vec::new();
+    if !owner.is_empty() && properties.owner.as_deref() != Some(owner) {
+        changes.push(Change::Owner(owner.to_string()));
+    }
+    let facts = properties.unix.as_ref();
+    let group = facts.and_then(|facts| facts.group.as_deref());
+    if !unix.group.is_empty() && group != Some(unix.group.as_str()) {
+        changes.push(Change::Group(unix.group.clone()));
+    }
+    changes.extend(new_times(properties, time));
+    let mode = current_mode(properties);
+    let new = (mode | unix.set_mode) & !unix.clear_mode;
+    if new != mode {
+        changes.push(Change::Mode(new));
+    }
+    let flags = facts.and_then(|facts| facts.flags);
+    if let Some(on) = unix.immutable
+        && flags.is_none_or(|flags| flags.immutable != on)
+    {
+        changes.push(Change::Immutable(on));
+    }
+    if let Some(on) = unix.append
+        && flags.is_none_or(|flags| flags.append != on)
+    {
+        changes.push(Change::Append(on));
     }
     changes
 }

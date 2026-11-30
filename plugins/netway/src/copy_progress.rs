@@ -4,6 +4,7 @@
 //! and left, the bytes sent and the speed, the whole transfer's bar; shown first at once, then twice a
 //! second. While the items are walked for their size: "Calculating directory size" with the folder.
 
+use nc_plugin_sdk::{Msg, msg};
 use std::time::Duration;
 
 use crate::copy_work::Snapshot;
@@ -15,13 +16,13 @@ pub const WIDTH: usize = 48;
 const ELLIPSIS: &str = "...";
 
 /// The labels (NetBox's `NB_PROGRESS_FILE_LABEL` and the others).
-const FILE: &str = "File:   ";
-const TARGET: &str = "Target: ";
-const ELAPSED: &str = "Elapsed:";
-const LEFT: &str = "Left:";
-const START_TIME: &str = "Start time:";
-const TRANSFERRED: &str = "Transferred:";
-const CPS: &str = "CPS:";
+const FILE: Msg = msg!(File, "File:   ");
+const TARGET: Msg = msg!(Target, "Target: ");
+const ELAPSED: Msg = msg!(Elapsed, "Elapsed:");
+const LEFT: Msg = msg!(Left, "Left:");
+const START_TIME: Msg = msg!(StartTime, "Start time:");
+const TRANSFERRED: Msg = msg!(Transferred, "Transferred:");
+const CPS: Msg = msg!(Cps, "CPS:");
 
 /// NetBox's `ProgressBar`: the bar of `WIDTH - 5` columns and the percent after it.
 pub fn bar(percent: u64) -> String {
@@ -59,7 +60,7 @@ pub fn format_bytes(bytes: u64) -> String {
 pub fn span(seconds: u64) -> String {
     let days = seconds / 86_400;
     if days >= 4 {
-        return format!("{days} days");
+        return msg!(Days, "{0} days").fill(&[&days]);
     }
     format!(
         "{}:{:02}:{:02}",
@@ -147,20 +148,31 @@ pub fn window(shown: Shown, progress: &Snapshot, elapsed: Duration) -> (String, 
     };
     let file = format!(
         "{FILE}{}",
-        minimize(source, WIDTH - FILE.len(), shown.remote_source)
+        minimize(source, WIDTH - FILE.chars().count(), shown.remote_source)
     );
     if progress.calculating {
         let lines = vec![file, bar(0)];
-        return ("Calculating directory size".to_string(), lines);
+        return (
+            msg!(CalculatingDirectorySize, "Calculating directory size").to_string(),
+            lines,
+        );
     }
     if let Some(title) = shown.operation {
         let whole = bar(percent(progress.files_done, progress.files));
         return (title.to_string(), vec![file, whole]);
     }
-    let title = if shown.moving { "Moving" } else { "Copying" };
+    let title = if shown.moving {
+        msg!(Moving, "Moving")
+    } else {
+        msg!(Copying, "Copying")
+    };
     let mut lines = vec![file];
     if !(shown.temporary && shown.remote_source) {
-        let folder = minimize(&progress.folder, WIDTH - TARGET.len(), !shown.remote_source);
+        let folder = minimize(
+            &progress.folder,
+            WIDTH - TARGET.chars().count(),
+            !shown.remote_source,
+        );
         lines.push(format!("{TARGET}{folder}"));
     }
     let seconds = elapsed.as_secs();
@@ -173,7 +185,7 @@ pub fn window(shown: Shown, progress: &Snapshot, elapsed: Duration) -> (String, 
         cps => progress.total.saturating_sub(progress.done) / cps,
     };
     let half = WIDTH / 2 - 1;
-    let elapsed_line = format!("{}  ", aligned(ELAPSED, &span(seconds), half));
+    let elapsed_line = format!("{}  ", aligned(ELAPSED.text(), &span(seconds), half));
     // NetBox's `TotalSizeSet`: without the total the start time, and the whole's bar by files.
     let (label, value, whole) = match progress.total_known {
         true => (LEFT, span(left), percent(progress.done, progress.total)),
@@ -185,16 +197,16 @@ pub fn window(shown: Shown, progress: &Snapshot, elapsed: Duration) -> (String, 
     };
     let elapsed_line = format!(
         "{elapsed_line}{}",
-        aligned(label, &value, WIDTH - elapsed_line.chars().count())
+        aligned(label.text(), &value, WIDTH - elapsed_line.chars().count())
     );
     let sent = format!(
         "{}  ",
-        aligned(TRANSFERRED, &format_bytes(progress.done), half)
+        aligned(TRANSFERRED.text(), &format_bytes(progress.done), half)
     );
     let speed = format!("{}/s", format_bytes(cps));
     let sent = format!(
         "{sent}{}",
-        aligned(CPS, &speed, WIDTH - sent.chars().count())
+        aligned(CPS.text(), &speed, WIDTH - sent.chars().count())
     );
     lines.extend([
         bar(percent(progress.file_done, progress.file_size)),

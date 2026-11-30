@@ -8,7 +8,10 @@
 use std::path::Path;
 use std::time::Duration;
 
-use nc_plugin_sdk::{DialogItem, Host, Value};
+use nc_plugin_sdk::{DialogItem, Host, Msg, Value, msg, shown_width};
+
+/// WinSCP's `LIST_DIR_ERROR`, the headline of a listing's failure.
+const LIST_DIR_ERROR: Msg = msg!(ErrorListingDirectory, "Error listing directory '{0}'.");
 
 use crate::copy_work::{Halted, Job};
 use crate::placed::{at, heading, line};
@@ -16,7 +19,7 @@ use crate::sync_collect::{Mode, Node, Settings, collect};
 use crate::sync_work::{local_tree, remote_tree};
 
 /// NetBox's `NB_SYNCHRONIZE_TITLE`.
-pub const TITLE: &str = "Keep remote directory up to date";
+pub const TITLE: Msg = msg!(KeepRemoteDirectoryUpTo, "Keep remote directory up to date");
 
 /// How often the disk's folder is read again.
 const PERIOD: Duration = Duration::from_secs(1);
@@ -64,10 +67,15 @@ pub fn items(
     (params, options): (i64, i64),
     selection: bool,
 ) -> Vec<DialogItem> {
-    let set = |bit: i64| params & bit != 0;
-    vec![
+    let mut items = vec![
         at(
-            DialogItem::text("&Watch for changes in the local directory ..."),
+            DialogItem::text(
+                msg!(
+                    WatchForChangesInThe,
+                    "&Watch for changes in the local directory ..."
+                )
+                .text(),
+            ),
             5,
             2,
         ),
@@ -78,7 +86,13 @@ pub fn items(
             66,
         ),
         at(
-            DialogItem::text("... &and automatically reflect them on the remote directory"),
+            DialogItem::text(
+                msg!(
+                    AndAutomaticallyReflectThemOn,
+                    "... &and automatically reflect them on the remote directory"
+                )
+                .text(),
+            ),
             5,
             4,
         ),
@@ -88,37 +102,72 @@ pub fn items(
             5,
             66,
         ),
-        heading("Upload options", 4, 6, 68),
-        at(DialogItem::check("&Delete files", set(DELETE_FLAG)), 5, 7),
+    ];
+    items.extend(upload_items(params, options, selection));
+    items
+}
+
+/// " Upload options "'s items and the buttons.
+fn upload_items(params: i64, options: i64, selection: bool) -> Vec<DialogItem> {
+    let set = |bit: i64| params & bit != 0;
+    let start = msg!(Start, "&Start");
+    // Cancel a blank after Start (NetBox's places in English), whatever Start's length.
+    let cancel_at = 27 + shown_width(&start) + 5;
+    vec![
+        heading(msg!(UploadOptions, "Upload options").text(), 4, 6, 68),
         at(
-            DialogItem::check("&Existing files only", set(EXISTING_FLAG)),
+            DialogItem::check(msg!(DeleteFiles, "&Delete files").text(), set(DELETE_FLAG)),
+            5,
+            7,
+        ),
+        at(
+            DialogItem::check(
+                msg!(ExistingFilesOnly, "&Existing files only").text(),
+                set(EXISTING_FLAG),
+            ),
             37,
             7,
         ),
         at(
-            DialogItem::check("Update s&ubdirectories", options & RECURSE_OPTION != 0),
+            DialogItem::check(
+                msg!(UpdateSubdirectories, "Update s&ubdirectories").text(),
+                options & RECURSE_OPTION != 0,
+            ),
             5,
             8,
         ),
         at(
-            DialogItem::check("Selected files o&nly", set(SELECTED_FLAG) && selection)
-                .disabled(!selection),
+            DialogItem::check(
+                msg!(SelectedFilesOnly, "Selected files o&nly").text(),
+                set(SELECTED_FLAG) && selection,
+            )
+            .disabled(!selection),
             37,
             8,
         ),
         at(
-            DialogItem::check("Synchronize on s&tart", options & SYNCHRONIZE_OPTION != 0),
+            DialogItem::check(
+                msg!(SynchronizeOnStart, "Synchronize on s&tart").text(),
+                options & SYNCHRONIZE_OPTION != 0,
+            ),
             5,
             9,
         ),
         at(
-            DialogItem::check("Use same &options next time", false),
+            DialogItem::check(
+                msg!(UseSameOptionsNextTime, "Use same &options next time").text(),
+                false,
+            ),
             5,
             10,
         ),
         DialogItem::separator().at(-1, 11, -1, 11),
-        at(DialogItem::button("&Start").default_button(), 27, 12),
-        at(DialogItem::button("Cancel"), 37, 12),
+        at(DialogItem::button(start.text()).default_button(), 27, 12),
+        at(
+            DialogItem::button(msg!(Cancel, "Cancel").text()),
+            cancel_at,
+            12,
+        ),
     ]
 }
 
@@ -194,7 +243,7 @@ impl Job<'_> {
         let stop = || self.progress.stopped();
         let mut answers = crate::copy_work::Answers::default();
         // WinSCP's `LIST_DIR_ERROR`.
-        let headline = format!("Error listing directory '{}'.", watch.remote);
+        let headline = LIST_DIR_ERROR.fill(&[&watch.remote]);
         let listing = async || {
             (remote_tree(self.fs, &watch.remote, &stop).await).map_err(crate::copy_work::fault)
         };
@@ -217,7 +266,7 @@ impl Job<'_> {
     /// `LIST_DIR_ERROR` is asked (Retry reads again, Skip goes on watching, Abort stops).
     pub async fn keep_up_to_date(&self, watch: &Watch, names: &[String]) -> Result<(), Halted> {
         let mut answers = crate::copy_work::Answers::default();
-        let headline = format!("Error listing directory '{}'.", watch.local);
+        let headline = LIST_DIR_ERROR.fill(&[&watch.local]);
         let mut failed = 0;
         let mut seen = None;
         let mut on_start = watch.on_start;

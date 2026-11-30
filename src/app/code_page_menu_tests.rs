@@ -148,6 +148,64 @@ fn a_user_s_name_is_marked_and_taken_back() {
     assert_eq!(form.edit_text(NAME_EDIT), "Cyrillic");
 }
 
+/// F8 goes round the system's pages (Windows' ANSI and OEM, far2l's UTF-8 first), its label the
+/// next one's name; from any other page to the round's first.
+#[test]
+fn f8_goes_round_the_systems_pages() {
+    let round = crate::platform::locale::f8_pages();
+    for (at, &page) in round.iter().enumerate() {
+        assert_eq!(next_f8_page(Some(page)), round[(at + 1) % round.len()]);
+    }
+    for other in [None, Some(UTF16_LE), Some(UTF16_BE)] {
+        assert_eq!(next_f8_page(other), round[0], "{other:?}");
+    }
+    let (ansi, oem) = (ansi_code_page(), oem_code_page());
+    assert_eq!(next_f8_label(Some(ansi)), "OEM");
+    assert_eq!(next_f8_label(Some(UTF16_LE)), {
+        if round[0] == UTF8 { "UTF-8" } else { "ANSI" }
+    });
+    if round[0] == UTF8 && ansi != oem {
+        assert_eq!(round, [UTF8, ansi, oem], "far2l's round");
+        assert_eq!(next_f8_label(Some(UTF8)), "ANSI");
+        assert_eq!(next_f8_label(Some(oem)), "UTF-8");
+    }
+}
+
+/// The editor's "Automatic detection" takes the settings' default page for a file its bytes tell
+/// nothing of, as the viewer's and as opening it.
+#[test]
+fn the_editor_s_detection_takes_the_default_page() {
+    let temp = tempfile::tempdir().unwrap();
+    std::fs::write(temp.path().join("e.txt"), "plain\n").unwrap();
+    let mut app = crate::app::fileops::tests::app_in(temp.path());
+    app.editor_settings.default_page = UTF8;
+    app.edit_file(&temp.path().join("e.txt"), false);
+    let page = |app: &mut App| {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        loop {
+            app.tick();
+            if let Screen::Editor(editor) = &app.screen
+                && let Some(page) = editor.text.page_number()
+            {
+                return page;
+            }
+            assert!(std::time::Instant::now() < deadline, "never opened");
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+    };
+    assert_eq!(page(&mut app), UTF8);
+    let Screen::Editor(editor) = &mut app.screen else {
+        panic!("no editor");
+    };
+    assert!(editor.text.set_page(Some(ansi_code_page())));
+    assert_eq!(page(&mut app), ansi_code_page());
+    let Screen::Editor(editor) = &mut app.screen else {
+        panic!("no editor");
+    };
+    assert!(editor.text.set_page(None));
+    assert_eq!(page(&mut app), UTF8, "told again: the default");
+}
+
 fn press(app: &mut App, code: KeyCode, modifiers: KeyModifiers) {
     app.handle_key(KeyEvent::new(code, modifiers));
 }
@@ -173,6 +231,8 @@ fn the_viewer_s_shift_f8_chooses_the_code_page() {
     let temp = tempfile::tempdir().unwrap();
     std::fs::write(temp.path().join("v.txt"), "plain text\n").unwrap();
     let mut app = crate::app::fileops::tests::app_in(temp.path());
+    // The ANSI page for a file nothing tells (Windows' default; far2l's is UTF-8).
+    app.viewer_settings.default_page = 0;
     app.view_file(&temp.path().join("v.txt"), false);
     assert_eq!(shown_page(&mut app), Some(ansi_code_page()));
     press(&mut app, KeyCode::F(8), KeyModifiers::SHIFT);

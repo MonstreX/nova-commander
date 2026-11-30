@@ -6,6 +6,8 @@
 //! it, F3 views it, F4 edits it (with none, a new file of the first name without wildcards: FAR's
 //! `FFILEEDIT_CANNEWFILE`); the mouse's left button on it is F3, the right one F4.
 
+use crate::lang::msg;
+use crate::platform::files::AsText as _;
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
 
@@ -47,9 +49,9 @@ impl super::App {
     ) -> Option<super::metasymbols::PanelFacts> {
         let info = self.info_panel.as_ref().filter(|info| info.side == side)?;
         let dir = (self.panels[side.other().index()].local_folder())
-            .map_or_else(String::new, |dir| dir.display().to_string());
+            .map_or_else(String::new, |dir| dir.text().into_owned());
         let current = (info.description.as_ref())
-            .map_or_else(String::new, |shown| shown.path.display().to_string());
+            .map_or_else(String::new, |shown| shown.path.text().into_owned());
         Some(super::metasymbols::PanelFacts {
             dir,
             current,
@@ -229,8 +231,12 @@ impl App {
     /// Options > "Folder description files" (FAR's `Options::SetFolderInfoFiles`).
     pub(super) fn ask_description_files(&mut self) {
         self.show_dialog(Dialog::Input {
-            title: "Folder description files".to_string(),
-            prompt: "Enter file names delimited with commas (wildcards are allowed)".to_string(),
+            title: msg!(SetFolderInfoTitle, "Folder description files").to_string(),
+            prompt: msg!(
+                SetFolderInfoNames,
+                "Enter file names delimited with commas (wildcards are allowed)"
+            )
+            .to_string(),
             input: LineInput::with_text(&self.config.description_files),
             action: InputAction::DescriptionFiles,
         });

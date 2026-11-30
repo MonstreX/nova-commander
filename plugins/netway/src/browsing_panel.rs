@@ -2,7 +2,7 @@
 //! commands menu turns browsing on and off; a move of the server's panel takes the disk's panel along at the
 //! panel's synchro; comparing reads both folders and selects what differs.
 
-use nc_plugin_sdk::{KeyAnswer, Message, Which};
+use nc_plugin_sdk::{KeyAnswer, Message, Which, msg};
 
 use crate::NetWay;
 use crate::browsing::{self, COMPARE_TITLE};
@@ -11,7 +11,7 @@ impl NetWay {
     fn tell(&self, title: &str, text: &str) {
         let lines: Vec<&str> = text.split('\n').collect();
         self.host
-            .show(&Message::new(title, &lines).buttons(&["&OK"]));
+            .show(&Message::new(title, &lines).buttons(&[msg!(Ok, "&OK").text()]));
     }
 
     /// Ctrl+Alt+B: synchronized browsing on or off, told (NetBox's message).
@@ -24,7 +24,7 @@ impl NetWay {
             true => browsing::ON,
             false => browsing::OFF,
         };
-        self.tell("Information", text);
+        self.tell(msg!(Information, "Information").text(), text.text());
         KeyAnswer::default()
     }
 
@@ -32,7 +32,7 @@ impl NetWay {
         if let Some(remote) = self.remotes.get_mut(instance) {
             remote.synchronized = false;
         }
-        self.tell("Error", text);
+        self.tell(msg!(Error, "Error").text(), text);
     }
 
     /// The disk's panel taken from `before` to the folder matching `now` (NetBox's `SetDirectoryEx`):
@@ -40,12 +40,12 @@ impl NetWay {
     pub(crate) fn follow(&mut self, instance: &str, before: &str, now: &str) {
         let other = self.host.panel(Which::Passive);
         if !browsing::regular(other.as_ref()) {
-            self.tell("Error", browsing::LOCAL_REQUIRED);
+            self.tell(msg!(Error, "Error").text(), browsing::LOCAL_REQUIRED.text());
             return;
         }
         let local = other.map(|state| state.folder).unwrap_or_default();
         let Some(target) = browsing::local_path(before, now, &local) else {
-            self.stop_browsing(instance, browsing::FAILED);
+            self.stop_browsing(instance, browsing::FAILED.text());
             return;
         };
         if self.host.set_folder(Which::Passive, &target, None) {
@@ -53,7 +53,8 @@ impl NetWay {
         }
         let question = browsing::create_question(&target);
         let lines: Vec<&str> = question.split('\n').collect();
-        let message = Message::new("Information", &lines).buttons(&["&Yes", "&No"]);
+        let message = Message::new(msg!(Information, "Information").text(), &lines)
+            .buttons(&[msg!(Yes, "&Yes").text(), msg!(No, "&No").text()]);
         if self.host.show(&message) != Some(0) {
             if let Some(remote) = self.remotes.get_mut(instance) {
                 remote.synchronized = false;
@@ -62,14 +63,14 @@ impl NetWay {
         }
         let made = std::fs::create_dir_all(&target).is_ok();
         if !made || !self.host.set_folder(Which::Passive, &target, None) {
-            self.stop_browsing(instance, browsing::FAILED);
+            self.stop_browsing(instance, browsing::FAILED.text());
         }
     }
 
     /// NetBox's "Compare directories": the differing files selected in both panels, their counts told.
     pub(crate) fn compare_directories(&mut self, instance: &str) -> KeyAnswer {
         if !browsing::regular(self.host.panel(Which::Passive).as_ref()) {
-            self.tell("Error", browsing::LOCAL_REQUIRED);
+            self.tell(msg!(Error, "Error").text(), browsing::LOCAL_REQUIRED.text());
             return KeyAnswer::default();
         }
         let (Some(remote), Some(runtime)) = (self.remotes.get(instance), self.runtime.as_ref())
@@ -89,7 +90,7 @@ impl NetWay {
         let locals = self.host.panel_items(Which::Passive);
         let (local, server) = browsing::differences(&locals, &remotes, false);
         if local.is_empty() && server.is_empty() {
-            self.tell(COMPARE_TITLE, browsing::NO_DIFFERENCES);
+            self.tell(COMPARE_TITLE.text(), browsing::NO_DIFFERENCES.text());
             return KeyAnswer::default();
         }
         for (which, names) in [(Which::Passive, &local), (Which::Active, &server)] {
@@ -97,7 +98,7 @@ impl NetWay {
             self.host.select(which, names, true);
         }
         self.tell(
-            COMPARE_TITLE,
+            COMPARE_TITLE.text(),
             &browsing::compared(local.len(), server.len()),
         );
         KeyAnswer::default()

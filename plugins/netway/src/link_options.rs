@@ -48,12 +48,12 @@ impl ProxyMethod {
     /// NetBox's label.
     pub fn label(self) -> &'static str {
         match self {
-            Self::None => "None",
+            Self::None => nc_plugin_sdk::msg!(ProxyNone, "None").text(),
             Self::Socks4 => "SOCKS4",
             Self::Socks5 => "SOCKS5",
             Self::Http => "HTTP",
             Self::Telnet => "Telnet",
-            Self::Local => "Local",
+            Self::Local => nc_plugin_sdk::msg!(ProxyLocal, "Local").text(),
         }
     }
 

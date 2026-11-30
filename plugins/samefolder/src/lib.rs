@@ -8,10 +8,10 @@
 //! off) as its configuration says. A plugin's panel as the source gives the folder on the disk under it
 //! (FAR opens that plugin's panel anew through its shortcut, which the program has not).
 
-use nc_plugin_sdk::{Dialog, DialogItem, Host, Info, Plugin, Which, export_plugin};
+use nc_plugin_sdk::{Dialog, DialogItem, Host, Info, Msg, Plugin, Which, export_plugin, msg};
 
 /// Its item in the menus and its configuration's title (`SameFolderEng.lng`).
-const ITEM: &str = "Same Folder";
+const ITEM: Msg = msg!(SameFolder, "Same Folder");
 /// Its settings, FAR's names.
 const PLUGINS_MENU: &str = "Add2PlugMenu";
 const DISKS_MENU: &str = "Add2DisksMenu";
@@ -37,12 +37,18 @@ pub fn disk_panels(left_is_target: bool) -> (Which, Which) {
 /// FAR's configuration dialog (`ConfigureW`: its two check boxes, OK and Cancel).
 pub fn config_dialog(plugins_menu: bool, disks_menu: bool) -> Dialog {
     Dialog::new(
-        ITEM,
+        ITEM.text(),
         vec![
-            DialogItem::check("Add \"Same Folder\" to the &Plugins menu", plugins_menu),
-            DialogItem::check("Add \"Same Folder\" to the &Disks menu", disks_menu),
-            DialogItem::button("&OK").default_button(),
-            DialogItem::button("Cancel"),
+            DialogItem::check(
+                msg!(AddToPluginsMenu, "Add \"Same Folder\" to the &Plugins menu").text(),
+                plugins_menu,
+            ),
+            DialogItem::check(
+                msg!(AddToDisksMenu, "Add \"Same Folder\" to the &Disks menu").text(),
+                disks_menu,
+            ),
+            DialogItem::button(msg!(Ok, "&OK").text()).default_button(),
+            DialogItem::button(msg!(Cancel, "Cancel").text()),
         ],
     )
 }

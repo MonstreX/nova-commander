@@ -99,6 +99,8 @@ fn record_of(record: &[u8]) -> Option<DirectoryRecord> {
         modified: time(offset_of!(FILE_ID_BOTH_DIR_INFO, LastWriteTime))?,
         changed: time(offset_of!(FILE_ID_BOTH_DIR_INFO, ChangeTime))?,
         link: link_kind(record, bits),
+        owner: None,
+        group: None,
     })
 }
 

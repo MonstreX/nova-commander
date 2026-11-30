@@ -4,10 +4,10 @@
 //! path, its version, its formats and masks in a read-only list; "7z library not found" when none is.
 
 use nc_plugin_sdk::sevenzip::{Format, Module};
-use nc_plugin_sdk::{Dialog, DialogItem, Host};
+use nc_plugin_sdk::{Dialog, DialogItem, Host, Msg, msg};
 
 /// arclite's `MSG_7Z_LIB_NOT_FOUND`.
-pub const NOT_FOUND: &str = "7z library not found";
+pub const NOT_FOUND: Msg = msg!(T7zLibraryNotFound, "7z library not found");
 
 /// The list split at commas, sorted whatever the case (arclite's `ItemCompare`), no empty item.
 fn items_of(text: &str) -> Vec<String> {
@@ -89,9 +89,14 @@ pub fn multi_select_dialog(
         ok = dialog_items.len();
         // "[ OK ]" and "[ Cancel ]" centred (FAR's `DIF_CENTERGROUP`).
         let start = (width + 10 - 17) / 2;
-        let ok_button = DialogItem::button("OK").default_button();
+        let ok_button = DialogItem::button(msg!(Ok, "OK").text()).default_button();
         dialog_items.push(ok_button.at(start, y, start + 5, y));
-        dialog_items.push(DialogItem::button("Cancel").at(start + 7, y, start + 16, y));
+        dialog_items.push(DialogItem::button(msg!(Cancel2, "Cancel").text()).at(
+            start + 7,
+            y,
+            start + 16,
+            y,
+        ));
         y += 1;
     }
     let size = (width.unsigned_abs() + 10, (y + 2).unsigned_abs());
@@ -166,7 +171,7 @@ pub fn library_info_dialog(
     let mut buttons = Vec::new();
     let mut y = 2;
     if modules.is_empty() {
-        items.push(DialogItem::text(NOT_FOUND).at(5, y, 24, y));
+        items.push(DialogItem::text(NOT_FOUND.text()).at(5, y, 24, y));
         y += 1;
     }
     let longest = (modules.iter())
@@ -179,17 +184,21 @@ pub fn library_info_dialog(
         let path = module.path.display().to_string();
         items.push(DialogItem::edit(&path).read_only().at(5, y, right, y));
         y += 1;
-        let version = format!("Version: {}", version_text(module.version));
+        let version = format!(
+            "{} {}",
+            msg!(Version, "Version:"),
+            version_text(module.version)
+        );
         let after = 6 + i32::try_from(version.len()).unwrap_or(0);
         items.push(DialogItem::text(&version).at(5, y, after - 2, y));
         let formats = items.len();
         items.push(
-            DialogItem::button("Formats")
+            DialogItem::button(msg!(Formats, "Formats").text())
                 .no_close()
                 .at(after, y, after + 10, y),
         );
         items.push(
-            DialogItem::button("Masks")
+            DialogItem::button(msg!(Masks, "Masks").text())
                 .no_close()
                 .at(after + 12, y, after + 20, y),
         );
@@ -201,7 +210,7 @@ pub fn library_info_dialog(
         (y + 2).unsigned_abs(),
     );
     (
-        Dialog::new("7z library info", items).size(size.0, size.1),
+        Dialog::new(msg!(T7zLibraryInfo2, "7z library info").text(), items).size(size.0, size.1),
         buttons,
     )
 }
@@ -218,9 +227,17 @@ pub fn library_info(host: &Host, modules: &[Module], formats: &[Format]) {
         if let nc_plugin_sdk::DialogEvent::Button(pressed) = event {
             for (library, (formats_button, masks_button)) in buttons.iter().enumerate() {
                 if pressed == *formats_button {
-                    show_list(host, "Formats", &formats_of(formats, library));
+                    show_list(
+                        host,
+                        msg!(Formats, "Formats").text(),
+                        &formats_of(formats, library),
+                    );
                 } else if pressed == *masks_button {
-                    show_list(host, "Masks", &masks_of(formats, Some(library)));
+                    show_list(
+                        host,
+                        msg!(Masks, "Masks").text(),
+                        &masks_of(formats, Some(library)),
+                    );
                 }
             }
         }

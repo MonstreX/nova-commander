@@ -119,6 +119,8 @@ impl Deletion<'_> {
         } else if entry.points_elsewhere() {
             // A link to a folder: the link only, wherever it goes (FAR: no question for a symlink).
             self.link(provider, &item.path)?;
+        } else if self.mounted(&item.path)? {
+            // Neither walked nor sent to the bin: the user unmounts it first.
         } else {
             self.top_folder(provider, &item.path)?;
         }
@@ -206,6 +208,9 @@ impl Deletion<'_> {
         let now = provider.stat(path).ok();
         if entry.points_elsewhere() || now.as_ref().is_some_and(Entry::points_elsewhere) {
             return self.remove(provider, path, Removal::EmptyDir, true);
+        }
+        if self.mounted(path)? {
+            return Ok(false);
         }
         let Some(inside) = self.contents(provider, path)? else {
             return Ok(false);
@@ -361,6 +366,18 @@ impl Deletion<'_> {
                 }
             }
         }
+    }
+
+    /// Whether `path` is a folder another file system is mounted on (a disk, a bind mount): never
+    /// walked, its files are not the folder's (Windows' mounted volume is a junction, removed as a link).
+    /// Told as an error with Retry (unmounted meanwhile: walked then) and Skip; true while it stays.
+    fn mounted(&mut self, path: &VfsPath) -> Step<bool> {
+        while crate::vfs::local::is_mount_point(path) {
+            if !self.retry(path, true, &crate::vfs::local::mounted_here())? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// FAR's error question: true to try again.

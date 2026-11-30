@@ -38,6 +38,11 @@ pub fn compare(
     block: usize,
     stop: &dyn Fn() -> bool,
 ) -> Contents {
+    // A device or a FIFO is not opened: its read may never end (far2l reads none as a file).
+    let is_file = |path: &Path| std::fs::metadata(path).is_ok_and(|metadata| metadata.is_file());
+    if !is_file(a) || !is_file(b) {
+        return Contents::NotOpened;
+    }
     let (Ok(first), Ok(second)) = (File::open(a), File::open(b)) else {
         return Contents::NotOpened;
     };

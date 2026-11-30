@@ -2,7 +2,7 @@
 //! sent to its folder with the cursor on the same name (answered once read), the drive menu's panel as
 //! the call's own, what the probe reads of both panels and its changes of the command line, the selection
 //! and the cursor.
-#![cfg(windows)]
+#![cfg(any(windows, target_os = "linux"))]
 
 use std::time::{Duration, Instant};
 
@@ -15,7 +15,7 @@ use crate::plugin_host::tests::{install_probe, load as load_plugins};
 fn app_with(name: &str, commands: &str) -> (tempfile::TempDir, App, std::path::PathBuf) {
     let temp = tempfile::tempdir().unwrap();
     let manifest =
-        format!(r#"{{"name": "{name}", "version": "1", "api": 11, "library": "probe"}}"#);
+        format!(r#"{{"name": "{name}", "version": "1", "api": 12, "library": "probe"}}"#);
     let place = install_probe(temp.path(), name, &manifest);
     std::fs::write(place.join("commands.txt"), commands).unwrap();
     std::fs::write(place.join("disks.txt"), commands).unwrap();

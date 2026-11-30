@@ -2,7 +2,7 @@
 //! command where it was chosen, its folders entered and left, ".." at its root back to where the panel
 //! came from, its plugin told when no panel shows it, the folder saved being the one it came from.
 //! Each test names its probe alone: the providers' list is the program's, shared by the tests.
-#![cfg(windows)]
+#![cfg(any(windows, target_os = "linux"))]
 
 use std::time::{Duration, Instant};
 
@@ -18,7 +18,7 @@ use crate::vfs::VfsPath;
 fn app_with(name: &str, markers: &[(&str, &str)]) -> (tempfile::TempDir, App) {
     let temp = tempfile::tempdir().unwrap();
     let manifest =
-        format!(r#"{{"name": "{name}", "version": "1", "api": 11, "library": "probe"}}"#);
+        format!(r#"{{"name": "{name}", "version": "1", "api": 12, "library": "probe"}}"#);
     let place = install_probe(temp.path(), name, &manifest);
     for (marker, text) in markers {
         std::fs::write(place.join(marker), text).unwrap();

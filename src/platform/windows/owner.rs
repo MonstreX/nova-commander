@@ -104,7 +104,9 @@ impl Owner {
         if sid.is_null() {
             // SAFETY: the descriptor came from the call above and is freed once, here.
             unsafe { LocalFree(descriptor) };
-            return Err(io::Error::other("the file has no owner"));
+            return Err(io::Error::other(
+                crate::lang::msg!(OwnerNone, "the file has no owner").text(),
+            ));
         }
         Ok(Self { sid, descriptor })
     }

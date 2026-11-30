@@ -8,6 +8,7 @@ use crate::app::line_input::LineInput;
 use crate::app::masked_input::MaskedInput;
 use crate::app::text_cut::truncate_center;
 use crate::jobs::attributes::times::{self, TimeFormat};
+use crate::lang::{Msg, msg};
 use crate::platform::files::{LinkFacts, LinkKind};
 
 const WIDTH: u16 = 80;
@@ -16,17 +17,18 @@ const C1: u16 = 5;
 const C2: u16 = 32;
 const TB: u16 = 6;
 
-#[cfg(test)]
+// The items the tests of FAR's dialog look at (Windows' only: far2l's on Unix).
+#[cfg(all(test, windows))]
 pub const NAME: usize = 1;
-#[cfg(test)]
+#[cfg(all(test, windows))]
 pub const HARD_LINKS: usize = 2;
-#[cfg(test)]
+#[cfg(all(test, windows))]
 pub const LINK_TEXT: usize = 3;
 /// The link's target, which a symbolic link's or a junction's "Set" changes.
 pub const LINK_EDIT: usize = 4;
-#[cfg(test)]
+#[cfg(all(test, windows))]
 pub const DEVICE_TEXT: usize = 5;
-#[cfg(test)]
+#[cfg(all(test, windows))]
 pub const DEVICE_EDIT: usize = 6;
 /// The first of the ten attribute boxes.
 pub const FIRST_FLAG: usize = 8;
@@ -63,30 +65,35 @@ pub fn row_of(index: usize) -> Option<usize> {
 }
 
 /// FAR's labels of the attribute boxes, "More" last (`AttributeMap`).
-pub const FLAG_LABELS: [&str; 20] = [
-    "&Read only",
-    "&Archive",
-    "&Hidden",
-    "&System",
-    "&Compressed",
-    "&Encrypted",
-    "Not &indexed",
-    "&Sparse",
-    "&Temporary",
-    "&Offline",
-    "&Reparse point",
-    "&Virtual",
-    "&Integrity stream",
-    "&No scrub data",
-    "&Pinned",
-    "&Unpinned",
-    "R&ecall on open",
-    "Rec&all on data access",
-    "Strictly se&quential",
-    "Device",
+pub const FLAG_LABELS: [Msg; 20] = [
+    msg!(SetAttrReadOnly, "&Read only"),
+    msg!(SetAttrArchive, "&Archive"),
+    msg!(SetAttrHidden, "&Hidden"),
+    msg!(SetAttrSystem, "&System"),
+    msg!(SetAttrCompressed, "&Compressed"),
+    msg!(SetAttrEncrypted, "&Encrypted"),
+    msg!(SetAttrNotIndexed, "Not &indexed"),
+    msg!(SetAttrSparse, "&Sparse"),
+    msg!(SetAttrTemporary, "&Temporary"),
+    msg!(SetAttrOffline, "&Offline"),
+    msg!(SetAttrReparsePoint, "&Reparse point"),
+    msg!(SetAttrVirtual, "&Virtual"),
+    msg!(SetAttrIntegrityStream, "&Integrity stream"),
+    msg!(SetAttrNoScrubData, "&No scrub data"),
+    msg!(SetAttrPinned, "&Pinned"),
+    msg!(SetAttrUnpinned, "&Unpinned"),
+    msg!(SetAttrRecallOnOpen, "R&ecall on open"),
+    msg!(SetAttrRecallOnDataAccess, "Rec&all on data access"),
+    msg!(SetAttrStrictlySequential, "Strictly se&quential"),
+    msg!(SetAttrDevice, "Device"),
 ];
 
-const TIME_LABELS: [&str; 4] = ["&write:", "crea&tion:", "&access:", "chan&ge:"];
+const TIME_LABELS: [Msg; 4] = [
+    msg!(SetAttrWrite, "&write:"),
+    msg!(SetAttrCreation, "crea&tion:"),
+    msg!(SetAttrAccess, "&access:"),
+    msg!(SetAttrChange, "chan&ge:"),
+];
 
 fn text(x: u16, y: u16, text: &str) -> Item {
     Item::new(x, y, Control::Text(text.to_string()))
@@ -120,16 +127,16 @@ pub fn main_form(session: &Session) -> Form {
         };
         items.push(Item::new(C1, y, control));
     }
-    let mut more = button(16 + shift, "&More", false).placed(Place::At);
+    let mut more = button(16 + shift, msg!(SetAttrMore, "&More").text(), false).placed(Place::At);
     more.x = C1;
     items.push(more);
     items.extend(time_items(session, format, shift));
-    items.push(text(C2, 15 + shift, "Owner&:"));
+    items.push(text(C2, 15 + shift, msg!(SetAttrOwner, "Owner&:").text()));
     let owner = Control::Edit(LineInput::with_text(session.owner.as_str()));
     items.push(Item::new(C2, 16 + shift, owner).wide(WIDTH - 6 - C2 + 1));
     items.push(Item::new(0, 17 + shift, Control::Separator).hidden(!folders));
     let subfolders = Control::Check {
-        label: "Process sub&folders".to_string(),
+        label: msg!(SetAttrSubfolders, "Process sub&folders").to_string(),
         checked: false,
     };
     items.push(
@@ -138,28 +145,40 @@ pub fn main_form(session: &Session) -> Form {
             .disabled(!folders),
     );
     items.push(Item::new(0, height - 4, Control::Separator));
-    items.push(button(height - 3, "Set", true));
+    items.push(button(height - 3, msg!(SetAttrSet, "Set").text(), true));
     // FAR: one object only (`SelCount == 1`).
     let one = session.targets.len() == 1;
-    items.push(button(height - 3, "System &properties", false).disabled(!one));
-    items.push(button(height - 3, "Cancel", false));
+    items.push(
+        button(
+            height - 3,
+            msg!(SetAttrSystemDialog, "System &properties").text(),
+            false,
+        )
+        .disabled(!one),
+    );
+    items.push(button(height - 3, msg!(Cancel, "Cancel").text(), false));
     items.push(Item::new(C2 - 2, 4 + shift, Control::VRule(rule)));
     items.push(Item::new(
         C2 - 2,
         TB + 8 + shift,
         Control::HRule(WIDTH - 4 - (C2 - 2) + 1),
     ));
-    let mut form = Form::new("Attributes", WIDTH, height, items);
+    let mut form = Form::new(
+        msg!(SetAttrTitle, "Attributes").text(),
+        WIDTH,
+        height,
+        items,
+    );
     form.focus = FIRST_FLAG;
     form
 }
 
 /// "Change file attributes for", the name (or the hard links), the link's line.
 fn header(session: &Session) -> Vec<Item> {
-    let title = "Change file attributes for";
+    let title = msg!(SetAttrFor, "Change file attributes for").text();
     let centred = |text: &str| (WIDTH - u16::try_from(text.chars().count()).unwrap_or(0)) / 2;
     let name = match session.mode {
-        Mode::Multiple => "selected objects".to_string(),
+        Mode::Multiple => msg!(SetAttrSelectedObjects, "selected objects").to_string(),
         Mode::File | Mode::Folder => session.shown_name.clone(),
     };
     let (name_x, name) = centred_inside(&name);
@@ -170,7 +189,11 @@ fn header(session: &Session) -> Vec<Item> {
         lines: lines.collect(),
         chosen: 0,
         open: None,
-        caption: Some(format!("hard links ({})", hard_links.len())),
+        caption: Some(format!(
+            "{} ({})",
+            msg!(SetAttrHardLinks, "hard links"),
+            hard_links.len()
+        )),
         bottom_title: None,
     };
     let mut items = vec![
@@ -192,7 +215,7 @@ fn device_items(session: &Session) -> [Item; 2] {
     let edit = Control::Edit(LineInput::with_text(device));
     let hidden = session.device.is_none();
     [
-        text(C1, y, "Device:").hidden(hidden),
+        text(C1, y, msg!(SetAttrDiskDevice, "Device:").text()).hidden(hidden),
         Item::new(18, y, edit)
             .wide(WIDTH - 6 - 18 + 1)
             .read_only()
@@ -207,18 +230,20 @@ fn link_label(link: &LinkFacts) -> Option<String> {
         return None;
     }
     let label = match link.kind {
-        _ if link.volume => "&Volume:",
-        LinkKind::Junction => "&Junction:",
-        LinkKind::Symlink => "S&ymlink:",
+        _ if link.volume => msg!(SetAttrVolMount, "&Volume:").text(),
+        LinkKind::Junction => msg!(SetAttrJunction, "&Junction:").text(),
+        LinkKind::Symlink => msg!(SetAttrSymlinkLabel, "S&ymlink:").text(),
         LinkKind::Reparse(_) => {
             let mark = match link.kind.name() {
-                Some("APPEXECLINK") => return Some("App Alias:".to_string()),
+                Some("APPEXECLINK") => {
+                    return Some(msg!(SetAttrAppExecLink, "App Alias:").to_string());
+                }
                 Some("DFS") => " DFS",
                 Some("NFS") => " NFS",
                 Some("LX_SYMLINK") => " LX",
                 _ => " (?)",
             };
-            return Some(format!("S&ymlink{mark}:"));
+            return Some(msg!(SetAttrSymlink, "S&ymlink{}:").fill(&[&mark]));
         }
     };
     Some(label.to_string())
@@ -249,8 +274,8 @@ fn link_items(link: Option<&LinkFacts>) -> [Item; 2] {
         }
         None => {
             let shown = match link.kind.name() {
-                Some(name) => format!("Reparse point {name}"),
-                None => "Unknown reparse point".to_string(),
+                Some(name) => msg!(QuickViewReparsePointNamed, "Reparse point {0}").fill(&[&name]),
+                None => msg!(SetAttrUnknownReparsePoint, "Unknown reparse point").to_string(),
             };
             let (x, shown) = centred_inside(&shown);
             [
@@ -274,7 +299,7 @@ fn time_items(session: &Session, format: TimeFormat, shift: u16) -> Vec<Item> {
     let date_x = WIDTH - 33;
     let time_x = WIDTH - 21;
     let mut items = vec![
-        text(C2, TB + shift, "Date/Time:"),
+        text(C2, TB + shift, msg!(SetAttrDate, "Date/Time:").text()),
         text(date_x, TB + shift, &format.date_title()),
         text(time_x, TB + shift, &format.time_title()),
         Item::new(
@@ -298,12 +323,23 @@ fn time_items(session: &Session, format: TimeFormat, shift: u16) -> Vec<Item> {
     let margins = Place::Between(C2, 6);
     let multiple = session.mode == Mode::Multiple;
     items.push(
-        button(TB + 6 + shift, "&Original", false)
-            .placed(margins)
-            .disabled(multiple),
+        button(
+            TB + 6 + shift,
+            msg!(SetAttrOriginal, "&Original").text(),
+            false,
+        )
+        .placed(margins)
+        .disabled(multiple),
     );
-    items.push(button(TB + 6 + shift, "Curre&nt", false).placed(margins));
-    items.push(button(TB + 6 + shift, "&Blank", false).placed(margins));
+    items.push(
+        button(
+            TB + 6 + shift,
+            msg!(SetAttrCurrent, "Curre&nt").text(),
+            false,
+        )
+        .placed(margins),
+    );
+    items.push(button(TB + 6 + shift, msg!(SetAttrBlank, "&Blank").text(), false).placed(margins));
     items
 }
 
@@ -321,9 +357,16 @@ pub fn more_form(session: &Session) -> Form {
         .collect();
     let rows = u16::try_from(items.len()).unwrap_or(0);
     items.push(Item::new(0, 2 + rows, Control::Separator));
-    items.push(button(3 + rows, "OK", true));
-    items.push(button(3 + rows, "Cancel", false));
-    Form::new("Attributes", 36, 6 + rows, items)
+    items.push(button(3 + rows, msg!(Ok, "OK").text(), true));
+    items.push(button(3 + rows, msg!(Cancel, "Cancel").text(), false));
+    // 36 for the English, wider for a longer language's labels (L4).
+    let width = crate::app::form::labels_width(&items, 36);
+    Form::new(
+        msg!(SetAttrTitle, "Attributes").text(),
+        width,
+        6 + rows,
+        items,
+    )
 }
 
 /// The "More" dialog's OK button.

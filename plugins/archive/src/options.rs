@@ -5,8 +5,9 @@
 //! given to 7-Zip's library too (arclite's `Patch7zCP`).
 
 use nc_plugin_sdk::sevenzip::{Format, Module};
-use nc_plugin_sdk::{Closed, Controls, Dialog, DialogEvent, DialogItem, Host};
+use nc_plugin_sdk::{Closed, Controls, Dialog, DialogEvent, DialogItem, Host, msg};
 
+use crate::layout::{Layout, label_len};
 use crate::options_dialogs::{library_info, masks_of, multi_select};
 
 /// The plugin's title: the Plugins menu's item, the configuration's, the panel title's start (arclite's
@@ -46,6 +47,9 @@ pub struct Options {
     pub disabled_formats: String,
     /// The formats' lists count for Ctrl+PgDn too.
     pub pgdn_formats: bool,
+    /// far2l's "Preferred path for 7zip libraries": its `*7z*.so` looked in first (Linux; none on
+    /// Windows, where arclite has no such setting).
+    pub preferred_7zip_path: String,
 }
 
 impl Default for Options {
@@ -70,6 +74,7 @@ impl Default for Options {
             use_disabled_formats: false,
             disabled_formats: String::new(),
             pgdn_formats: false,
+            preferred_7zip_path: "/usr/lib/7zip/".to_string(),
         }
     }
 }
@@ -97,8 +102,12 @@ const USE_DISABLED: usize = 27;
 const EDIT_DISABLED: usize = 28;
 const DISABLED: usize = 29;
 const PGDN_FORMATS: usize = 30;
-pub const LIBRARY_INFO: usize = 32;
-pub const OK: usize = 34;
+/// far2l's preferred path's label and line, before "7z library info" (Linux only).
+const HAS_PREFERRED_PATH: bool = !cfg!(windows);
+const PATH_ITEMS: usize = if HAS_PREFERRED_PATH { 2 } else { 0 };
+const PREFERRED_PATH: usize = 32;
+pub const LIBRARY_INFO: usize = 32 + PATH_ITEMS;
+pub const OK: usize = 34 + PATH_ITEMS;
 
 /// What the dialog's buttons need: the host for their windows, 7-Zip's formats and libraries.
 pub struct Context<'a> {
@@ -139,6 +148,7 @@ impl Options {
             use_disabled_formats: flag("use_disabled_formats", defaults.use_disabled_formats),
             disabled_formats: text("disabled_formats", &defaults.disabled_formats),
             pgdn_formats: flag("pgdn_formats", defaults.pgdn_formats),
+            preferred_7zip_path: text("preferred_7zip_path", &defaults.preferred_7zip_path),
         }
     }
 
@@ -158,6 +168,9 @@ impl Options {
         host.set_bool("use_disabled_formats", self.use_disabled_formats);
         host.set_setting("disabled_formats", &self.disabled_formats);
         host.set_bool("pgdn_formats", self.pgdn_formats);
+        if !cfg!(windows) {
+            host.set_setting("preferred_7zip_path", &self.preferred_7zip_path);
+        }
         host.set_bool("saveCP", self.save_cp);
         if self.save_cp {
             host.set_int("oemCP", i64::from(self.oem_cp));
@@ -165,17 +178,45 @@ impl Options {
         }
     }
 
-    /// arclite's `SettingsDialog`.
+    /// arclite's `SettingsDialog`, laid out as its `Far::Dialog` does: each row's items after one
+    /// another by their texts' widths, the code pages' row spread over the dialog's width.
     pub fn dialog(&self) -> Dialog {
-        let right = 4 + CLIENT;
-        let check = |label: &str, on: bool, x: i32, y: i32| {
-            let x2 = x + i32::try_from(label.len()).unwrap_or(0) + 3;
-            DialogItem::check(label, on).at(x, y, x2, y)
-        };
-        let text = |label: &str, x: i32, y: i32| {
-            let x2 = x + i32::try_from(label.len()).unwrap_or(0) - 1;
-            DialogItem::text(label).at(x, y, x2, y)
-        };
+        let boxes = [
+            msg!(
+                HandleArchiveCreationShiftF1,
+                "Handle archive creation (Shift-F&1)"
+            )
+            .text(),
+            msg!(
+                HandleArchiveCommandsCtrlPgdn,
+                "Handle archive commands (Ctrl-PgDn, Shift-F&2)"
+            )
+            .text(),
+            msg!(UseOwnPanelViewMode, "Use o&wn panel view mode").text(),
+        ];
+        let labels = [
+            msg!(OemCodepage, "OEM &Codepage:").text(),
+            msg!(AnsiCodepage, "&ANSI Codepage:").text(),
+            msg!(SaveCodepages, "Sa&ve Codepages").text(),
+        ];
+        let llen = |text: &str, more: i32| label_len(text) + more;
+        let total = llen(labels[0], 5) + llen(labels[1], 5) + llen(labels[2], 4);
+        let width = (boxes.iter().map(|text| llen(text, 4)))
+            .chain([total + 2, CLIENT])
+            .max()
+            .unwrap_or(CLIENT);
+        let mut layout = Layout::new(TITLE, width);
+        let checked = [
+            self.handle_create,
+            self.handle_commands,
+            self.own_panel_view_mode,
+        ];
+        for (text, on) in boxes.iter().zip(checked) {
+            layout.boxed(DialogItem::check(text, on));
+            layout.new_line();
+        }
+        layout.separator();
+        layout.new_line();
         let page = |cp: u32| {
             if cp == 0 {
                 String::new()
@@ -183,67 +224,90 @@ impl Options {
                 cp.to_string()
             }
         };
-        let line = |y: i32| DialogItem::separator().at(-1, y, -1, y);
-        let items = vec![
-            check(
-                "Handle archive creation (Shift-F&1)",
-                self.handle_create,
-                5,
-                2,
-            ),
-            check(
-                "Handle archive commands (Ctrl-PgDn, Shift-F&2)",
-                self.handle_commands,
-                5,
-                3,
-            ),
-            check("Use o&wn panel view mode", self.own_panel_view_mode, 5, 4),
-            line(5),
-            text("OEM &Codepage:", 5, 6),
-            DialogItem::edit(&page(self.oem_cp)).at(20, 6, 25, 6),
-            text("&ANSI Codepage:", 28, 6),
-            DialogItem::edit(&page(self.ansi_cp)).at(44, 6, 49, 6),
-            check("Sa&ve Codepages", self.save_cp, right - 18, 6),
-            line(7),
-            text("&Open files matching masks:", 5, 8),
-            check("Active", self.use_include_masks, 33, 8),
-            edit_button(44, 8),
-            DialogItem::edit(&self.include_masks).at(5, 9, right, 9),
-            text("&Exclude files matching masks:", 5, 10),
-            check("Active", self.use_exclude_masks, 36, 10),
-            edit_button(47, 10),
-            DialogItem::edit(&self.exclude_masks).at(5, 11, right, 11),
-            check("Ma&sk settings apply to Ctrl-PgDn", self.pgdn_masks, 5, 12),
-            DialogItem::button("&Generate masks")
-                .no_close()
-                .at(5, 13, 23, 13),
-            DialogItem::button("Default &masks")
-                .no_close()
-                .at(25, 13, 42, 13),
-            line(14),
-            text("E&nable archive formats:", 5, 15),
-            check("Active", self.use_enabled_formats, 30, 15),
-            edit_button(41, 15),
-            DialogItem::edit(&self.enabled_formats).at(5, 16, right, 16),
-            text("&Disable archive formats:", 5, 17),
-            check("Active", self.use_disabled_formats, 31, 17),
-            edit_button(42, 17),
-            DialogItem::edit(&self.disabled_formats).at(5, 18, right, 18),
-            check(
-                "&Format settings apply to Ctrl-PgDn",
-                self.pgdn_formats,
-                5,
-                19,
-            ),
-            line(20),
-            DialogItem::button("&7z library info")
-                .no_close()
-                .at(5, 21, 24, 21),
-            line(22),
-            DialogItem::button("OK").default_button().at(24, 23, 29, 23),
-            DialogItem::button("Cancel").at(31, 23, 40, 23),
-        ];
-        Dialog::new(TITLE, items).size(CLIENT.unsigned_abs() + 10, 26)
+        layout.label(labels[0]);
+        layout.edit(DialogItem::edit(&page(self.oem_cp)), 5);
+        layout.pad(llen(labels[0], 5) + (width - total) / 2);
+        layout.label(labels[1]);
+        layout.edit(DialogItem::edit(&page(self.ansi_cp)), 5);
+        layout.pad(width - llen(labels[2], 4));
+        layout.boxed(DialogItem::check(labels[2], self.save_cp));
+        layout.new_line();
+        layout.separator();
+        layout.new_line();
+        self.lists(&mut layout, width);
+        if HAS_PREFERRED_PATH {
+            // far2l's `SettingsDialog`: the label, then its line across.
+            layout.label(
+                msg!(
+                    PreferredPathFor7zipLibraries,
+                    "Preferred path for 7zip libraries:"
+                )
+                .text(),
+            );
+            layout.new_line();
+            layout.edit(DialogItem::edit(&self.preferred_7zip_path), width);
+            layout.new_line();
+        }
+        layout
+            .boxed(DialogItem::button(msg!(T7zLibraryInfo, "&7z library info").text()).no_close());
+        layout.new_line();
+        layout.separator();
+        layout.new_line();
+        let ok = DialogItem::button(msg!(Ok, "OK").text()).default_button();
+        layout.buttons(vec![ok, DialogItem::button(msg!(Cancel2, "Cancel").text())]);
+        layout.new_line();
+        layout.dialog()
+    }
+
+    /// The masks' and the formats' rows: each list's label, "Active" and "Edit", its line, the rows
+    /// after them.
+    fn lists(&self, layout: &mut Layout, width: i32) {
+        let list = |layout: &mut Layout, label: &str, active: bool, line: &str| {
+            layout.label(label);
+            layout.spacer(1);
+            layout.boxed(DialogItem::check(msg!(Active, "Active").text(), active));
+            layout.spacer(1);
+            layout.boxed(DialogItem::button(msg!(Edit, "Edit").text()).no_close());
+            layout.new_line();
+            layout.edit(DialogItem::edit(line), width);
+            layout.new_line();
+        };
+        let include = msg!(OpenFilesMatchingMasks, "&Open files matching masks:").text();
+        list(layout, include, self.use_include_masks, &self.include_masks);
+        let exclude = msg!(ExcludeFilesMatchingMasks, "&Exclude files matching masks:").text();
+        list(layout, exclude, self.use_exclude_masks, &self.exclude_masks);
+        let pgdn = msg!(MaskSettingsApplyToCtrl, "Ma&sk settings apply to Ctrl-PgDn").text();
+        layout.boxed(DialogItem::check(pgdn, self.pgdn_masks));
+        layout.new_line();
+        layout.boxed(DialogItem::button(msg!(GenerateMasks, "&Generate masks").text()).no_close());
+        layout.spacer(1);
+        layout.boxed(DialogItem::button(msg!(DefaultMasks, "Default &masks").text()).no_close());
+        layout.new_line();
+        layout.separator();
+        layout.new_line();
+        let enable = msg!(EnableArchiveFormats, "E&nable archive formats:").text();
+        list(
+            layout,
+            enable,
+            self.use_enabled_formats,
+            &self.enabled_formats,
+        );
+        let disable = msg!(DisableArchiveFormats, "&Disable archive formats:").text();
+        list(
+            layout,
+            disable,
+            self.use_disabled_formats,
+            &self.disabled_formats,
+        );
+        let pgdn = msg!(
+            FormatSettingsApplyToCtrl,
+            "&Format settings apply to Ctrl-PgDn"
+        )
+        .text();
+        layout.boxed(DialogItem::check(pgdn, self.pgdn_formats));
+        layout.new_line();
+        layout.separator();
+        layout.new_line();
     }
 
     /// The dialog's events (arclite's `dialog_proc`): a list's line and its "Edit" are enabled while its
@@ -310,6 +374,11 @@ impl Options {
             use_disabled_formats: on(USE_DISABLED),
             disabled_formats: text(DISABLED),
             pgdn_formats: on(PGDN_FORMATS),
+            preferred_7zip_path: if HAS_PREFERRED_PATH {
+                trailing_slash(&text(PREFERRED_PATH))
+            } else {
+                self.preferred_7zip_path.clone()
+            },
             ..self.clone()
         })
     }
@@ -339,9 +408,14 @@ impl Options {
     }
 }
 
-/// An "Edit" button of the dialog (its `DIF_BTNNOCLOSE`).
-fn edit_button(x: i32, y: i32) -> DialogItem {
-    DialogItem::button("Edit").no_close().at(x, y, x + 7, y)
+/// far2l's `add_trailing_slash` of the preferred path (an empty one stays empty).
+fn trailing_slash(path: &str) -> String {
+    let path = path.trim();
+    if path.is_empty() || path.ends_with('/') {
+        path.to_string()
+    } else {
+        format!("{path}/")
+    }
 }
 
 /// A list's line and "Edit" enabled as its "Active" (`active`) says; a masks' "Edit" only with masks,
@@ -367,12 +441,24 @@ fn edit_list(controls: &mut Controls, edit: usize, context: &Context) {
     let line = edit + 1;
     let chosen = controls.value(line).text;
     let (title, offered) = match edit {
-        EDIT_INCLUDE => ("&Open files matching masks:", chosen.clone()),
-        EDIT_EXCLUDE => ("&Exclude files matching masks:", chosen.clone()),
-        EDIT_ENABLED => ("E&nable archive formats:", format_names(context.formats)),
-        _ => ("&Disable archive formats:", format_names(context.formats)),
+        EDIT_INCLUDE => (
+            msg!(OpenFilesMatchingMasks, "&Open files matching masks:"),
+            chosen.clone(),
+        ),
+        EDIT_EXCLUDE => (
+            msg!(ExcludeFilesMatchingMasks, "&Exclude files matching masks:"),
+            chosen.clone(),
+        ),
+        EDIT_ENABLED => (
+            msg!(EnableArchiveFormats, "E&nable archive formats:"),
+            format_names(context.formats),
+        ),
+        _ => (
+            msg!(DisableArchiveFormats, "&Disable archive formats:"),
+            format_names(context.formats),
+        ),
     };
-    if let Some(picked) = multi_select(&context.host, title, &offered, &chosen) {
+    if let Some(picked) = multi_select(&context.host, title.text(), &offered, &chosen) {
         controls.set_text(line, &picked);
         controls.focus(line);
     }

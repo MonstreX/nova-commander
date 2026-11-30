@@ -66,7 +66,7 @@ pub struct Target {
 }
 
 /// `name` whole: as it is with a folder or a drive, else in `current` (the menu's: Windows).
-#[cfg(any(windows, test))]
+#[cfg(windows)]
 pub fn whole(name: &str, current: &Path) -> PathBuf {
     let path = Path::new(name);
     match path.is_absolute() || path.has_root() || name.get(1..2) == Some(":") {
@@ -130,11 +130,15 @@ pub fn title(targets: &[Target]) -> String {
     let folders = targets.iter().filter(|target| target.folder).count();
     let files = targets.len() - folders;
     let mut parts = Vec::new();
+    // FAR's words after the counts (`MFiles`, `MFolders`).
     if files > 0 {
-        parts.push(format!("{files} file(s)"));
+        parts.push(format!("{files} {}", nc_plugin_sdk::msg!(Files, "file(s)")));
     }
     if folders > 0 {
-        parts.push(format!("{folders} folder(s)"));
+        parts.push(format!(
+            "{folders} {}",
+            nc_plugin_sdk::msg!(Folders, "folder(s)")
+        ));
     }
     parts.join(", ")
 }

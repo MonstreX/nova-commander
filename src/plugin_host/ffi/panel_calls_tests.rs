@@ -89,12 +89,18 @@ fn a_failures_code_is_its_kind_and_its_text_stays() {
 #[test]
 fn an_entrys_real_file_is_kept_only_as_an_absolute_path() {
     let mut with = raw("a.txt", 0);
-    with.real_path = NcStr::new(r"C:\files\a.txt");
+    // A whole path and a relative one, as the system writes them.
+    let (whole, relative) = if cfg!(windows) {
+        (r"C:\files\a.txt", r"files\a.txt")
+    } else {
+        ("/files/a.txt", "files/a.txt")
+    };
+    with.real_path = NcStr::new(whole);
     assert_eq!(
         entry(&with, 0).real_path,
-        Some(std::path::PathBuf::from(r"C:\files\a.txt"))
+        Some(std::path::PathBuf::from(whole))
     );
-    with.real_path = NcStr::new(r"files\a.txt");
+    with.real_path = NcStr::new(relative);
     assert_eq!(entry(&with, 0).real_path, None, "taken from nowhere");
     assert_eq!(entry(&raw("a.txt", 0), 0).real_path, None);
     // R7 review C1: a plugin's reparse bit makes a link, which a move never walks into.
@@ -328,19 +334,29 @@ fn a_found_object_goes_to_the_plugin_as_it_comes_back() {
     ] {
         let bits = (u32::from(hidden) * 0x2) | (u32::from(system) * 0x4) | u32::from(read_only);
         let attributes = crate::platform::files::Attributes::from_windows_bits(bits);
+        // A found file's whole path as the system writes it.
+        let whole = if cfg!(windows) {
+            r"C:\a\b.txt"
+        } else {
+            "/a/b.txt"
+        };
         let found = Entry {
-            name: r"C:\a\b.txt".to_string(),
+            name: whole.to_string(),
             size: 42,
             modified: Some(after),
             created: Some(before),
             accessed: None,
             attributes,
-            real_path: Some(std::path::PathBuf::from(r"C:\a\b.txt")),
+            real_path: Some(std::path::PathBuf::from(whole)),
             ..Entry::default()
         };
-        let raw = raw_entry(&found, &found.name, r"C:\a\b.txt");
+        let raw = raw_entry(&found, &found.name, whole);
         let back = entry(&raw, 0);
-        assert_eq!(back.name, found.name);
+        // Back as the plugin's names are shown: a `/` its stand-in off Windows (`names::shown`).
+        assert_eq!(
+            back.name,
+            crate::plugin_host::names::shown(found.name.clone())
+        );
         assert_eq!(back.size, 42);
         assert_eq!(
             (back.modified, back.created, back.accessed),

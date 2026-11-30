@@ -6,6 +6,7 @@
 use crate::app::form::{Control, EditHistory, Form, Item, Place};
 use crate::app::line_input::LineInput;
 use crate::app::viewer::search::SearchParams;
+use crate::lang::msg;
 
 /// FAR's dialog's items (`dlg_*`, the ones the editor shows).
 pub const WORD: usize = 0;
@@ -35,24 +36,64 @@ pub fn form(params: &SearchParams) -> Form {
     text.select_all();
     let items = vec![
         // FAR's `WordButtonX1` and `SelectionButtonX1`: right-aligned to the box's inner edge.
-        button(49, 2, "W&ord", false).placed(Place::At),
-        button(58, 2, "Se&lection", false).placed(Place::At),
-        Item::new(5, 2, Control::Text("&Search for".to_string())),
+        button(49, 2, msg!(SearchReplacePickWord, "W&ord").text(), false).placed(Place::At),
+        button(
+            58,
+            2,
+            msg!(SearchReplacePickSelection, "Se&lection").text(),
+            false,
+        )
+        .placed(Place::At),
+        Item::new(
+            5,
+            2,
+            Control::Text(msg!(SearchReplaceSearchFor, "&Search for").to_string()),
+        ),
         Item::new(5, 3, Control::Edit(text))
             .wide(66)
             .with_history(EditHistory::new("SearchText").use_last()),
         Item::new(0, 4, Control::Separator),
-        check(5, 5, "&Case sensitive", params.case_sensitive),
-        check(5, 6, "&Whole words", params.whole_words),
-        check(5, 7, "Fu&zzy search", params.fuzzy),
-        check(39, 5, "R&egular expressions", params.regex),
+        check(
+            5,
+            5,
+            msg!(FindFileCase, "&Case sensitive").text(),
+            params.case_sensitive,
+        ),
+        check(
+            5,
+            6,
+            msg!(FindFileWholeWords, "&Whole words").text(),
+            params.whole_words,
+        ),
+        check(
+            5,
+            7,
+            msg!(FindFileFuzzy, "Fu&zzy search").text(),
+            params.fuzzy,
+        ),
+        check(
+            39,
+            5,
+            msg!(SearchReplaceRegexp, "R&egular expressions").text(),
+            params.regex,
+        ),
         Item::new(0, 8, Control::Separator),
-        button(0, 9, "Find pre&vious", false),
-        button(0, 9, "Find next", true),
-        button(0, 9, "&All", false),
-        button(0, 9, "Cancel", false),
+        button(
+            0,
+            9,
+            msg!(SearchReplaceFindPrev, "Find pre&vious").text(),
+            false,
+        ),
+        button(0, 9, msg!(SearchReplaceFindNext, "Find next").text(), true),
+        button(0, 9, msg!(SearchReplaceAll, "&All").text(), false),
+        button(0, 9, msg!(Cancel, "Cancel").text(), false),
     ];
-    let mut form = Form::new("Search", 76, 12, items);
+    let mut form = Form::new(
+        msg!(SearchReplaceSearchTitle, "Search").text(),
+        76,
+        12,
+        items,
+    );
     follow(&mut form);
     form.focus_item(TEXT);
     form

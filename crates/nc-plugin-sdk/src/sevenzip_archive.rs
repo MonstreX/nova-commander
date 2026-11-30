@@ -6,11 +6,10 @@ use std::io;
 use std::path::Path;
 use std::rc::Rc;
 
-use windows_sys::core::{BSTR, GUID};
-
 use super::com::{
-    AllowTailTable, Com, GetStreamTable, IID_ALLOW_TAIL, IID_GET_STREAM, IID_IN_ARCHIVE,
-    IID_IN_STREAM, INVALID_DATA, InArchiveTable, PropVariant, Raw, S_FALSE, S_OK, check, take_bstr,
+    AllowTailTable, Bstr, Com, GetStreamTable, Guid, HResult, IID_ALLOW_TAIL, IID_GET_STREAM,
+    IID_IN_ARCHIVE, IID_IN_STREAM, INVALID_DATA, InArchiveTable, PropVariant, Raw, S_FALSE, S_OK,
+    check, take_bstr,
 };
 use super::load::{self, Libraries};
 use super::open::Opener;
@@ -24,7 +23,13 @@ pub struct Library(pub(super) Rc<Libraries>);
 impl Library {
     /// The library found as arclite finds it, `plugin_folder` first; no formats when none is found.
     pub fn find(plugin_folder: &Path) -> Self {
-        Self(Rc::new(load::find(plugin_folder)))
+        Self(Rc::new(load::find(None, plugin_folder)))
+    }
+
+    /// As [`Self::find`], `preferred` looked in first (far2l's "Preferred path for 7zip libraries";
+    /// Windows' arclite has none: it is passed over there).
+    pub fn find_preferring(preferred: Option<&Path>, plugin_folder: &Path) -> Self {
+        Self(Rc::new(load::find(preferred, plugin_folder)))
     }
 
     /// The folder the library was found in (its `Formats`, `Codecs` and SFX modules beside it).
@@ -75,7 +80,7 @@ impl Library {
 
     /// A new object of the format `format`, its interface `iid` (arclite's `create_in_archive`,
     /// `create_out_archive`).
-    pub(super) fn create_object(&self, format: usize, iid: &GUID) -> io::Result<Com> {
+    pub(super) fn create_object(&self, format: usize, iid: &Guid) -> io::Result<Com> {
         let found =
             (self.0.formats.get(format)).ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
         let class_id = guid(&found.format.class_id)?;
@@ -161,11 +166,11 @@ impl Library {
 }
 
 /// A class id's bytes as a `GUID`.
-fn guid(bytes: &[u8]) -> io::Result<GUID> {
+fn guid(bytes: &[u8]) -> io::Result<Guid> {
     let bytes: [u8; 16] = (bytes.get(..16))
         .and_then(|bytes| bytes.try_into().ok())
         .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?;
-    Ok(GUID {
+    Ok(Guid {
         data1: u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]),
         data2: u16::from_le_bytes([bytes[4], bytes[5]]),
         data3: u16::from_le_bytes([bytes[6], bytes[7]]),
@@ -257,14 +262,8 @@ impl Archive {
 
     fn infos(
         &self,
-        number: unsafe extern "system" fn(Raw, *mut u32) -> windows_sys::core::HRESULT,
-        info: unsafe extern "system" fn(
-            Raw,
-            u32,
-            *mut BSTR,
-            *mut u32,
-            *mut u16,
-        ) -> windows_sys::core::HRESULT,
+        number: unsafe extern "system" fn(Raw, *mut u32) -> HResult,
+        info: unsafe extern "system" fn(Raw, u32, *mut Bstr, *mut u32, *mut u16) -> HResult,
     ) -> Vec<PropInfo> {
         let mut count = 0u32;
         // SAFETY: the archive's own functions; the places live through each call; a name is freed.
@@ -274,7 +273,7 @@ impl Archive {
             }
             (0..count)
                 .filter_map(|index| {
-                    let (mut name, mut id, mut var_type): (BSTR, u32, u16) =
+                    let (mut name, mut id, mut var_type): (Bstr, u32, u16) =
                         (std::ptr::null_mut(), 0, 0);
                     let result = info(
                         self.archive.raw(),

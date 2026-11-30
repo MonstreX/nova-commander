@@ -1,8 +1,8 @@
 //! FAR's file masks (`far/filemasks.cpp`, `CmpName`): masks separated by `,` or `;` (quotes allowed),
 //! exclusions after `|`, wildcards `*` and `?`, character sets `[a-z]`. As in FAR,
 //! `*.*` matches every name, a trailing `.*` also matches names without an extension, and `*.` matches
-//! names without one. Case is folded as the system compares names: to upper case on Windows, as FAR's
-//! `upper` (`fold`).
+//! names without one. Case is folded to upper as FAR's `upper` on every system (far2l's `CmpName`
+//! compares masks without case on Linux too).
 //! `<name>` stands for the masks of that group of file masks and `%PATHEXT%` for the extensions of the
 //! programs (FAR's `filemasks::assign`, `add_pathext`). `,` and `;` inside `[...]` are a set's, not
 //! separators (FAR's `with_brackets`). `/regex/options` is a regular expression searched for in the
@@ -11,13 +11,10 @@
 
 use regex::{Regex, RegexBuilder};
 
-use crate::platform::files::NAMES_DIFFER_BY_CASE;
-
 /// FAR's start and end of a regular expression in a mask list.
 const RE_MARK: char = '/';
 
-/// One mask: wildcards folded as the system compares names (`fold`), as characters; or a regular
-/// expression.
+/// One mask: wildcards folded to upper case (`upper`), as characters; or a regular expression.
 #[derive(Debug, Clone)]
 enum Pattern {
     Wild(Vec<char>),
@@ -157,11 +154,11 @@ fn compile_re(text: &str) -> Option<Regex> {
 }
 
 /// FAR's quick-search match (`filelist.cpp`, `CmpName(exclude_sets(Name + '*'), FileName, true, false)`):
-/// `prefix*` against the name after its last separator (`skippath`), brackets taken literally, without
-/// case on every system, none of the legacy endings.
+/// `prefix*` against the name after its last separator (`skippath`; a plugin's stand-in for `/` too),
+/// brackets taken literally, without case on every system, none of the legacy endings.
 pub fn matches_prefix(prefix: &str, name: &str) -> bool {
     let mask: Vec<char> = (prefix.chars()).map(upper).chain(['*']).collect();
-    let name = name.rsplit(std::path::is_separator).next().unwrap_or(name);
+    let name = super::last_name(name);
     cmp_name(&mask, name, QUICK)
 }
 
@@ -174,14 +171,6 @@ fn upper(letter: char) -> char {
     match (upper.next(), upper.next()) {
         (Some(one), None) => one,
         _ => letter,
-    }
-}
-
-/// One character as the system compares names: FAR's `upper` where case does not matter.
-fn fold(letter: char) -> char {
-    match NAMES_DIFFER_BY_CASE {
-        true => letter,
-        false => upper(letter),
     }
 }
 
@@ -198,7 +187,7 @@ struct How {
 const MASKS: How = How {
     sets: true,
     legacy: true,
-    fold,
+    fold: upper,
 };
 
 const QUICK: How = How {
@@ -269,7 +258,7 @@ fn split_masks(text: &str) -> Vec<Vec<char>> {
 
 fn push_mask(masks: &mut Vec<Vec<char>>, current: &mut String) {
     // The same fold as each character of a name gets.
-    let mask: Vec<char> = current.trim().chars().map(fold).collect();
+    let mask: Vec<char> = current.trim().chars().map(upper).collect();
     if !mask.is_empty() {
         masks.push(mask);
     }

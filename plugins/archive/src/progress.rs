@@ -3,6 +3,7 @@
 //! hand, how much of how much at what speed, the bar. arclite's lines of its write cache are not there:
 //! the plugin writes each piece as it comes.
 
+use nc_plugin_sdk::{Msg, msg};
 use std::time::{Duration, Instant};
 
 use crate::layout::fit;
@@ -15,8 +16,20 @@ const EVERY: Duration = Duration::from_millis(500);
 pub const WIDTH: usize = 60;
 
 /// arclite's suffixes of sizes (none for bytes) and of speeds.
-pub const SIZES: [&str; 5] = ["", "KB", "MB", "GB", "TB"];
-pub const SPEEDS: [&str; 5] = ["B/s", "KB/s", "MB/s", "GB/s", "TB/s"];
+pub const SIZES: [Msg; 5] = [
+    msg!(SizeB, ""),
+    msg!(Kb, "KB"),
+    msg!(Mb, "MB"),
+    msg!(Gb, "GB"),
+    msg!(Tb, "TB"),
+];
+pub const SPEEDS: [Msg; 5] = [
+    msg!(SpeedB, "B/s"),
+    msg!(KbS, "KB/s"),
+    msg!(MbS, "MB/s"),
+    msg!(GbS, "GB/s"),
+    msg!(TbS, "TB/s"),
+];
 
 /// The progress of one extraction.
 pub struct Progress {
@@ -117,12 +130,13 @@ pub fn text(
         sizes,
         bar(percent),
     ];
-    (format!("{{{percent}%}} Extracting files..."), lines)
+    let extracting = msg!(ExtractingFiles, "Extracting files...");
+    (format!("{{{percent}%}} {extracting}"), lines)
 }
 
 /// arclite's `format_data_size` with `suffixes` (bytes, KB, MB, GB, TB).
-pub fn data_size(value: u64, suffixes: &[&str; 5]) -> String {
-    crate::panel::format_data_size(value, suffixes)
+pub fn data_size(value: u64, suffixes: &[Msg; 5]) -> String {
+    crate::panel::format_data_size(value, &suffixes.map(Msg::text))
 }
 
 #[cfg(test)]

@@ -3,6 +3,8 @@
 //! file read again after it; Shift+F2's other name; Esc / F10 with FAR's "File has been modified.
 //! Save?" (Yes, No, Cancel); Shift+F10; F6 to the viewer; the clipboard's block; Alt+F8's line.
 
+use crate::lang::msg;
+use crate::platform::files::AsText as _;
 use std::path::Path;
 
 use super::dialog::{ConfirmAction, Dialog, FormAction};
@@ -33,13 +35,13 @@ impl App {
     pub(super) fn open_editor_at(&mut self, path: &Path, remember: bool, place: (usize, usize)) {
         if self.editor_settings.read_only_warn && is_read_only(path) {
             self.show_dialog(Dialog::Confirm {
-                title: "Editor".to_string(),
+                title: msg!(EditTitle, "Editor").to_string(),
                 lines: vec![
-                    path.display().to_string(),
-                    "is a read-only file".to_string(),
-                    "Do you wish to edit it?".to_string(),
+                    path.text().into_owned(),
+                    msg!(EditRO, "is a read-only file").to_string(),
+                    msg!(EditROOpen, "Do you wish to edit it?").to_string(),
                 ],
-                buttons: vec!["&Yes", "&No"],
+                buttons: vec![msg!(HYes, "&Yes").text(), msg!(HNo, "&No").text()],
                 focused: 0,
                 danger: true,
                 action: ConfirmAction::EditReadOnly {
@@ -235,16 +237,13 @@ impl App {
         }
     }
 
-    /// F8: OEM after ANSI, ANSI after any other; an edited document keeps its page.
+    /// F8: the next code page of the system's round (Windows' ANSI and OEM, far2l's UTF-8 first); an
+    /// edited document keeps its page.
     fn editor_next_page(&mut self) {
         let Screen::Editor(editor) = &mut self.screen else {
             return;
         };
-        let ansi = crate::platform::locale::ansi_code_page();
-        let next = match editor.text.page_number() {
-            Some(page) if page == ansi => crate::platform::locale::oem_code_page(),
-            _ => ansi,
-        };
+        let next = super::code_page_menu::next_f8_page(editor.text.page_number());
         if !editor.text.set_page(Some(next)) {
             self.editor_page_refused();
         }
@@ -295,7 +294,7 @@ impl App {
         let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else {
             return;
         };
-        let (folder, name) = (crate::vfs::VfsPath::local(folder), name.to_string_lossy());
+        let (folder, name) = (crate::vfs::VfsPath::local(folder), name.text());
         let side = self.command_side();
         let panel = &mut self.panels[side.index()];
         if panel.path.same_place(&folder) {
@@ -439,7 +438,7 @@ impl App {
             screen.text.press(Step::Cut);
         }
         if let Err(error) = self.clipboard_put(&text, column) {
-            self.show_error("Editor", &error);
+            self.show_error(msg!(EditTitle, "Editor").text(), &error);
         }
     }
 
@@ -457,10 +456,14 @@ impl App {
             }
             super::editor_text::BlockText::TooLarge => {
                 let lines = vec![
-                    "The block is too large to be copied".to_string(),
-                    "from a file this big".to_string(),
+                    msg!(
+                        EditTheBlockIsTooLarge,
+                        "The block is too large to be copied"
+                    )
+                    .to_string(),
+                    msg!(EditFromAFileThisBig, "from a file this big").to_string(),
                 ];
-                self.show_dialog(Dialog::error("Editor", lines));
+                self.show_dialog(Dialog::error(msg!(EditTitle, "Editor").text(), lines));
                 None
             }
         }
@@ -486,7 +489,7 @@ impl App {
         let column = screen.text.view().is_some_and(|view| view.is_column());
         let before = self.clipboard.text().ok().flatten().unwrap_or_default();
         if let Err(error) = self.clipboard_put(&format!("{before}{text}"), column) {
-            self.show_error("Editor", &error);
+            self.show_error(msg!(EditTitle, "Editor").text(), &error);
         }
     }
 
@@ -496,7 +499,7 @@ impl App {
         let text = match self.clipboard.text() {
             Ok(Some(text)) => text,
             Ok(None) => return,
-            Err(error) => return self.show_error("Editor", &error),
+            Err(error) => return self.show_error(msg!(EditTitle, "Editor").text(), &error),
         };
         let step = match self.clipboard.is_column() {
             Ok(true) => Step::PasteColumn(text),
@@ -547,9 +550,13 @@ impl App {
 /// FAR's `confirm_save`, a `MSG_WARNING` (R7 review D10), before closing or F6.
 fn confirm_save(action: ConfirmAction) -> Dialog {
     Dialog::Confirm {
-        title: "Editor".to_string(),
-        lines: vec!["File has been modified. Save?".to_string()],
-        buttons: vec!["&Yes", "&No", "&Cancel"],
+        title: msg!(EditTitle, "Editor").to_string(),
+        lines: vec![msg!(EditAskSave, "File has been modified. Save?").to_string()],
+        buttons: vec![
+            msg!(HYes, "&Yes").text(),
+            msg!(HNo, "&No").text(),
+            msg!(HCancel, "&Cancel").text(),
+        ],
         focused: 0,
         danger: true,
         action,

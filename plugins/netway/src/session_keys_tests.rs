@@ -21,6 +21,6 @@ fn enter_goes_into_folders_and_up() {
     let folder = Item::Folder("Work".to_string());
     assert!(enter_folder(&press(Some("Work")), Some(&folder)).pass);
     assert!(enter_folder(&press(None), None).pass);
-    let hint = enter_folder(&press(Some(sessions::HINT)), None);
+    let hint = enter_folder(&press(Some(sessions::HINT.text())), None);
     assert_eq!(hint, KeyAnswer::default());
 }

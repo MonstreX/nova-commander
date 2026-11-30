@@ -14,6 +14,8 @@
 //! the archive's file; closed after. No archive inside an archive (its files have no real names).
 //! The UI takes what is found as it comes, the place being searched, and whether the search is over.
 
+use crate::platform::files::AsText as _;
+
 pub mod text;
 
 use std::path::{Path, PathBuf};
@@ -86,18 +88,12 @@ pub struct Drives {
 }
 
 impl Drives {
-    fn roots(self) -> Vec<VfsPath> {
-        use crate::platform::volumes::{DriveKind, drive_kind, unmounted_volumes, volume_roots};
-        let takes = |root: &String| match drive_kind(root) {
-            DriveKind::Fixed | DriveKind::RamDisk => true,
-            DriveKind::Remote => self.network,
-            _ => false,
-        };
-        let lettered = volume_roots().into_iter().map(|root| root.path);
-        (lettered.chain(unmounted_volumes()))
-            .filter(takes)
-            .map(VfsPath::local)
-            .collect()
+    /// The drives' roots and the folders under them left out (`platform::volumes::search_roots`).
+    fn roots(self) -> (Vec<VfsPath>, Vec<VfsPath>) {
+        let (roots, left_out) = crate::platform::volumes::search_roots(self.network);
+        let local =
+            |paths: Vec<std::path::PathBuf>| paths.into_iter().map(VfsPath::local).collect();
+        (local(roots), local(left_out))
     }
 }
 
@@ -175,13 +171,14 @@ impl Drop for Over {
 
 /// Every root of `request` walked in turn, the drives after them, until the search stops.
 fn walk_all(request: &Request, shared: &Shared) {
-    let drives = request.drives.map(Drives::roots).unwrap_or_default();
+    let (drives, left_out) = request.drives.map(Drives::roots).unwrap_or_default();
     let walker = Walker {
         request,
         shared,
         archive: None,
         outer: None,
         recurse: request.recurse,
+        left_out: &left_out,
     };
     for root in request.roots.iter().chain(&drives) {
         if shared.stopped() {
@@ -293,6 +290,8 @@ struct Walker<'a> {
     outer: Option<&'a Walker<'a>>,
     /// Into the folders.
     recurse: bool,
+    /// Folders never walked into (all drives' pseudo file systems).
+    left_out: &'a [VfsPath],
 }
 
 impl Walker<'_> {
@@ -331,7 +330,8 @@ impl Walker<'_> {
             let parent = level.folder.clone();
             let link = folder.points_elsewhere();
             let enter = self.folder(&parent, folder);
-            if enter && (!link || !leads_back(&path, &mut levels)) {
+            let left_out = self.left_out.contains(&path);
+            if enter && !left_out && (!link || !leads_back(&path, &mut levels)) {
                 let next = self.open(&path);
                 levels.push(next);
             }
@@ -362,6 +362,10 @@ impl Walker<'_> {
         if let Ok(provider) = provider_for(folder) {
             // A folder that cannot be read is searched in for what was listed of it.
             let _ = provider.list(folder, &self.shared.stop, &mut |entry| entries.push(entry));
+        }
+        // Found in the names' order as on Windows' disks, not in the order `readdir` keeps them.
+        if !crate::platform::files::LISTS_IN_NAME_ORDER {
+            entries.sort_by(|a, b| crate::platform::files::compare_names(&a.name, &b.name));
         }
         let (folders, files): (Vec<Entry>, Vec<Entry>) =
             entries.into_iter().partition(|entry| entry.is_dir);
@@ -419,7 +423,7 @@ impl Walker<'_> {
         if !self.shared.go_on() || self.is_inside(file) {
             return;
         }
-        self.shared.set_status(file.display().to_string());
+        self.shared.set_status(file.text().into_owned());
         let Some(opened) = opener.open(file, &self.shared.stop) else {
             return;
         };
@@ -452,6 +456,10 @@ impl Walker<'_> {
         let Some(pattern) = &request.pattern else {
             return true;
         };
+        // A device, a FIFO or a socket is no file to search in, either way (far2l's `AnalyzeFileItem`).
+        if file.attributes.is_device() {
+            return false;
+        }
         let path = folder.join(&file.name);
         self.status(&path);
         let shared = self.shared;

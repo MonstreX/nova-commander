@@ -120,3 +120,89 @@ fn a_file_is_read_anywhere_and_its_writer_goes_on_writing() {
     assert_eq!(file.read_at(10, &mut buf).unwrap(), 2);
     assert_eq!(&buf[..2], b"ab");
 }
+
+/// Review of the Linux implementation B2: a FIFO with no writer is refused before it is opened (the
+/// viewer, the editor, quick view and Find would wait on it for ever), and so is a device.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_fifo_and_a_device_are_not_read_as_files() {
+    let temp = tempfile::tempdir().unwrap();
+    let fifo = in_dir(&temp, "fifo");
+    rustix::fs::mknodat(
+        rustix::fs::CWD,
+        on_disk(&temp, "fifo"),
+        rustix::fs::FileType::Fifo,
+        rustix::fs::Mode::from_raw_mode(0o600),
+        0,
+    )
+    .unwrap();
+    for path in [fifo, VfsPath::local(Path::new("/dev/zero"))] {
+        let error = LocalProvider.open_random(&path).err().unwrap();
+        assert_eq!(error.kind(), ErrorKind::InvalidInput, "{path}");
+        assert!(LocalProvider.open_read(&path).is_err(), "{path}");
+    }
+}
+
+/// Review of the Linux implementation A5: a name that is no UTF-8 is listed with every byte kept
+/// (far2l's escaping), and what is done to the entry is done to it, never to a sibling the lossy name
+/// would stand for (`a\u{FFFD}`); its path shown and typed back is it too.
+#[cfg(unix)]
+#[test]
+fn a_name_that_is_no_utf8_is_acted_on_as_itself() {
+    use std::os::unix::ffi::OsStrExt;
+    let temp = tempfile::tempdir().unwrap();
+    let odd = temp.path().join(std::ffi::OsStr::from_bytes(b"a\xFF"));
+    let sibling = temp.path().join("a\u{FFFD}");
+    fs::write(&odd, b"odd").unwrap();
+    fs::write(&sibling, b"sibling").unwrap();
+    let folder = VfsPath::local(temp.path());
+    let mut names = Vec::new();
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    LocalProvider
+        .list(&folder, &stop, &mut |entry| names.push(entry.name))
+        .unwrap();
+    names.sort();
+    assert_eq!(names, ["a\u{E5CA}ff", "a\u{FFFD}"]);
+
+    let entry = folder.join("a\u{E5CA}ff");
+    assert_eq!(entry.as_local(), Some(odd.as_path()));
+    assert_eq!(read(&entry), b"odd");
+    assert_eq!(
+        VfsPath::parse(&entry.to_string()),
+        entry,
+        "shown and typed back"
+    );
+    assert_eq!(entry.file_name().as_deref(), Some("a\u{E5CA}ff"));
+    LocalProvider.remove(&entry, Removal::File).unwrap();
+    assert!(!odd.exists());
+    assert_eq!(fs::read(&sibling).unwrap(), b"sibling");
+}
+
+/// Review of the Linux implementation D8: a listed entry and one looked at again carry its owner's and
+/// group's names (the panels' `O` and `U`), the user's own here.
+#[cfg(unix)]
+#[test]
+fn entries_carry_their_owner_and_group() {
+    use std::os::unix::fs::MetadataExt;
+    let temp = tempfile::tempdir().unwrap();
+    fs::write(temp.path().join("mine"), b"x").unwrap();
+    let mut listed = Vec::new();
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    LocalProvider
+        .list(&VfsPath::local(temp.path()), &stop, &mut |entry| {
+            listed.push(entry)
+        })
+        .unwrap();
+    let uid = fs::metadata(temp.path().join("mine")).unwrap().uid();
+    let owner = crate::platform::files::file_properties(&temp.path().join("mine"))
+        .unwrap()
+        .owner
+        .unwrap_or_else(|| uid.to_string());
+    assert_eq!(listed[0].owner(), owner);
+    assert!(!listed[0].group().is_empty());
+    let again = LocalProvider.stat(&in_dir(&temp, "mine")).unwrap();
+    assert_eq!(
+        (again.owner(), again.group()),
+        (listed[0].owner(), listed[0].group())
+    );
+}

@@ -108,6 +108,7 @@ mod test_server;
 #[cfg(test)]
 mod test_shell;
 
+use nc_plugin_sdk::msg;
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -255,13 +256,17 @@ impl nc_plugin_sdk::Plugin for NetWay {
         let command = link.local_command.trim();
         if link.proxy == link_options::ProxyMethod::Local && !command.is_empty() {
             let lines = [
-                "The session connects through a local command:",
+                msg!(
+                    TheSessionConnectsThroughA,
+                    "The session connects through a local command:"
+                )
+                .text(),
                 command,
-                "Run it?",
+                msg!(RunIt, "Run it?").text(),
             ];
-            let question = nc_plugin_sdk::Message::new("Warning", &lines)
+            let question = nc_plugin_sdk::Message::new(msg!(Warning, "Warning").text(), &lines)
                 .warning()
-                .buttons(&["&Yes", "&No"]);
+                .buttons(&[msg!(Yes, "&Yes").text(), msg!(No, "&No").text()]);
             if self.host.show(&question) != Some(0) {
                 return Ok(KeyAnswer::default());
             }
@@ -341,7 +346,10 @@ impl nc_plugin_sdk::Plugin for NetWay {
     // The program's file calls (its background tasks, S6.8b): a connected panel's own connection.
     fn stat(&mut self, instance: &str, path: &str) -> Result<FileEntry, Error> {
         if !instance.starts_with(REMOTE_PREFIX) {
-            return Err(Error::new(ErrorKind::Unsupported, "Not a connected panel"));
+            return Err(Error::new(
+                ErrorKind::Unsupported,
+                msg!(NotAConnectedPanel, "Not a connected panel"),
+            ));
         }
         self.file_stat(instance, path)
     }

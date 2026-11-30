@@ -14,9 +14,9 @@ use super::worker::{self, Poll};
 use super::{Event, LoadFailure, PluginHost, Start};
 use crate::vfs;
 
-/// The starts not told yet, each with its deadline.
+/// The starts not told yet, each with its deadline and the language it was started in.
 #[derive(Default)]
-pub(super) struct Starts(Vec<(Start, Instant)>);
+pub(super) struct Starts(Vec<(Start, Instant, String)>);
 
 impl std::fmt::Debug for Starts {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -73,10 +73,11 @@ impl PluginHost {
             return Err(format!("A plugin named {} is loaded", manifest.name));
         }
         super::copies::sweep(place);
+        let language = crate::lang::chosen().main;
         let start = self
             .start_one(place, &manifest_path, settings, &|_| true)?
             .ok_or_else(|| format!("{} is not loaded", manifest.name))?;
-        self.starts.0.push((start, Instant::now() + worker::START));
+        (self.starts.0).push((start, Instant::now() + worker::START, language));
         Ok(())
     }
 
@@ -89,13 +90,13 @@ impl PluginHost {
     fn is_known(&self, name: &str) -> bool {
         self.named(name).is_some()
             || (self.starts.0.iter())
-                .any(|(start, _)| start.manifest.name.eq_ignore_ascii_case(name))
+                .any(|(start, ..)| start.manifest.name.eq_ignore_ascii_case(name))
     }
 
     /// The starts told since, each loaded or failed; never waits.
     pub fn pump_starts(&mut self) -> Vec<Started> {
         let mut told = Vec::new();
-        for (start, deadline) in std::mem::take(&mut self.starts.0) {
+        for (start, deadline, language) in std::mem::take(&mut self.starts.0) {
             let Start {
                 manifest,
                 library,
@@ -110,11 +111,16 @@ impl PluginHost {
                         place,
                         starting,
                     };
-                    self.starts.0.push((start, deadline));
+                    self.starts.0.push((start, deadline, language));
                 }
                 Poll::Told(result) => match *result {
                     Ok((worker, said)) => {
                         let plugin = Start::made(manifest, library, place, worker, said);
+                        // The language changed while it started: it reads its texts again.
+                        let now = crate::lang::chosen().main;
+                        if now != language {
+                            plugin.worker.send(super::worker::Job::Language(now));
+                        }
                         told.push(Started::Loaded(plugin.name.clone()));
                         self.plugins.push(plugin);
                     }
@@ -131,7 +137,7 @@ impl PluginHost {
     /// The names of the plugins starting.
     pub fn starting_names(&self) -> Vec<String> {
         (self.starts.0.iter())
-            .map(|(start, _)| start.manifest.name.clone())
+            .map(|(start, ..)| start.manifest.name.clone())
             .collect()
     }
 

@@ -19,6 +19,7 @@ mod menu;
 mod messages;
 mod panel;
 mod panel_control;
+mod texts;
 mod transfer;
 
 pub use abi::ABI;
@@ -28,6 +29,7 @@ pub use menu::*;
 pub use messages::*;
 pub use panel::*;
 pub use panel_control::*;
+pub use texts::*;
 pub use transfer::*;
 
 /// The version of this ABI. A plugin built for another version is not loaded. 2 (ADR-0019 §5): the host's
@@ -42,8 +44,9 @@ pub use transfer::*;
 /// copy handed to the program's background tasks ([`NcHost::transfer`]), a written file's end
 /// ([`WRITE_END`]) or its abandonment ([`WRITE_ABORT`]); 10 (ADR-0026, S2d.7): the editor's plugins
 /// ([`PLACE_EDITOR`], [`NcHost::editor`]); 11 (R7 review A3): the structs' fingerprint in both tables
-/// ([`ABI`]).
-pub const API_VERSION: u32 = 11;
+/// ([`ABI`]); 12 (ADR-0033, L3): the plugin's texts in the language chosen ([`NcHost::texts`],
+/// [`NcPlugin::language`]).
+pub const API_VERSION: u32 = 12;
 
 /// The name of the function a plugin library exports: [`EntryFn`].
 pub const ENTRY: &str = "nc_plugin_entry";
@@ -273,6 +276,17 @@ pub struct NcHost {
         context: *mut c_void,
         action: *const NcEditorAction,
         answer: *mut NcEditorAnswer,
+    ) -> i32,
+    /// The plugin's texts in the language chosen (FAR's `GetMsg`, API 12): the host reads the plugin's
+    /// language files in its `folder` (FAR's format, `.Language=Name,Description` naming the language,
+    /// the texts by key; the user's `<file>.custom` over them) and answers the language's name in
+    /// `language` and `*count` texts at `*texts` (the host's, valid until the plugin's next call to the
+    /// host); none: the plugin's own English is shown. 0, -1 from another thread.
+    pub texts: unsafe extern "C" fn(
+        context: *mut c_void,
+        language: *mut NcStr,
+        texts: *mut *const NcText,
+        count: *mut usize,
     ) -> i32,
 }
 
@@ -551,6 +565,9 @@ pub struct NcPlugin {
     /// editor's own handling, as AutoWrap's `ECTL_PROCESSINPUT` makes it; API 10): it may change the
     /// editor through [`NcHost::editor`]; the keys typed after it wait for its end.
     pub editor_key: unsafe extern "C" fn(state: *mut c_void, key: NcStr) -> i32,
+    /// The language chosen changed (Options > Languages; FAR's `ReloadLanguage`, API 12): the plugin
+    /// reads its texts again ([`NcHost::texts`]); the program asks its items again as its menus open.
+    pub language: unsafe extern "C" fn(state: *mut c_void),
 }
 
 /// [`NcPlugin::write`]'s modes.

@@ -108,19 +108,26 @@ fn a_new_file_is_made_by_its_save_and_one_there_is_opened() {
     assert!(!editor.text.is_changed());
 }
 
+/// A name in folders not there, with the system's separators.
+const DEEP: &str = if cfg!(windows) {
+    r"deep\er\n.txt"
+} else {
+    "deep/er/n.txt"
+};
+
 /// FAR's question about a folder not there; Yes: the save makes it. No: nothing opened.
 #[test]
 fn a_folder_not_there_is_asked_about_and_made_by_the_save() {
     let temp = tempfile::tempdir().unwrap();
     let mut app = app_in(temp.path());
-    open(&mut app, r"deep\er\n.txt", 0);
+    open(&mut app, DEEP, 0);
     let Some(Overlay::Dialog(Dialog::Confirm { lines, .. })) = &app.overlay else {
         panic!("the question");
     };
     assert_eq!(lines[2], "Continue?");
     submit_dialog(&mut app, DialogOutcome::Button(1));
     assert!(matches!(app.screen, Screen::Panels), "No: nothing");
-    open(&mut app, r"deep\er\n.txt", 0);
+    open(&mut app, DEEP, 0);
     submit_dialog(&mut app, DialogOutcome::Button(0));
     settle(&mut app);
     press(&mut app, KeyCode::Char('y'), KeyModifiers::NONE);

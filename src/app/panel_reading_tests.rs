@@ -138,17 +138,10 @@ fn a_newer_folder_supersedes_a_slow_one_and_a_reload_does_not() {
 #[test]
 fn a_stopped_reload_after_ctrl_h_puts_the_old_list_through_it() {
     let (temp, mut panel) = sample();
-    let hidden = temp.path().join("secret.txt");
-    std::fs::write(&hidden, "x").unwrap();
-    let status = std::process::Command::new("attrib")
-        .arg("+h")
-        .arg(&hidden)
-        .status()
-        .unwrap();
-    assert!(status.success());
+    let secret = crate::app::fileops::tests::hidden_file(temp.path());
     panel.set_show_hidden(true);
-    assert!(panel.entries.iter().any(|entry| entry.name == "secret.txt"));
-    panel.selected.insert("secret.txt".to_string());
+    assert!(panel.entries.iter().any(|entry| entry.name == secret));
+    panel.selected.insert(secret.clone());
     panel.selected.insert("a.txt".to_string());
     panel.read_wait = Duration::ZERO;
     // Read again from a folder that never answers: Ctrl+H's reading stopped.
@@ -156,7 +149,7 @@ fn a_stopped_reload_after_ctrl_h_puts_the_old_list_through_it() {
     panel.set_show_hidden(false);
     panel.stop_reading();
     assert!(
-        !panel.entries.iter().any(|entry| entry.name == "secret.txt"),
+        !panel.entries.iter().any(|entry| entry.name == secret),
         "hidden as Ctrl+H asked"
     );
     assert!(panel.entries.iter().any(|entry| entry.name == "a.txt"));

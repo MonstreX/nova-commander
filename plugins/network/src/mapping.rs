@@ -7,6 +7,7 @@
 //! letter when it has more and whether it is to be restored at logon; files open on it asked about.
 //! What is asked of the user goes through [`Asker`], what of the system through [`Connections`].
 
+use nc_plugin_sdk::msg;
 use std::io;
 
 use nc_plugin_sdk::system::network::{
@@ -245,14 +246,17 @@ pub fn map(
         if code(&error) != ERROR_DEVICE_ALREADY_REMEMBERED {
             let text: String = remote.chars().take(40).collect();
             ask.error(
-                &[format!("Cannot connect \"{text}\" to {local}")],
+                &[
+                    nc_plugin_sdk::msg!(CannotConnect, "Cannot connect \"{0}\" to {1}")
+                        .fill(&[&text, &local]),
+                ],
                 Some(&error),
             );
             return false;
         }
         if choose {
             ask.error(
-                &["The disk name has a remembered connection".to_string()],
+                &[msg!(Remembered, "The disk name has a remembered connection").to_string()],
                 None,
             );
             return false;
@@ -265,7 +269,10 @@ pub fn map(
 }
 
 fn no_free_letters(ask: &dyn Asker) -> bool {
-    ask.error(&["No free disk letters available".to_string()], None);
+    ask.error(
+        &[msg!(NoFreeLetters, "No free disk letters available").to_string()],
+        None,
+    );
     false
 }
 
@@ -327,7 +334,8 @@ pub fn unmap(
             return (true, saved);
         }
     }
-    ask.error(&[format!("Cannot disconnect from {local}")], Some(&error));
+    let cannot = msg!(CannotDisconnect, "Cannot disconnect from {0}").fill(&[&local]);
+    ask.error(&[cannot], Some(&error));
     (false, saved)
 }
 

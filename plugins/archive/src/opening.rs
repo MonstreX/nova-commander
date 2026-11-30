@@ -2,6 +2,7 @@
 //! file of the include masks and not of the exclude ones, Ctrl+PgDn on any file unless "Mask settings
 //! apply to Ctrl-PgDn"; `arc:[-d] [-t:<type>] [-p:<password>] <archive>` from the command line.
 
+use nc_plugin_sdk::msg;
 use std::path::{Path, PathBuf};
 
 use crate::options::Options;
@@ -45,9 +46,10 @@ pub fn parse(text: &str) -> Result<OpenCommand, String> {
     let tokens = tokens(text);
     let first = tokens.first().map(|token| token.to_lowercase());
     if matches!(first.as_deref(), Some("c" | "u" | "x" | "e" | "d" | "t")) {
-        return Err("Not an open command".to_string());
+        return Err(msg!(NotAnOpenCommand, "Not an open command").to_string());
     }
-    let bad = || format!("The command is not understood: {USAGE}");
+    let bad =
+        || nc_plugin_sdk::msg!(NotUnderstood, "The command is not understood: {0}").fill(&[&USAGE]);
     let (path, params) = tokens.split_last().ok_or_else(bad)?;
     if is_param(path) {
         return Err(bad());
@@ -136,14 +138,15 @@ pub fn expand_env(text: &str) -> String {
 }
 
 /// A path given made whole as FAR's `get_absolute_path` makes it: in `folder` (FAR's current folder)
-/// when relative, `.` and `..` folded and `/` turned to `\` (`GetFullPathName`).
+/// when relative, `.` and `..` folded and `/` turned to `\` (`GetFullPathName`; Unix's keeps `..`,
+/// far2l's folds them by the names).
 pub fn full_path(path: &str, folder: Option<&Path>) -> PathBuf {
     let given = PathBuf::from(path);
     let joined = match folder {
         Some(folder) if given.is_relative() => folder.join(given),
         _ => given,
     };
-    std::path::absolute(&joined).unwrap_or(joined)
+    nc_plugin_sdk::system::whole_path(&joined)
 }
 
 #[cfg(test)]

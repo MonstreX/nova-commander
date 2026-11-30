@@ -6,6 +6,7 @@
 //! hotkeys (`app::panel_modes_menu`). A dialog of it stands over it and the list comes back when the
 //! dialog is gone.
 
+use crate::lang::msg;
 use std::cell::Cell;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -57,8 +58,10 @@ fn ctrl_shift() -> KeyModifiers {
 
 /// The line whose `&` hotkey is `letter`, any case.
 fn hotkey_line(list: &EditList, letter: char) -> Option<usize> {
-    let wanted = letter.to_lowercase().next()?;
-    (list.lines.iter()).position(|line| super::vmenu_keys::marked_hotkey(line) == Some(wanted))
+    let hotkeys: Vec<Option<char>> = (list.lines.iter())
+        .map(|line| super::vmenu_keys::marked_hotkey(line))
+        .collect();
+    super::vmenu_keys::hotkey_at(&hotkeys, letter)
 }
 
 /// What the app keeps of the lists.
@@ -100,7 +103,7 @@ impl App {
     pub(super) fn fill_edit_list(&self, list: &mut EditList) {
         match list.kind {
             EditListKind::Associations => {
-                list.title = "File associations".to_string();
+                list.title = msg!(AssocTitle, "File associations").to_string();
                 list.lines = self.association_lines();
                 list.items = (0..list.lines.len()).collect();
                 list.bottom = EDIT_LIST_KEYS.to_string();
@@ -112,7 +115,7 @@ impl App {
                     // FAR's title becomes the name looked for, its bottom the count.
                     Some(name) => {
                         list.title = name.clone();
-                        list.bottom = format!("Total: {}", list.lines.len());
+                        list.bottom = msg!(MaskGroupTotal, "Total: {0}").fill(&[&list.lines.len()]);
                     }
                     None => {
                         list.title = super::mask_groups::TITLE.to_string();

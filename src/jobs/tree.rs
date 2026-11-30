@@ -3,6 +3,7 @@
 //! default "Scan symbolic links" does, never into a folder a link is inside of) for the trees' files.
 //! The tree panel's worker is `tree_worker` (ADR-0014).
 
+use crate::platform::files::AsText as _;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering as Atomic};
@@ -114,7 +115,7 @@ pub fn make_items(root: &Path, folders: Vec<PathBuf>) -> Vec<TreeItem> {
         .filter_map(|folder| {
             let rest = folder.strip_prefix(root).ok()?;
             let names: Vec<String> = (rest.components())
-                .map(|part| part.as_os_str().to_string_lossy().into_owned())
+                .map(|part| part.as_os_str().text().into_owned())
                 .collect();
             (!names.is_empty()).then_some((names, folder))
         })

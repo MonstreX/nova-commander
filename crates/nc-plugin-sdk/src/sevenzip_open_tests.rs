@@ -25,7 +25,7 @@ impl Opening for Asker {
     }
 }
 
-fn interface(opener: &Opener, iid: &GUID) -> Com {
+fn interface(opener: &Opener, iid: &Guid) -> Com {
     opener.0.query(iid).unwrap()
 }
 
@@ -72,7 +72,7 @@ fn the_password_is_asked_of_the_plugin() {
         password: Some("secret".to_string()),
         ..Asker::default()
     };
-    let mut text: BSTR = std::ptr::null_mut();
+    let mut text: Bstr = std::ptr::null_mut();
     let result = opener.with(&mut asker, || {
         // SAFETY: as the library calls it, its place for the `BSTR`.
         unsafe { (table.password)(password.raw(), &raw mut text) }
@@ -130,7 +130,7 @@ fn volumes_are_the_archives_siblings() {
     assert!(matches!(property(prop::MODIFIED), Prop::Time(time) if time > 0));
     assert_eq!(property(prop::PATH), Prop::Empty);
     let open = |name: &str| {
-        let wide: Vec<u16> = name.encode_utf16().chain([0]).collect();
+        let wide = super::super::wide::wide_z(name);
         let mut out: Raw = std::ptr::null_mut();
         // SAFETY: as the library calls it.
         let result = unsafe { (table.stream)(volume.raw(), wide.as_ptr(), &raw mut out) };
@@ -154,7 +154,7 @@ fn an_inner_archive_has_no_volumes() {
     let volume = interface(&opener, &IID_OPEN_VOLUME_CALLBACK);
     // SAFETY: the volume callback's table.
     let table = unsafe { volume.table::<VolumeTable>() };
-    let wide: Vec<u16> = "x".encode_utf16().chain([0]).collect();
+    let wide = super::super::wide::wide_z("x");
     let mut out: Raw = std::ptr::null_mut();
     // SAFETY: as the library calls it.
     let result = unsafe { (table.stream)(volume.raw(), wide.as_ptr(), &raw mut out) };

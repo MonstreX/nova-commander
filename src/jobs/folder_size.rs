@@ -181,13 +181,8 @@ mod tests {
     }
 
     fn junction(link: &Path, target: &Path) {
-        let done = std::process::Command::new("cmd")
-            .args(["/C", "mklink", "/J"])
-            .arg(link)
-            .arg(target)
-            .output()
+        crate::platform::files::make_link(crate::platform::files::NewLink::Junction, target, link)
             .unwrap();
-        assert!(done.status.success());
     }
 
     fn local_file(path: &Path, bytes: usize) {

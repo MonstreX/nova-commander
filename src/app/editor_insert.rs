@@ -2,6 +2,7 @@
 //! (FAR's `Edit::ProcessInsPath` in the editor's line: Ctrl+[ / Ctrl+] and the rest, as in a
 //! dialog's line, `edit_insert`) and Ctrl+F's full name of the file (FAR's `FileEditor` `KEY_CTRLF`).
 
+use crate::platform::files::AsText as _;
 use ratatui::crossterm::event::KeyEvent;
 
 use super::cmdline_insert::{NameKind, full_name, put_text, with_end_slash};
@@ -17,7 +18,7 @@ impl App {
             EditorAction::InsertPath(key) => self.insert_path_key(*key),
             EditorAction::InsertFileName => {
                 if let Screen::Editor(editor) = &mut self.screen {
-                    let name = editor.path.display().to_string();
+                    let name = editor.path.text().into_owned();
                     editor.text.press(Step::InsertName(name));
                 }
             }

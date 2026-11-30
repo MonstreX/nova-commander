@@ -2,6 +2,7 @@
 
 use super::super::App;
 use super::{Field, check};
+use crate::lang::msg;
 
 /// FAR's "Viewer settings" (`Options::ViewerConfig`): what the viewer does so far (S2d.6a), and the
 /// text mode's syntax highlighting, the program's own (ADR-0024).
@@ -16,12 +17,16 @@ pub(super) fn viewer() -> Vec<Field> {
 fn external() -> Vec<Field> {
     vec![
         check(
-            "Use external viewer for F&3 instead of Alt+F3",
+            msg!(
+                ViewConfigExternalF3,
+                "Use external viewer for F&3 instead of Alt+F3"
+            )
+            .text(),
             |app| app.viewer_settings.use_external,
             |app, on| app.viewer_settings.use_external = on,
         ),
         Field::Text {
-            label: "&Viewer command:",
+            label: msg!(ViewConfigExternalCommand, "&Viewer command:").text(),
             width: 64,
             get: |app| app.viewer_settings.external_command.clone(),
             set: |app, command| app.viewer_settings.external_command = command,
@@ -33,34 +38,34 @@ fn external() -> Vec<Field> {
 fn layout() -> Vec<Field> {
     vec![
         check(
-            "&Persistent selection",
+            msg!(ViewConfigPersistentSelection, "&Persistent selection").text(),
             |app| app.viewer_settings.persistent_selection,
             |app, on| app.viewer_settings.persistent_selection = on,
         ),
         Field::Number {
-            label: "&Tab size",
+            label: msg!(ViewConfigTabSize, "&Tab size").text(),
             width: 3,
             get: |app| app.viewer_settings.tab_size,
             set: |app, size| app.viewer_settings.tab_size = size,
         },
         Field::Number {
-            label: "&Maximum line width",
+            label: msg!(ViewConfigMaxLineSize, "&Maximum line width").text(),
             width: 6,
             get: |app| app.viewer_settings.max_line_width,
             set: |app, width| app.viewer_settings.max_line_width = width,
         },
         check(
-            "Show scrolling arro&ws",
+            msg!(ViewConfigArrows, "Show scrolling arro&ws").text(),
             |app| app.viewer_settings.show_arrows,
             |app, on| app.viewer_settings.show_arrows = on,
         ),
         check(
-            "Visible '\\&0'",
+            msg!(ViewConfigVisible0x00, "Visible '\\&0'").text(),
             |app| app.viewer_settings.visible_nul,
             |app, on| app.viewer_settings.visible_nul = on,
         ),
         check(
-            "Show scro&llbar",
+            msg!(ViewConfigScrollbar, "Show scro&llbar").text(),
             |app| app.viewer_settings.show_scrollbar,
             |app, on| app.viewer_settings.show_scrollbar = on,
         ),
@@ -71,27 +76,27 @@ fn layout() -> Vec<Field> {
 fn kept() -> Vec<Field> {
     vec![
         check(
-            "&Save file position",
+            msg!(ViewConfigSavePos, "&Save file position").text(),
             |app| app.viewer_settings.save_position,
             |app, on| app.viewer_settings.save_position = on,
         ),
         check(
-            "Save file &code page",
+            msg!(ViewConfigSaveCodepage, "Save file &code page").text(),
             |app| app.viewer_settings.save_code_page,
             |app, on| app.viewer_settings.save_code_page = on,
         ),
         check(
-            "Save &bookmarks",
+            msg!(ViewConfigSaveShortPos, "Save &bookmarks").text(),
             |app| app.viewer_settings.save_bookmarks,
             |app, on| app.viewer_settings.save_bookmarks = on,
         ),
         check(
-            "Save vi&ew mode",
+            msg!(ViewConfigSaveViewMode, "Save vi&ew mode").text(),
             |app| app.viewer_settings.save_view_mode,
             |app, on| app.viewer_settings.save_view_mode = on,
         ),
         check(
-            "Save w&rap mode",
+            msg!(ViewConfigSaveWrapMode, "Save w&rap mode").text(),
             |app| app.viewer_settings.save_wrap_mode,
             |app, on| app.viewer_settings.save_wrap_mode = on,
         ),
@@ -102,17 +107,17 @@ fn kept() -> Vec<Field> {
 fn code_pages() -> Vec<Field> {
     vec![
         check(
-            "Detect d&ump view mode",
+            msg!(ViewConfigDetectDumpMode, "Detect d&ump view mode").text(),
             |app| app.viewer_settings.detect_dump,
             |app, on| app.viewer_settings.detect_dump = on,
         ),
         check(
-            "&Autodetect code page",
+            msg!(EditAutoDetectCodePage, "&Autodetect code page").text(),
             |app| app.viewer_settings.auto_detect,
             |app, on| app.viewer_settings.auto_detect = on,
         ),
         Field::Choice {
-            label: "&Default code page:",
+            label: msg!(ViewConfigDefaultCodePage, "&Default code page:").text(),
             lines: |_| {
                 DEFAULT_PAGES
                     .iter()
@@ -135,7 +140,7 @@ fn code_pages() -> Vec<Field> {
             },
         },
         check(
-            "Syntax &highlighting",
+            msg!(ViewConfigSyntaxHighlighting, "Syntax &highlighting").text(),
             |app| app.viewer_settings.highlighting,
             |app, on| app.viewer_settings.highlighting = on,
         ),
@@ -181,28 +186,28 @@ fn local_get<T>(app: &App, get: impl FnOnce(&crate::settings::ViewerSettings) ->
 pub(super) fn viewer_local() -> Vec<Field> {
     vec![
         Field::Number {
-            label: "&Tab size",
+            label: msg!(ViewConfigTabSize, "&Tab size").text(),
             width: 3,
             get: |app| local_get(app, |s| s.tab_size, 8),
             set: |app, size| local(app, |s| s.tab_size = size),
         },
         check(
-            "Show scrolling arro&ws",
+            msg!(ViewConfigArrows, "Show scrolling arro&ws").text(),
             |app| local_get(app, |s| s.show_arrows, true),
             |app, on| local(app, |s| s.show_arrows = on),
         ),
         check(
-            "Visible '\\&0'",
+            msg!(ViewConfigVisible0x00, "Visible '\\&0'").text(),
             |app| local_get(app, |s| s.visible_nul, false),
             |app, on| local(app, |s| s.visible_nul = on),
         ),
         check(
-            "Show scro&llbar",
+            msg!(ViewConfigScrollbar, "Show scro&llbar").text(),
             |app| local_get(app, |s| s.show_scrollbar, false),
             |app, on| local(app, |s| s.show_scrollbar = on),
         ),
         check(
-            "Syntax &highlighting",
+            msg!(ViewConfigSyntaxHighlighting, "Syntax &highlighting").text(),
             |app| local_get(app, |s| s.highlighting, true),
             |app, on| local(app, |s| s.highlighting = on),
         ),

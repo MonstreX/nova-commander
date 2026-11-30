@@ -6,6 +6,7 @@ use super::form::{Control, Form, Item, ListLine};
 use super::line_input::LineInput;
 use super::options_pages::{Field, page};
 use super::{App, Dialog, FormAction};
+use crate::lang::msg;
 use crate::settings::Settings;
 
 /// A page of Options.
@@ -80,6 +81,8 @@ pub struct Preferences {
     pub confirm_reedit: bool,
     /// FAR's `MultiMakeDir`: F7's "Process multiple names".
     pub multi_make_dir: bool,
+    /// far2l's `OwnerGroupShowId`: Ctrl+A's "Show Uid / Gid" on Unix.
+    pub owner_group_show_id: bool,
     pub tree: crate::settings::TreeOptions,
     /// FAR's `PanelCtrlFRule` (`app::name_cases`).
     pub ctrl_f_rule: bool,
@@ -115,6 +118,7 @@ impl Preferences {
             confirm_history_clear: settings.confirm_history_clear,
             confirm_reedit: settings.confirm_reedit,
             multi_make_dir: settings.multi_make_dir,
+            owner_group_show_id: settings.owner_group_show_id,
             tree: settings.tree,
             ctrl_f_rule: settings.panel_switches.ctrl_f_rule,
             ctrl_pg_up_changes_drive: settings.panel_switches.ctrl_pg_up_changes_drive,
@@ -144,6 +148,7 @@ impl Preferences {
         settings.confirm_history_clear = self.confirm_history_clear;
         settings.confirm_reedit = self.confirm_reedit;
         settings.multi_make_dir = self.multi_make_dir;
+        settings.owner_group_show_id = self.owner_group_show_id;
         settings.tree = self.tree;
         let switches = &mut settings.panel_switches;
         switches.ctrl_f_rule = self.ctrl_f_rule;
@@ -295,8 +300,12 @@ fn form_of(app: &App, options: OptionsPage) -> Form {
         widest = widest.max(width);
     }
     items.push(Item::new(0, y, Control::Separator));
-    items.push(Item::new(0, y + 1, button("OK", true)));
-    items.push(Item::new(0, y + 1, button("Cancel", false)));
+    items.push(Item::new(0, y + 1, button(msg!(Ok, "OK").text(), true)));
+    items.push(Item::new(
+        0,
+        y + 1,
+        button(msg!(Cancel, "Cancel").text(), false),
+    ));
     let width = (widest + MARGINS).max(LEAST_WIDTH);
     Form::new(title, width, y + 4, items)
 }

@@ -7,6 +7,7 @@ mod columns;
 mod completion;
 mod dialog;
 mod dialog_place;
+mod drive_locations;
 mod drive_menu;
 mod edit_list;
 mod filters_menu;
@@ -15,6 +16,7 @@ mod folder_tree;
 mod form;
 mod format;
 mod guest_frame;
+mod help;
 mod highlight;
 mod history_menu;
 mod info_panel;
@@ -114,6 +116,10 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             let panel = active_panel_rect(area, app);
             cursor = Some(quick_search::draw(frame, area, panel, search));
         }
+        Some(Overlay::Help(window)) => {
+            (cursor, menu_area, dialog_area) =
+                (draw_help(frame, (full, area), app, window), None, None);
+        }
         Some(overlay) => {
             menu_area = draw_list_menu(frame, area, overlay);
             cursor = None;
@@ -139,7 +145,52 @@ fn fit_overlay(app: &mut App, full: Rect, area: Rect) {
     match &mut app.overlay {
         Some(Overlay::FolderTree(found)) => folder_tree::fit(found, full),
         Some(Overlay::FindResults(results)) => results.fit(area.width, area.height),
+        Some(Overlay::Help(window)) => window.keep_fitted((full.width, full.height)),
         _ => {}
+    }
+}
+
+/// The help over what it stands over (that one's mouse places are the help's now).
+fn draw_help(
+    frame: &mut Frame,
+    (full, area): (Rect, Rect),
+    app: &App,
+    window: &crate::app::help::HelpWindow,
+) -> Option<Position> {
+    if let Some(under) = &window.under
+        && !window.full_screen
+    {
+        draw_under(frame, (full, area), app, under);
+    }
+    help::draw(frame, full, app, window)
+}
+
+/// What the help stands over, as it was.
+fn draw_under(frame: &mut Frame, (full, area): (Rect, Rect), app: &App, under: &Overlay) {
+    match under {
+        Overlay::Menu(state) => {
+            draw_bar_menu(frame, full, app, state);
+        }
+        Overlay::DriveMenu(menu) => {
+            drive_menu::draw(frame, area, app, menu);
+        }
+        Overlay::FindResults(results) => {
+            find_results::draw(frame, area, results);
+        }
+        Overlay::Dialog(dialog) => {
+            dialog::draw(frame, area, dialog);
+        }
+        Overlay::FolderTree(found) => {
+            folder_tree::draw(frame, full, found);
+        }
+        Overlay::QuickSearch(search) => {
+            let panel = active_panel_rect(area, app);
+            quick_search::draw(frame, area, panel, search);
+        }
+        Overlay::Help(_) => {}
+        overlay => {
+            draw_list_menu(frame, area, overlay);
+        }
     }
 }
 
@@ -183,7 +234,8 @@ fn draw_list_menu(
         | Overlay::Dialog(_)
         | Overlay::QuickSearch(_)
         | Overlay::FindResults(_)
-        | Overlay::FolderTree(_) => None,
+        | Overlay::FolderTree(_)
+        | Overlay::Help(_) => None,
     }
 }
 
@@ -261,7 +313,9 @@ fn draw_main(frame: &mut Frame, area: Rect, app: &mut App) -> Option<Position> {
         );
     }
     let command_area = Rect::new(area.x, area.y + above_bottom, area.width, 1);
-    let prompt = format!("{}>", app.prompt_folder());
+    // FAR's `$p$g`; far2l's `$p$# ` on Linux.
+    let mark = crate::platform::process::prompt_mark();
+    let prompt = format!("{}{mark}", app.prompt_folder());
     let (cursor, line) = bars::draw_command_line(frame, command_area, &prompt, &app.command_line);
     app.mouse.command_line = Some(line);
     app.mouse.menu = completion::draw(
@@ -370,14 +424,14 @@ fn draw_panels(frame: &mut Frame, area: Rect, app: &mut App) {
 /// panel's or the panels', a plugin's panel's own (FAR's `KeyBar`, `own`) over them.
 fn key_labels<'a>(app: &App, own: &'a [(u8, String)]) -> [&'a str; 12] {
     let mut labels = match &app.overlay {
-        Some(Overlay::FolderTree(_)) => return keybar::FOLDER_TREE,
+        Some(Overlay::FolderTree(_)) => return keybar::folder_tree_labels(),
         _ if app.quick_view_has_keys() => {
             return keybar::quick_view_labels(app.held, app.quick_view_next_page());
         }
         _ if app.info_has_keys() => {
             return keybar::info_labels(app.held, app.description_next_page());
         }
-        _ => *keybar::panel_labels(app.held),
+        _ => keybar::panel_labels(app.held),
     };
     for (number, label) in own {
         if let Some(slot) = labels.get_mut(usize::from(*number).wrapping_sub(1)) {
@@ -475,3 +529,7 @@ mod scroll_bar_tests;
 #[cfg(test)]
 #[path = "mod_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "menu_tests.rs"]
+mod menu_tests;

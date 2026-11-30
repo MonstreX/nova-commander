@@ -8,7 +8,7 @@ use std::io;
 use std::path::Path;
 
 use nc_plugin_sdk::system::{GuiAt, Shell, ShellItem, Strings, keys_held, mouse_cell};
-use nc_plugin_sdk::{Host, Menu, MenuItem, Which};
+use nc_plugin_sdk::{Host, Menu, MenuItem, Which, msg};
 
 use crate::options::{Extra, Gui, Options, TITLE};
 use crate::params::{self, Target};
@@ -121,12 +121,12 @@ impl Run<'_> {
     /// FAR's main menu: the context menu of the panel's items or of one of This PC's.
     pub fn main_menu(&mut self) -> Outcome {
         let items = [
-            MenuItem::new("&Context menu"),
-            MenuItem::new("&My Computer"),
+            MenuItem::new(msg!(ContextMenu, "&Context menu").text()),
+            MenuItem::new(msg!(MyComputer, "&My Computer").text()),
         ];
         let mut selected = 0;
         loop {
-            let outcome = match self.show(TITLE, &items, &[false, false], selected) {
+            let outcome = match self.show(TITLE.text(), &items, &[false, false], selected) {
                 Shown::Item(0) => {
                     selected = 0;
                     self.for_files(None)
@@ -258,8 +258,8 @@ impl Run<'_> {
     /// The command chosen: the GUI or the text menu as configured, or as chosen in FAR's menu of the two.
     fn choose(&mut self, title: &str) -> Result<u32, Outcome> {
         let kinds = [
-            MenuItem::new("&1. GUI menu"),
-            MenuItem::new("&2. Text menu"),
+            MenuItem::new(msg!(GuiMenu, "&1. GUI menu").text()),
+            MenuItem::new(msg!(TextMenu, "&2. Text menu").text()),
         ];
         let mut selected = 0;
         loop {
@@ -433,7 +433,7 @@ pub fn line(item: &ShellItem, options: &Options) -> MenuItem {
                 .or_else(|| item.verb.clone()),
         };
         text = said.map_or_else(
-            || "-- owner drawn --".to_string(),
+            || msg!(OwnerDrawn, "-- owner drawn --").to_string(),
             |said| format!("{{{}}}", undoubled(&said)),
         );
     }

@@ -134,7 +134,10 @@ pub(super) enum Job {
     /// as [`Event::Ran`] for the press `serial`.
     EditorKey { key: String, serial: u64 },
     /// Its items in the program's menus told again (FAR's `GetPluginInfo` as a menu opens), quietly.
-    Items { reply: Sender<super::PluginItems> },
+    Items { reply: Sender<super::run::Told> },
+    /// The language chosen changed to the one named (FAR's `ReloadLanguage`, API 12): the plugin reads
+    /// its texts again.
+    Language(String),
     /// A call on one file of a panel (its provider waits for the answer).
     File {
         instance: String,
@@ -184,6 +187,7 @@ impl std::fmt::Debug for Job {
             Self::FindList { found, .. } => write!(formatter, "FindList({})", found.len()),
             Self::File { path, call, .. } => write!(formatter, "File({path}, {call:?})"),
             Self::Items { .. } => write!(formatter, "Items"),
+            Self::Language(name) => write!(formatter, "Language({name})"),
             Self::Synchro(param) => write!(formatter, "Synchro({param})"),
             Self::EditorKey { key, .. } => write!(formatter, "EditorKey({key})"),
             Self::SearchOpen { path, .. } => write!(formatter, "SearchOpen({})", path.display()),
@@ -216,9 +220,14 @@ impl Starting {
                 let mut worker = self.worker;
                 worker.wait_end = false;
                 drop(worker);
-                Err("The plugin did not start in time".to_string())
+                Err(
+                    crate::lang::msg!(PlgNotStartedInTime, "The plugin did not start in time")
+                        .to_string(),
+                )
             }
-            Err(RecvTimeoutError::Disconnected) => Err("The plugin's thread ended".to_string()),
+            Err(RecvTimeoutError::Disconnected) => {
+                Err(crate::lang::msg!(PlgThreadEnded, "The plugin's thread ended").to_string())
+            }
         }
     }
 

@@ -99,18 +99,23 @@ fn every_page_opens_with_its_title_and_ok_and_cancel_last() {
 #[test]
 fn ok_takes_a_box_and_cancel_leaves_it() {
     let (_temp, mut app) = app();
-    assert!(app.config.delete_settings.to_recycle_bin);
+    assert_eq!(
+        app.config.delete_settings.to_recycle_bin,
+        cfg!(windows),
+        "FAR's first start on Windows, far2l's elsewhere (owner 2026-11-25)"
+    );
+    app.config.delete_settings.to_recycle_bin = true;
     flip(
         &mut app,
         OptionsPage::System,
-        "&Delete to Recycle Bin",
+        crate::platform::files::DELETE_TO_TRASH,
         "Cancel",
     );
     assert!(app.config.delete_settings.to_recycle_bin);
     flip(
         &mut app,
         OptionsPage::System,
-        "&Delete to Recycle Bin",
+        crate::platform::files::DELETE_TO_TRASH,
         "OK",
     );
     assert!(!app.config.delete_settings.to_recycle_bin);

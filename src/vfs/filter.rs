@@ -127,7 +127,7 @@ impl Conditions {
 
 /// The entry's attributes as FAR's bits.
 fn bits_of(entry: &Entry) -> u32 {
-    let mut bits = entry.attributes.windows_flags();
+    let mut bits = entry.attributes.filter_bits();
     if entry.is_dir {
         bits |= DIRECTORY;
     }

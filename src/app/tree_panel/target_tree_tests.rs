@@ -155,7 +155,7 @@ fn alt_f10_opens_the_passive_panel_s_folder_and_the_active_one_s_when_it_is_hidd
 fn shift_f10_opens_on_the_line_s_folder_taken_where_the_copy_goes() {
     let (temp, mut app) = app();
     dialog(&mut app, false);
-    form_mut(&mut app).set_edit_text(TARGET, "..\\d\\");
+    form_mut(&mut app).set_edit_text(TARGET, &format!("..{MAIN_SEPARATOR}d{MAIN_SEPARATOR}"));
     f10(&mut app, KeyModifiers::SHIFT);
     assert_eq!(current(&app), "d");
     press(&mut app, KeyCode::Esc, KeyModifiers::NONE);
@@ -170,14 +170,15 @@ fn shift_f10_with_several_destinations_takes_the_first() {
     let (temp, mut app) = app();
     dialog(&mut app, false);
     several_on(&mut app);
-    form_mut(&mut app).set_edit_text(TARGET, " ; ..\\d, a");
+    let typed = format!(" ; ..{MAIN_SEPARATOR}d, a");
+    form_mut(&mut app).set_edit_text(TARGET, &typed);
     f10(&mut app, KeyModifiers::SHIFT);
     assert_eq!(current(&app), "d");
     press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
     let d = with_slash(&temp.path().join("d"));
     assert_eq!(
         form(&app).edit_text(TARGET),
-        format!(" ; ..\\d, a;{d}"),
+        format!("{typed};{d}"),
         "added after a ;"
     );
 }

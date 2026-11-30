@@ -4,6 +4,8 @@
 //! `OpenFolderInShell`), Ctrl+\ takes the cursor to the root and the other panel there; Alt+letter
 //! starts the quick search (`search`).
 
+use crate::lang::msg;
+use crate::platform::files::AsText as _;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::super::App;
@@ -37,7 +39,7 @@ impl App {
     /// The folder under the tree's cursor, the root too.
     fn tree_path(&self) -> Option<String> {
         let folder = self.tree_target().flatten()?;
-        Some(folder.display().to_string())
+        Some(folder.text().into_owned())
     }
 
     fn tree_path_to_line(&mut self) {
@@ -52,7 +54,7 @@ impl App {
             return;
         };
         if let Err(error) = self.clipboard.set_text(&path) {
-            self.show_error("Clipboard", &error);
+            self.show_error(msg!(ExceptionDialogClipboard, "Clipboard").text(), &error);
         }
     }
 
@@ -60,6 +62,6 @@ impl App {
         let Some(Some(folder)) = self.tree_target() else {
             return;
         };
-        self.open_by_system(folder, "Open");
+        self.open_by_system(folder, msg!(UserOpen, "Open").text());
     }
 }

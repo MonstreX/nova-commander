@@ -280,7 +280,7 @@ fn description_of(entry: &Entry) -> &str {
 /// FAR's `ignore_path_opt`: a name's last part (`PointToName`) when the view shows names only.
 fn named(name: &str, names_only: bool) -> &str {
     if names_only {
-        name.rsplit(std::path::is_separator).next().unwrap_or(name)
+        super::last_name(name)
     } else {
         name
     }
@@ -298,8 +298,11 @@ pub fn name_ext(entry: &Entry) -> (&str, &str) {
 
 /// A name split before its extension's dot; a dot in a folder of a whole path is no extension's.
 pub fn split_extension(name: &str) -> (&str, &str) {
-    // The separators as the system has them (FAR's `path::is_separator`: a backslash on Windows only).
-    match name.rfind(|letter| letter == '.' || std::path::is_separator(letter)) {
+    // The separators as the system has them (FAR's `path::is_separator`: a backslash on Windows only),
+    // and a plugin's `/` as the host shows it (`last_name`'s stand-in).
+    let separates =
+        |letter: char| std::path::is_separator(letter) || letter == super::SLASH_STAND_IN;
+    match name.rfind(|letter| letter == '.' || separates(letter)) {
         Some(at) if name[at..].starts_with('.') => name.split_at(at),
         _ => (name, ""),
     }

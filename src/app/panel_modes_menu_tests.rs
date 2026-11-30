@@ -75,7 +75,9 @@ fn f4_changes_a_mode_and_reset_brings_fars_back() {
         (shown.edit_text(TYPES), shown.edit_text(WIDTHS)),
         ("N,N,N", "0,0,0")
     );
-    assert_eq!(shown.edit_text(STATUS_TYPES), "NR,S,D,T");
+    // FAR's status line; far2l's with the owner and the group on Unix (review D8).
+    let status = crate::settings::PanelModes::defaults().brief.status_columns;
+    assert_eq!(shown.edit_text(STATUS_TYPES), status);
     assert!(shown.is_checked(FLAGS + 1), "Align file extensions");
     assert!(!shown.items[RESET].disabled);
     shown.set_edit_text(NAME, "Two");
@@ -103,7 +105,7 @@ fn f4_changes_a_mode_and_reset_brings_fars_back() {
     press_button(&mut app, RESET);
     assert_eq!(
         app.panel_modes.kept().brief,
-        crate::settings::PanelModes::far_defaults().brief
+        crate::settings::PanelModes::defaults().brief
     );
     assert_eq!(list(&app).lines[0], "&Brief");
 }
@@ -270,7 +272,7 @@ fn reset_in_a_new_modes_dialog_adds_fars_mode_under_the_cursor() {
     press_button(&mut app, RESET);
     assert_eq!(
         app.panel_modes.kept().custom,
-        [crate::settings::PanelModes::far_defaults().full],
+        [crate::settings::PanelModes::defaults().full],
         "Full was under the cursor"
     );
 }
@@ -330,7 +332,7 @@ fn a_saved_users_mode_that_is_not_there_is_medium_and_the_options_menu_has_the_i
         .unwrap();
     let items: Vec<(&str, Command)> = (options.items.iter())
         .filter_map(|item| match item {
-            crate::app::MenuItem::Item { label, command, .. } => Some((*label, *command)),
+            crate::app::MenuItem::Item { label, command, .. } => Some((label.text(), *command)),
             crate::app::MenuItem::Separator => None,
         })
         .collect();

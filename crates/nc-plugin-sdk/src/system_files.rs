@@ -53,11 +53,79 @@ pub fn set_attributes(path: &Path, attributes: u32) -> io::Result<()> {
 }
 
 /// `path`'s read-only bit as `attributes` says (`FILE_ATTRIBUTE_READONLY`): what a Unix file keeps of them.
+/// Read-only takes every write bit; not read-only gives the owner's back and no one else's (the
+/// standard library's `set_readonly(false)` is `a+w`: every user could write the file).
 #[cfg(not(windows))]
 pub fn set_attributes(path: &Path, attributes: u32) -> io::Result<()> {
-    let mut permissions = std::fs::metadata(path)?.permissions();
-    permissions.set_readonly(attributes & 1 != 0);
-    std::fs::set_permissions(path, permissions)
+    use std::os::unix::fs::PermissionsExt;
+    let mode = std::fs::metadata(path)?.permissions().mode() & 0o7777;
+    let mode = if attributes & 1 != 0 {
+        mode & !0o222
+    } else {
+        mode | 0o200
+    };
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))
+}
+
+/// `path`'s Unix permissions as an archive keeps them (arclite's `extract_access_rights`: `chmod` of the
+/// mode's low twelve bits). Windows keeps no mode: nothing is done there.
+pub fn set_unix_mode(path: &Path, mode: u32) -> io::Result<()> {
+    #[cfg(not(windows))]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode & 0o7777))
+    }
+    #[cfg(windows)]
+    {
+        let _ = (path, mode);
+        Ok(())
+    }
+}
+
+/// A new file (one there is an error) only its owner may read or write (Unix 0600; Windows' takes its
+/// folder's rights): what is written into it does not show to others until [`keep_rights`] gives it its
+/// own (an archive's decrypted items, a private archive written anew).
+pub fn create_new_private(path: &Path) -> io::Result<std::fs::File> {
+    let mut options = OpenOptions::new();
+    options.read(true).write(true).create_new(true);
+    #[cfg(not(windows))]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options.open(path)
+}
+
+/// `to`, about to take `from`'s place, given `from`'s mode, owner and group (the owner and group where
+/// the system lets it); when `from` is not there, the mode a new file gets (0666 less the `umask`).
+/// Nothing on Windows, where a file's rights come from its folder.
+pub fn keep_rights(from: &Path, to: &Path) -> io::Result<()> {
+    #[cfg(not(windows))]
+    {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        let Ok(old) = std::fs::metadata(from) else {
+            let mode = 0o666 & !umask();
+            return std::fs::set_permissions(to, std::fs::Permissions::from_mode(mode));
+        };
+        let _ = std::os::unix::fs::chown(to, Some(old.uid()), Some(old.gid()));
+        std::fs::set_permissions(to, std::fs::Permissions::from_mode(old.mode() & 0o7777))
+    }
+    #[cfg(windows)]
+    {
+        let _ = (from, to);
+        Ok(())
+    }
+}
+
+/// The process's `umask` as Linux's `/proc` tells it (setting it to read it is not safe with threads);
+/// the usual 022 where it cannot be read.
+#[cfg(not(windows))]
+fn umask() -> u32 {
+    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+    (status.lines())
+        .find_map(|line| line.strip_prefix("Umask:"))
+        .and_then(|value| u32::from_str_radix(value.trim(), 8).ok())
+        .unwrap_or(0o022)
 }
 
 /// Windows' "Archive" attribute taken off `path`, its others kept (WinSCP's `ClearArchive` of an upload's
@@ -233,6 +301,51 @@ mod tests {
         let attributes = std::fs::metadata(&file).unwrap().file_attributes();
         assert_eq!(attributes & 0x3, 0, "cleared: {attributes:#x}");
         assert!(set_attributes(&temp.path().join("none"), 0x1).is_err());
+    }
+
+    /// Review of the Linux implementation A1: read-only and back gives the owner's write bit only, never
+    /// the group's or others'; an archive's mode is set as it is.
+    #[cfg(not(windows))]
+    #[test]
+    fn unix_read_only_and_back_gives_no_one_else_a_write_bit() {
+        use std::os::unix::fs::PermissionsExt;
+        let temp = tempfile::tempdir().unwrap();
+        let file = temp.path().join("f");
+        std::fs::write(&file, "f").unwrap();
+        let mode = |path: &Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o7777;
+        set_unix_mode(&file, 0o640).unwrap();
+        set_attributes(&file, 0x1).unwrap();
+        assert_eq!(mode(&file), 0o440);
+        set_attributes(&file, 0).unwrap();
+        assert_eq!(mode(&file), 0o640);
+        set_attributes(temp.path(), 0x10).unwrap();
+        assert_eq!(
+            mode(temp.path()) & 0o022,
+            0,
+            "a folder: no group or others' write"
+        );
+        set_unix_mode(&file, 0o755).unwrap();
+        assert_eq!(mode(&file), 0o755);
+    }
+
+    /// Review of the Linux implementation A3: an archive written anew is private while it is written,
+    /// then takes the old one's mode; with no old one, a new file's.
+    #[cfg(not(windows))]
+    #[test]
+    fn a_private_file_takes_the_rights_of_the_one_it_replaces() {
+        use std::os::unix::fs::PermissionsExt;
+        let temp = tempfile::tempdir().unwrap();
+        let mode = |path: &Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o7777;
+        let (old, new) = (temp.path().join("a.7z"), temp.path().join("a.7z.tmp"));
+        std::fs::write(&old, "old").unwrap();
+        set_unix_mode(&old, 0o640).unwrap();
+        drop(create_new_private(&new).unwrap());
+        assert_eq!(mode(&new), 0o600);
+        assert!(create_new_private(&new).is_err(), "never one that is there");
+        keep_rights(&old, &new).unwrap();
+        assert_eq!(mode(&new), 0o640);
+        keep_rights(&temp.path().join("none"), &new).unwrap();
+        assert_eq!(mode(&new), 0o666 & !umask());
     }
 
     /// The archive attribute taken off, hidden kept; a file without it left; none there an error.

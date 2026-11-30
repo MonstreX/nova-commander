@@ -54,12 +54,22 @@ fn folder(path: &str, counted: Counted) -> QuickView {
     QuickView::showing(Side::Right, Some(shown))
 }
 
+/// A folder as this system writes it.
+const WORK_SUB: &str = if cfg!(windows) {
+    r"C:\work\sub"
+} else {
+    "/work/sub"
+};
+
 #[test]
 fn a_folder_s_rows_stand_where_far_puts_them() {
-    let view = folder(r"C:\work\sub", counted(true));
+    let view = folder(WORK_SUB, counted(true));
     let shown = rows(&view, 40, 20);
     assert!(shown[0].contains(" Quick view "), "{shown:#?}");
-    assert_eq!(shown[2].trim_matches(['║', ' ']), r#"Folder "C:\work\sub""#);
+    assert_eq!(
+        shown[2].trim_matches(['║', ' ']),
+        format!("Folder \"{WORK_SUB}\"")
+    );
     let row = |y: usize| shown[y].trim_matches(['║', ' ']).to_string();
     assert_eq!(row(4), "Folders:        3");
     assert_eq!(row(5), "Files:          12");
@@ -87,7 +97,7 @@ fn a_folder_s_rows_stand_where_far_puts_them() {
 
 #[test]
 fn a_count_not_ended_is_marked() {
-    let view = folder(r"C:\work\sub", counted(false));
+    let view = folder(WORK_SUB, counted(false));
     let lines = folder_lines(view.shown.as_ref().unwrap(), &counted(false), numbers(), 38);
     let folders = lines.iter().find(|line| line.row == 4).unwrap();
     assert_eq!(folders.value, "~3");
@@ -148,6 +158,16 @@ fn a_file_s_type_sits_on_the_separator() {
     assert!(rows[10].contains("run.bat"));
 }
 
+#[cfg(unix)]
+#[test]
+fn a_long_path_keeps_its_root_slash_and_its_end() {
+    assert_eq!(truncate_path("/a/b", 10), "/a/b");
+    assert_eq!(truncate_path("/one/two/three", 12), "/…/two/three");
+    assert_eq!(truncate_path("/one/two/three", 2), "/…", "the root first");
+    assert_eq!(truncate_path("/one", 0), "");
+}
+
+#[cfg(windows)]
 #[test]
 fn a_long_path_keeps_its_root_and_its_end() {
     assert_eq!(truncate_path(r"C:\a\b", 10), r"C:\a\b");
@@ -170,6 +190,8 @@ fn percents_round_down_as_far_s() {
     assert_eq!(to_percent(u64::MAX, u64::MAX / 2), 200);
 }
 
+/// A junction and its drive are Windows' own.
+#[cfg(windows)]
 #[test]
 fn a_long_link_target_keeps_its_root_and_its_end() {
     let link = FolderLink {

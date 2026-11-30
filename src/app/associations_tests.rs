@@ -48,7 +48,7 @@ fn press(app: &mut App, code: KeyCode, modifiers: KeyModifiers) {
 }
 
 fn variable(app: &App) -> Option<String> {
-    app.environment.get("NC_ASSOC")
+    app.environment.value_set("NC_ASSOC")
 }
 
 #[test]
@@ -94,6 +94,8 @@ fn several_associations_ask_which_with_their_descriptions() {
     assert_eq!(variable(&app).as_deref(), Some("two"));
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn f3_takes_the_view_association_and_without_one_the_viewer() {
     let (_temp, mut app) = app(vec![association("*.txt", "", "", "set NC_ASSOC=viewed")]);
@@ -105,6 +107,8 @@ fn f3_takes_the_view_association_and_without_one_the_viewer() {
     assert!(matches!(app.screen, Screen::Viewer(_)));
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn alt_f4_takes_its_own_association_and_else_opens_the_editor() {
     let mut edit = association("*.txt", "", "", "");
@@ -182,6 +186,8 @@ fn enters_history_entry_is_the_line_as_it_ran_with_its_answers() {
 }
 
 /// S2d.6c: FAR's external editor - Alt+F4 runs its command, F4 the program's editor.
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn the_external_editor_takes_alt_f4() {
     let (_temp, mut app) = app(Vec::new());
@@ -198,6 +204,8 @@ fn the_external_editor_takes_alt_f4() {
 
 /// S2d.6b: FAR's external viewer - Alt+F3 runs its command, F3 the program's viewer; "Use external
 /// viewer for F3" swaps them; no command, no external viewer.
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn the_external_viewer_takes_alt_f3_or_f3_when_asked() {
     let (_temp, mut app) = app(Vec::new());

@@ -126,6 +126,26 @@ pub(in crate::app) fn app_in(dir: &Path) -> App {
     app
 }
 
+/// A hidden file made in `dir`, its name: Windows' attribute on `secret.txt`, Unix's leading dot.
+pub(in crate::app) fn hidden_file(dir: &Path) -> String {
+    let name = if cfg!(windows) {
+        "secret.txt"
+    } else {
+        ".secret.txt"
+    };
+    let path = dir.join(name);
+    std::fs::write(&path, "x").unwrap();
+    if cfg!(windows) {
+        let status = std::process::Command::new("attrib")
+            .arg("+h")
+            .arg(&path)
+            .status()
+            .unwrap();
+        assert!(status.success());
+    }
+    name.to_string()
+}
+
 pub(in crate::app) fn select_all_files(app: &mut App) {
     let panel = app.active_panel_mut();
     let names: Vec<String> = panel
@@ -168,6 +188,7 @@ pub(in crate::app) fn answers(target: &str) -> TransferAnswers {
         security: 0,
         preserve_timestamps: false,
         link_contents: false,
+        smart_links: false,
         verify: false,
         link: None,
         use_filter: false,

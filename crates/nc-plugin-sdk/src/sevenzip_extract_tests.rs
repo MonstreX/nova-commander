@@ -4,8 +4,15 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use super::super::{Archive, InStream, Library, Opening, prop};
+use super::super::{Archive, InStream, Opening, prop};
 use super::*;
+
+/// `docs\readme.txt` as the library names it here: with the system's separator.
+const README: &str = if cfg!(windows) {
+    r"docs\readme.txt"
+} else {
+    "docs/readme.txt"
+};
 
 const SEVEN: &[u8] = include_bytes!("../testdata/a.7z");
 const DATA_LOCKED: &[u8] = include_bytes!("../testdata/data_locked.7z");
@@ -17,7 +24,7 @@ fn opened(bytes: &[u8]) -> (tempfile::TempDir, Archive) {
     let folder = tempfile::tempdir().unwrap();
     let path: PathBuf = folder.path().join("a.7z");
     std::fs::write(&path, bytes).unwrap();
-    let library = Library::find(folder.path());
+    let library = crate::sevenzip::test_library(folder.path());
     let seven = (library.formats().iter())
         .position(|format| format.name == "7z")
         .unwrap();
@@ -104,7 +111,7 @@ fn a_7zs_files_are_extracted() {
     let mut sink = Sink::default();
     archive.extract(&indices, false, &mut sink).unwrap();
     assert_eq!(sink.total, Some(8));
-    assert_eq!(sink.data[&files[r"docs\readme.txt"]], b"hello");
+    assert_eq!(sink.data[&files[README]], b"hello");
     assert_eq!(sink.data[&files["top.txt"]], b"top");
     assert_eq!(sink.outcomes, [Outcome::Ok, Outcome::Ok]);
     assert!(sink.items.iter().all(|(_, mode)| *mode == AskMode::Extract));
@@ -227,7 +234,7 @@ fn an_item_before_the_one_asked_is_passed_over() {
     let (_folder, archive) = opened(SEVEN);
     let files = file_indices(&archive);
     let top = files["top.txt"];
-    let readme = files[r"docs\readme.txt"];
+    let readme = files[README];
     let mut sink = Sink::default();
     archive.extract(&[top], false, &mut sink).unwrap();
     assert_eq!(
@@ -287,8 +294,8 @@ impl Extracting for Answers {
 
 /// The callback's table from its pointer.
 fn callbacks(raw: Raw) -> &'static CallbackTable {
-    // SAFETY: the callback object of `Extractor::new` starts with its static table's pointer.
-    unsafe { &**raw.cast::<*const CallbackTable>() }
+    // SAFETY: the callback object of `Extractor::new`, live: its functions past `IUnknown`'s.
+    unsafe { super::super::com::table_of(raw) }
 }
 
 /// `calls` given the callback's pointer on a thread of the extract call's, `answers` answering.
@@ -484,9 +491,9 @@ fn the_password_is_the_plugins() {
             // SAFETY: the password interface's place inside the live callback object.
             let this: Raw =
                 unsafe { raw.cast::<u8>().add(offset_of!(CallbackObject, password)) }.cast();
-            // SAFETY: that interface starts with its static table's pointer.
-            let table = unsafe { &**this.cast::<*const PasswordTable>() };
-            let mut text: BSTR = std::ptr::null_mut();
+            // SAFETY: that interface of the live object: its functions past `IUnknown`'s.
+            let table: &PasswordTable = unsafe { super::super::com::table_of(this) };
+            let mut text: Bstr = std::ptr::null_mut();
             // SAFETY: the interface's own function, the answer's place the test's.
             let result = unsafe { (table.password)(this, &raw mut text) };
             // SAFETY: as above, no place.

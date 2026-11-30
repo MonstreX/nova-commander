@@ -10,6 +10,7 @@ use super::{App, Screen};
 use crate::editor::syntax::highlight::{PairMatch, Wait};
 use crate::editor::view::edit_view::{EditView, Place, Range, Step};
 use crate::editor::view::{LineSource, Missing};
+use crate::lang::msg;
 
 /// What an item found: the step it makes, or the region's names to show.
 enum Done {
@@ -59,8 +60,8 @@ impl App {
     /// FarColorer's "Region name" message, its lines from the left (`FMSG_LEFTALIGN`).
     fn show_region_info(&mut self, region: Option<String>, scheme: Option<String>) {
         let lines = [
-            format!("Region: {}", region.unwrap_or_default()),
-            format!("Scheme: {}", scheme.unwrap_or_default()),
+            msg!(ScrRegion, "Region: {0}").fill(&[&region.unwrap_or_default()]),
+            msg!(ScrScheme, "Scheme: {0}").fill(&[&scheme.unwrap_or_default()]),
         ];
         let width = lines
             .iter()
@@ -68,7 +69,10 @@ impl App {
             .max()
             .unwrap_or(0);
         let lines = lines.iter().map(|line| format!("{line:width$}")).collect();
-        self.show_dialog(Dialog::message("Region name", lines));
+        self.show_dialog(Dialog::message(
+            msg!(ScrRegionName, "Region name").text(),
+            lines,
+        ));
     }
 }
 

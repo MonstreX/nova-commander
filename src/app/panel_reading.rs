@@ -2,6 +2,7 @@
 //! and then taken between input events; an automatic refresh is never waited for (ADR-0019); Esc keeps
 //! what was read of a folder entered, and the panel as it was before a folder read again (review R23).
 
+use crate::lang::{Msg, msg};
 use std::collections::BTreeSet;
 use std::io;
 use std::time::{Duration, Instant};
@@ -11,7 +12,7 @@ use crate::jobs::listing::{self, Listed, Listing, Request};
 use crate::vfs::VfsPath;
 
 /// A folder that cannot be entered, as the command line and the panels' keys say it.
-const CHANGE_DIRECTORY: &str = "Change directory";
+const CHANGE_DIRECTORY: Msg = msg!(DriveChangeDirectory, "Change directory");
 
 /// A folder read in the background (ADR-0013 §5).
 pub(super) struct Reading {

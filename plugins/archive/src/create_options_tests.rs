@@ -67,6 +67,8 @@ fn profiles_are_compared_as_arclite_does() {
 
 /// A self-extracting 7z: its SFX options compared (not when it is not one), the volumes not; its module
 /// found by name for the writing (none for a zip, or a module not there).
+/// Windows only: 7-Zip's Windows SFX module (`7z.sfx`), which its Linux build has not.
+#[cfg(windows)]
 #[test]
 fn a_self_extracting_7z_is_compared_with_its_options() {
     let sfx = ProfileOptions {

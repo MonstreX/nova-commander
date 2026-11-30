@@ -2,6 +2,7 @@
 //! and the answer waited for, its log written. While the plugin starts the program is not listening: a
 //! window is Esc at once.
 
+use crate::lang::{Msg, msg};
 use std::ffi::c_void;
 use std::sync::mpsc::channel;
 
@@ -114,13 +115,17 @@ pub unsafe extern "C" fn message(
 
 /// FAR's `FMSG_MB_*` buttons; `None` without a set (or one it does not know: the plugin's own then).
 fn button_set(flags: u32) -> Option<Vec<String>> {
-    let labels: &[&str] = match flags & MESSAGE_BUTTONS {
-        MESSAGE_BUTTONS_OK => &["OK"],
-        MESSAGE_BUTTONS_OK_CANCEL => &["OK", "Cancel"],
-        MESSAGE_BUTTONS_ABORT_RETRY_IGNORE => &["Abort", "Retry", "Ignore"],
-        MESSAGE_BUTTONS_YES_NO => &["Yes", "No"],
-        MESSAGE_BUTTONS_YES_NO_CANCEL => &["Yes", "No", "Cancel"],
-        MESSAGE_BUTTONS_RETRY_CANCEL => &["Retry", "Cancel"],
+    let (ok, cancel) = (msg!(Ok, "OK"), msg!(Cancel, "Cancel"));
+    let (yes, no, retry) = (msg!(Yes, "Yes"), msg!(No, "No"), msg!(Retry, "Retry"));
+    let labels: &[Msg] = match flags & MESSAGE_BUTTONS {
+        MESSAGE_BUTTONS_OK => &[ok],
+        MESSAGE_BUTTONS_OK_CANCEL => &[ok, cancel],
+        MESSAGE_BUTTONS_ABORT_RETRY_IGNORE => {
+            &[msg!(Abort, "Abort"), retry, msg!(Ignore, "Ignore")]
+        }
+        MESSAGE_BUTTONS_YES_NO => &[yes, no],
+        MESSAGE_BUTTONS_YES_NO_CANCEL => &[yes, no, cancel],
+        MESSAGE_BUTTONS_RETRY_CANCEL => &[retry, cancel],
         _ => return None,
     };
     Some(labels.iter().map(ToString::to_string).collect())
@@ -141,7 +146,7 @@ pub(super) fn system_error(error: &std::io::Error) -> Option<String> {
     };
     let text = text.replace(['\r', '\n'], " ");
     let text = match text.trim_end() {
-        "" => "Unknown error",
+        "" => msg!(PlgUnknownError, "Unknown error").text(),
         text => text,
     };
     Some(format!("0x{code:08X} - {text}"))

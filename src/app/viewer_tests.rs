@@ -81,7 +81,12 @@ fn the_status_line_is_far_s_with_the_name_in_the_room_left() {
 
 #[test]
 fn a_long_name_is_cut_as_a_path_and_the_clock_keeps_its_room() {
-    let name = r"C:\a very long folder name\and another one\file.txt";
+    // A long path and its root as the system writes them.
+    let (name, root) = if cfg!(windows) {
+        (r"C:\a very long folder name\and another one\file.txt", "C:")
+    } else {
+        ("/a very long folder name/and another one/file.txt", "/")
+    };
     let line = status_line(name, ("UTF-8", AT_START), 50, 5);
     assert_eq!(
         line.chars().count(),
@@ -90,7 +95,7 @@ fn a_long_name_is_cut_as_a_path_and_the_clock_keeps_its_room() {
     );
     assert!(line.ends_with("│0%  │"), "{line}");
     assert!(line.contains("file.txt"), "the name's end kept: {line}");
-    assert!(line.starts_with("C:"), "and its start: {line}");
+    assert!(line.starts_with(root), "and its start: {line}");
     let narrow = status_line(name, ("UTF-8", AT_START), 10, 0);
     assert_eq!(narrow, "│t│UTF-8│1", "no room for the name: the line cut");
 }
@@ -207,22 +212,30 @@ fn shift_f2_wraps_at_the_words_and_its_label_says_what_it_would_do() {
     assert!(viewer.settings.word_wrap && !viewer.settings.wrap);
 }
 
+/// F8 goes round the system's pages (Windows' ANSI and OEM, far2l's UTF-8 first) from the default page
+/// (the round's first) back to it, the status line naming each and F8's label the next.
 #[test]
-fn f8_goes_between_ansi_and_oem() {
+fn f8_goes_round_the_systems_pages() {
     let temp = tempfile::tempdir().unwrap();
     let mut viewer = viewer_of(&temp, "plain\n");
     let page = |viewer: &Viewer| viewer.status(60, 0);
-    assert!(page(&viewer).contains("│ANSI │"), "{}", page(&viewer));
-    assert_eq!(viewer.labels()[2], "OEM");
-    press(&mut viewer, KeyCode::F(8));
     let oem = crate::platform::locale::oem_code_page();
     let ansi = crate::platform::locale::ansi_code_page();
-    if oem != ansi {
-        assert!(page(&viewer).contains("│OEM  │"), "{}", page(&viewer));
-        assert_eq!(viewer.labels()[2], "ANSI");
+    let name = |page: u32| match page {
+        65001 => "UTF-8",
+        page if page == ansi => "ANSI",
+        _ => "OEM",
+    };
+    let round = crate::platform::locale::f8_pages();
+    for at in 0..=round.len() {
+        let now = round[at % round.len()];
+        let shown = format!("│{:<5}│", name(now));
+        assert!(page(&viewer).contains(&shown), "{}", page(&viewer));
+        if oem != ansi {
+            assert_eq!(viewer.labels()[2], name(round[(at + 1) % round.len()]));
+        }
+        press(&mut viewer, KeyCode::F(8));
     }
-    press(&mut viewer, KeyCode::F(8));
-    assert!(page(&viewer).contains("│ANSI │"));
     let mut utf8 = Viewer::open(&{
         let path = temp.path().join("u.txt");
         std::fs::write(&path, "текст\n").unwrap();

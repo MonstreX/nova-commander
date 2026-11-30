@@ -1,10 +1,22 @@
 //! `VfsPath` (ADR-0013 §1): a local path stays an OS path; a path inside a provider is text, `/`-separated,
-//! absolute and normalized. Everything here is pure: no call touches a disk or a provider.
+//! absolute and normalized. Everything here is pure: no call touches a disk or a provider. A local name
+//! or path as text keeps every byte (`platform::files::name_text`, far2l's escaping: review A5): text
+//! joined, parsed or typed is turned back into the system's name (`os_name`).
 
 use std::fmt;
 use std::path::{Component, Path, PathBuf};
 
 use crate::platform::files::paths;
+
+/// What stands for a `/` in a provider's entry name (U+2215 DIVISION SLASH: drawn as `/`, never a
+/// separator here): a plugin's entry named by a whole path (`plugin_host::names`, S7.5e1).
+pub const SLASH_STAND_IN: char = '\u{2215}';
+
+/// A whole path's last name (FAR's `PointToName`): after its last separator or stand-in.
+pub fn last_name(name: &str) -> &str {
+    let separates = |ch: char| std::path::is_separator(ch) || ch == SLASH_STAND_IN;
+    name.rsplit(separates).next().unwrap_or(name)
+}
 
 /// Where a panel is: a local folder, or a folder inside a provider.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -97,7 +109,7 @@ impl VfsPath {
         match self {
             Self::Local(path) => path
                 .file_name()
-                .map(|name| name.to_string_lossy().into_owned()),
+                .map(|name| crate::platform::files::name_text(name).into_owned()),
             Self::Mounted { path, .. } => path
                 .rsplit('/')
                 .next()
@@ -118,7 +130,7 @@ impl VfsPath {
     /// The entry `name` in this folder; the name is taken as it is (a `\` in it is part of the name).
     pub fn join(&self, name: &str) -> Self {
         match self {
-            Self::Local(path) => Self::Local(path.join(name)),
+            Self::Local(path) => Self::Local(path.join(crate::platform::files::os_name(name))),
             Self::Mounted {
                 provider,
                 base,
@@ -174,10 +186,16 @@ impl VfsPath {
     }
 
     /// The path as Find file shows it: inside a container file FAR's `D:\a.zip:\dir` (`AddMenuRecord`'s
-    /// archive's name, `:`, the path inside with `\`), any other as it is written.
+    /// archive's name, `:`, the path inside with the system's separator: far2l's `/a.zip:/dir`), any
+    /// other as it is written.
     pub fn shown(&self) -> String {
         match self.file_path() {
-            Some((container, inner)) => format!("{container}:{}", inner.replace('/', "\\")),
+            Some((container, inner)) => {
+                format!(
+                    "{container}:{}",
+                    inner.replace('/', std::path::MAIN_SEPARATOR_STR)
+                )
+            }
             None => self.to_string(),
         }
     }
@@ -213,7 +231,7 @@ impl VfsPath {
                 path: normalize(inner),
             };
         }
-        Self::local(text)
+        Self::local(crate::platform::files::os_path(text).into_owned())
     }
 
     /// What the user typed (a `cd`, a copy target), taken from this folder, lexically: `..` and `.` are
@@ -296,7 +314,7 @@ impl Default for VfsPath {
 impl fmt::Display for VfsPath {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Local(path) => write!(formatter, "{}", path.display()),
+            Self::Local(path) => formatter.write_str(&crate::platform::files::path_text(path)),
             Self::Mounted {
                 provider,
                 base: Base::Session(session),
@@ -360,7 +378,8 @@ fn normalize(path: &str) -> String {
 }
 
 fn resolve_local(base: &Path, input: &str) -> PathBuf {
-    let joined = paths::bare_drive_root(input).unwrap_or_else(|| base.join(input));
+    let joined = paths::bare_drive_root(input)
+        .unwrap_or_else(|| base.join(crate::platform::files::os_path(input)));
     let mut result = PathBuf::new();
     for component in joined.components() {
         match component {
@@ -375,203 +394,5 @@ fn resolve_local(base: &Path, input: &str) -> PathBuf {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn local(text: &str) -> VfsPath {
-        VfsPath::local(text)
-    }
-
-    #[test]
-    fn resolves_relative_and_parent_components() {
-        let base = local("C:\\work\\project");
-        assert_eq!(base.resolve("src"), local("C:\\work\\project\\src"));
-        assert_eq!(base.resolve("src "), local("C:\\work\\project\\src"));
-        assert_eq!(base.resolve_exact("src "), local("C:\\work\\project\\src "));
-        assert_eq!(base.resolve(".."), local("C:\\work"));
-        assert_eq!(base.resolve("..\\..\\.."), local("C:\\"));
-        assert_eq!(base.resolve(".\\a\\..\\b"), local("C:\\work\\project\\b"));
-    }
-
-    #[test]
-    fn absolute_paths_and_drives_replace_the_base() {
-        let base = local("C:\\work");
-        assert_eq!(base.resolve("D:\\data"), local("D:\\data"));
-        assert_eq!(base.resolve("d:"), local("d:\\"));
-        assert_eq!(base.resolve("\\"), local("C:\\"));
-    }
-
-    #[test]
-    fn strips_quotes_and_spaces() {
-        let base = local("C:\\work");
-        assert_eq!(
-            base.resolve("  \"My Files\"  "),
-            local("C:\\work\\My Files")
-        );
-    }
-
-    #[test]
-    fn provider_paths_parse_and_show_as_written() {
-        for text in [
-            "sftp://user@host:22/home/user",
-            "sftp://host/",
-            "zip:D:\\a.zip!/dir/sub",
-            "zip:sftp://user@host/a.zip!/dir",
-            "zip:zip:D:\\a.zip!/b.zip!/",
-        ] {
-            let path = VfsPath::parse(text);
-            assert!(path.as_local().is_none(), "{text}");
-            assert_eq!(path.to_string(), text);
-        }
-        assert_eq!(
-            VfsPath::parse("SFTP://host"),
-            VfsPath::Mounted {
-                provider: "sftp".to_string(),
-                base: Base::Session("host".to_string()),
-                path: "/".to_string(),
-            }
-        );
-        // A drive letter, a share, a stream name, a `!` and end spaces in a local name stay local.
-        for text in [
-            "C:\\x",
-            "d:",
-            "\\\\server\\share\\dir",
-            "notes.txt:stream",
-            "C:\\a!\\b",
-            "C:\\name ",
-        ] {
-            assert_eq!(VfsPath::parse(text), local(text), "{text}");
-        }
-    }
-
-    #[test]
-    fn a_plugins_panel_path_goes_there_and_back_through_its_text() {
-        let made = VfsPath::in_session("Tmp_Panel", "one", "/a/../b");
-        assert_eq!(made.to_string(), "tmp_panel://one/b");
-        assert_eq!(
-            VfsPath::parse(&made.to_string()),
-            made,
-            "typed, saved, in the history"
-        );
-        assert_eq!(made.session_path(), Some(("one", "/b")));
-        assert_eq!(made.provider(), Some("tmp_panel"));
-        assert_eq!(VfsPath::local("C:\\").session_path(), None);
-        assert_eq!(VfsPath::local("C:\\").provider(), None);
-        let archive = VfsPath::parse(r"zip:D:\a.zip!/dir");
-        assert_eq!(archive.session_path(), None, "a container is no session");
-        assert_eq!(archive.provider(), Some("zip"));
-        let root = VfsPath::in_session("p", "one", "/");
-        assert!(root.same_mount(&VfsPath::in_session("P", "one", "/deep")));
-        assert!(!root.same_mount(&VfsPath::in_session("p", "two", "/")));
-        assert!(!root.same_mount(&VfsPath::in_session("q", "one", "/")));
-        assert!(!root.same_mount(&VfsPath::local("C:\\")));
-        assert!(VfsPath::local(r"C:\").same_mount(&VfsPath::local(r"D:\x")));
-    }
-
-    #[test]
-    fn a_providers_paths_are_one_place_only_as_it_spelt_them() {
-        let docs = VfsPath::in_session("p", "one", "/Docs");
-        assert!(docs.same_place(&VfsPath::in_session("p", "one", "/Docs")));
-        assert!(!docs.same_place(&VfsPath::in_session("p", "one", "/docs")));
-        assert!(!docs.same_place(&VfsPath::in_session("p", "two", "/Docs")));
-        assert!(!docs.same_place(&local(r"C:\Docs")));
-        let differ = crate::platform::files::NAMES_DIFFER_BY_CASE;
-        assert_eq!(local(r"C:\Work\").same_place(&local(r"c:\work")), !differ);
-    }
-
-    #[test]
-    fn provider_paths_move_inside_their_provider() {
-        let home = VfsPath::parse("sftp://user@host/home/user");
-        assert_eq!(home.parent().unwrap().to_string(), "sftp://user@host/home");
-        assert_eq!(home.file_name().as_deref(), Some("user"));
-        assert_eq!(
-            home.join("docs").to_string(),
-            "sftp://user@host/home/user/docs"
-        );
-        assert_eq!(
-            home.join("a\\b").to_string(),
-            "sftp://user@host/home/user/a\\b",
-            "a name is joined as it is"
-        );
-        let root = VfsPath::parse("sftp://user@host/");
-        assert_eq!(root.parent(), None);
-        assert_eq!(root.file_name(), None);
-        assert_eq!(root.join("x").to_string(), "sftp://user@host/x");
-        let archive = VfsPath::parse("zip:D:\\a.zip!/dir");
-        assert_eq!(archive.parent().unwrap().to_string(), "zip:D:\\a.zip!/");
-    }
-
-    #[test]
-    fn typed_paths_resolve_inside_the_provider_or_leave_it_for_the_os() {
-        let home = VfsPath::parse("sftp://user@host/home/user");
-        assert_eq!(
-            home.resolve("../x/./y").to_string(),
-            "sftp://user@host/home/x/y"
-        );
-        assert_eq!(home.resolve("/etc").to_string(), "sftp://user@host/etc");
-        assert_eq!(
-            home.resolve("a\\b").to_string(),
-            "sftp://user@host/home/user/a/b"
-        );
-        let root = VfsPath::parse("sftp://user@host/");
-        assert_eq!(root.resolve("..").to_string(), "sftp://user@host/");
-        assert_eq!(home.resolve("C:\\data"), local("C:\\data"));
-        assert_eq!(
-            home.resolve("\\\\server\\share\\dir"),
-            local("\\\\server\\share\\dir")
-        );
-        assert_eq!(home.resolve("d:"), local("d:\\"));
-    }
-
-    /// A plugin's own folder given by the plugin: `\` in its names kept (typed, it parts names), `..` and
-    /// `.` folded; another provider's panel, a disk's path or a relative one taken as typed.
-    #[test]
-    fn a_folder_the_provider_gives_keeps_its_backslashes() {
-        let top = VfsPath::in_session("network", "1", "/");
-        let server = top.resolve_given(r"/\\WSL.LOCALHOST", "network");
-        assert_eq!(
-            server,
-            VfsPath::in_session("network", "1", "/").join(r"\\WSL.LOCALHOST")
-        );
-        assert_eq!(server.parent(), Some(top.clone()));
-        assert_eq!(
-            top.resolve_given("/a//b/./", "Network"),
-            top.join("a").join("b")
-        );
-        assert_eq!(top.resolve_given("/a/../b/..", "network"), top);
-        assert_eq!(top.resolve(r"/\\WSL.LOCALHOST"), top.join("WSL.LOCALHOST"));
-        assert_eq!(
-            top.resolve_given(r"/a\b", "commands"),
-            top.join("a").join("b"),
-            "another plugin's text is typed text"
-        );
-        assert_eq!(
-            top.resolve_given(r"\\server\share", "network"),
-            local(r"\\server\share")
-        );
-        assert_eq!(
-            local("C:\\work").resolve_given("/x", "network"),
-            local("C:\\x")
-        );
-    }
-
-    #[test]
-    fn a_path_inside_a_file_tells_the_file_and_its_place() {
-        let inside = VfsPath::in_file("Archive", local(r"D:\a.zip"), "/dir/");
-        assert_eq!(inside.file_path(), Some((&local(r"D:\a.zip"), "/dir")));
-        assert_eq!(inside.provider(), Some("archive"));
-        assert_eq!(inside, VfsPath::parse(r"archive:D:\a.zip!/dir"));
-        let file = inside.join("x.txt");
-        assert_eq!(file.file_path().map(|(_, path)| path), Some("/dir/x.txt"));
-        assert_eq!(file.parent(), Some(inside.clone()));
-        assert_eq!(inside.session_path(), None);
-        assert_eq!(local("C:\\").file_path(), None);
-        assert_eq!(VfsPath::in_session("archive", "1", "/").file_path(), None);
-        assert_eq!(inside.shown(), r"D:\a.zip:\dir");
-        assert_eq!(
-            file.parent().map(|dir| dir.root().shown()),
-            Some(r"D:\a.zip:\".into())
-        );
-        assert_eq!(local(r"C:\x").shown(), r"C:\x");
-    }
-}
+#[path = "path_tests.rs"]
+mod tests;

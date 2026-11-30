@@ -17,11 +17,11 @@ pub mod test_tree;
 pub mod testing;
 pub mod text;
 
-pub use entry::{Entry, EntryTexts, FolderSize};
+pub use entry::{Entry, EntryTexts, FolderSize, Owners};
 pub use look::{InfoLine, PanelKey, PanelLook, PanelMode};
 pub use mask::{FileMask, matches_prefix};
 pub use opener::{FileOpener, OpenedFile};
-pub use path::VfsPath;
+pub use path::{SLASH_STAND_IN, VfsPath, last_name};
 pub use provider::{
     Capabilities, Provider, RandomRead, Removal, Watch, WriteMode, provider_for, register,
     unregister,

@@ -5,6 +5,7 @@
 //! certificate checked then, as WebDAV's), "Starting the session...". Virtual-host addresses, path-style
 //! ones for an IP address or a single name.
 
+use nc_plugin_sdk::{Msg, msg};
 use suppaftp::tokio_rustls::rustls::ClientConfig;
 
 use crate::ask::Asker;
@@ -16,23 +17,23 @@ use crate::ssh::Failure;
 use crate::webdav_login::certified;
 
 /// WinSCP's `S3_ACCESS_KEY_ID_PROMPT` and `S3_SECRET_ACCESS_KEY_PROMPT`.
-pub const ACCESS_KEY_PROMPT: &str = "A&ccess key ID:";
-pub const SECRET_PROMPT: &str = "Secret access &key:";
+pub const ACCESS_KEY_PROMPT: Msg = msg!(AccessKeyId, "A&ccess key ID:");
+pub const SECRET_PROMPT: Msg = msg!(SecretAccessKey, "Secret access &key:");
 /// libs3's `S3_DEFAULT_REGION`.
 pub const DEFAULT_REGION: &str = "us-east-1";
 
 /// The S3 session `plan` started.
 pub async fn start(plan: &Plan, asker: &Asker) -> Result<Started, Failure> {
-    asker.tell(CONNECTING);
+    asker.tell(CONNECTING.text());
     let user = match plan.user.trim() {
-        "" => (asker.text(ACCESS_KEY_PROMPT, false).await).ok_or(Failure::Cancelled)?,
+        "" => (asker.text(ACCESS_KEY_PROMPT.text(), false).await).ok_or(Failure::Cancelled)?,
         user => user.to_string(),
     };
     let password = match plan.password.is_empty() {
-        true => (asker.text(SECRET_PROMPT, true).await).ok_or(Failure::Cancelled)?,
+        true => (asker.text(SECRET_PROMPT.text(), true).await).ok_or(Failure::Cancelled)?,
         false => plan.password.clone(),
     };
-    asker.tell(AUTHENTICATING);
+    asker.tell(AUTHENTICATING.text());
     let open = async |tls: Option<ClientConfig>| {
         let connect = Connect {
             host: &plan.host,
@@ -57,7 +58,7 @@ pub async fn start(plan: &Plan, asker: &Asker) -> Result<Started, Failure> {
         }
     };
     let (s3, folder) = certified(plan, asker, open).await?;
-    asker.tell(STARTING);
+    asker.tell(STARTING.text());
     Ok(Started {
         connection: None,
         fs: Fs::s3(s3, &plan.options),

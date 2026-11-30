@@ -111,6 +111,8 @@ fn the_matching_profile_is_chosen() {
 }
 
 /// OK: the answers as arclite's `read_controls` takes them, the path made whole.
+/// Windows only: Windows' paths (`E:\data`).
+#[cfg(windows)]
 #[test]
 fn ok_takes_the_answers() {
     let shown = shown(Vec::new());
@@ -133,6 +135,8 @@ fn ok_takes_the_answers() {
 
 /// arclite's `eval_arc_path`: quotes gone, a folder given the default name, the extension added when
 /// asked and not there.
+/// Windows only: Windows' paths (`E:\data`).
+#[cfg(windows)]
 #[test]
 fn the_path_is_made_whole_as_arclite_does() {
     let shown = shown(Vec::new());
@@ -180,6 +184,8 @@ fn shown_7z(module: &str) -> CreateDialog {
 /// "Create self-extracting archive" for a 7z: the path given `.7z.exe`, the volumes not split, the
 /// module and options in the answers; a module not there, or one without every codec for PPMD or
 /// encryption, refused in arclite's words.
+/// Windows only: 7-Zip's Windows SFX module (`7z.sfx`), which its Linux build has not.
+#[cfg(windows)]
 #[test]
 fn a_self_extracting_7z_is_read_as_arclite_reads_it() {
     let shown = shown_7z("7z.sfx");
@@ -207,7 +213,10 @@ fn a_self_extracting_7z_is_read_as_arclite_reads_it() {
         .collect();
     let value = |item: usize| values[item].clone();
     let missing = shown_7z("7zSD.sfx");
-    assert_eq!(missing.read(&value).err(), Some(crate::sfx::WRONG_MODULE));
+    assert_eq!(
+        missing.read(&value).err(),
+        Some(crate::sfx::WRONG_MODULE.text())
+    );
     let small = shown_7z("7zS2.sfx");
     let ppmd = |item: usize| {
         if item == METHOD {

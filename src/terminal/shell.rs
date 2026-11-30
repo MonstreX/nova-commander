@@ -1,5 +1,6 @@
 //! How each kind of shell speaks (ADR-0006): its prompt, its `cd`, the keys that empty its input line.
 
+use crate::platform::files::AsText as _;
 use std::path::Path;
 
 use crate::platform;
@@ -34,7 +35,7 @@ pub(super) const POWERSHELL_HISTORY_FILTER: &str = if cfg!(test) {
 /// Whether the directory a prompt shows is `dir` (case aside where the system ignores it, and a
 /// separator at the end aside).
 pub fn is_same_dir(shown: &str, dir: &Path) -> bool {
-    platform::files::same_path(shown, &dir.display().to_string())
+    platform::files::same_path(shown, &dir.text())
 }
 
 /// The language of a shell, as the user's own shells name it too.
@@ -46,10 +47,34 @@ pub enum Dialect {
     Msys,
     /// bash of WSL: Windows paths through `wslpath`.
     Wsl,
+    /// The system's own POSIX shell (bash, zsh, sh on Linux): its paths as they are.
+    Posix,
 }
 
 impl Dialect {
-    pub const ALL: [Self; 4] = [Self::Cmd, Self::PowerShell, Self::Msys, Self::Wsl];
+    pub const ALL: [Self; 5] = [
+        Self::Cmd,
+        Self::PowerShell,
+        Self::Msys,
+        Self::Wsl,
+        Self::Posix,
+    ];
+
+    /// The dialects a shell of the user's may speak on this system, in the dialog's order: all on
+    /// Windows; elsewhere a POSIX shell's and PowerShell 7's (review of the Linux implementation E8:
+    /// cmd, MSYS and WSL were offered, cmd first).
+    pub fn offered() -> &'static [Self] {
+        if crate::platform::process::WINDOWS_SHELLS {
+            &Self::ALL
+        } else {
+            &[Self::Posix, Self::PowerShell]
+        }
+    }
+
+    /// A new shell's dialect: cmd on Windows, POSIX elsewhere.
+    pub fn usual() -> Self {
+        Self::offered()[0]
+    }
 
     /// Its name in the settings file.
     pub fn id(self) -> &'static str {
@@ -58,6 +83,7 @@ impl Dialect {
             Self::PowerShell => "powershell",
             Self::Msys => "msys",
             Self::Wsl => "wsl",
+            Self::Posix => "posix",
         }
     }
 
@@ -74,6 +100,7 @@ impl Dialect {
             Self::PowerShell => "PowerShell",
             Self::Msys => "bash (MSYS, Cygwin)",
             Self::Wsl => "WSL",
+            Self::Posix => "POSIX (bash, zsh, sh)",
         }
     }
 
@@ -83,7 +110,7 @@ impl Dialect {
     /// PowerShell's `Set-Location` leaves the process in the folder it was in, which Windows keeps
     /// open (the panels could not move it); the line moves the process too.
     pub fn change_dir(self, dir: &Path) -> String {
-        let dir = dir.display().to_string();
+        let dir = dir.text().into_owned();
         match self {
             Self::Cmd => format!("cd/d \"{dir}\""),
             // Where PowerShell really is: if `Set-Location` fails, the process stays put quietly.
@@ -93,6 +120,7 @@ impl Dialect {
             ),
             Self::Wsl => format!("cd \"$(wslpath {})\"", posix_single_quoted(&dir)),
             Self::Msys => format!("cd \"$(cygpath -u {})\"", posix_single_quoted(&dir)),
+            Self::Posix => format!("cd {}", posix_single_quoted(&dir)),
         }
     }
 
@@ -106,7 +134,7 @@ impl Dialect {
     pub fn prompt_dir(self, line: &str) -> Option<&str> {
         let end = match self {
             Self::Cmd | Self::PowerShell => self.prompt_length(line)?,
-            Self::Msys | Self::Wsl => return None,
+            Self::Msys | Self::Wsl | Self::Posix => return None,
         };
         let prompt = line.get(..line.char_indices().nth(end).map_or(line.len(), |(i, _)| i))?;
         let dir = prompt.trim_end().strip_suffix('>')?;
@@ -123,6 +151,8 @@ impl Dialect {
             Self::Cmd => line.ends_with('>') && starts_with_windows_path(line),
             Self::PowerShell => line.starts_with("PS ") && line.ends_with('>'),
             Self::Msys | Self::Wsl => line.ends_with('$') || line.ends_with('#'),
+            // zsh's default prompt ends with `%`.
+            Self::Posix => line.ends_with(['$', '#', '%']),
         }
     }
 
@@ -133,6 +163,7 @@ impl Dialect {
             Self::Cmd => starts_with_windows_path(line).then(|| line.find('>'))??,
             Self::PowerShell => line.starts_with("PS ").then(|| line.find('>'))??,
             Self::Msys | Self::Wsl => line.find(['$', '#'])?,
+            Self::Posix => line.find(['$', '#', '%'])?,
         };
         let mut length = line[..=end].chars().count();
         // PowerShell and bash put a space after the prompt sign; cmd does not.
@@ -147,7 +178,7 @@ impl Dialect {
     pub fn clear_input_keys(self) -> &'static [u8] {
         match self {
             Self::Cmd | Self::PowerShell => b"\x1b",
-            Self::Msys | Self::Wsl => b"\x05\x15",
+            Self::Msys | Self::Wsl | Self::Posix => b"\x05\x15",
         }
     }
 }
@@ -205,6 +236,8 @@ mod tests {
         assert_eq!(Dialect::Wsl.prompt_length("me@pc:~$ ls"), Some(9));
     }
 
+    /// cmd's prompt (Windows').
+    #[cfg(windows)]
     #[test]
     fn reads_the_directory_from_the_prompt() {
         assert_eq!(Dialect::Cmd.prompt_dir("E:\\dev>ping x"), Some("E:\\dev"));

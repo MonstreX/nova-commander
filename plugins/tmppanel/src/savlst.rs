@@ -6,7 +6,7 @@
 
 use std::path::{Path, PathBuf};
 
-use nc_plugin_sdk::{Error, InputOptions, KeyAnswer, Menu, MenuItem, Message};
+use nc_plugin_sdk::{Error, InputOptions, KeyAnswer, Menu, MenuItem, Message, msg};
 
 use crate::{ITEM, PANELS, TmpPanel};
 
@@ -15,12 +15,17 @@ impl TmpPanel {
     /// "&n. Total files: k", the current one selected.
     pub(crate) fn switch_menu(&mut self) -> KeyAnswer {
         let items = (self.panels.iter().enumerate())
-            .map(|(at, list)| MenuItem::new(&format!("&{at}. Total files: {}", list.paths().len())))
+            .map(|(at, list)| {
+                // TmpPanel's `MTotalFiles` after the panel's number.
+                let total = nc_plugin_sdk::msg!(TotalFiles, "Total files:");
+                MenuItem::new(&format!("&{at}. {total} {}", list.paths().len()))
+            })
             .collect();
         // TmpPanel's `FMENU_AUTOHIGHLIGHT | FMENU_WRAPMODE`.
-        let menu = (Menu::new("Available temporary panels", items).selected(self.current))
-            .auto_hotkeys()
-            .wrap();
+        let menu = (Menu::new(msg!(Panels, "Available temporary panels").text(), items)
+            .selected(self.current))
+        .auto_hotkeys()
+        .wrap();
         match self.host.menu(&menu).and_then(|chosen| chosen.item) {
             Some(panel) => self.switch_to(panel),
             None => KeyAnswer::default(),
@@ -62,8 +67,8 @@ impl TmpPanel {
             ..InputOptions::default()
         };
         let Some(typed) = (self.host).input_with(
-            ITEM,
-            "Save file list as",
+            ITEM.text(),
+            msg!(SaveAs, "Save file list as").text(),
             &offered.to_string_lossy(),
             buttons,
         ) else {
@@ -75,8 +80,8 @@ impl TmpPanel {
         let target = base.join(PathBuf::from(typed));
         if let Err(error) = save(&target, &paths, self.options.list_utf8) {
             // FAR's `FMSG_WARNING | FMSG_ERRORTYPE`: "Error" with the system's reason.
-            let message = Message::new("Error", &[&error.to_string()])
-                .buttons(&["OK"])
+            let message = Message::new(msg!(Error, "Error").text(), &[&error.to_string()])
+                .buttons(&[msg!(OkUpper, "OK").text()])
                 .warning();
             let _ = self.host.show(&message);
         }

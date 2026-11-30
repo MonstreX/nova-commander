@@ -92,6 +92,6 @@ fn the_defaults_are_arclites() {
     assert_eq!(defaults.level, 5);
     assert!(defaults.method.is_empty() && !defaults.encrypt && !defaults.move_files);
     assert_eq!(defaults.overwrite, Overwrite::Ask);
-    assert_eq!(LEVELS[3], ("Normal", 5));
+    assert_eq!((LEVELS[3].0.text(), LEVELS[3].1), ("Normal", 5));
     assert_eq!(DEFLATE, "Deflate");
 }

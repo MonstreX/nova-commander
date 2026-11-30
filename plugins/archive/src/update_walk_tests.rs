@@ -90,7 +90,10 @@ fn an_answer_for_all_is_remembered_and_one_for_one_is_not() {
     .unwrap();
     assert_eq!(
         asked_paths(&each),
-        [PathBuf::from("top.txt"), PathBuf::from(r"docs\a.txt")],
+        [
+            PathBuf::from("top.txt"),
+            PathBuf::from("docs").join("a.txt")
+        ],
         "each file asked about"
     );
     assert_eq!(plan.replaced.len(), 2);
@@ -290,6 +293,8 @@ fn ignore_is_for_one_failure_and_ignore_all_for_every_one() {
 
 /// A source that is the folder given is not in it: the folder above is taken. Sources sharing no folder
 /// keep their whole paths; a path shorter than the folder is not under it.
+/// Windows only: Windows' paths (`C:\`).
+#[cfg(windows)]
 #[test]
 fn the_sources_folder_at_its_edges() {
     let given = Path::new(r"C:\Data");

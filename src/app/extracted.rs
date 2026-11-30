@@ -4,19 +4,21 @@
 //! edited goes back to its panel (FAR's `PutFiles`) and the folder goes. A copy that cannot go back stays
 //! where it is, and the error says where. Copying either way is stopped by Esc (ADR-0019).
 
+use crate::lang::{Msg, msg};
+use crate::platform::files::AsText as _;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::Ordering;
 use std::time::SystemTime;
 
 use super::{App, Screen};
 use crate::vfs::{self, VfsPath, WriteMode};
 
 /// The window while the file is copied.
-const EXTRACTING: &str = "Copying the file\u{2026}";
+const EXTRACTING: Msg = msg!(ScrCopyingTheFile, "Copying the file\u{2026}");
 
 /// The window while the edited copy goes back.
-const PUTTING_BACK: &str = "Putting the file back\u{2026}";
+const PUTTING_BACK: Msg = msg!(ScrPuttingTheFileBack, "Putting the file back\u{2026}");
 
 /// The size of one piece copied, between looks at Esc.
 const PIECE: usize = 1 << 20;
@@ -55,24 +57,17 @@ fn copy_stoppable(reader: &mut dyn Read, writer: &mut dyn Write) -> io::Result<(
     }
 }
 
-/// A new folder of the program's in the temporary folder: made new, never one there already (R7
-/// review C5: an earlier run's folder with the same process number - a kept edited copy in it - was
-/// taken over, its copy overwritten, opened as the new one, and removed with it).
+/// A new folder of the program's in the temporary folder, its user's only: made new, never one there
+/// already (R7 review C5: an earlier run's folder with the same process number - a kept edited copy in
+/// it - was taken over, its copy overwritten, opened as the new one, and removed with it; review of the
+/// Linux implementation B7: another user's made first). Not `$XDG_RUNTIME_DIR`: a copy may be big, and
+/// an edited one kept must outlive a logout.
 pub(super) fn new_folder() -> io::Result<PathBuf> {
     new_folder_in(&std::env::temp_dir())
 }
 
 fn new_folder_in(temp: &Path) -> io::Result<PathBuf> {
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    loop {
-        let number = NEXT.fetch_add(1, Ordering::Relaxed);
-        let folder = temp.join(format!("nova-commander-{}-{number}", std::process::id()));
-        match std::fs::create_dir(&folder) {
-            Ok(()) => return Ok(folder),
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
-            Err(error) => return Err(error),
-        }
-    }
+    crate::platform::files::new_private_folder(temp, "nova-commander")
 }
 
 /// `origin` copied into a new folder of the program's under its own name: the folder and the copy.
@@ -100,8 +95,11 @@ fn extract_from_archive(
 ) -> io::Result<(PathBuf, PathBuf)> {
     let archive = (place.file_path()).and_then(|(archive, _)| archive.as_local());
     let not_opened = || {
-        let shown = archive.map_or_else(|| place.to_string(), |file| file.display().to_string());
-        io::Error::new(io::ErrorKind::NotFound, format!("Cannot open {shown}"))
+        let shown = archive.map_or_else(|| place.to_string(), |file| file.text().into_owned());
+        io::Error::new(
+            io::ErrorKind::NotFound,
+            msg!(ScrCannotOpen, "Cannot open {0}").fill(&[&shown]),
+        )
     };
     let archive = archive.ok_or_else(not_opened)?;
     let stop = vfs::stop::current();
@@ -135,7 +133,7 @@ fn free_name(provider: &dyn vfs::Provider, origin: &VfsPath) -> io::Result<VfsPa
     }
     Err(io::Error::new(
         io::ErrorKind::AlreadyExists,
-        format!("No free name beside {origin}"),
+        msg!(ScrNoFreeName, "No free name beside {0}").fill(&[&origin]),
     ))
 }
 
@@ -205,7 +203,11 @@ impl App {
     /// without any window by the plugin that found it, closed after (FAR's `GetPluginFile` with
     /// `OpenFilePlugin(OFP_SEARCH)`).
     pub(super) fn open_copy_of(&mut self, origin: VfsPath, name: String, edit: bool) {
-        let title = if edit { "Edit" } else { "View" };
+        let title = if edit {
+            msg!(ScreensEdit, "Edit").text()
+        } else {
+            msg!(ScreensView, "View").text()
+        };
         let opener = (origin.file_path()).map(|_| self.archive_opener(origin.provider()));
         self.wait_for_stoppable(vec![EXTRACTING.to_string()], move || {
             let extracted = match &opener {
@@ -231,7 +233,11 @@ impl App {
     pub(super) fn edit_new_copy(&mut self, name: &str) -> io::Result<()> {
         let panel = self.active_panel().path.clone();
         if !panel.accepts_name(name) {
-            let error = format!("\"{name}\" is not a name of a file in the panel");
+            let error = msg!(
+                ScrNotAFileName,
+                "\"{0}\" is not a name of a file in the panel"
+            )
+            .fill(&[&name]);
             return Err(io::Error::new(io::ErrorKind::InvalidInput, error));
         }
         let origin = panel.join(name);
@@ -293,10 +299,17 @@ impl App {
         if done.origin.file_path().is_some() {
             // FAR's `SetSaveToSaveAs` for a file found in an archive: never put back; the work is kept.
             let lines = vec![
-                "A file found in an archive is not put back.".to_string(),
-                format!("The edited copy is kept: {}", done.copy.display()),
+                msg!(
+                    ScrAFileFoundInAn,
+                    "A file found in an archive is not put back."
+                )
+                .to_string(),
+                msg!(ScrCopyKept, "The edited copy is kept: {0}").fill(&[&done.copy.display()]),
             ];
-            self.show_dialog(super::dialog::Dialog::message("Edit", lines));
+            self.show_dialog(super::dialog::Dialog::message(
+                msg!(ScreensEdit, "Edit").text(),
+                lines,
+            ));
             return true;
         }
         // A panel that takes paths takes the copy back itself (FAR's `PutFiles` with `OPM_EDIT`).
@@ -316,9 +329,13 @@ impl App {
                     // The work is kept: the copy stays, and the error says where.
                     let kept = io::Error::new(
                         error.kind(),
-                        format!("{error}\nThe edited copy is kept: {}", done.copy.display()),
+                        format!(
+                            "{error}\n{}",
+                            msg!(ScrCopyKept, "The edited copy is kept: {0}")
+                                .fill(&[&done.copy.display()])
+                        ),
                     );
-                    app.show_error("Edit", &kept);
+                    app.show_error(msg!(ScreensEdit, "Edit").text(), &kept);
                 }
             })
         });

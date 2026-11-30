@@ -3,6 +3,7 @@
 //! a PUT of its length (UploadPart), CompleteMultipartUpload with the parts' ETags at the end, and
 //! AbortMultipartUpload when it fails.
 
+use nc_plugin_sdk::msg;
 use tokio::io::AsyncWriteExt;
 
 use super::{Extra, S3File, Sending, io, split};
@@ -83,8 +84,8 @@ impl S3File {
             .text()
             .await
             .map_err(|error| io(error.to_string()))?;
-        let id =
-            s3_xml::upload_id(&text).ok_or_else(|| io(format!("{}: no upload id", self.path)))?;
+        let id = s3_xml::upload_id(&text)
+            .ok_or_else(|| io(msg!(NoUploadId, "{0}: no upload id").fill(&[&self.path])))?;
         if let Some(parts) = self.parts.as_mut() {
             parts.id = Some(id.clone());
         }
@@ -140,7 +141,11 @@ impl S3File {
                 return Ok(());
             };
             if parts.left == 0 {
-                return Err(io(format!("{}: more bytes than the file has", self.path)));
+                return Err(io(msg!(
+                    MoreBytesThanThe,
+                    "{0}: more bytes than the file has"
+                )
+                .fill(&[&self.path])));
             }
             let taken =
                 usize::try_from(parts.left).map_or(bytes.len(), |left| left.min(bytes.len()));
@@ -169,7 +174,9 @@ impl S3File {
 
     async fn complete(&mut self) -> std::io::Result<()> {
         if (self.parts.as_ref()).is_some_and(|parts| parts.sent != parts.total) {
-            return Err(io(format!("{}: the file ended early", self.path)));
+            return Err(io(
+                msg!(TheFileEndedEarly, "{0}: the file ended early").fill(&[&self.path])
+            ));
         }
         self.end_part().await?;
         let id = self.upload_id().await?;

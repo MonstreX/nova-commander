@@ -8,7 +8,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use nc_plugin_sdk::{Error, ErrorKind, GetRequest, InputOptions, Message, PutRequest};
+use nc_plugin_sdk::{Error, ErrorKind, GetRequest, InputOptions, Message, PutRequest, msg};
 
 use crate::NetWay;
 use crate::session::{Session, name_error};
@@ -45,8 +45,8 @@ pub fn import_name(path: &Path) -> Option<String> {
 /// NetBox's question of the export: the one entry's name, or how many.
 pub fn export_prompt(names: &[&str]) -> String {
     match names {
-        [one] => format!("Export session \"{one}\" to:"),
-        _ => format!("Export {} session(s) to:", names.len()),
+        [one] => msg!(ExportSessionTo, "Export session \"{0}\" to:").fill(&[&one]),
+        _ => msg!(ExportSessionSTo, "Export {0} session(s) to:").fill(&[&names.len()]),
     }
 }
 
@@ -60,7 +60,7 @@ fn typed_folder(typed: &str, folder: Option<&Path>) -> PathBuf {
 }
 
 fn cancelled() -> Error {
-    Error::new(ErrorKind::Cancelled, "Cancelled")
+    Error::new(ErrorKind::Cancelled, msg!(Cancelled, "Cancelled"))
 }
 
 fn failed(text: String) -> Error {
@@ -97,7 +97,7 @@ impl NetWay {
         let destination = request.destination.to_string_lossy();
         let typed = (self.host)
             .input_history(
-                "Export",
+                msg!(Export, "Export").text(),
                 &export_prompt(&names),
                 &destination,
                 COPY_HISTORY,
@@ -122,7 +122,11 @@ impl NetWay {
     fn export_one(&self, name: &str, target: &Path) -> Result<(), Error> {
         let file = target.join(export_file_name(name));
         if file.exists() {
-            let question = format!("File {} already exists. Overwrite?", file.display());
+            let question = msg!(
+                FileAlreadyExistsOverwrite,
+                "File {0} already exists. Overwrite?"
+            )
+            .fill(&[&file.display()]);
             match self.ask_overwrite(&question) {
                 Overwrite::Yes => {}
                 Overwrite::No => return Ok(()),
@@ -173,13 +177,22 @@ impl NetWay {
                 .sources
                 .first()
                 .map(|source| source.display().to_string());
-            let text = format!(
-                "File \"{}\" does not contain any session data.",
-                first.unwrap_or_default()
-            );
+            let text = msg!(
+                FileDoesNotContain,
+                "File \"{0}\" does not contain any session data."
+            )
+            .fill(&[&first.unwrap_or_default()]);
             return Err(failed(text));
         }
-        if !request.mode.silent && !self.agrees("Import session(s) from selected file(s)?") {
+        if !request.mode.silent
+            && !self.agrees(
+                msg!(
+                    ImportSessionSFromSelected,
+                    "Import session(s) from selected file(s)?"
+                )
+                .text(),
+            )
+        {
             return Err(cancelled());
         }
         let folder = folder_of(path);
@@ -189,29 +202,42 @@ impl NetWay {
             };
             let name = joined(folder, &name);
             if self.store.exists(&name) && !request.mode.silent {
-                let question = format!("Session named '{name}' already exists. Overwrite?");
+                let question = msg!(
+                    SessionNamedAlreadyExists2,
+                    "Session named '{0}' already exists. Overwrite?"
+                )
+                .fill(&[&name]);
                 match self.ask_overwrite(&question) {
                     Overwrite::Yes => {}
                     Overwrite::No => continue,
                     Overwrite::Cancel => return Err(cancelled()),
                 }
             }
-            (self.store.write_text(&name, &text))
-                .map_err(|error| failed(format!("Cannot save session '{name}'.\n{error}")))?;
+            (self.store.write_text(&name, &text)).map_err(|error| {
+                failed(
+                    msg!(CannotSaveSession, "Cannot save session '{0}'.\n{1}")
+                        .fill(&[&name, &error]),
+                )
+            })?;
         }
         Ok(())
     }
 
     /// NetBox's confirmation with "Yes" and "No": true for "Yes".
     fn agrees(&self, question: &str) -> bool {
-        let message = Message::new("Confirmation", &[question]).buttons(&["&Yes", "&No"]);
+        let message = Message::new(msg!(Confirmation, "Confirmation").text(), &[question])
+            .buttons(&[msg!(Yes, "&Yes").text(), msg!(No, "&No").text()]);
         self.host.show(&message) == Some(0)
     }
 
     /// NetBox's confirmation with "Yes", "No" and "Cancel"; Esc cancels.
     fn ask_overwrite(&self, question: &str) -> Overwrite {
         let message =
-            Message::new("Confirmation", &[question]).buttons(&["&Yes", "&No", "&Cancel"]);
+            Message::new(msg!(Confirmation, "Confirmation").text(), &[question]).buttons(&[
+                msg!(Yes, "&Yes").text(),
+                msg!(No, "&No").text(),
+                msg!(Cancel2, "&Cancel").text(),
+            ]);
         match self.host.show(&message) {
             Some(0) => Overwrite::Yes,
             Some(1) => Overwrite::No,

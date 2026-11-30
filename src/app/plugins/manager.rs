@@ -6,6 +6,7 @@
 //! go takes its panels back to the folders they came from and its windows, waits, requests and keys with
 //! it; a start's failure is told as it comes.
 
+use crate::lang::{Msg, msg};
 use std::path::PathBuf;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -17,14 +18,14 @@ use crate::plugin_host::Started;
 use crate::plugin_host::panel_requests::PluginsAction;
 
 /// The list's title.
-const TITLE: &str = "Plugins";
+const TITLE: Msg = msg!(ViewF11, "Plugins");
 /// The list's keys, in its bottom frame.
-pub const PLUGINS_KEYS: &str = "Enter-Load/Unload, Ctrl+R-Restart";
+pub const PLUGINS_KEYS: Msg = msg!(PlEnterLoadUnloadCtrlR, "Enter-Load/Unload, Ctrl+R-Restart");
 /// The columns between a name and its state.
 const GAP: usize = 3;
 
 /// The line of a call's wait window once it does not answer Esc.
-pub(super) const RESTART: &str = "Ctrl+R: start the plugin anew";
+pub(super) const RESTART: Msg = msg!(PlCtrlRStartThePlugin, "Ctrl+R: start the plugin anew");
 
 impl App {
     /// Options > Plugins, the cursor on line `cursor`.
@@ -111,7 +112,7 @@ impl App {
     pub(in crate::app) fn load_plugin_from(&mut self, place: &std::path::Path) {
         let settings = self.plugins.kept_settings.clone();
         if let Err(reason) = self.plugins.host.start_plugin(place, &settings) {
-            self.show_dialog(Dialog::error("Plugins", vec![reason]));
+            self.show_dialog(Dialog::error(msg!(ViewF11, "Plugins").text(), vec![reason]));
         }
     }
 
@@ -300,7 +301,9 @@ impl App {
 /// the drawing puts each state at its right edge).
 pub fn plugin_lines(rows: &[PluginRow]) -> Vec<String> {
     let names = rows.iter().map(|row| row.name.chars().count()).max();
-    let states = rows.iter().map(|row| row.state.shown().len()).max();
+    let states = (rows.iter())
+        .map(|row| row.state.shown().chars().count())
+        .max();
     let (names, states) = (names.unwrap_or(0), states.unwrap_or(0));
     (rows.iter())
         .map(|row| {

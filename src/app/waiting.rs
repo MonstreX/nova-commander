@@ -10,6 +10,7 @@
 //! notice says so. The work's thread is left to end by itself. The keys, the window and Esc are
 //! [`Held`]'s, the plugins' calls' too (R54).
 
+use crate::lang::{Msg, msg};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, TryRecvError};
 use std::time::{Duration, Instant};
 
@@ -65,26 +66,38 @@ pub(super) fn hold_next_work() -> mpsc::Sender<()> {
 }
 
 /// FAR's `MChangeWaitingLoadDisk`, up while media is loaded or a network drive connected.
-pub(super) const WAITING_FOR_DISK: &str = "Waiting for the disk to mount\u{2026}";
+pub(super) const WAITING_FOR_DISK: Msg = msg!(
+    ScrWaitingForTheDiskTo,
+    "Waiting for the disk to mount\u{2026}"
+);
 
 /// The window over the screen while work that shows none of its own runs past [`QUICK`].
-pub(super) const WORKING: &str = "Working\u{2026}";
+pub(super) const WORKING: Msg = msg!(ScrWorking, "Working\u{2026}");
 
 /// The notice after Esc stopped the waiting (what the work did before is not undone).
-pub(super) const STOPPED: [&str; 2] = [
-    "The operation was not waited for.",
-    "It may still finish by itself.",
+pub(super) const STOPPED: [Msg; 2] = [
+    msg!(
+        ScrTheOperationWasNotWaited,
+        "The operation was not waited for."
+    ),
+    msg!(ScrItMayStillFinishBy, "It may still finish by itself."),
 ];
 
 /// The notice after Esc stopped looks at the disks an operation makes before it starts: it never did.
-pub(super) const NOT_STARTED: [&str; 2] = [
-    "The operation was not started:",
-    "a disk did not answer. Nothing has changed.",
+pub(super) const NOT_STARTED: [Msg; 2] = [
+    msg!(
+        ScrTheOperationWasNotStarted,
+        "The operation was not started:"
+    ),
+    msg!(
+        ScrADiskDidNotAnswer,
+        "a disk did not answer. Nothing has changed."
+    ),
 ];
 
 /// What Esc stopped: its notice, and what to let go then (a count that went with a question).
 pub(super) struct Stop {
-    notice: [&'static str; 2],
+    notice: [Msg; 2],
     on_stop: Option<Box<dyn FnOnce() + Send>>,
     /// What closing the notice does (a menu the work was asked from, read again); none: nothing.
     back: Option<super::dialog::ConfirmAction>,
@@ -165,7 +178,7 @@ impl App {
     /// The notice of work that ended because Esc asked it to.
     pub(super) fn show_stopped(&mut self) {
         let lines = STOPPED.iter().map(ToString::to_string).collect();
-        self.show_dialog(Dialog::message("Stopped", lines));
+        self.show_dialog(Dialog::message(msg!(ScrStopped, "Stopped").text(), lines));
     }
 
     /// [`wait_for`](Self::wait_for) of work asked from a menu that is read again after it: Esc's
@@ -280,7 +293,13 @@ impl App {
                 }
             })
         });
-        self.label_waiting("Opening the file with its program\u{2026}");
+        self.label_waiting(
+            msg!(
+                ScrOpeningTheFileWithIts,
+                "Opening the file with its program\u{2026}"
+            )
+            .text(),
+        );
     }
 
     /// Whether keys wait for work.
@@ -295,6 +314,10 @@ impl App {
 
     /// Keeps `key` for after the work; false when no work runs. Esc stops the waiting.
     pub(super) fn hold_key(&mut self, key: KeyEvent) -> bool {
+        // `sudo`'s password is asked for the work itself: its keys are the dialog's.
+        if self.sudo_password_in_front() {
+            return false;
+        }
         let Some(waiting) = &mut self.waiting else {
             return false;
         };
@@ -325,14 +348,14 @@ impl App {
             .collect();
         match waiting.stop.back {
             Some(action) => self.show_dialog(Dialog::Confirm {
-                title: "Stopped".to_string(),
+                title: msg!(ScrStopped, "Stopped").to_string(),
                 lines,
-                buttons: vec!["OK"],
+                buttons: vec![msg!(Ok, "OK").text()],
                 focused: 0,
                 danger: false,
                 action,
             }),
-            None => self.show_dialog(Dialog::message("Stopped", lines)),
+            None => self.show_dialog(Dialog::message(msg!(ScrStopped, "Stopped").text(), lines)),
         }
     }
 
@@ -348,12 +371,15 @@ impl App {
     /// The window over the screen while work the keys wait for runs past [`QUICK`] (ADR-0019): its own
     /// lines, else "Working..."; a plugin's call's (R54: one window for both).
     pub fn held_window(&self) -> Option<WaitWindow> {
+        if self.sudo_password_in_front() {
+            return None;
+        }
         let Some(waiting) = &self.waiting else {
             return self.plugin_wait_window();
         };
         let tail = waiting.held.tail()?;
         let lines = match waiting.lines.is_empty() {
-            true => vec![waiting.label.unwrap_or(WORKING).to_string()],
+            true => vec![waiting.label.unwrap_or(WORKING.text()).to_string()],
             false => waiting.lines.clone(),
         };
         let bar = match &waiting.progress {
@@ -420,8 +446,10 @@ impl App {
 
     /// The work panicked.
     fn work_broke(&mut self) {
-        let error = std::io::Error::other("The operation ended unexpectedly");
-        self.show_error("Error", &error);
+        let error = std::io::Error::other(
+            msg!(ScrEndedUnexpectedly, "The operation ended unexpectedly").text(),
+        );
+        self.show_error(msg!(Error, "Error").text(), &error);
     }
 }
 
@@ -436,7 +464,7 @@ pub(in crate::app) fn held_text(app: &App) -> Option<Vec<String>> {
 pub(super) fn shows_stopped(app: &App) -> bool {
     matches!(
         &app.overlay,
-        Some(super::Overlay::Dialog(Dialog::Message { lines, .. })) if lines.first().map(String::as_str) == Some(STOPPED[0])
+        Some(super::Overlay::Dialog(Dialog::Message { lines, .. })) if lines.first().map(String::as_str) == Some(STOPPED[0].text())
     )
 }
 

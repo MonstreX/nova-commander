@@ -87,8 +87,12 @@ fn alt_f7_opens_fars_dialog() {
     let ListLine::Choice(root) = &lines[3] else {
         panic!("no root line");
     };
-    assert!(root.starts_with("From the &root of "), "{root}");
-    assert!(!root.ends_with('\\'), "{root}");
+    if cfg!(windows) {
+        assert!(root.starts_with("From the &root of "), "{root}");
+        assert!(!root.ends_with('\\'), "{root}");
+    } else {
+        assert_eq!(root, "From the &root folder", "far2l's: one root, `/`");
+    }
     assert_eq!(form.focus, MASK);
 }
 
@@ -276,12 +280,12 @@ fn the_choices_are_kept_and_some_saved() {
 #[test]
 fn commands_lists_find_file_first() {
     let menus = crate::app::menu::MENUS;
-    let commands = menus.iter().find(|menu| menu.title == "&Commands");
+    let commands = menus.iter().find(|menu| menu.title.text() == "&Commands");
     let first = &commands.unwrap().items[0];
     let crate::app::menu::MenuItem::Item { label, key, .. } = first else {
         panic!("no item");
     };
-    assert_eq!((*label, *key), ("&Find file", "Alt+F7"));
+    assert_eq!((label.text(), *key), ("&Find file", "Alt+F7"));
     assert_eq!(first.command(), Some(crate::app::Command::FindFile));
 }
 

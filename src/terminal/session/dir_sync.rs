@@ -165,7 +165,9 @@ impl Session {
     }
 }
 
+// cmd's and PowerShell's sessions (Windows'): their prompts tell the folder.
 #[cfg(test)]
+#[cfg(windows)]
 mod tests {
     use super::*;
     use crate::terminal::Shell;
@@ -191,6 +193,8 @@ mod tests {
         move |session| session.screen().contents().contains(text)
     }
 
+    /// cmd's and PowerShell's sessions and prompts (Windows').
+    #[cfg(windows)]
     #[test]
     fn the_shell_moves_to_the_folder_only_when_it_is_elsewhere() {
         for shell in [
@@ -246,6 +250,8 @@ mod tests {
         }
     }
 
+    /// cmd's and PowerShell's sessions and prompts (Windows').
+    #[cfg(windows)]
     #[test]
     fn leaving_frees_the_folder_and_coming_back_returns_to_it() {
         for shell in [
@@ -303,6 +309,8 @@ mod tests {
         }
     }
 
+    /// cmd's and PowerShell's sessions and prompts (Windows').
+    #[cfg(windows)]
     #[test]
     fn after_a_failed_cd_the_line_is_typed_where_the_shell_is() {
         let start = tempfile::tempdir().unwrap();

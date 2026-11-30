@@ -67,15 +67,16 @@ pub use code_pages::{
 pub use console::{
     console_code_pages, console_colors, console_cursor_column, console_cursor_size, console_title,
     console_window, flash_console_window, forget_variables, pass_ctrl_c_to_children,
-    reopen_in_plain_console, set_console_code_pages, set_console_cursor_size, survive_ctrl_break,
-    without_console,
+    put_back_title, remember_title, reopen_in_plain_console, set_console_code_pages,
+    set_console_cursor_size, survive_ctrl_break, without_console,
 };
 pub use console_input::{
     READS_CONSOLE, begin_console_input, end_console_input, read_console, set_console_mouse,
 };
 pub use copy::{
-    copy_file, file_identity, free_space, move_file, open_file_identity, open_past_cache,
-    set_read_only, volume_id, volume_of,
+    copy_file, create_dir, file_identity, free_space, move_file, open_file_identity,
+    open_past_cache, owner_names, remove_empty_dir, remove_file, set_read_only, volume_id,
+    volume_of,
 };
 pub use device::{
     connect_network_drive, credentials_refused, disconnect_network_drive, eject_media,
@@ -84,15 +85,17 @@ pub use device::{
 pub use devices::{take_device_changes, take_environment_change};
 pub use dir::read_directory;
 pub use drive::{
-    cluster_size, device_name, disk_size, drive_kind, network_name, on_local_disk, shell_name,
-    subst_target, unmounted_volumes, volume_facts, volume_roots,
+    LOCATION_MENU, cluster_size, device_name, disk_size, drive_kind, favorite_lines, mount_points,
+    network_name, on_local_disk, shell_name, subst_target, unmount_line, unmounted_volumes,
+    volume_facts, volume_roots,
 };
 pub use elevation::{
-    HelperProcess, PipeListener, PipeStream, can_elevate, connect_pipe, decode_path, encode_path,
-    needs_rights, new_pipe_name, start_helper,
+    HelperProcess, PipeListener, PipeStream, askpass_socket, can_elevate, connect_pipe,
+    decode_path, encode_path, needs_rights, new_pipe_name, run_askpass, set_password_asker,
+    start_helper,
 };
 pub use environment_block::system_environment;
-pub use exact::{exact_path, first_file_like, is_plain_name, reparse_tag};
+pub use exact::{exact_path, first_file_like, is_mount_point, is_plain_name, reparse_tag};
 pub use execute::execute;
 pub use file_type::file_type_name;
 pub use git_bash::git_bash;
@@ -110,7 +113,7 @@ pub use library::Library;
 pub use link::{copy_link, link_target};
 pub use locale::{
     compare_names, compare_wide_names, date_format, decode_oem, digit_groups, from_local_time,
-    local_time, month_name, number_format, take_locale_change, two_digit_year_max,
+    local_time, month_name, number_format, take_locale_change, two_digit_year_max, user_locale,
 };
 pub use make_link::make_link;
 pub use metadata::{
@@ -118,10 +121,13 @@ pub use metadata::{
     set_file_times,
 };
 pub use owner::set_owner;
-pub use program::{DEFAULT_SHELL, open_with_association, program_start, shells, system_folder};
+pub use program::{
+    COMMANDS_IN_SHELL, DEFAULT_SHELL, open_url, open_with_association, posix_shells, program_start,
+    prompt_mark, shells, system_folder,
+};
 pub use properties::{
-    file_properties, remove_reparse_point, set_attributes, set_compressed, set_encrypted,
-    set_sparse,
+    accounts, file_description, file_properties, remove_reparse_point, set_append, set_attributes,
+    set_compressed, set_encrypted, set_group, set_immutable, set_mode, set_sparse,
 };
 pub use recycle_bin::{has_recycle_bin, recycle_bin_capacity};
 pub use recycle_probe::can_recycle;
@@ -132,7 +138,10 @@ pub use shell_properties::show_properties;
 pub use storage::storage_device;
 pub use streams::alternate_streams;
 pub use system::{beep, system_facts};
-pub use tasks::{process_image, switch_to_window, task_windows, terminate_process};
+pub use tasks::{
+    end_process, process_alive, process_folder, process_image, processes, switch_to_window,
+    task_windows, terminate_process,
+};
 pub use text::fuzzy_fold;
 pub use thread_io::break_thread_io;
 pub use trash::move_to_trash;

@@ -61,6 +61,9 @@ pub const ITEM_USE_LAST_HISTORY: u32 = 256;
 pub const ITEM_EDIT_PATH: u32 = 512;
 /// An edit line read only (FAR's `DIF_READONLY`): its text selected and scrolled, never changed (API 5).
 pub const ITEM_READ_ONLY: u32 = 1024;
+/// A button of a placed dialog centred with the other buttons of its row that have it (FAR's
+/// `DIF_CENTERGROUP`; API 12): its `X1` not read, so its labels may be of any language's length.
+pub const ITEM_CENTER_GROUP: u32 = 2048;
 
 /// One item of a dialog.
 #[repr(C)]

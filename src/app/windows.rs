@@ -7,6 +7,8 @@
 //! `EnableSwitch`): F12 and Ctrl+Tab do nothing in them. Quitting asks about each window that has
 //! unsaved changes, as closing it would (FAR's `ExitAll`), and stays when one of them is kept.
 
+use crate::lang::msg;
+use crate::platform::files::AsText as _;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::{App, Screen};
@@ -59,15 +61,15 @@ fn unsaved(screen: &Screen) -> bool {
 
 fn line_of(id: u64, screen: &Screen) -> Option<WindowLine> {
     let (kind, path) = match screen {
-        Screen::Viewer(viewer) => ("View", &viewer.path),
-        Screen::Editor(editor) => ("Edit", &editor.path),
+        Screen::Viewer(viewer) => (msg!(ScreensView, "View").text(), &viewer.path),
+        Screen::Editor(editor) => (msg!(ScreensEdit, "Edit").text(), &editor.path),
         Screen::Panels => return None,
     };
     Some(WindowLine {
         id,
         kind,
         modified: unsaved(screen),
-        name: path.display().to_string(),
+        name: path.text().into_owned(),
     })
 }
 
@@ -211,7 +213,7 @@ impl App {
     fn editor_window_on(&self, path: &std::path::Path) -> Option<u64> {
         let key = |path: &std::path::Path| {
             let full = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
-            full.to_string_lossy().to_lowercase()
+            full.text().to_lowercase()
         };
         let wanted = key(path);
         (self.all_windows()).find_map(|(id, screen)| match screen {
@@ -242,15 +244,23 @@ impl App {
         // From the user menu too (review C9; its menu is read again once that editor closes).
         let modal = self.find.results.is_some() || self.user_menu.reread.is_some();
         let buttons = match modal {
-            true => vec!["&New instance", "&Cancel"],
-            false => vec!["&Current", "&New instance", "R&eload", "&Cancel"],
+            true => vec![
+                msg!(NewOpen, "&New instance").text(),
+                msg!(HCancel, "&Cancel").text(),
+            ],
+            false => vec![
+                msg!(Current, "&Current").text(),
+                msg!(NewOpen, "&New instance").text(),
+                msg!(Reload, "R&eload").text(),
+                msg!(HCancel, "&Cancel").text(),
+            ],
         };
         let full = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
         self.show_dialog(super::Dialog::Confirm {
-            title: "Editor".to_string(),
+            title: msg!(EditTitle, "Editor").to_string(),
             lines: vec![
-                full.display().to_string(),
-                "already loaded. How to open this file?".to_string(),
+                full.text().into_owned(),
+                msg!(AskReload, "already loaded. How to open this file?").to_string(),
             ],
             buttons,
             focused: 0,

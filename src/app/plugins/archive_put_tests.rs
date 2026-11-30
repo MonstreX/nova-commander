@@ -156,7 +156,8 @@ fn f6_moves_a_file_into_the_archive() {
 
 /// The new archive not put in the old one's place (the old one held open by another, its deletion not
 /// shared): the failure told, the archive whole, the new one gone, the panel read again from it; a move
-/// deletes no source then.
+/// deletes no source then. Windows' share modes: Linux has no such hold.
+#[cfg(windows)]
 #[test]
 fn a_replace_that_fails_leaves_the_archive_whole() {
     use std::os::windows::fs::OpenOptionsExt;

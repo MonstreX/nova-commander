@@ -14,44 +14,42 @@ fn names(entries: &[Entry]) -> Vec<&str> {
     entries.iter().map(|entry| entry.name.as_str()).collect()
 }
 
+/// A whole path a plugin gives, written `/a/b`: Windows' `C:\a\b`; elsewhere its `/` as the host shows
+/// it, the stand-in (`vfs::SLASH_STAND_IN`).
+fn whole(path: &str) -> String {
+    if cfg!(windows) {
+        format!("C:{}", path.replace('/', "\\"))
+    } else {
+        path.replace('/', &crate::vfs::SLASH_STAND_IN.to_string())
+    }
+}
+
 #[test]
 fn whole_paths_sort_by_their_names_only_while_the_view_shows_names_only() {
-    let mut entries = vec![
-        file(r"C:\b\a.txt"),
-        file(r"C:\a\c.txt"),
-        file(r"D:\z\b.txt"),
-    ];
+    let (ba, ac, zb) = (whole("/b/a.txt"), whole("/a/c.txt"), whole("/z/b.txt"));
+    let mut entries = vec![file(&ba), file(&ac), file(&zb)];
     let mut order = SortOrder::default();
     sort_entries(&mut entries, &order, |_| false);
-    assert_eq!(
-        names(&entries),
-        [r"C:\a\c.txt", r"C:\b\a.txt", r"D:\z\b.txt"],
-        "whole paths"
-    );
+    assert_eq!(names(&entries), [&ac, &ba, &zb], "whole paths");
     order.names_only = true;
     sort_entries(&mut entries, &order, |_| false);
-    assert_eq!(
-        names(&entries),
-        [r"C:\b\a.txt", r"D:\z\b.txt", r"C:\a\c.txt"],
-        "names only"
-    );
+    assert_eq!(names(&entries), [&ba, &zb, &ac], "names only");
     order.mode = SortMode::NameOnly;
     sort_entries(&mut entries, &order, |_| false);
-    assert_eq!(
-        names(&entries),
-        [r"C:\b\a.txt", r"D:\z\b.txt", r"C:\a\c.txt"]
-    );
+    assert_eq!(names(&entries), [&ba, &zb, &ac]);
 }
 
 #[test]
 fn a_dot_in_a_folder_is_no_extension() {
-    assert_eq!(split_extension(r"E:\a.b\file"), (r"E:\a.b\file", ""));
+    let (folder, file_txt) = (whole("/a.b/file"), whole("/a.b/file.txt"));
+    assert_eq!(split_extension(&folder), (folder.as_str(), ""));
     assert_eq!(
-        split_extension(r"E:\a.b\file.txt"),
-        (r"E:\a.b\file", ".txt")
+        split_extension(&file_txt),
+        (&file_txt[..file_txt.len() - 4], ".txt")
     );
     assert_eq!(split_extension("a/b.c/d"), ("a/b.c/d", ""));
     assert_eq!(split_extension("name.tar.gz"), ("name.tar", ".gz"));
     assert_eq!(split_extension(".gitignore"), ("", ".gitignore"));
-    assert_eq!(name_ext(&file(r"C:\x.y\z")), (r"C:\x.y\z", ""));
+    let in_folder = whole("/x.y/z");
+    assert_eq!(name_ext(&file(&in_folder)), (in_folder.as_str(), ""));
 }

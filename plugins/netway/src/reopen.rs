@@ -7,6 +7,7 @@
 //! without a question, its own questions (a changed host key, a password no longer taken) refused, and
 //! when that fails the reading says "Lost connection.".
 
+use nc_plugin_sdk::{Msg, msg};
 use std::time::{Duration, Instant};
 
 /// An FTP session not used this long is asked whether it still answers before an operation.
@@ -20,11 +21,11 @@ use crate::endurance::{self, Reconnect};
 use crate::login::{self, Plan, Started};
 
 /// WinSCP's `LOST_CONNECTION`.
-pub const LOST: &str = "Lost connection.";
+pub const LOST: Msg = msg!(LostConnection, "Lost connection.");
 
 /// The countdown's line.
 pub fn countdown(seconds: u64) -> String {
-    format!("Reconnecting in {seconds} s...")
+    msg!(ReconnectingInS, "Reconnecting in {0} s...").fill(&[&seconds])
 }
 
 impl NetWay {
@@ -105,7 +106,7 @@ impl NetWay {
         let settings = endurance::reconnect(&self.host);
         loop {
             let Some(plan) = self.lost_plan(instance, folder, settings) else {
-                self.error(LOST);
+                self.error(LOST.text());
                 return false;
             };
             if !self.reopen_asked(settings) {
@@ -123,9 +124,12 @@ impl NetWay {
     /// WinSCP's question with "&Reconnect" / "&Abort", or its timeout counted down (Esc: no).
     fn reopen_asked(&self, settings: Reconnect) -> bool {
         if settings.auto == 0 {
-            let message = Message::new("Error", &[LOST])
+            let message = Message::new(msg!(Error, "Error").text(), &[LOST.text()])
                 .warning()
-                .buttons(&["&Reconnect", "&Abort"]);
+                .buttons(&[
+                    msg!(Reconnect, "&Reconnect").text(),
+                    msg!(Abort2, "&Abort").text(),
+                ]);
             return self.host.show(&message) == Some(0);
         }
         let until = Instant::now() + Duration::from_millis(u64::from(settings.auto));
@@ -138,7 +142,10 @@ impl NetWay {
             let seconds = left.as_secs() + 1;
             if shown != Some(seconds) {
                 shown = Some(seconds);
-                self.host.busy("Error", &[LOST, &countdown(seconds)]);
+                self.host.busy(
+                    msg!(Error, "Error").text(),
+                    &[LOST.text(), &countdown(seconds)],
+                );
             }
             std::thread::sleep(Duration::from_millis(50));
         }

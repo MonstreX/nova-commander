@@ -5,12 +5,12 @@
 //! leaves the drive (FAR's `GoHome`), then offers Retry. The menu comes back after each of them, at the
 //! same line.
 
+use crate::lang::msg;
 use std::io;
 
 use super::App;
 use super::command::Side;
-use super::dialog::{ConfirmAction, Dialog, FormAction, InputAction};
-use super::form::{Control, Form, Item};
+use super::dialog::{ConfirmAction, Dialog, InputAction};
 use super::line_input::LineInput;
 use super::waiting::{Then, WAITING_FOR_DISK};
 use crate::platform;
@@ -46,6 +46,12 @@ pub enum DriveAction {
         root: String,
         label: String,
     },
+    /// far2l's `Mounts::Unmount` of a location menu's mount point (`unmount.sh`): `umount`, or forced by
+    /// `sudo umount -f` (Shift+Del); run in the user screen, where `sudo` asks its password.
+    Unmount {
+        path: String,
+        force: bool,
+    },
 }
 
 /// Where the drive menu comes back: its side and line.
@@ -72,6 +78,8 @@ impl DriveAction {
                 platform::volumes::connect_network_drive(root, share, login)
             }
             Self::Label { root, label } => platform::volumes::set_volume_label(root, label),
+            // Run in the user screen instead (`App::unmount`), never on a worker.
+            Self::Unmount { .. } => Ok(()),
         }
     }
 
@@ -84,18 +92,37 @@ impl DriveAction {
             | Self::RemoveDevice { root, .. }
             | Self::Load(root)
             | Self::Connect { root, .. }
-            | Self::Label { root, .. } => root,
+            | Self::Label { root, .. }
+            | Self::Unmount { path: root, .. } => root,
         }
     }
 
     /// FAR's `Item.Operation` texts; loading, connecting and labels have none.
     fn failure(&self) -> Option<&'static str> {
         match self {
-            Self::Disconnect { .. } => Some("Cannot disconnect"),
-            Self::RemoveSubst(_) => Some("Cannot delete a substituted disk"),
-            Self::DetachVirtual(_) => Some("Cannot detach a virtual disk"),
-            Self::Eject { .. } => Some("Could not eject media from drive"),
-            Self::RemoveDevice { .. } => Some("Cannot remove a device for drive"),
+            Self::Disconnect { .. } => {
+                Some(msg!(ChangeDriveCannotDisconnect, "Cannot disconnect").text())
+            }
+            Self::RemoveSubst(_) => Some(
+                msg!(
+                    ChangeDriveCannotDelSubst,
+                    "Cannot delete a substituted disk"
+                )
+                .text(),
+            ),
+            Self::DetachVirtual(_) => {
+                Some(msg!(ChangeDriveCannotDetach, "Cannot detach a virtual disk").text())
+            }
+            Self::Eject { .. } => {
+                Some(msg!(ChangeCouldNotEjectMedia, "Could not eject media from drive").text())
+            }
+            Self::RemoveDevice { .. } => Some(
+                msg!(
+                    ChangeCouldNotEjectHotPlugMedia,
+                    "Cannot remove a device for drive"
+                )
+                .text(),
+            ),
             _ => None,
         }
     }
@@ -118,151 +145,6 @@ impl DriveAction {
 }
 
 impl App {
-    /// Del: FAR's `DisconnectDrive`.
-    pub(super) fn drive_delete(&mut self, place: MenuPlace, drive: &Drive) {
-        if drive.letter.is_none() {
-            return self.back_to_drive_menu(place);
-        }
-        let drive = drive.clone();
-        self.wait_for(Vec::new(), move || {
-            let facts = DeleteFacts::read(&drive);
-            Box::new(move |app: &mut App| app.drive_delete_asks(place, &drive, facts))
-        });
-        self.label_waiting("Disconnecting the drive…");
-    }
-
-    /// Del once the drive was looked at: the question, or the ejection at once.
-    fn drive_delete_asks(&mut self, place: MenuPlace, drive: &Drive, facts: DeleteFacts) {
-        let root = drive.root.clone();
-        if let Some(folder) = facts.subst {
-            if !self.prefs.confirm_subst {
-                return self.run_drive_action(DriveAction::RemoveSubst(root), place, true);
-            }
-            return self.show_dialog(Dialog::Confirm {
-                title: "Substituted disk deletion".to_string(),
-                lines: vec![
-                    format!("Delete SUBST-disk {}?", drive_name(&root)),
-                    "The drive is mapped to:".to_string(),
-                    folder,
-                ],
-                buttons: vec!["Yes", "No"],
-                focused: 0,
-                danger: true,
-                action: ConfirmAction::Drive(DriveAction::RemoveSubst(root), place),
-            });
-        }
-        if drive.kind == DriveKind::Remote {
-            if !self.prefs.confirm_connection {
-                let forget = !facts.reconnect;
-                let action = DriveAction::Disconnect { root, forget };
-                return self.run_drive_action(action, place, true);
-            }
-            return self.ask_disconnect(place, drive, facts.share, facts.reconnect);
-        }
-        if let Some(file) = facts.image {
-            if !self.prefs.confirm_virtual {
-                return self.run_drive_action(DriveAction::DetachVirtual(root), place, true);
-            }
-            // FAR's `remove_virtual`.
-            return self.show_dialog(Dialog::Confirm {
-                title: "Virtual disk detaching".to_string(),
-                lines: vec![
-                    format!("Detach virtual disk {}?", drive_name(&root)),
-                    "The drive is mapped to:".to_string(),
-                    file,
-                ],
-                buttons: vec!["Yes", "No"],
-                focused: 0,
-                danger: true,
-                action: ConfirmAction::Drive(DriveAction::DetachVirtual(root), place),
-            });
-        }
-        match drive.kind {
-            DriveKind::CdRom => self.run_drive_action(
-                DriveAction::Eject {
-                    root,
-                    removable: false,
-                },
-                place,
-                true,
-            ),
-            DriveKind::Removable if facts.ejectable => self.run_drive_action(
-                DriveAction::Eject {
-                    root,
-                    removable: true,
-                },
-                place,
-                true,
-            ),
-            _ => self.back_to_drive_menu(place),
-        }
-    }
-
-    /// FAR's `MessageRemoveConnection`: "Reconnect at logon" only for a connection that is restored at
-    /// logon; a drive that is not connected now is forgotten.
-    fn ask_disconnect(&mut self, place: MenuPlace, drive: &Drive, share: String, reconnect: bool) {
-        let question = format!("Disconnect from the drive {}?", drive_name(&drive.root));
-        let lines = [question, "The drive is mapped to:".to_string(), share];
-        let width = lines.iter().map(|line| line.chars().count()).max();
-        let width = u16::try_from(width.unwrap_or(0)).unwrap_or(60).max(30);
-        let centred = |text: &String, y| {
-            let length = u16::try_from(text.chars().count()).unwrap_or(width);
-            Item::new(
-                5 + (width - length.min(width)) / 2,
-                y,
-                Control::Label(text.clone()),
-            )
-        };
-        let mut items: Vec<Item> = lines
-            .iter()
-            .zip(2u16..)
-            .map(|(line, y)| centred(line, y))
-            .collect();
-        items.push(Item::new(0, 5, Control::Separator));
-        let mut y = 6;
-        let reconnect_item = reconnect.then(|| {
-            let check = Control::Check {
-                label: "&Reconnect at logon".to_string(),
-                checked: true,
-            };
-            items.push(Item::new(5, 6, check));
-            items.push(Item::new(0, 7, Control::Separator));
-            y = 8;
-            items.len() - 2
-        });
-        let button = |label: &str, default| Control::Button {
-            label: label.to_string(),
-            default,
-        };
-        let yes = items.len();
-        items.push(Item::new(0, y, button("Yes", true)));
-        items.push(Item::new(0, y, button("No", false)));
-        let form = Form::new("Disconnect network drive", width + 10, y + 3, items).warning();
-        self.show_dialog(Dialog::Form {
-            form,
-            action: FormAction::Disconnect {
-                root: drive.root.clone(),
-                place,
-                yes,
-                reconnect: reconnect_item,
-            },
-        });
-    }
-
-    /// The disconnect dialog closed: Yes disconnects, unchecked "Reconnect at logon" forgets it.
-    pub(super) fn finish_disconnect(
-        &mut self,
-        form: &Form,
-        button: Option<usize>,
-        (root, place, yes, reconnect): (String, MenuPlace, usize, Option<usize>),
-    ) {
-        if button != Some(yes) {
-            return self.back_to_drive_menu(place);
-        }
-        let forget = reconnect.is_none_or(|item| !form.is_checked(item));
-        self.run_drive_action(DriveAction::Disconnect { root, forget }, place, true);
-    }
-
     /// Shift+Del: FAR's `RemoveHotplugDrive`, asking first. A virtual disk is detached instead, without
     /// a question, as FAR does (removing it as a device would leave its file locked until a restart).
     pub(super) fn drive_remove_device(&mut self, place: MenuPlace, drive: &Drive) {
@@ -282,7 +164,7 @@ impl App {
                 None => app.back_to_drive_menu(place),
             })
         });
-        self.label_waiting("Removing the device…");
+        self.label_waiting(msg!(DriveRemovingTheDevice, "Removing the device…").text());
     }
 
     /// FAR's question before a device goes.
@@ -298,7 +180,11 @@ impl App {
             return self.run_drive_action(action, place, true);
         }
         let mut lines = vec![
-            "Do you want to remove the device".to_string(),
+            msg!(
+                ChangeHotPlugDisconnectDriveQuestion,
+                "Do you want to remove the device"
+            )
+            .to_string(),
             device.description.clone(),
         ];
         if !device.friendly_name.is_empty()
@@ -308,11 +194,14 @@ impl App {
         {
             lines.push(device.friendly_name.clone());
         }
-        lines.push(format!("(disk(s): {})", letters.join(", ")));
+        lines.push(msg!(HotPlugDisks, "(disk(s): {0})").fill(&[&letters.join(", ")]));
         self.show_dialog(Dialog::Confirm {
-            title: "Device Removal".to_string(),
+            title: msg!(ChangeHotPlugDisconnectDriveTitle, "Device Removal").to_string(),
             lines,
-            buttons: vec!["R&emove", "&Cancel"],
+            buttons: vec![
+                msg!(HRemove, "R&emove").text(),
+                msg!(HCancel, "&Cancel").text(),
+            ],
             focused: 0,
             danger: true,
             action: ConfirmAction::Drive(DriveAction::RemoveDevice { root, device }, place),
@@ -354,7 +243,7 @@ impl App {
             let facts = platform::volumes::volume_facts(&root).ok_or_else(io::Error::last_os_error);
             Box::new(move |app: &mut App| app.ask_label(place, root, facts))
         });
-        self.label_waiting("Reading the volume label…");
+        self.label_waiting(msg!(DriveReadingTheVolumeLabel, "Reading the volume label…").text());
     }
 
     fn ask_label(&mut self, place: MenuPlace, root: String, facts: io::Result<VolumeFacts>) {
@@ -362,9 +251,9 @@ impl App {
             Ok(facts) => facts,
             Err(error) => {
                 return self.show_dialog(Dialog::Confirm {
-                    title: "Error".to_string(),
+                    title: msg!(Error, "Error").to_string(),
                     lines: vec![error.to_string()],
-                    buttons: vec!["OK"],
+                    buttons: vec![msg!(Ok, "OK").text()],
                     focused: 0,
                     danger: true,
                     action: ConfirmAction::BackToDriveMenu(place),
@@ -372,7 +261,7 @@ impl App {
             }
         };
         self.show_dialog(Dialog::Input {
-            title: "Volume label".to_string(),
+            title: msg!(InfoDiskLabel, "Volume label").to_string(),
             prompt: String::new(),
             input: LineInput::with_text(&facts.label),
             action: InputAction::VolumeLabel { root, place },
@@ -387,6 +276,9 @@ impl App {
         place: MenuPlace,
         retry_away: bool,
     ) {
+        if let DriveAction::Unmount { path, force } = action {
+            return self.unmount(&path, force);
+        }
         // Esc: the notice, then the menu back (as after the action).
         let back = ConfirmAction::BackToDriveMenu(place);
         self.wait_for_back(action.waiting_lines(), back, move || -> Then {
@@ -423,9 +315,12 @@ impl App {
         lines.push(action.drive_name());
         lines.push(error.to_string());
         self.show_dialog(Dialog::Confirm {
-            title: "Error".to_string(),
+            title: msg!(Error, "Error").to_string(),
             lines,
-            buttons: vec!["&Retry", "&Cancel"],
+            buttons: vec![
+                msg!(HRetry, "&Retry").text(),
+                msg!(HCancel, "&Cancel").text(),
+            ],
             focused: 0,
             danger: true,
             action: ConfirmAction::Drive(action, place),
@@ -439,14 +334,14 @@ impl App {
         };
         // FAR's MChangeHotPlugNotify1/2.
         self.show_dialog(Dialog::Confirm {
-            title: "Device Removal".to_string(),
+            title: msg!(ChangeHotPlugDisconnectDriveTitle, "Device Removal").to_string(),
             lines: vec![
-                "The device".to_string(),
+                msg!(ChangeHotPlugNotify1, "The device").to_string(),
                 device.description,
                 device.friendly_name,
-                "can now be safely removed".to_string(),
+                msg!(ChangeHotPlugNotify2, "can now be safely removed").to_string(),
             ],
-            buttons: vec!["OK"],
+            buttons: vec![msg!(Ok, "OK").text()],
             focused: 0,
             danger: false,
             action: ConfirmAction::BackToDriveMenu(place),
@@ -473,49 +368,12 @@ impl App {
                 action: ConfirmAction::QuitNotStopping,
                 ..
             } => self.stay_after_not_stopping(),
+            // far2l: anything but Change leaves the link and sets the rest.
+            Dialog::Confirm {
+                action: ConfirmAction::LinkTargetMissing(request, menu),
+                ..
+            } => self.answer_link_target((**request).clone(), *menu, false),
             _ => {}
-        }
-    }
-}
-
-/// What Del needs to know of a drive before it asks: the SUBST folder, the share and whether the
-/// connection is restored at logon, the image file of a virtual disk, whether the media can be ejected.
-struct DeleteFacts {
-    subst: Option<String>,
-    image: Option<String>,
-    share: String,
-    reconnect: bool,
-    ejectable: bool,
-}
-
-impl DeleteFacts {
-    /// Reads only what the drive's kind asks for (on a worker: a network drive may take its time).
-    fn read(drive: &Drive) -> Self {
-        let subst = (drive.subst.clone()).or_else(|| platform::volumes::subst_target(&drive.root));
-        let remote = subst.is_none() && drive.kind == DriveKind::Remote;
-        let share = (drive.associated_path.clone())
-            .filter(|_| remote)
-            .or_else(|| {
-                remote
-                    .then(|| platform::volumes::network_name(&drive.root))
-                    .flatten()
-            });
-        // FAR looks for an image on Del whatever the menu's options.
-        let image = (subst.is_none() && can_be_virtual(drive.kind))
-            .then(|| {
-                (drive.image.clone()).or_else(|| platform::volumes::virtual_disk_file(&drive.root))
-            })
-            .flatten();
-        Self {
-            reconnect: remote
-                && !drive.disconnected
-                && platform::volumes::is_persistent_network_drive(&drive.root),
-            ejectable: subst.is_none()
-                && drive.kind == DriveKind::Removable
-                && platform::volumes::is_ejectable_media(&drive.root),
-            share: share.unwrap_or_default(),
-            subst,
-            image,
         }
     }
 }
@@ -547,6 +405,9 @@ fn leave_drive(root: &str) {
         let _ = std::env::set_current_dir(home);
     }
 }
+
+#[path = "drive_delete.rs"]
+mod delete;
 
 #[path = "drive_login.rs"]
 mod login;

@@ -3,6 +3,7 @@
 //! copied, its icon and version replaced, the install configuration put after it; a pure 7z (7-Zip's
 //! 7z at the file's start) copied after the module into `name.exe`, its times kept, the 7z deleted.
 
+use nc_plugin_sdk::{Msg, msg};
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
@@ -14,10 +15,13 @@ use crate::progress::{WIDTH, bar, percent};
 use crate::sfx::{SFX_EXT, SfxOptions, install_config_text};
 
 /// arclite's `MSG_PROGRESS_SFX_CONVERT`.
-pub const CONVERTING: &str = "Converting into SFX...";
+pub const CONVERTING: Msg = msg!(ConvertingIntoSfx, "Converting into SFX...");
 
 /// arclite's `MSG_ERROR_SFX_CONVERT`.
-pub const CANNOT_CONVERT: &str = "Archive cannot be converted into SFX archive";
+pub const CANNOT_CONVERT: Msg = msg!(
+    ArchiveCannotBeConvertedInto,
+    "Archive cannot be converted into SFX archive"
+);
 
 /// 7-Zip's 7z signature.
 const SEVEN_Z: [u8; 6] = [b'7', b'z', 0xBC, 0xAF, 0x27, 0x1C];

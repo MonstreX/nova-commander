@@ -25,7 +25,7 @@ pub struct Certificate {
 
 /// The FTP session `plan` started.
 pub async fn start(plan: &Plan, asker: &Asker) -> Result<Started, Failure> {
-    asker.tell(CONNECTING);
+    asker.tell(CONNECTING.text());
     let open = async |tls: Option<ClientConfig>| {
         let connect = Connect {
             host: &plan.host,
@@ -38,19 +38,19 @@ pub async fn start(plan: &Plan, asker: &Asker) -> Result<Started, Failure> {
         ftp::open(&connect).await.map_err(Failure::Connection)
     };
     let stream = crate::webdav_login::certified(plan, asker, open).await?;
-    asker.tell(AUTHENTICATING);
+    asker.tell(AUTHENTICATING.text());
     let user = plan.user.trim().to_string();
     // "Allow empty password": a user without one is not asked for it.
     let ask =
         !user.is_empty() && plan.password.is_empty() && !plan.options.ftp.allow_empty_password;
     let password = match ask {
-        true => (asker.text(PASSWORD_PROMPT, true).await).ok_or(Failure::Cancelled)?,
+        true => (asker.text(PASSWORD_PROMPT.text(), true).await).ok_or(Failure::Cancelled)?,
         false => plan.password.clone(),
     };
     let shift = i64::from(plan.options.time_difference) * 60;
     let login = (user.as_str(), password.as_str());
     let ftp = (Ftp::log_in(stream, login, shift, &plan.options.ftp).await).map_err(refused)?;
-    asker.tell(STARTING);
+    asker.tell(STARTING.text());
     let fs = Fs::ftp(ftp, &plan.options);
     let wanted = match plan.folder.trim() {
         "" => ".",

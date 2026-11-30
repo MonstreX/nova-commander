@@ -6,14 +6,14 @@
 //! bar say so while it runs (`DrawEng.lng`); the whole drawing is one undo step, as FAR's.
 
 use nc_plugin_sdk::api::{UNDO_BEGIN, UNDO_END};
-use nc_plugin_sdk::{Host, Info, Plugin, Position, export_plugin};
+use nc_plugin_sdk::{Host, Info, Msg, Plugin, Position, export_plugin, msg};
 
 pub mod boxes;
 
 use boxes::{Sides, Width};
 
 /// Its item in the editor's plugin commands (FAR's `MDrawLines`).
-const ITEM: &str = "Draw lines";
+const ITEM: Msg = msg!(DrawLines, "Draw lines");
 
 /// The way the last line was drawn (FAR's `Present_Direction`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -88,19 +88,20 @@ impl DrawLine {
             Width::Double => "├─┼─┤",
         };
         let label = |key: &str| match key {
-            "F1" => "Help",
+            "F1" => msg!(Help, "Help").text(),
             "F2" => other,
-            "F10" => "Quit",
+            "F10" => msg!(Quit, "Quit").text(),
             _ => "",
         };
         let labels: Vec<(&str, &str)> = (keys.iter())
             .map(|key| (key.as_str(), label(key)))
             .collect();
         let title = match width {
-            Width::Single => "Shift→←↑↓ draw ┼",
-            Width::Double => "Shift→←↑↓ draw ╬",
+            Width::Single => msg!(DrawSingle, "Shift→←↑↓ draw ┼"),
+            Width::Double => msg!(DrawDouble, "Shift→←↑↓ draw ╬"),
         };
-        self.host.set_editor_key_bar(Some(&labels)) && self.host.set_editor_title(Some(title))
+        self.host.set_editor_key_bar(Some(&labels))
+            && self.host.set_editor_title(Some(title.text()))
     }
 
     /// FAR's `OpenW` loop: the keys read until Esc or F10.

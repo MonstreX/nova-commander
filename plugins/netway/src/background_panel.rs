@@ -8,7 +8,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use nc_plugin_sdk::{Error, ErrorKind, FileEntry, PutRequest, Times, Transfer, WriteMode};
+use nc_plugin_sdk::{Error, ErrorKind, FileEntry, PutRequest, Times, Transfer, WriteMode, msg};
 use russh_sftp::protocol::FileAttributes;
 
 use crate::NetWay;
@@ -53,17 +53,22 @@ fn failed(error: impl std::fmt::Display) -> Error {
 
 /// The runtime's wait stopped: the task's own stop.
 fn stopped(_: crate::runtime::Stopped) -> Error {
-    Error::new(ErrorKind::Cancelled, "Cancelled")
+    Error::new(ErrorKind::Cancelled, msg!(Cancelled, "Cancelled"))
 }
 
 impl NetWay {
     /// The panel `instance`'s connection for the program's tasks opened at its first call (the sessions'
     /// panel has none: its files are the plugin's own copies).
     fn open_background(&mut self, instance: &str) -> Result<(), Error> {
-        let runtime = (self.runtime.as_ref()).ok_or_else(|| failed("No runtime"))?;
+        let runtime =
+            (self.runtime.as_ref()).ok_or_else(|| failed(msg!(NoRuntime, "No runtime")))?;
         let host = self.host;
-        let remote = (self.remotes.get_mut(instance))
-            .ok_or_else(|| Error::new(ErrorKind::Unsupported, "Not a connected panel"))?;
+        let remote = (self.remotes.get_mut(instance)).ok_or_else(|| {
+            Error::new(
+                ErrorKind::Unsupported,
+                msg!(NotAConnectedPanel, "Not a connected panel"),
+            )
+        })?;
         if let Some(background) = remote.background.as_mut() {
             let usable = runtime.wait(background.usable(), &|| host.cancelled());
             if usable.map_err(stopped)? {
@@ -97,11 +102,17 @@ impl NetWay {
         work: impl AsyncFnOnce(&Fs, &mut Files) -> Result<T, Error>,
     ) -> Result<T, Error> {
         self.open_background(instance)?;
-        let runtime = (self.runtime.as_ref()).ok_or_else(|| failed("No runtime"))?;
+        let runtime =
+            (self.runtime.as_ref()).ok_or_else(|| failed(msg!(NoRuntime, "No runtime")))?;
         let host = self.host;
         let background = (self.remotes.get_mut(instance))
             .and_then(|remote| remote.background.as_mut())
-            .ok_or_else(|| Error::new(ErrorKind::Unsupported, "Not a connected panel"))?;
+            .ok_or_else(|| {
+                Error::new(
+                    ErrorKind::Unsupported,
+                    msg!(NotAConnectedPanel, "Not a connected panel"),
+                )
+            })?;
         let Background { fs, files, .. } = background;
         let done = runtime.wait(work(fs, files), &|| host.cancelled());
         let Ok(done) = done else {
@@ -109,7 +120,10 @@ impl NetWay {
             if let Some(remote) = self.remotes.get_mut(instance) {
                 remote.background = None;
             }
-            return Err(Error::new(ErrorKind::Cancelled, "Cancelled"));
+            return Err(Error::new(
+                ErrorKind::Cancelled,
+                msg!(Cancelled, "Cancelled"),
+            ));
         };
         background.last = Instant::now();
         background.suspect = (done.as_ref()).is_err_and(|error| error.kind == ErrorKind::Other);
@@ -146,7 +160,10 @@ impl NetWay {
         };
         match self.host.background_transfer(&transfer) {
             true => Ok(()),
-            false => Err(failed("The copy could not be handed to the program")),
+            false => Err(failed(msg!(
+                TheCopyCouldNotBe,
+                "The copy could not be handed to the program"
+            ))),
         }
     }
 
@@ -159,7 +176,10 @@ impl NetWay {
         request: &PutRequest,
     ) -> Result<(), Error> {
         let Some((disk, names)) = common_folder(&request.sources) else {
-            return Err(failed("The files to copy are on more than one disk"));
+            return Err(failed(msg!(
+                TheFilesToCopyAre,
+                "The files to copy are on more than one disk"
+            )));
         };
         let disk = disk.display().to_string();
         self.handed_over(instance, (target, &disk), &names, (true, request.moving))
@@ -170,14 +190,20 @@ impl NetWay {
     pub(crate) fn file_stat(&mut self, instance: &str, path: &str) -> Result<FileEntry, Error> {
         let folder = (self.remotes.get(instance)).map(|remote| remote.folder.clone());
         let Some(folder) = folder else {
-            return Err(Error::new(ErrorKind::Unsupported, "Not a connected panel"));
+            return Err(Error::new(
+                ErrorKind::Unsupported,
+                msg!(NotAConnectedPanel, "Not a connected panel"),
+            ));
         };
         if !self.reopen_silently(instance, &folder) {
             return Err(failed(crate::reopen::LOST));
         }
         let (Some(remote), Some(runtime)) = (self.remotes.get(instance), self.runtime.as_ref())
         else {
-            return Err(Error::new(ErrorKind::Unsupported, "Not a connected panel"));
+            return Err(Error::new(
+                ErrorKind::Unsupported,
+                msg!(NotAConnectedPanel, "Not a connected panel"),
+            ));
         };
         let host = self.host;
         let work = background_files::stat(&remote.fs, path);
@@ -231,7 +257,10 @@ impl NetWay {
         self.on_background(instance, async |fs, _| {
             if let Ok(there) = fs.metadata(to).await {
                 if !replace || there.is_dir() {
-                    return Err(Error::new(ErrorKind::Exists, format!("{to} is there")));
+                    return Err(Error::new(
+                        ErrorKind::Exists,
+                        msg!(IsThere, "{0} is there").fill(&[&to]),
+                    ));
                 }
                 // SFTP 3 renames over nothing: the file there goes first.
                 fs.remove_file(to).await.map_err(failed)?;

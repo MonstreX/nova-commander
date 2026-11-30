@@ -7,7 +7,7 @@
 //! truncated, another version, an unknown kind, a path that is not absolute, bytes left over - ends
 //! the helper: [`serve`] returns `InvalidData` without carrying the request out.
 
-use std::fs;
+use crate::platform::files::AsText as _;
 use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf, Prefix};
 
@@ -193,10 +193,7 @@ fn is_plain_absolute(path: &Path) -> bool {
                 | Prefix::UNC(..)
                 | Prefix::VerbatimDisk(_)
                 | Prefix::VerbatimUNC(..) => true,
-                Prefix::Verbatim(name) => name
-                    .to_string_lossy()
-                    .to_ascii_lowercase()
-                    .starts_with("volume{"),
+                Prefix::Verbatim(name) => name.text().to_ascii_lowercase().starts_with("volume{"),
                 Prefix::DeviceNS(_) => false,
             },
             _ => true,
@@ -342,7 +339,7 @@ impl Request {
 /// The local provider's primitive for `request`: the same call the program would make itself.
 fn carry_out(request: &Request, progress: &mut dyn FnMut(u64, u64) -> bool) -> io::Result<()> {
     match request {
-        Request::CreateDirectory(path) => fs::create_dir(files::exact_path(path)),
+        Request::CreateDirectory(path) => files::create_dir(&files::exact_path(path)),
         Request::RemoveDirectory(path) => ops::remove(path, Removal::EmptyDir),
         Request::DeleteFile(path) => ops::remove(path, Removal::File),
         Request::MoveToTrash(path) => ops::remove(path, Removal::Trash),
@@ -472,7 +469,10 @@ impl<S: Read + Write> Client<S> {
 
 fn helper_error(code: i32) -> io::Error {
     if code == 0 {
-        io::Error::new(io::ErrorKind::InvalidInput, "refused by the helper")
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            crate::lang::msg!(ElevatedRefused, "refused by the helper").text(),
+        )
     } else {
         io::Error::from_raw_os_error(code)
     }

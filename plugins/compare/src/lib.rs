@@ -13,6 +13,7 @@ pub use compare::{HIDDEN, Item, Run, Side, same_time};
 pub use contents::{Contents, Ignore};
 pub use options::{OK, Options, TITLE};
 
+use nc_plugin_sdk::msg;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -104,7 +105,11 @@ pub struct Compare {
 
 impl Compare {
     fn warning(&self, lines: &[&str]) {
-        let _ = (self.host).show(&Message::new(TITLE, lines).warning().buttons(&["Ok"]));
+        let _ = (self.host).show(
+            &Message::new(TITLE.text(), lines)
+                .warning()
+                .buttons(&[msg!(Ok, "Ok").text()]),
+        );
     }
 
     /// The comparison of the two panels as FAR's `OpenW`.
@@ -115,7 +120,11 @@ impl Compare {
             return;
         };
         if active.kind != PanelKind::Files || passive.kind != PanelKind::Files {
-            self.warning(&["Two file panels are required to perform the compare"]);
+            self.warning(&[msg!(
+                TwoPanels,
+                "Two file panels are required to perform the compare"
+            )
+            .text()]);
             return;
         }
         let items = (
@@ -151,7 +160,10 @@ impl Compare {
             }
             last = Some(Instant::now());
             let line = "\u{2500}".repeat(width);
-            host.busy(TITLE, &[&shown(first, width), &line, &shown(second, width)]);
+            host.busy(
+                TITLE.text(),
+                &[&shown(first, width), &line, &shown(second, width)],
+            );
         };
         let filter = |side: Side, items: &[Item]| match side {
             Side::Active => passing(host, Which::Active, items),
@@ -167,22 +179,28 @@ impl Compare {
         };
         let (marks_a, marks_p, same) = run.compare(&plain(&a), &plain(&p), true, 0);
         if run.stopped {
-            self.warning(&["Operation was interrupted", "The selection is as it was"]);
+            self.warning(&[
+                msg!(Interrupted, "Operation was interrupted").text(),
+                msg!(SelectionKept, "The selection is as it was").text(),
+            ]);
             return;
         }
         let open_failed = run.open_failed;
         self.select(Which::Active, &items.0, &a, &marks_a);
         self.select(Which::Passive, &items.1, &p, &marks_p);
         if open_failed {
-            let message = Message::new("Error", &["Some files couldn't been opened"]);
-            let _ = host.show(&message.warning().buttons(&["Ok"]));
+            let message = Message::new(
+                msg!(Error, "Error").text(),
+                &[msg!(CannotOpen, "Some files couldn't been opened").text()],
+            );
+            let _ = host.show(&message.warning().buttons(&[msg!(Ok, "Ok").text()]));
         }
         if same && options.message_when_no_difference {
             let message = Message::new(
-                "No difference",
-                &["The compared files seem to be identical"],
+                msg!(NoDifference, "No difference").text(),
+                &[msg!(Identical, "The compared files seem to be identical").text()],
             );
-            let _ = host.show(&message.buttons(&["Ok"]));
+            let _ = host.show(&message.buttons(&[msg!(Ok, "Ok").text()]));
         }
     }
 

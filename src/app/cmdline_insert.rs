@@ -7,6 +7,8 @@
 //!
 //! Ctrl+\ (to the root folder) is here too: FAR handles it next to these keys.
 
+use crate::lang::msg;
+use crate::platform::files::AsText as _;
 use std::path::{Path, PathBuf};
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -102,7 +104,7 @@ pub(super) fn put_text(
         let text = make();
         Box::new(move |app: &mut App| put(app, text))
     });
-    app.label_waiting("Reading the network names…");
+    app.label_waiting(msg!(MiscReadingTheNetworkNames, "Reading the network names…").text());
 }
 
 fn into_command_line(app: &mut App, text: String) {
@@ -126,9 +128,7 @@ fn insert_folder(app: &mut App, source: Source, network: bool) {
     };
     let make = move || {
         let path = if network { network_name(&path) } else { path };
-        quote_for_shell(&with_end_slash(Path::new(
-            &cases.apply(&path.display().to_string(), true),
-        )))
+        quote_for_shell(&with_end_slash(Path::new(&cases.apply(&path.text(), true))))
     };
     put_text(app, network, make, into_command_line);
 }
@@ -150,12 +150,12 @@ fn insert_current_name(app: &mut App, kind: NameKind) {
     let make = move || {
         let text = if parent && kind == NameKind::Name {
             // FAR turns Ctrl+Enter on ".." into Ctrl+F: the folder by `CreateFullPathName`.
-            with_end_slash(Path::new(&cases.apply(&dir.display().to_string(), true)))
+            with_end_slash(Path::new(&cases.apply(&dir.text(), true)))
         } else if kind == NameKind::Name {
             name
         } else {
             let path = if parent { dir } else { dir.join(&name) };
-            cases.apply(&full_name(&path, kind).display().to_string(), directory)
+            cases.apply(&full_name(&path, kind).text(), directory)
         };
         format!("{} ", quote_for_shell(&text))
     };
@@ -175,7 +175,7 @@ pub(super) fn provider_name(
     }
     match (&entry.real_path, kind) {
         (_, NameKind::Name) => entry.name.clone(),
-        (Some(real), _) if !panel.look.own_get => real.display().to_string(),
+        (Some(real), _) if !panel.look.own_get => real.text().into_owned(),
         _ => format!("{}{}", panel.folder_text(), entry.name),
     }
 }
@@ -201,7 +201,10 @@ fn insert_passive_name(app: &mut App) {
 fn go_root(app: &mut App) {
     let root = app.active_panel().path.root();
     if let Err(error) = app.active_panel_mut().change_dir(&root, None) {
-        app.show_error("Change directory", &error);
+        app.show_error(
+            msg!(DriveChangeDirectory, "Change directory").text(),
+            &error,
+        );
     }
 }
 
@@ -211,7 +214,7 @@ fn network_name(path: &Path) -> PathBuf {
 
 /// FAR's `AddEndSlash`.
 pub(super) fn with_end_slash(path: &Path) -> String {
-    let mut text = path.display().to_string();
+    let mut text = path.text().into_owned();
     if !text.ends_with(['\\', '/']) {
         text.push(std::path::MAIN_SEPARATOR);
     }
@@ -225,20 +228,27 @@ const SHELL_SPECIAL: &[char] = &[
     '~', '%', '$', '@', '#', '\u{A0}',
 ];
 
-/// FAR's `QuoteSpace`: the whole text in quotes when it holds a special character.
+/// FAR's `QuoteSpace`: the whole text in quotes when it holds a special character; for a POSIX shell
+/// far2l's `EscapeSpace` (review of the Linux implementation C5: in double quotes `$( )` and backticks
+/// still run).
 pub(super) fn quote_for_shell(name: &str) -> String {
-    if name.contains(SHELL_SPECIAL) {
+    if crate::platform::process::NAMES_ESCAPED {
+        crate::platform::process::escaped_word(name, None)
+    } else if name.contains(SHELL_SPECIAL) {
         format!("\"{name}\"")
     } else {
         name.to_string()
     }
 }
 
-/// As [`quote_for_shell`], but `%NAME%` keeps its meaning.
+/// As [`quote_for_shell`], but a variable keeps its meaning (cmd's `%NAME%`, the shells' `$NAME`).
 pub(super) fn quote_keeping_variables(name: &str) -> String {
-    if name
+    let sign = crate::platform::process::VARIABLE_SIGN;
+    if crate::platform::process::NAMES_ESCAPED {
+        crate::platform::process::escaped_word(name, Some(sign))
+    } else if name
         .chars()
-        .any(|ch| ch != '%' && SHELL_SPECIAL.contains(&ch))
+        .any(|ch| ch != sign && SHELL_SPECIAL.contains(&ch))
     {
         format!("\"{name}\"")
     } else {
@@ -279,12 +289,17 @@ mod tests {
         select(&mut app, "plain.txt");
         press(&mut app, KeyCode::Enter, KeyModifiers::CONTROL);
         press(&mut app, KeyCode::Char('f'), KeyModifiers::CONTROL);
-        let full = temp.path().join("plain.txt").display().to_string();
+        let full = temp.path().join("plain.txt").text().into_owned();
         assert_eq!(app.command_line.text(), format!("plain.txt {full} "));
         app.command_line.take();
         select(&mut app, "my notes.txt");
         press(&mut app, KeyCode::Char('j'), KeyModifiers::CONTROL);
-        assert_eq!(app.command_line.text(), "\"my notes.txt\" ");
+        let wanted = if crate::platform::process::NAMES_ESCAPED {
+            "my\\ notes.txt "
+        } else {
+            "\"my notes.txt\" "
+        };
+        assert_eq!(app.command_line.text(), wanted);
     }
 
     #[test]
@@ -300,7 +315,7 @@ mod tests {
             .set_view_mode(crate::app::ViewMode::Medium);
         select(&mut app, "NOTES");
         press(&mut app, KeyCode::Char('f'), KeyModifiers::CONTROL);
-        let plain = temp.path().join("NOTES").display().to_string();
+        let plain = temp.path().join("NOTES").text().into_owned();
         assert_eq!(
             app.command_line.text(),
             format!("{plain} "),
@@ -309,13 +324,17 @@ mod tests {
         app.command_line.take();
         app.prefs.ctrl_f_rule = true;
         press(&mut app, KeyCode::Char('f'), KeyModifiers::CONTROL);
-        let folder = temp.path().display().to_string().to_uppercase();
-        assert_eq!(app.command_line.text(), format!("{folder}\\notes "));
+        let folder = temp.path().text().into_owned().to_uppercase();
+        let separator = std::path::MAIN_SEPARATOR;
+        assert_eq!(
+            app.command_line.text(),
+            format!("{folder}{separator}notes ")
+        );
         app.command_line.take();
         // Ctrl+Enter on "..": FAR's Ctrl+F there, the folder with the mode's cases and a slash.
         select(&mut app, "..");
         press(&mut app, KeyCode::Enter, KeyModifiers::CONTROL);
-        let parent = temp.path().display().to_string().to_uppercase();
+        let parent = temp.path().text().into_owned().to_uppercase();
         assert_eq!(
             app.command_line.text(),
             format!("{} ", slash(Path::new(&parent)))
@@ -326,7 +345,7 @@ mod tests {
         assert_eq!(NameCases::of(&app, Side::Right), NameCases::default());
         select(&mut app, "sub");
         press(&mut app, KeyCode::Char('f'), KeyModifiers::CONTROL);
-        assert_eq!(app.command_line.text(), format!("{folder}\\SUB "));
+        assert_eq!(app.command_line.text(), format!("{folder}{separator}SUB "));
     }
 
     #[test]
@@ -335,7 +354,7 @@ mod tests {
         app.active_panel_mut().home();
         press(&mut app, KeyCode::Enter, KeyModifiers::CONTROL);
         press(&mut app, KeyCode::Char('f'), KeyModifiers::CONTROL);
-        let folder = temp.path().display().to_string();
+        let folder = temp.path().text().into_owned();
         assert!(
             !folder.contains(SHELL_SPECIAL),
             "the test folder needs no quotes"
@@ -390,10 +409,23 @@ mod tests {
         assert_eq!(app.active_panel().path, root);
     }
 
+    #[cfg(windows)]
     #[test]
     fn names_with_shell_metacharacters_are_quoted() {
         assert_eq!(quote_for_shell("a&calc.txt"), "\"a&calc.txt\"");
         assert_eq!(quote_for_shell("x(1).txt"), "\"x(1).txt\"");
         assert_eq!(quote_for_shell("plain.txt"), "plain.txt");
+        assert_eq!(quote_keeping_variables("%TEMP%\\a b"), "\"%TEMP%\\a b\"");
+    }
+
+    /// Review of the Linux implementation C5: far2l's escaping, not double quotes, in which `$( )` and
+    /// backticks still run; a variable named stays one.
+    #[cfg(unix)]
+    #[test]
+    fn names_with_shell_metacharacters_are_escaped() {
+        assert_eq!(quote_for_shell("a&calc.txt"), r"a\&calc.txt");
+        assert_eq!(quote_for_shell("a`id`$(id).txt"), r"a\`id\`\$\(id\).txt");
+        assert_eq!(quote_for_shell("plain.txt"), "plain.txt");
+        assert_eq!(quote_keeping_variables("$HOME/a b"), r"$HOME/a\ b");
     }
 }

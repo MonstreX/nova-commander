@@ -5,14 +5,15 @@
 //! in the background flashes the taskbar button as a task does, and stays until its results are seen.
 
 use super::super::{App, FindResults, Overlay};
+use crate::lang::msg;
 
 /// What the status row and the Screens list say of a search in the background.
 pub fn search_label(results: &FindResults) -> String {
     let count = results.found_count();
     if results.finalized {
-        format!("Find {count} done")
+        msg!(FindLabelDone, "Find {0} done").fill(&[&count])
     } else {
-        format!("Find {count}")
+        msg!(FindLabel, "Find {0}").fill(&[&count])
     }
 }
 

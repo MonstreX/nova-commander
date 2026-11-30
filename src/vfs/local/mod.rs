@@ -1,10 +1,13 @@
 //! The built-in `local` provider: disks, shares and mount points as the OS sees them (ADR-0013).
 
+use crate::platform::files::AsText as _;
+
 mod drives;
 pub mod elevated;
 pub mod elevated_session;
 mod info;
 mod listing;
+mod location_rules;
 pub mod ops;
 
 use std::fs::{File, OpenOptions};
@@ -12,7 +15,10 @@ use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
-pub use drives::{Drive, DriveColumns, DriveType, can_be_virtual, drive_name, list_drives};
+pub use drives::{
+    Drive, DriveColumns, DriveType, Location, MountColumns, can_be_virtual, drive_name,
+    list_drives, list_locations,
+};
 pub use info::{DiskInfo, Info, InfoOptions, read_info};
 
 use super::{Capabilities, Entry, Provider, RandomRead, Removal, VfsPath, Watch, WriteMode};
@@ -75,7 +81,7 @@ impl Provider for LocalProvider {
     fn capabilities(&self, path: &VfsPath) -> Capabilities {
         let trash = local_path(path).is_ok_and(|path| {
             let root = platform::volumes::volume_of(path);
-            platform::volumes::has_recycle_bin(&root.to_string_lossy())
+            platform::volumes::has_recycle_bin(&root.text())
         });
         Capabilities { trash }
     }
@@ -85,12 +91,12 @@ impl Provider for LocalProvider {
     }
 
     fn open_read(&self, path: &VfsPath) -> io::Result<Box<dyn Read + Send>> {
-        Ok(Box::new(File::open(exact(path)?)?))
+        Ok(Box::new(File::open(readable(path)?)?))
     }
 
     fn open_random(&self, path: &VfsPath) -> io::Result<Box<dyn RandomRead>> {
         // The standard library opens it sharing reading, writing and deleting: a log stays writable.
-        let path = exact(path)?;
+        let path = readable(path)?;
         let file = File::open(&path)?;
         // The file open, not what the path leads to a moment later.
         let identity = platform::files::open_file_identity(&file).ok();
@@ -161,14 +167,13 @@ pub fn can_recycle(object: &Path) -> Option<bool> {
 /// bigger one for good with no question, though `can_recycle` says yes (review R1); one not known does.
 pub fn bin_takes(object: &Path, size: u64) -> bool {
     let root = platform::volumes::volume_of(object);
-    platform::volumes::recycle_bin_capacity(&root.to_string_lossy())
-        .is_none_or(|capacity| size <= capacity)
+    platform::volumes::recycle_bin_capacity(&root.text()).is_none_or(|capacity| size <= capacity)
 }
 
 /// Whether `path` is on a network drive or share (FAR's "Network drives autorefresh" asks).
 pub fn is_remote(path: &Path) -> bool {
     let root = platform::volumes::volume_of(path);
-    platform::volumes::drive_kind(&root.to_string_lossy()) == platform::volumes::DriveKind::Remote
+    platform::volumes::drive_kind(&root.text()) == platform::volumes::DriveKind::Remote
 }
 
 /// The share whose root `root` is: `\\server\share` (no slash at its end); none for another folder
@@ -183,11 +188,9 @@ pub fn share_of(root: &Path) -> Option<String> {
         return None;
     }
     match prefix.kind() {
-        Prefix::UNC(server, share) | Prefix::VerbatimUNC(server, share) => Some(format!(
-            r"\\{}\{}",
-            server.to_string_lossy(),
-            share.to_string_lossy()
-        )),
+        Prefix::UNC(server, share) | Prefix::VerbatimUNC(server, share) => {
+            Some(format!(r"\\{}\{}", server.text(), share.text()))
+        }
         _ => None,
     }
 }
@@ -195,6 +198,43 @@ pub fn share_of(root: &Path) -> Option<String> {
 /// The name exactly as the panel shows it: `a ` is not its sibling `a`.
 fn exact(path: &VfsPath) -> io::Result<PathBuf> {
     Ok(platform::files::exact_path(local_path(path)?))
+}
+
+/// What `path` leads to, to be read as a file: a device, a FIFO or a socket is refused before it is
+/// opened, as far2l's viewer and editor refuse one ("avoid stuck"): opening a FIFO waits for a writer,
+/// a device may answer for ever or act on being opened.
+fn readable(path: &VfsPath) -> io::Result<PathBuf> {
+    let path = exact(path)?;
+    if is_device(&path) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "a device, a pipe or a socket is not read as a file",
+        ));
+    }
+    Ok(path)
+}
+
+/// Whether the local folder `path` is where another file system is mounted (never on Windows, where
+/// that is a junction): a walk deleting or moving it stops there, what is mounted is not the folder's.
+pub fn is_mount_point(path: &VfsPath) -> bool {
+    path.as_local()
+        .is_some_and(|path| platform::files::is_mount_point(&platform::files::exact_path(path)))
+}
+
+/// The error a walk gives for a mount point it stops at.
+pub fn mounted_here() -> io::Error {
+    io::Error::new(
+        io::ErrorKind::ResourceBusy,
+        "a file system is mounted here: unmount it first",
+    )
+}
+
+/// Whether `path` leads to something that is neither a file nor a folder (a device, a FIFO, a socket).
+pub fn is_device(path: &Path) -> bool {
+    std::fs::metadata(path).is_ok_and(|metadata| {
+        let kind = metadata.file_type();
+        !kind.is_file() && !kind.is_dir()
+    })
 }
 
 fn local_path(dir: &VfsPath) -> io::Result<&Path> {

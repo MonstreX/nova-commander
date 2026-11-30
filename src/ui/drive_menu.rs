@@ -2,21 +2,22 @@
 //! as wide as its widest text, five columns into the panel it changes, centred vertically, scrolled when
 //! the drives do not fit. The plugins' items under a separator: "1  Temporary panel".
 
+use crate::lang::{Msg, msg};
 use ratatui::Frame;
 use ratatui::layout::Rect;
 
 use super::size_format::{SizeStyle, format_size, format_size_from_unit};
 use super::vmenu::{self, Line};
-use crate::app::{App, DiskItem, DriveMenu, Side};
+use crate::app::{App, BOOKMARKS_TITLE, DiskItem, DriveMenu, Side};
 use crate::platform;
 use crate::platform::locale::NumberFormat;
 use crate::platform::volumes::CdType;
 use crate::vfs::local::{Drive, DriveColumns, DriveType};
 
-const TITLE: &str = "Change drive";
+const TITLE: Msg = msg!(ChangeDriveTitle, "Change drive");
 const KEYS: &str = "Del Shift+Del F3 F4 F9";
 /// FAR's `MChangeDriveLabelAbsent`.
-const NO_LABEL: &str = "not available";
+const NO_LABEL: Msg = msg!(ChangeDriveLabelAbsent, "not available");
 
 pub fn draw(
     frame: &mut Frame,
@@ -25,13 +26,12 @@ pub fn draw(
     menu: &DriveMenu,
 ) -> Option<crate::app::MenuArea> {
     let texts = lines(menu, platform::locale::number_format());
-    let separator = (!menu.plugins.is_empty()).then_some(menu.drives.len());
     let all: Vec<Line> = (texts.iter().enumerate())
         .map(|(at, text)| Line {
             label: text,
             key: "",
             check: None,
-            separator: Some(at) == separator,
+            separator: !menu.choosable(at),
             disabled: false,
         })
         .collect();
@@ -44,11 +44,17 @@ pub fn draw(
     let rows = all.len().min(max_rows.max(1));
     let top = crate::app::keep_in_view(&menu.top, menu.selected, all.len(), rows);
     let shown = &all[top.min(all.len())..(top + rows).min(all.len())];
+    // far2l's places have none of the drives' keys yet.
+    let locations = super::drive_locations::are_locations(&menu.drives);
     let vmenu = vmenu::Menu {
         lines: shown,
         selected: menu.selected - top,
-        title: TITLE,
-        bottom_title: KEYS,
+        title: if locations {
+            super::drive_locations::TITLE.text()
+        } else {
+            TITLE.text()
+        },
+        bottom_title: if locations { "" } else { KEYS },
         scroll: Some((top, all.len())),
     };
     let rect = place(area, panel, menu.side, vmenu.natural_width(), rows);
@@ -103,9 +109,23 @@ fn place(area: Rect, panel: Rect, side: Side, box_width: usize, rows: usize) -> 
     )
 }
 
-/// The menu's lines, `&` before each drive letter and item hotkey; the separator's empty.
+/// The menu's lines, `&` before each drive letter, bookmark's digit and item hotkey; the bookmarks'
+/// separator "Bookmarks", the plugins' empty.
 fn lines(menu: &DriveMenu, numbers: NumberFormat) -> Vec<String> {
-    let mut lines = drive_lines(menu, numbers);
+    let mut lines = if super::drive_locations::are_locations(&menu.drives) {
+        super::drive_locations::lines(&menu.drives, numbers)
+    } else {
+        drive_lines(menu, numbers)
+    };
+    if !menu.bookmarks.is_empty() {
+        lines.push(BOOKMARKS_TITLE.to_string());
+    }
+    lines.extend(menu.bookmarks.iter().map(|bookmark| {
+        crate::app::with_hotkey(
+            &vmenu::escape_ampersands(&bookmark.folder),
+            bookmark.hotkey(),
+        )
+    }));
     if !menu.plugins.is_empty() {
         lines.push(String::new());
     }
@@ -218,14 +238,14 @@ fn line(drive: &Drive, cells: &Cells, columns: &DriveColumns, widths: [usize; 6]
 
 fn type_name(kind: DriveType) -> &'static str {
     match kind {
-        DriveType::Removable => "removable",
-        DriveType::Fixed => "fixed",
-        DriveType::Network => "network",
-        DriveType::Disconnected => "disconnected",
+        DriveType::Removable => msg!(ChangeDriveRemovable, "removable").text(),
+        DriveType::Fixed => msg!(ChangeDriveFixed, "fixed").text(),
+        DriveType::Network => msg!(ChangeDriveNetwork, "network").text(),
+        DriveType::Disconnected => msg!(ChangeDriveDisconnectedNetwork, "disconnected").text(),
         DriveType::Cd(kind) => cd_name(kind),
-        DriveType::RamDisk => "RAM disk",
-        DriveType::Subst => "subst",
-        DriveType::Virtual => "virtual",
+        DriveType::RamDisk => msg!(ChangeDriveRAM, "RAM disk").text(),
+        DriveType::Subst => msg!(ChangeDriveSUBST, "subst").text(),
+        DriveType::Virtual => msg!(ChangeDriveVirtual, "virtual").text(),
     }
 }
 
@@ -322,6 +342,7 @@ mod tests {
             size,
             associated_path: None,
             volume_read: true,
+            location: None,
         }
     }
 
@@ -329,6 +350,7 @@ mod tests {
         DriveMenu {
             side: Side::Left,
             drives,
+            bookmarks: Vec::new(),
             plugins: Vec::new(),
             selected: 0,
             columns,

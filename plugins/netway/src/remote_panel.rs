@@ -3,7 +3,7 @@
 //! plugin's panel at its root, so that root is answered empty at once and a synchro takes the panel on),
 //! the connection closed with its panel.
 
-use nc_plugin_sdk::{Error, ErrorKind, FileEntry, PanelState, Which};
+use nc_plugin_sdk::{Error, ErrorKind, FileEntry, PanelState, Which, msg};
 
 use crate::NetWay;
 
@@ -37,7 +37,8 @@ impl NetWay {
             return Err(Error::new(ErrorKind::Other, crate::reopen::LOST));
         }
         let Some(remote) = self.remotes.get(instance) else {
-            let text = format!("{instance}: the session is no longer connected");
+            let text =
+                msg!(TheSessionIsNo, "{0}: the session is no longer connected").fill(&[&instance]);
             return Err(Error::new(ErrorKind::NotFound, text));
         };
         if remote.start.is_some() && path == "/" {
@@ -45,12 +46,15 @@ impl NetWay {
             return Ok(Vec::new());
         }
         let Some(runtime) = self.runtime.as_ref() else {
-            return Err(Error::new(ErrorKind::Other, "No connection"));
+            return Err(Error::new(
+                ErrorKind::Other,
+                msg!(NoConnection, "No connection"),
+            ));
         };
         let host = self.host;
         let listed = runtime
             .wait(remote.fs.list(path), &|| host.cancelled())
-            .map_err(|_| Error::new(ErrorKind::Cancelled, "Cancelled"))?
+            .map_err(|_| Error::new(ErrorKind::Cancelled, msg!(Cancelled, "Cancelled")))?
             .map_err(|error| Error::new(ErrorKind::Other, format!("{path}: {error}")))?;
         // The first reading sets the panel's folder; its moves are the folders its title shows (`seen`),
         // not the ones Find or a folder's size read.

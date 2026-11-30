@@ -5,6 +5,7 @@
 //! `MaxPositionCache`: the last 512 files of each. Each store is read anew for each save, so two
 //! copies of the program keep each other's files.
 
+use crate::platform::files::AsText as _;
 use std::path::{Path, PathBuf};
 
 use serde::de::DeserializeOwned;
@@ -90,7 +91,7 @@ fn put_aside(path: &Path) -> std::io::Result<()> {
 }
 
 fn key(file: &Path) -> String {
-    fold_case(&file.to_string_lossy()).into_owned()
+    fold_case(&file.text()).into_owned()
 }
 
 /// The viewer's place kept for `file`.
@@ -158,9 +159,11 @@ mod tests {
         };
         keep_viewer_position(&store, &file, place.clone()).unwrap();
         let other_case = temp.path().join("a.TXT");
+        // The name's case aside where names do not differ by it (Windows); another file elsewhere.
+        let differ = crate::platform::files::NAMES_DIFFER_BY_CASE;
         assert_eq!(
             viewer_position(&store, &other_case),
-            Some(place),
+            (!differ).then_some(place),
             "the name's case aside"
         );
         for n in 0..KEPT {

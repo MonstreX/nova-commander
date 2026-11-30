@@ -1,5 +1,6 @@
 //! Keys on the main screen (panels + command line), in the spirit of Norton Commander and FAR.
 
+use crate::lang::msg;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 
 use super::App;
@@ -196,7 +197,7 @@ fn handle_control_key(app: &mut App, key: KeyEvent) {
 /// itself: keys go to it while it runs).
 fn copy_block(app: &mut App) {
     if let Err(error) = line_edit::copy(&app.command_line, app.clipboard.as_mut()) {
-        app.show_error("Clipboard", &error);
+        app.show_error(msg!(ExceptionDialogClipboard, "Clipboard").text(), &error);
     }
 }
 
@@ -352,7 +353,7 @@ fn edit_command_line(app: &mut App, key: KeyEvent) {
     }
     let before = app.command_line.text().to_string();
     if let Err(error) = line_edit::handle_key(&mut app.command_line, key, app.clipboard.as_mut()) {
-        app.show_error("Clipboard", &error);
+        app.show_error(msg!(ExceptionDialogClipboard, "Clipboard").text(), &error);
     }
     if app.command_line.text() != before && app.prefs.completion_list {
         app.update_completion();
@@ -376,7 +377,10 @@ fn go_parent(app: &mut App) {
         return;
     }
     if let Err(error) = app.active_panel_mut().go_parent() {
-        app.show_error("Change directory", &error);
+        app.show_error(
+            msg!(DriveChangeDirectory, "Change directory").text(),
+            &error,
+        );
     }
 }
 
@@ -398,7 +402,10 @@ pub(super) fn enter_or(app: &mut App, open: fn(&mut App)) {
     match app.active_panel_mut().enter() {
         Ok(true) => {}
         Ok(false) => open(app),
-        Err(error) => app.show_error("Change directory", &error),
+        Err(error) => app.show_error(
+            msg!(DriveChangeDirectory, "Change directory").text(),
+            &error,
+        ),
     }
 }
 

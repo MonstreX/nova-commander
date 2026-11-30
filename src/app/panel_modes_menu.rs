@@ -12,19 +12,23 @@ use super::form::{Control, Form, Item};
 use super::line_input::LineInput;
 use super::panel_modes::far_default;
 use super::{App, ViewMode};
+use crate::lang::{Msg, msg};
 use crate::settings::PanelMode;
 
-pub(super) const TITLE: &str = "Edit panel modes";
+pub(super) const TITLE: Msg = msg!(EditPanelModes, "Edit panel modes");
 pub(super) const KEYS: &str = "Ins, Del, F4, Ctrl+Enter, Ctrl+Shift+Enter";
 
 /// FAR's menu order of its modes (`RealModeToDisplay`; its 6 .. 9 come later) and their names.
-pub(super) const PREDEFINED: [(ViewMode, &str); 6] = [
-    (ViewMode::Brief, "&Brief"),
-    (ViewMode::Medium, "&Medium"),
-    (ViewMode::Full, "&Full"),
-    (ViewMode::Wide, "&Wide"),
-    (ViewMode::Detailed, "Detai&led"),
-    (ViewMode::AlternativeFull, "&Alternative full"),
+pub(super) const PREDEFINED: [(ViewMode, Msg); 6] = [
+    (ViewMode::Brief, msg!(MenuBriefView, "&Brief")),
+    (ViewMode::Medium, msg!(MenuMediumView, "&Medium")),
+    (ViewMode::Full, msg!(MenuFullView, "&Full")),
+    (ViewMode::Wide, msg!(MenuWideView, "&Wide")),
+    (ViewMode::Detailed, msg!(MenuDetailedView, "Detai&led")),
+    (
+        ViewMode::AlternativeFull,
+        msg!(MenuAlternativeView, "&Alternative full"),
+    ),
 ];
 
 /// The item of the separator line.
@@ -85,33 +89,68 @@ fn button(label: &str, default: bool) -> Item {
 /// FAR's `ModeDlg`: the box at 3..72 by 1..17 in a dialog of 76 by 19.
 fn mode_form(title: &str, mode: &PanelMode, reset: bool) -> Form {
     let flags = [
-        ("&Fullscreen view", mode.full_screen),
-        ("Ali&gn file extensions", mode.align_extensions),
-        ("Align folder e&xtensions", mode.folder_align_extensions),
-        ("Show folders in &uppercase", mode.folder_upper_case),
-        ("Show files in &lowercase", mode.files_lower_case),
         (
-            "Show uppercase file names in lower&case",
+            msg!(EditPanelModeFullscreen, "&Fullscreen view"),
+            mode.full_screen,
+        ),
+        (
+            msg!(EditPanelModeAlignExtensions, "Ali&gn file extensions"),
+            mode.align_extensions,
+        ),
+        (
+            msg!(
+                EditPanelModeAlignFolderExtensions,
+                "Align folder e&xtensions"
+            ),
+            mode.folder_align_extensions,
+        ),
+        (
+            msg!(EditPanelModeFoldersUpperCase, "Show folders in &uppercase"),
+            mode.folder_upper_case,
+        ),
+        (
+            msg!(EditPanelModeFilesLowerCase, "Show files in &lowercase"),
+            mode.files_lower_case,
+        ),
+        (
+            msg!(
+                EditPanelModeUpperToLowerCase,
+                "Show uppercase file names in lower&case"
+            ),
             mode.upper_to_lower_case,
         ),
     ];
     let mut items = vec![
-        Item::new(5, 2, Control::Text("&Name".to_string())),
+        Item::new(
+            5,
+            2,
+            Control::Text(msg!(EditPanelModeName, "&Name").to_string()),
+        ),
         edit(5, 3, 66, &mode.name),
-        Item::new(5, 4, Control::Text("Column &types".to_string())),
+        Item::new(
+            5,
+            4,
+            Control::Text(msg!(EditPanelModeTypes, "Column &types").to_string()),
+        ),
         edit(5, 5, 31, &mode.columns),
-        Item::new(5, 6, Control::Text("Column &widths".to_string())),
+        Item::new(
+            5,
+            6,
+            Control::Text(msg!(EditPanelModeWidths, "Column &widths").to_string()),
+        ),
         edit(5, 7, 31, &mode.widths),
         Item::new(
             38,
             4,
-            Control::Text("St&atus line column types".to_string()),
+            Control::Text(msg!(EditPanelModeStatusTypes, "St&atus line column types").to_string()),
         ),
         edit(38, 5, 33, &mode.status_columns),
         Item::new(
             38,
             6,
-            Control::Text("Status l&ine column widths".to_string()),
+            Control::Text(
+                msg!(EditPanelModeStatusWidths, "Status l&ine column widths").to_string(),
+            ),
         ),
         edit(38, 7, 33, &mode.status_widths),
         Item::new(0, 8, Control::Separator),
@@ -119,9 +158,9 @@ fn mode_form(title: &str, mode: &PanelMode, reset: bool) -> Form {
     items.extend((flags.iter().zip(9..)).map(|((label, on), y)| check(y, label, *on)));
     items.extend([
         Item::new(0, 15, Control::Separator),
-        button("OK", true),
-        button("&Reset", false).disabled(!reset),
-        button("Cancel", false),
+        button(&msg!(Ok, "OK"), true),
+        button(&msg!(Reset, "&Reset"), false).disabled(!reset),
+        button(&msg!(Cancel, "Cancel"), false),
     ]);
     Form::new(title, 76, 19, items)
 }
@@ -195,7 +234,7 @@ impl App {
         let title = match mode {
             Some(mode) => {
                 let at = item_of_mode(mode);
-                let own = PREDEFINED.get(at).map_or("", |(_, own)| *own);
+                let own = PREDEFINED.get(at).map_or("", |(_, own)| own.text());
                 let kept = shown.as_ref().map_or("", |kept| kept.name.as_str());
                 let name = if kept.is_empty() { own } else { kept };
                 // FAR's `remove_highlight`: `&&` is an `&`, a single one marks the hotkey.

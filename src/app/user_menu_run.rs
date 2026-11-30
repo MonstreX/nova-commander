@@ -7,6 +7,8 @@
 //! program started by `start` reads them after its line has ended; they go after five minutes or when the
 //! program ends.
 
+use crate::lang::msg;
+use crate::platform::files::AsText as _;
 use std::collections::VecDeque;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -67,10 +69,11 @@ fn is_comment(line: &str) -> bool {
 /// `Q` in quotes, `S` with `/`, `W` in UTF-16 (else UTF-8), no signature.
 fn list_file(panel: &PanelFacts, modifiers: &str, dir_of_lists: &Path) -> io::Result<PathBuf> {
     static MADE: AtomicUsize = AtomicUsize::new(0);
-    let dir = if panel.dir.ends_with('\\') {
+    // The system's separator and line breaks (far2l's `/` and `\n`).
+    let dir = if panel.dir.ends_with(std::path::is_separator) {
         panel.dir.clone()
     } else {
-        format!("{}\\", panel.dir)
+        format!("{}{}", panel.dir, std::path::MAIN_SEPARATOR)
     };
     let lines: Vec<String> = (panel.selected.iter())
         .map(|name| {
@@ -88,7 +91,8 @@ fn list_file(panel: &PanelFacts, modifiers: &str, dir_of_lists: &Path) -> io::Re
             line
         })
         .collect();
-    let text = lines.join("\r\n") + "\r\n";
+    let break_ = crate::platform::LINE_BREAK;
+    let text = lines.join(break_) + break_;
     let bytes: Vec<u8> = if modifiers.contains('W') {
         text.encode_utf16().flat_map(u16::to_le_bytes).collect()
     } else {
@@ -117,7 +121,7 @@ fn questions_form(title: &str, expanded: &Expanded) -> Form {
         0,
         y + 1,
         Control::Button {
-            label: "OK".to_string(),
+            label: msg!(Ok, "OK").to_string(),
             default: true,
         },
     ));
@@ -125,7 +129,7 @@ fn questions_form(title: &str, expanded: &Expanded) -> Form {
         0,
         y + 1,
         Control::Button {
-            label: "Cancel".to_string(),
+            label: msg!(Cancel, "Cancel").to_string(),
             default: false,
         },
     ));
@@ -186,8 +190,8 @@ impl App {
             return;
         }
         self.show_dialog(Dialog::Input {
-            title: "Apply command".to_string(),
-            prompt: "Enter command to process selected files".to_string(),
+            title: msg!(ApplyCommandTitle, "Apply command").to_string(),
+            prompt: msg!(AskApplyCommand, "Enter command to process selected files").to_string(),
             input: LineInput::with_text(&self.user_menu.apply_last),
             action: super::dialog::InputAction::ApplyCommand,
         });
@@ -215,7 +219,7 @@ impl App {
                 group: 0,
             })
             .collect();
-        self.queue_run("Apply command", lines);
+        self.queue_run(msg!(ApplyCommandTitle, "Apply command").text(), lines);
     }
 
     /// The next command once the screen is free (the one before has ended); true when one began.
@@ -239,7 +243,7 @@ impl App {
         let mut facts = self.menu_facts();
         facts.active.current = line.current.clone();
         if let Some(dir) = &line.dir {
-            facts.active.dir = dir.display().to_string();
+            facts.active.dir = dir.text().into_owned();
         }
         let mut made = Vec::new();
         let lists = self
@@ -249,7 +253,7 @@ impl App {
             .unwrap_or_else(std::env::temp_dir);
         let mut make = |panel: &PanelFacts, modifiers: &str| -> io::Result<String> {
             let path = list_file(panel, modifiers, &lists)?;
-            let name = path.display().to_string();
+            let name = path.text().into_owned();
             made.push(path);
             Ok(name)
         };
@@ -259,7 +263,7 @@ impl App {
         match expanded {
             Err(error) => {
                 let title = if line.title.is_empty() {
-                    "Error"
+                    msg!(Error, "Error").text()
                 } else {
                     &line.title
                 };
@@ -333,6 +337,8 @@ impl App {
             return false;
         }
         let dir = dir.unwrap_or_else(|| self.active_folder());
+        #[cfg(test)]
+        self.environment.note_ran(line);
         match terminal::parse_builtin(line) {
             Some(builtin) => {
                 self.carry_out(builtin, &dir, line);

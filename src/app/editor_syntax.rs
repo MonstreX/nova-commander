@@ -4,6 +4,7 @@
 //! filled on a little at each tick (the documents the line count takes) and the screen painted from
 //! them.
 
+use crate::platform::files::AsText as _;
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -148,8 +149,7 @@ fn read_types_ahead(files: &Receiver<PathBuf>) {
         let Some(syntax) = syntax else {
             continue;
         };
-        let name =
-            (path.file_name()).map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        let name = (path.file_name()).map_or_else(String::new, |n| n.text().into_owned());
         if let Some(id) = syntax.choose_by_start(&name, &first_lines(&path)) {
             syntax.load(id);
         }
@@ -161,7 +161,9 @@ fn read_types_ahead(files: &Receiver<PathBuf>) {
 fn first_lines(path: &std::path::Path) -> Vec<String> {
     use std::io::Read;
     let mut head = Vec::new();
-    if let Ok(file) = std::fs::File::open(path) {
+    // A device or a FIFO is not opened: its read may never end.
+    let file = std::fs::metadata(path).is_ok_and(|metadata| metadata.is_file());
+    if let Some(Ok(file)) = file.then(|| std::fs::File::open(path)) {
         let _ = file.take(16 << 10).read_to_end(&mut head);
     }
     let text = String::from_utf8_lossy(&head);

@@ -1,0 +1,11 @@
+﻿.Language=Russian,Russian (Русский)
+
+// The editcase plugin's Russian texts (ADR-0033), by key as FAR's language files; FAR's own
+// plugin's Russian where the English is FAR's.
+
+ChangeCase="Регистр"
+CyclicChange="&C. Циклическое изменение"
+LowerCase="&L. все строчные"
+TitleCase="&T. Начинать С Прописных"
+ToggleCase="&G. иЗМЕНИТЬ рЕГИСТР"
+UpperCase="&U. ВСЕ ПРОПИСНЫЕ"

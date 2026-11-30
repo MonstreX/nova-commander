@@ -14,6 +14,7 @@ use super::{App, Screen};
 use crate::editor::view::Encoding;
 use crate::editor::view::pieces::{DocFile, PieceTable};
 use crate::editor::view::search::{self, Pattern, Range};
+use crate::lang::msg;
 use crate::vfs::RandomRead;
 
 /// Where a search reads the bytes the document did not change: the file it was read from, kept open
@@ -100,7 +101,7 @@ impl App {
                 Ok(None) => {}
                 Err(error) => {
                     let lines = vec![error, self.viewer_search.text.clone()];
-                    self.show_dialog(Dialog::error("Error", lines));
+                    self.show_dialog(Dialog::error(msg!(Error, "Error").text(), lines));
                 }
             },
             _ => {}
@@ -169,13 +170,16 @@ impl App {
             editor_pattern(&params),
         ) else {
             if let Err(error) = editor_pattern(&params) {
-                self.show_dialog(Dialog::error("Error", vec![error, params.text]));
+                self.show_dialog(Dialog::error(
+                    msg!(Error, "Error").text(),
+                    vec![error, params.text],
+                ));
             }
             return;
         };
         let encoding = view.encoding().clone();
         let source = Source::of(editor);
-        let line = format!("Searching for {shown}");
+        let line = msg!(EditSearchingFor, "Searching for {0}").fill(&[&shown]);
         self.wait_for_stoppable(vec![line], move || {
             let found = run(&source, doc, (&encoding, &pattern), range);
             let stopped = crate::vfs::stop::current().load(std::sync::atomic::Ordering::Relaxed);
@@ -209,10 +213,16 @@ impl App {
                 });
             }
             Ok(None) => {
-                let lines = vec!["Could not find the string".to_string(), shown.to_string()];
-                self.show_dialog(Dialog::error("Search", lines));
+                let lines = vec![
+                    msg!(EditNotFound, "Could not find the string").to_string(),
+                    shown.to_string(),
+                ];
+                self.show_dialog(Dialog::error(
+                    msg!(SearchReplaceSearchTitle, "Search").text(),
+                    lines,
+                ));
             }
-            Err(error) => self.show_error("Search", &error),
+            Err(error) => self.show_error(msg!(SearchReplaceSearchTitle, "Search").text(), &error),
         }
     }
 

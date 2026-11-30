@@ -14,18 +14,24 @@ const MIN_LABEL_WIDTH: usize = 6;
 
 pub type Labels = [&'static str; KEY_COUNT];
 
-/// FAR's viewer keys (`MViewF1`...).
-const VIEWER: Labels = [
-    "Help", "Wrap", "Quit", "Hex", "", "Edit", "Search", "ANSI", "", "Quit", "Plugins", "Screen",
-];
-const VIEWER_SHIFT: Labels = [
-    "", "WWrap", "", "Mode", "", "", "Next", "CodePg", "", "", "", "",
-];
-const VIEWER_ALT: Labels = [
-    "", "", "", "", "", "", "Prev", "Goto", "Video", "", "ViewHs", "",
-];
-const VIEWER_CTRL: Labels = ["", "", "", "", "", "", "", "", "", "GoFile", "", ""];
-const VIEWER_ALT_SHIFT: Labels = ["", "", "", "", "", "", "", "", "Config", "", "", ""];
+#[path = "keybar_labels.rs"]
+mod labels;
+use crate::lang::{Msg, msg};
+use labels::{
+    EDITOR, EDITOR_ALT, EDITOR_CTRL, EDITOR_SHIFT, NONE, PANELS, PANELS_ALT, PANELS_ALT_SHIFT,
+    PANELS_CTRL, PANELS_CTRL_SHIFT, PANELS_SHIFT, QUICK_VIEW, QUICK_VIEW_ALT, QUICK_VIEW_CTRL,
+    QUICK_VIEW_SHIFT, Table, VIEWER, VIEWER_ALT, VIEWER_ALT_SHIFT, VIEWER_CTRL, VIEWER_SHIFT,
+};
+
+/// A table's labels in the language chosen.
+fn texts(table: Table) -> Labels {
+    table.map(Msg::text)
+}
+
+/// FAR's "Find folder" keys.
+pub fn folder_tree_labels() -> Labels {
+    texts(labels::FOLDER_TREE)
+}
 
 /// The viewer's labels for the modifiers held (FAR's `Viewer::UpdateViewKeyBar`): F2's and F4's what
 /// each would do, F8's the code page it would switch to (`[f2, f4, f8]`), Shift+F2's the wrapping.
@@ -36,95 +42,50 @@ pub fn viewer_labels(
 ) -> Labels {
     match (held.ctrl, held.alt, held.shift) {
         (false, false, false) => {
-            let mut labels = VIEWER;
+            let mut labels = texts(VIEWER);
             labels[1] = f2;
             labels[3] = f4;
             labels[7] = f8;
             labels
         }
         (false, false, true) => {
-            let mut labels = VIEWER_SHIFT;
+            let mut labels = texts(VIEWER_SHIFT);
             labels[1] = shift_f2;
             labels
         }
-        (false, true, false) => VIEWER_ALT,
-        (true, false, false) => VIEWER_CTRL,
-        (false, true, true) => VIEWER_ALT_SHIFT,
+        (false, true, false) => texts(VIEWER_ALT),
+        (true, false, false) => texts(VIEWER_CTRL),
+        (false, true, true) => texts(VIEWER_ALT_SHIFT),
         _ => EMPTY,
     }
 }
-
-/// FAR's "Find folder" keys.
-pub const FOLDER_TREE: Labels = [
-    "Help", "Rescan", "", "", "Zoom", "", "", "", "", "Quit", "", "",
-];
-/// FAR's editor keys (`MEditF1`...).
-const EDITOR: Labels = [
-    "Help", "Save", "", "Quit", "", "View", "Search", "ANSI", "", "Quit", "Plugin", "Screen",
-];
-const EDITOR_SHIFT: Labels = [
-    "", "SaveAs", "", "Edit…", "", "", "Next", "CodePg", "", "SaveQ", "", "",
-];
-const EDITOR_ALT: Labels = [
-    "", "", "", "", "", "", "Prev", "Goto", "Video", "", "ViewHs", "",
-];
-const EDITOR_CTRL: Labels = [
-    "", "", "LineNum", "", "", "", "Replac", "", "", "GoFile", "", "",
-];
 
 /// The editor's labels for the modifiers held, F8's the code page it would switch to (`page`),
 /// Ctrl+F4's the mode it would switch to (`hex`: in the hex mode).
 pub fn editor_labels(held: Modifiers, page: &'static str, hex: bool) -> Labels {
     match (held.ctrl, held.alt, held.shift) {
         (false, false, false) => {
-            let mut labels = EDITOR;
+            let mut labels = texts(EDITOR);
             labels[7] = page;
             labels
         }
-        (false, false, true) => EDITOR_SHIFT,
-        (false, true, false) => EDITOR_ALT,
+        (false, false, true) => texts(EDITOR_SHIFT),
+        (false, true, false) => texts(EDITOR_ALT),
         // Ctrl+F4: the hex mode (ADR-0027 and its addendum) or back to the text.
         (true, false, false) => {
-            let mut labels = EDITOR_CTRL;
-            labels[3] = if hex { "Text" } else { "Hex" };
+            let mut labels = texts(EDITOR_CTRL);
+            labels[3] = if hex {
+                msg!(ViewF4Text, "Text").text()
+            } else {
+                msg!(ViewF4, "Hex").text()
+            };
             labels
         }
         _ => EMPTY,
     }
 }
 
-/// File panels, nothing held.
-pub const PANELS: Labels = [
-    "Help", "UserMn", "View", "Edit", "Copy", "RenMov", "MkFold", "Delete", "ConfMn", "Quit",
-    "Plugin", "Screen",
-];
-const PANELS_SHIFT: Labels = [
-    "Add", "Extrct", "ArcCmd", "Edit…", "Copy", "Rename", "", "Delete", "Save", "Last", "Group",
-    "SelUp",
-];
-const PANELS_ALT: Labels = [
-    "Left", "Right", "View…", "Edit…", "Print", "MkLink", "Find", "Histry", "Video", "Tree",
-    "ViewHs", "FoldHs",
-];
-const PANELS_CTRL: Labels = [
-    "Left", "Right", "Name", "Extens", "Write", "Size", "Unsort", "Creatn", "Access", "Descr",
-    "Owner", "Sort",
-];
-const PANELS_CTRL_SHIFT: Labels = ["", "", "View", "Edit", "", "", "", "", "", "", "", ""];
-const PANELS_ALT_SHIFT: Labels = ["", "", "", "", "", "", "", "", "ConfPl", "", "", ""];
 const EMPTY: Labels = [""; KEY_COUNT];
-
-/// FAR's quick view keys (`MQViewF1`...).
-const QUICK_VIEW: Labels = [
-    "Help", "Wrap", "View", "Hex", "", "", "Search", "ANSI", "ConfMn", "Quit", "Plugin", "Screen",
-];
-const QUICK_VIEW_SHIFT: Labels = [
-    "", "WWrap", "", "", "", "", "Next", "CodePg", "Save", "Last", "", "",
-];
-const QUICK_VIEW_ALT: Labels = [
-    "Left", "Right", "", "", "", "", "Find", "Goto", "Video", "Tree", "ViewHs", "FoldHs",
-];
-const QUICK_VIEW_CTRL: Labels = ["Left", "Right", "", "", "", "", "", "", "", "", "", ""];
 
 /// The quick view's labels for the modifiers held (FAR's `QuickView::DynamicUpdateKeyBar`): a file's
 /// are its viewer's (F2 Unwrap as it is wrapped, F8 the code page it would switch to: `next_page`);
@@ -135,25 +96,26 @@ pub fn quick_view_labels(held: Modifiers, next_page: Option<&'static str>) -> La
         (false, false, true) => QUICK_VIEW_SHIFT,
         (false, true, false) => QUICK_VIEW_ALT,
         (true, false, false) => QUICK_VIEW_CTRL,
-        _ => EMPTY,
+        _ => [NONE; KEY_COUNT],
     };
     let modifiers = (held.ctrl, held.alt, held.shift);
     match (next_page, modifiers) {
-        (Some(page), (false, false, false)) => {
-            labels[1] = "Unwrap";
-            labels[7] = page;
-        }
+        (Some(_), (false, false, false)) => labels[1] = msg!(ViewF2Unwrap, "Unwrap"),
         (None, (false, false, false)) => {
             labels[1] = PANELS[1];
-            labels[3] = "";
-            labels[7] = "";
+            labels[3] = NONE;
+            labels[7] = NONE;
         }
         (None, (false, false, true)) => {
-            labels[1] = "";
-            labels[7] = "";
+            labels[1] = NONE;
+            labels[7] = NONE;
         }
         (None, (false, true, false)) => labels[7] = PANELS_ALT[7],
         _ => {}
+    }
+    let mut labels = texts(labels);
+    if let (Some(page), (false, false, false)) = (next_page, modifiers) {
+        labels[7] = page;
     }
     labels
 }
@@ -165,25 +127,39 @@ pub fn info_labels(held: Modifiers, next_page: Option<&'static str>) -> Labels {
     let mut labels = quick_view_labels(held, next_page);
     match (held.ctrl, held.alt, held.shift) {
         (false, false, false) => {
-            labels[2] = if next_page.is_some() { "VieDiz" } else { "" };
-            labels[3] = "EdtDiz";
+            labels[2] = if next_page.is_some() {
+                msg!(InfoF3, "VieDiz").text()
+            } else {
+                ""
+            };
+            labels[3] = msg!(InfoF4, "EdtDiz").text();
         }
-        (true, false, false) => labels[11] = "Mode",
+        (true, false, false) => labels[11] = msg!(InfoCtrlF12, "Mode").text(),
         _ => {}
     }
     labels
 }
 
-/// The panel labels for the modifiers held (FAR's `Mapping` in `KeyBar::DisplayObject`).
-pub fn panel_labels(held: Modifiers) -> &'static Labels {
+/// The help's labels for the modifiers held (FAR's `Help::InitKeyBar`).
+pub fn help_labels(held: Modifiers) -> Labels {
     match (held.ctrl, held.alt, held.shift) {
-        (false, false, false) => &PANELS,
-        (false, false, true) => &PANELS_SHIFT,
-        (false, true, false) => &PANELS_ALT,
-        (true, false, false) => &PANELS_CTRL,
-        (true, false, true) => &PANELS_CTRL_SHIFT,
-        (false, true, true) => &PANELS_ALT_SHIFT,
-        (true, true, _) => &EMPTY,
+        (false, false, false) => texts(labels::HELP),
+        (false, false, true) => texts(labels::HELP_SHIFT),
+        (false, true, false) => texts(labels::HELP_ALT),
+        _ => EMPTY,
+    }
+}
+
+/// The panel labels for the modifiers held (FAR's `Mapping` in `KeyBar::DisplayObject`).
+pub fn panel_labels(held: Modifiers) -> Labels {
+    match (held.ctrl, held.alt, held.shift) {
+        (false, false, false) => texts(PANELS),
+        (false, false, true) => texts(PANELS_SHIFT),
+        (false, true, false) => texts(PANELS_ALT),
+        (true, false, false) => texts(PANELS_CTRL),
+        (true, false, true) => texts(PANELS_CTRL_SHIFT),
+        (false, true, true) => texts(PANELS_ALT_SHIFT),
+        (true, true, _) => EMPTY,
     }
 }
 
@@ -273,7 +249,7 @@ mod tests {
         let mut terminal = Terminal::new(TestBackend::new(100, 1)).unwrap();
         let mut ends = Vec::new();
         terminal
-            .draw(|frame| ends = draw(frame, frame.area(), &PANELS))
+            .draw(|frame| ends = draw(frame, frame.area(), &texts(PANELS)))
             .unwrap();
         assert_eq!(ends.len(), KEY_COUNT);
         let buffer = terminal.backend().buffer();
@@ -328,14 +304,14 @@ mod tests {
     #[test]
     fn minimum_width_bar_matches_far() {
         // FAR's minimum full bar: 12 keys of number + 6 + background, 3 extra digits, no last background.
-        let bar = render(98, &PANELS);
+        let bar = render(98, &texts(PANELS));
         assert!(bar.starts_with("1Help   2UserMn 3View   4Edit   "), "{bar}");
         assert!(bar.ends_with("11Plugin 12Screen"), "{bar}");
     }
 
     #[test]
     fn wide_bars_spread_space_evenly() {
-        let bar = render(120, &PANELS);
+        let bar = render(120, &texts(PANELS));
         assert_eq!(bar.chars().count(), 120);
         assert_eq!(bar.find("2UserMn"), Some(10), "{bar}");
         assert!(bar.trim_end().ends_with("12Screen"));

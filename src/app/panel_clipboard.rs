@@ -5,6 +5,7 @@
 //!
 //! They take the selected files, or the one under the cursor; ".." stands for the panel's folder.
 
+use crate::platform::files::AsText as _;
 use std::path::PathBuf;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -29,7 +30,10 @@ pub fn handle_key(app: &mut App, key: KeyEvent) -> bool {
         (KeyCode::Char(letter @ ('c' | 'x')), CTRL_SHIFT) => {
             let files = chosen(app).into_iter().map(|(path, ..)| path).collect();
             if let Err(error) = copy_files(app, files, letter == 'x') {
-                app.show_error("Clipboard", &error);
+                app.show_error(
+                    crate::lang::msg!(ClipboardTitle, "Clipboard").text(),
+                    &error,
+                );
             }
         }
         _ => return false,
@@ -56,7 +60,7 @@ fn copy_names(app: &mut App, kind: NameKind) {
         let names: Vec<String> = (chosen.into_iter())
             .map(|(path, name, directory)| match kind {
                 NameKind::Name => name,
-                _ => cases.apply(&full_name(&path, kind).display().to_string(), directory),
+                _ => cases.apply(&full_name(&path, kind).text(), directory),
             })
             .collect();
         names.join(crate::platform::LINE_BREAK)
@@ -88,7 +92,10 @@ fn provider_names(panel: &super::Panel, kind: NameKind) -> String {
 
 fn onto_clipboard(app: &mut App, text: String) {
     if let Err(error) = app.clipboard.set_text(&text) {
-        app.show_error("Clipboard", &error);
+        app.show_error(
+            crate::lang::msg!(ClipboardTitle, "Clipboard").text(),
+            &error,
+        );
     }
 }
 
@@ -108,10 +115,9 @@ fn chosen(app: &App) -> Vec<(PathBuf, String, bool)> {
     };
     let as_folder = || {
         let dir = panel.path.as_local()?;
-        let name = dir.file_name().map_or_else(
-            || dir.display().to_string(),
-            |name| name.to_string_lossy().into_owned(),
-        );
+        let name = dir
+            .file_name()
+            .map_or_else(|| dir.text().into_owned(), |name| name.text().into_owned());
         Some((dir.to_path_buf(), name, true))
     };
     if panel.selected.is_empty() {
@@ -158,12 +164,7 @@ mod tests {
     fn ctrl_ins_family_copies_names_of_the_selection_in_panel_order() {
         let (dir, mut app, memory) = app();
         press(&mut app, KeyCode::Insert, CTRL);
-        let folder = dir
-            .path()
-            .file_name()
-            .unwrap()
-            .to_string_lossy()
-            .into_owned();
+        let folder = dir.path().file_name().unwrap().text().into_owned();
         assert_eq!(memory.contents().text, Some(folder), "on '..': the folder");
 
         // Insert selects and moves down.
@@ -171,10 +172,13 @@ mod tests {
         press(&mut app, KeyCode::Insert, KeyModifiers::NONE);
         press(&mut app, KeyCode::Insert, KeyModifiers::NONE);
         press(&mut app, KeyCode::Insert, CTRL_SHIFT);
-        assert_eq!(memory.contents().text.as_deref(), Some("a b.txt\r\nb.txt"));
+        // A name a line, the system's line breaks between (far2l's `\n` on Linux).
+        let lines = |names: [String; 2]| names.join(crate::platform::LINE_BREAK);
+        let expected = lines(["a b.txt".to_string(), "b.txt".to_string()]);
+        assert_eq!(memory.contents().text, Some(expected));
         press(&mut app, KeyCode::Insert, ALT_SHIFT);
-        let full = |name: &str| dir.path().join(name).display().to_string();
-        let expected = format!("{}\r\n{}", full("a b.txt"), full("b.txt"));
+        let full = |name: &str| dir.path().join(name).text().into_owned();
+        let expected = lines([full("a b.txt"), full("b.txt")]);
         assert_eq!(memory.contents().text, Some(expected));
 
         app.command_line.set("dir");

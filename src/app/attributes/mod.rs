@@ -5,9 +5,13 @@
 //! in a time, compressed and encrypted never both, "More" for the other ten attributes. "Set" makes the
 //! changes as a task (`jobs::attributes`), with "Process subfolders" everything inside the folders too.
 
+use crate::lang::msg;
+use crate::platform::files::AsText as _;
+
 mod apply;
 pub mod layout;
 mod rules;
+pub mod unix;
 
 use std::path::PathBuf;
 use std::time::SystemTime;
@@ -79,27 +83,56 @@ pub struct Session {
     pub from_menu: Option<MenuPlace>,
 }
 
+/// The dialog an object's system shows: FAR's, or far2l's on Unix (its facts read with it).
+pub enum Opened {
+    Far(Session),
+    Unix(unix::UnixSession),
+}
+
+/// Reads every path; one that cannot be read is left out of a selection, and fails a single item.
+fn read_targets(paths: Vec<PathBuf>) -> std::io::Result<Vec<Target>> {
+    let single = paths.len() == 1;
+    let mut targets = Vec::new();
+    let mut last_error = None;
+    for path in paths {
+        match files::file_properties(&path) {
+            Ok(properties) => targets.push(Target { path, properties }),
+            Err(error) if single => return Err(error),
+            Err(error) => last_error = Some(error),
+        }
+    }
+    if targets.is_empty() {
+        return Err(last_error.unwrap_or_else(|| std::io::Error::other("nothing to change")));
+    }
+    Ok(targets)
+}
+
+/// The objects read and the dialog for them.
+fn open(
+    paths: Vec<PathBuf>,
+    shown_name: String,
+    from_menu: Option<MenuPlace>,
+    format: TimeFormat,
+) -> std::io::Result<Opened> {
+    let targets = read_targets(paths)?;
+    Ok(if targets[0].properties.unix.is_some() {
+        Opened::Unix(unix::UnixSession::new(
+            targets, shown_name, from_menu, format,
+        ))
+    } else {
+        Opened::Far(Session::new(targets, shown_name, from_menu, format))
+    })
+}
+
 impl Session {
-    /// Reads every path; one that cannot be read is left out of a selection, and fails a single item.
-    fn read(
-        paths: Vec<PathBuf>,
+    /// FAR's start for `targets` (never empty).
+    fn new(
+        targets: Vec<Target>,
         shown_name: String,
         from_menu: Option<MenuPlace>,
         format: TimeFormat,
-    ) -> std::io::Result<Self> {
-        let single = paths.len() == 1;
-        let mut targets = Vec::new();
-        let mut last_error = None;
-        for path in paths {
-            match files::file_properties(&path) {
-                Ok(properties) => targets.push(Target { path, properties }),
-                Err(error) if single => return Err(error),
-                Err(error) => last_error = Some(error),
-            }
-        }
-        let Some(first) = targets.first() else {
-            return Err(last_error.unwrap_or_else(|| std::io::Error::other("nothing to change")));
-        };
+    ) -> Self {
+        let first = &targets[0];
         let is_dir = first.properties.attributes.is_directory();
         let mode = match (targets.len(), is_dir) {
             (1, true) => Mode::Folder,
@@ -115,9 +148,9 @@ impl Session {
             .then(|| first.properties.link.clone())
             .flatten();
         // FAR asks only from the drive menu (`!SrcPanel`).
-        let device = from_menu
-            .and_then(|_| crate::platform::volumes::device_name(&first.path.to_string_lossy()));
-        Ok(Self {
+        let device =
+            from_menu.and_then(|_| crate::platform::volumes::device_name(&first.path.text()));
+        Self {
             times: common_times(&targets),
             owner: common_owner(&targets),
             mode,
@@ -137,7 +170,7 @@ impl Session {
             format,
             from_menu,
             targets,
-        })
+        }
     }
 }
 
@@ -200,7 +233,7 @@ impl App {
         if let Some(folder) = self.tree_target() {
             if let Some(folder) = folder {
                 let name = folder.file_name().unwrap_or(folder.as_os_str());
-                let shown = quote_outer_space(&name.to_string_lossy());
+                let shown = quote_outer_space(&name.text());
                 self.open_attributes(vec![folder], shown, None);
             }
             return;
@@ -234,27 +267,31 @@ impl App {
     fn open_attributes(&mut self, paths: Vec<PathBuf>, shown: String, menu: Option<MenuPlace>) {
         let format = TimeFormat::current();
         self.wait_for(Vec::new(), move || {
-            let read = Session::read(paths, shown, menu, format);
+            let read = open(paths, shown, menu, format);
             Box::new(move |app: &mut App| app.attributes_read(read, menu))
         });
-        self.label_waiting("Reading the attributes…");
+        self.label_waiting(msg!(TrReadingTheAttributes, "Reading the attributes…").text());
     }
 
     /// The dialog on what was read, or what kept it from being read.
-    fn attributes_read(&mut self, read: std::io::Result<Session>, menu: Option<MenuPlace>) {
+    fn attributes_read(&mut self, read: std::io::Result<Opened>, menu: Option<MenuPlace>) {
         match read {
-            Ok(session) => self.show_attributes(layout::main_form(&session), session),
+            Ok(Opened::Far(session)) => self.show_attributes(layout::main_form(&session), session),
+            Ok(Opened::Unix(mut session)) => {
+                session.show_id = self.prefs.owner_group_show_id;
+                self.show_unix_attributes(unix::layout::main_form(&session), session);
+            }
             Err(error) => match menu {
                 // The message first; the menu comes back after it.
                 Some(place) => self.show_dialog(Dialog::Confirm {
-                    title: "Attributes".to_string(),
+                    title: msg!(SetAttrTitle, "Attributes").to_string(),
                     lines: vec![error.to_string()],
-                    buttons: vec!["OK"],
+                    buttons: vec![msg!(Ok, "OK").text()],
                     focused: 0,
                     danger: true,
                     action: ConfirmAction::BackToDriveMenu(place),
                 }),
-                None => self.show_error("Attributes", &error),
+                None => self.show_error(msg!(SetAttrTitle, "Attributes").text(), &error),
             },
         }
     }
@@ -287,7 +324,7 @@ impl App {
                 let target = &session.targets[0];
                 let folder = target.properties.attributes.is_directory();
                 if let Err(error) = files::show_properties(&target.path, folder) {
-                    self.show_error("Attributes", &error);
+                    self.show_error(msg!(SetAttrTitle, "Attributes").text(), &error);
                 } else if let Some(place) = session.from_menu {
                     self.back_to_drive_menu(place);
                 }
@@ -337,11 +374,45 @@ impl App {
     }
 }
 
-pub(super) use rules::{follow, intercept, text_click};
+pub(super) use rules::intercept;
+
+/// The rules after a key or a click, of FAR's dialog or far2l's.
+pub(super) fn follow(dialog: &mut Dialog) {
+    rules::follow(dialog);
+    unix::follow(dialog);
+}
+
+/// A click on a text of FAR's dialog or far2l's; whether it was taken.
+pub(super) fn text_click(dialog: &mut Dialog, index: usize, double: bool) -> bool {
+    rules::text_click(dialog, index, double) || unix::text_click(dialog, index, double)
+}
 
 #[cfg(test)]
+#[cfg(windows)]
+impl Session {
+    /// FAR's dialog read for `paths`, as the tests open it.
+    pub fn read(
+        paths: Vec<PathBuf>,
+        shown_name: String,
+        from_menu: Option<MenuPlace>,
+        format: TimeFormat,
+    ) -> std::io::Result<Self> {
+        Ok(Self::new(
+            read_targets(paths)?,
+            shown_name,
+            from_menu,
+            format,
+        ))
+    }
+}
+
+// FAR's dialog: the one Windows' objects get (far2l's on Unix has `unix/tests.rs`).
+#[cfg(test)]
+#[cfg(windows)]
 mod tests;
 #[cfg(test)]
+#[cfg(windows)]
 mod tests_links;
 #[cfg(test)]
+#[cfg(windows)]
 mod tests_subfolders;

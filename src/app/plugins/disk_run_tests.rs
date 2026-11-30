@@ -162,6 +162,7 @@ fn a_files_failure_is_said_and_ends_the_run() {
             title: shown,
             lines,
             error: true,
+            ..
         })) => assert_eq!(
             (shown, lines.as_slice()),
             (&title, ["no room".to_string()].as_slice())

@@ -8,7 +8,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use nc_plugin_sdk::{CodePage, Error, ErrorKind, Host, Which};
+use nc_plugin_sdk::{CodePage, Error, ErrorKind, Host, Which, msg};
 
 use crate::asking::HostAsks;
 use crate::command_line::{BadFormat, Command, ItemsCommand, UpdateCommand, list_file};
@@ -18,7 +18,7 @@ use crate::opening::full_path;
 use crate::{ArchivePlugin, NOT_ARCHIVE, bulk, deleting, extraction};
 
 fn stopped() -> Error {
-    Error::new(ErrorKind::Cancelled, "Stopped")
+    Error::new(ErrorKind::Cancelled, msg!(Stopped, "Stopped"))
 }
 
 fn not_archive(path: &Path) -> Error {
@@ -233,7 +233,7 @@ pub(crate) fn bad_format(host: &Host) -> Error {
 /// arclite's help topic "Prefix" in short: the commands' syntax.
 pub fn show_usage(host: &Host, _: BadFormat) {
     let message = nc_plugin_sdk::Message::new(crate::options::TITLE, &crate::command_line::USAGE)
-        .buttons(&["OK"])
+        .buttons(&[msg!(Ok, "OK").text()])
         .left_align();
     let _ = host.show(&message);
 }

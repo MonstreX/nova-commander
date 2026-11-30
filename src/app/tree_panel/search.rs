@@ -7,6 +7,7 @@
 use super::super::App;
 use super::TreePanel;
 use crate::jobs::tree_worker::Order;
+use crate::platform::files::AsText as _;
 use crate::vfs;
 
 impl TreePanel {
@@ -33,7 +34,7 @@ impl TreePanel {
         let found = order.into_iter().find(|&at| {
             at > 0
                 && (self.items[at].path.file_name())
-                    .is_some_and(|name| vfs::matches_prefix(prefix, &name.to_string_lossy()))
+                    .is_some_and(|name| vfs::matches_prefix(prefix, &name.text()))
         });
         let Some(at) = found else {
             return false;

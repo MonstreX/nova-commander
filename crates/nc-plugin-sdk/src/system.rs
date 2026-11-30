@@ -15,8 +15,15 @@ pub use links::{junction, mount_volume};
 #[path = "system_job.rs"]
 mod job;
 
-#[cfg(windows)]
+#[cfg(unix)]
+#[path = "system_job_unix.rs"]
+mod job;
+
+#[cfg(any(windows, unix))]
 pub use job::Job;
+
+#[cfg(unix)]
+pub use job::end_group;
 
 #[cfg(windows)]
 #[path = "system_shell.rs"]
@@ -84,7 +91,7 @@ mod time;
 
 pub use time::{LocalTime, dos_time_of, dos_time_ticks, local_time, now_ticks};
 
-/// Secrets kept for the user by the system (Windows' DPAPI; unsupported elsewhere yet).
+/// Secrets kept for the user: Windows' DPAPI; elsewhere far2l's NetRocks' obfuscation.
 #[cfg(windows)]
 #[path = "system_secret.rs"]
 mod secret;
@@ -98,7 +105,15 @@ pub use secret::{protect, unprotect};
 #[path = "system_files.rs"]
 mod files;
 
-pub use files::{SetTimes, clear_archive, set_attributes, set_times};
+pub use files::{
+    SetTimes, clear_archive, create_new_private, keep_rights, set_attributes, set_times,
+    set_unix_mode,
+};
+
+#[path = "system_paths.rs"]
+mod paths;
+
+pub use paths::whole_path;
 
 #[cfg(windows)]
 #[path = "system_windows.rs"]
@@ -126,6 +141,27 @@ pub use resources::{
     RT_GROUP_ICON, RT_ICON, RT_VERSION, ResourceChange, ResourceName, resource, resources,
     update_resources,
 };
+
+/// The command interpreter running `line` as it is written: `%COMSPEC% /c line` (cmd's own quoting,
+/// `cmd.exe` without the variable) on Windows, `/bin/sh -c line` elsewhere (not `cmd.exe`, which WSL's
+/// PATH also has). Start it through [`Job`]: no window, ended whole (review of the Linux implementation
+/// E14: two plugins each had their own).
+pub fn shell_command(line: &str) -> std::process::Command {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let shell = std::env::var("COMSPEC").unwrap_or_else(|_| "cmd.exe".to_string());
+        let mut process = std::process::Command::new(shell);
+        process.raw_arg(format!("/c {line}"));
+        process
+    }
+    #[cfg(not(windows))]
+    {
+        let mut process = std::process::Command::new("/bin/sh");
+        process.arg("-c").arg(line);
+        process
+    }
+}
 
 /// The program registered under `name` in Windows' `App Paths` (the current user's first, then the
 /// machine's: `SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\<name>`, its default value); none
@@ -248,10 +284,44 @@ pub fn rename_no_replace(from: &Path, to: &Path) -> io::Result<()> {
             _ => false,
         }
     };
-    if std::fs::symlink_metadata(to).is_ok() && !same(from, to) {
+    if same(from, to) {
+        return std::fs::rename(from, to);
+    }
+    // The kernel's own no-replace (Linux's `RENAME_NOREPLACE`): a file made at `to` meanwhile is never
+    // overwritten; looked at first only where the file system lacks it.
+    #[cfg(target_os = "linux")]
+    match no_replace(from, to) {
+        Err(error) if matches!(error.raw_os_error(), Some(libc::EINVAL | libc::ENOSYS)) => {}
+        done => return done,
+    }
+    if std::fs::symlink_metadata(to).is_ok() {
         return Err(io::Error::from(io::ErrorKind::AlreadyExists));
     }
     std::fs::rename(from, to)
+}
+
+#[cfg(target_os = "linux")]
+fn no_replace(from: &Path, to: &Path) -> io::Result<()> {
+    use std::os::unix::ffi::OsStrExt;
+    let text = |path: &Path| {
+        std::ffi::CString::new(path.as_os_str().as_bytes())
+            .map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))
+    };
+    let (from, to) = (text(from)?, text(to)?);
+    // SAFETY: both are NUL-terminated strings alive through the call; the folders are the current one.
+    let done = unsafe {
+        libc::renameat2(
+            libc::AT_FDCWD,
+            from.as_ptr(),
+            libc::AT_FDCWD,
+            to.as_ptr(),
+            libc::RENAME_NOREPLACE,
+        )
+    };
+    if done != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
 }
 
 /// The user's decimal separator (`LOCALE_SDECIMAL`), as FAR's `FormatFileSize` writes a size's fraction;

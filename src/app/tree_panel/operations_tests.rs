@@ -48,7 +48,8 @@ fn type_text(app: &mut App, text: &str) {
 fn f5_and_f6_take_the_folder_under_the_cursor_to_the_other_panel() {
     let (temp, mut app) = app();
     on_d(&mut app);
-    let other = format!("{}\\", shown(&temp.path().join("a")));
+    let separator = std::path::MAIN_SEPARATOR;
+    let other = format!("{}{separator}", shown(&temp.path().join("a")));
     press(&mut app, KeyCode::F(5), KeyModifiers::NONE);
     let d = shown(&temp.path().join("d"));
     assert_eq!(
@@ -158,6 +159,19 @@ fn f8_and_shift_del_ask_to_delete_the_folder_under_the_cursor() {
     assert!(temp.path().join("d").is_dir(), "only asked");
 }
 
+/// The objects of the "Attributes" dialog up: FAR's, or far2l's on Unix.
+fn attributes_of(app: &App) -> Option<Vec<std::path::PathBuf>> {
+    let Some(Overlay::Dialog(Dialog::Form { action, .. })) = &app.overlay else {
+        return None;
+    };
+    let targets = match action {
+        FormAction::Attributes(session) => &session.targets,
+        FormAction::UnixAttributes(session) => &session.targets,
+        _ => return None,
+    };
+    Some(targets.iter().map(|target| target.path.clone()).collect())
+}
+
 #[test]
 fn f4_and_ctrl_a_give_the_attributes_of_the_folder_root_too() {
     let (temp, mut app) = app();
@@ -167,29 +181,15 @@ fn f4_and_ctrl_a_give_the_attributes_of_the_folder_root_too() {
         (KeyCode::Char('a'), KeyModifiers::CONTROL),
     ] {
         press(&mut app, code, modifiers);
-        let Some(Overlay::Dialog(Dialog::Form {
-            action: FormAction::Attributes(session),
-            ..
-        })) = &app.overlay
-        else {
+        let Some(paths) = attributes_of(&app) else {
             panic!("no Attributes for {code:?}");
         };
-        let paths: Vec<_> = session.targets.iter().map(|target| &target.path).collect();
-        assert_eq!(paths, [&temp.path().join("d")]);
+        assert_eq!(paths, [temp.path().join("d")]);
         app.overlay = None;
     }
     press(&mut app, KeyCode::Home, KeyModifiers::NONE);
     press(&mut app, KeyCode::F(4), KeyModifiers::NONE);
-    assert!(
-        matches!(
-            &app.overlay,
-            Some(Overlay::Dialog(Dialog::Form {
-                action: FormAction::Attributes(_),
-                ..
-            }))
-        ),
-        "the root's own"
-    );
+    assert!(attributes_of(&app).is_some(), "the root's own");
 }
 
 #[test]
@@ -290,13 +290,7 @@ fn the_files_menu_does_on_the_tree_what_its_keys_do() {
     ));
     app.overlay = None;
     run_from_menu(&mut app, Command::Attributes);
-    assert!(matches!(
-        app.overlay,
-        Some(Overlay::Dialog(Dialog::Form {
-            action: FormAction::Attributes(_),
-            ..
-        }))
-    ));
+    assert!(attributes_of(&app).is_some());
     app.overlay = None;
     app.config.delete_settings.confirm = true;
     run_from_menu(&mut app, Command::Delete);

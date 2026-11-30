@@ -1,6 +1,6 @@
 //! FAR's first plugins (P6) in the program's panels, their libraries as they are shipped: Same Folder
 //! from F11 and from a side's drive menu, Case conversion on the file under the cursor.
-#![cfg(windows)]
+#![cfg(any(windows, target_os = "linux"))]
 
 use std::time::{Duration, Instant};
 

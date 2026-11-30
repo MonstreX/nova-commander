@@ -33,7 +33,10 @@ fn an_items_properties_are_7zips() {
             .map(|(_, value)| value.clone())
             .unwrap_or_else(|| panic!("{name}: {properties:?}"))
     };
-    assert_eq!(value(&properties, "Path"), r"docs\a.txt");
+    assert_eq!(
+        value(&properties, "Path"),
+        crate::test_archives::native(r"docs\a.txt")
+    );
     assert_eq!(value(&properties, "Folder"), "No");
     assert_eq!(value(&properties, "Size"), "17");
     assert_eq!(value(&properties, "Method"), "Store");
@@ -124,7 +127,10 @@ fn ctrl_a_shows_what_arclite_shows() {
     );
     assert!(shown_for("/implied", None).is_empty(), "only implied");
     assert_eq!(first(shown_for("/", Some("top.txt"))).1, "top.txt");
-    assert_eq!(first(shown_for("/named", Some("x.txt"))).1, r"named\x.txt");
+    assert_eq!(
+        first(shown_for("/named", Some("x.txt"))).1,
+        crate::test_archives::native(r"named\x.txt")
+    );
     assert!(shown_for("/", Some("none")).is_empty());
 }
 

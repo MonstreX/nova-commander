@@ -5,6 +5,7 @@
 //! the default is written.
 
 /// WinSCP's `TAutoSwitch` (its values: `asOn` 0, `asOff` 1, `asAuto` 2).
+use nc_plugin_sdk::{Msg, msg};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Switch {
     On,
@@ -15,7 +16,7 @@ pub enum Switch {
 
 impl Switch {
     /// NetBox's lists' order (`NB_LOGIN_BUGS_AUTO`, `_OFF`, `_ON`): its index is `2 -` the value.
-    pub const LABELS: [&'static str; 3] = ["Auto", "Off", "On"];
+    pub const LABELS: [Msg; 3] = [msg!(Auto, "Auto"), msg!(Off, "Off"), msg!(On, "On")];
     pub const ALL_VALUES: [Self; 3] = [Self::On, Self::Off, Self::Auto];
 
     pub fn value(self) -> u8 {

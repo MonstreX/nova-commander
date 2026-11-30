@@ -515,6 +515,7 @@ fn a_fixed_line_a_list_box_a_history_and_a_placed_dialog_are_handed_as_built() {
                 .history("Names", true)
                 .edit_path()
                 .read_only(),
+            DialogItem::button("Go").at(9, 5, 0, 0).center_group(),
         ],
     )
     .at(2, 1)
@@ -531,8 +532,10 @@ fn a_fixed_line_a_list_box_a_history_and_a_placed_dialog_are_handed_as_built() {
             "more (\"\", \"\", 4) (0, 0, 0, 0)",
             "item 1 1792 [] 0 0 []",
             "more (\"Names\", \"\", 0) (0, 0, 0, 0)",
+            "item 7 2048 [Go] 0 0 []",
+            "more (\"\", \"\", 0) (9, 5, 0, 0)",
         ],
-        "use the last history 256, a path 512, read only 1024"
+        "use the last history 256, a path 512, read only 1024, the centre group 2048"
     );
 }
 

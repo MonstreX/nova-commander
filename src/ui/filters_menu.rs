@@ -28,7 +28,7 @@ pub fn draw(frame: &mut Frame, area: Rect, menu: &FiltersMenu) -> Option<MenuAre
             selected: menu.selected,
             top: &menu.top,
             rows: &menu.rows,
-            title: FILTERS_TITLE,
+            title: FILTERS_TITLE.text(),
             bottom_title: FILTERS_KEYS,
             rows_left: ROWS_LEFT,
         },

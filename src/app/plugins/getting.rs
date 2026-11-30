@@ -5,6 +5,7 @@
 //! `OPM_EDIT` and `OPM_SILENT`), then the viewer or the editor opens that copy (`extracted`). Each is a
 //! press the program waits for, as a panel key is: the keys after it held, Esc asking it to stop.
 
+use crate::lang::msg;
 use std::path::{Path, PathBuf};
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -164,7 +165,11 @@ impl App {
         if !panel.look.gives_files || !self.plugins.host.is_plugin_panel(&panel.path) {
             return false;
         }
-        let title = if edit { "Edit" } else { "View" };
+        let title = if edit {
+            msg!(ScreensEdit, "Edit").text()
+        } else {
+            msg!(ScreensView, "View").text()
+        };
         let made = super::super::extracted::new_folder();
         let folder = match made {
             Ok(folder) => folder,
@@ -209,7 +214,11 @@ impl App {
             return false;
         }
         let name = entry.name.clone();
-        let title = if alternative { "Open" } else { "Run" };
+        let title = if alternative {
+            msg!(UserOpen, "Open").text()
+        } else {
+            msg!(PlRun, "Run").text()
+        };
         let folder = match super::super::extracted::new_folder() {
             Ok(folder) => folder,
             Err(error) => {

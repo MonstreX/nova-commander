@@ -4,6 +4,7 @@
 //! host connections"; all of it within the server's response timeout. The tunnel's way is the tunnel
 //! connection's channel (`login`).
 
+use nc_plugin_sdk::{Msg, msg};
 use std::net::IpAddr;
 use std::time::Duration;
 
@@ -21,7 +22,7 @@ impl<T: AsyncRead + AsyncWrite + Unpin + Send> Wire for T {}
 pub type Stream = Box<dyn Wire>;
 
 /// The failure of a way not made in time.
-pub const TIMED_OUT: &str = "Connection timed out.";
+pub const TIMED_OUT: Msg = msg!(ConnectionTimedOut, "Connection timed out.");
 
 /// A host the machine itself is (PuTTY's `sk_hostname_is_local`).
 pub fn is_local(host: &str) -> bool {
@@ -67,7 +68,11 @@ async fn connect(host: &str, port: u16, link: &Link) -> Result<Stream, String> {
 /// through a proxy over TCP (FTP's control and data connections; a local command's proxy carries none).
 pub async fn tcp(host: &str, port: u16, link: &Link) -> Result<TcpStream, String> {
     if link.proxy == ProxyMethod::Local && proxied(host, link) {
-        return Err("FTP cannot go through a local proxy command.".to_string());
+        return Err(msg!(
+            FtpCannotGoThroughA,
+            "FTP cannot go through a local proxy command."
+        )
+        .to_string());
     }
     let work = through(host, port, link);
     match link.timeout {
@@ -140,7 +145,7 @@ async fn target_of(host: &str, port: u16, link: &Link) -> Result<Target, String>
     let address = addresses(host, port, link.family).await?;
     let first = address
         .first()
-        .ok_or_else(|| format!("Host \"{host}\" does not exist."))?;
+        .ok_or_else(|| msg!(HostDoesNotExist, "Host \"{0}\" does not exist.").fill(&[&host]))?;
     Ok(Target::Address(first.ip(), port))
 }
 
@@ -152,7 +157,7 @@ async fn addresses(
 ) -> Result<Vec<std::net::SocketAddr>, String> {
     let found = tokio::net::lookup_host((host, port))
         .await
-        .map_err(|_| format!("Host \"{host}\" does not exist."))?;
+        .map_err(|_| msg!(HostDoesNotExist, "Host \"{0}\" does not exist.").fill(&[&host]))?;
     let wanted: Vec<_> = found
         .filter(|address| match family {
             Family::Auto => true,
@@ -161,7 +166,7 @@ async fn addresses(
         })
         .collect();
     match wanted.is_empty() {
-        true => Err(format!("Host \"{host}\" does not exist.")),
+        true => Err(msg!(HostDoesNotExist, "Host \"{0}\" does not exist.").fill(&[&host])),
         false => Ok(wanted),
     }
 }
@@ -192,16 +197,22 @@ fn local_command(host: &str, port: u16, link: &Link) -> Result<Stream, String> {
     shell
         .arg(if cfg!(windows) { "/C" } else { "-c" })
         .arg(&command);
+    // A process group of its own: what the shell starts (`ssh -W`, `nc`) ends with it (review of the
+    // Linux implementation B12: a grandchild kept the pipe and the pump's join waited for ever).
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut shell, 0);
     let mut child = (shell.stdin(std::process::Stdio::piped()))
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
         .spawn()
         // The template shown, not the command: its %pass would put the password on the screen.
-        .map_err(|error| format!("Cannot execute '{}'.\n{error}", link.local_command))?;
+        .map_err(|error| {
+            msg!(CannotExecute, "Cannot execute '{0}'.\n{1}").fill(&[&link.local_command, &error])
+        })?;
     let (ours, theirs) = tokio::io::duplex(64 * 1024);
     let (mut from_child, mut to_child) = tokio::io::split(theirs);
-    let mut output = child.stdout.take().ok_or("no output")?;
-    let mut input = child.stdin.take().ok_or("no input")?;
+    let mut output = child.stdout.take().ok_or(msg!(NoOutput, "no output"))?;
+    let mut input = child.stdin.take().ok_or(msg!(NoInput, "no input"))?;
     let child = std::sync::Arc::new(std::sync::Mutex::new(child));
     let killed = std::sync::Arc::clone(&child);
     let runtime = tokio::runtime::Handle::current();
@@ -236,11 +247,13 @@ fn local_command(host: &str, port: u16, link: &Link) -> Result<Stream, String> {
     }))
 }
 
-/// The local command killed (it may have ended already).
+/// The local command killed with what it started (it may have ended already).
 fn kill(child: &std::sync::Mutex<std::process::Child>) {
     let mut child = child
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
+    #[cfg(unix)]
+    nc_plugin_sdk::system::end_group(child.id());
     let _ = child.kill();
     let _ = child.wait();
 }

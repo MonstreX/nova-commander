@@ -1,7 +1,7 @@
 //! A plugin's settings and configurations on the probe (`configs.txt`): its values from the program's
 //! settings at the start, a configuration run on its thread, the values it sets sent to the program and
 //! its items read again when it says the settings changed (FAR's `ConfigureCurrent`).
-#![cfg(windows)]
+#![cfg(any(windows, target_os = "linux"))]
 
 use super::tests::{next_event, plugins_with_probe};
 use super::*;

@@ -85,7 +85,8 @@ const REPARSE_POINT: u32 = 0x400;
 impl Loaded {
     /// The folder `path` of the panel `instance`.
     pub fn list(&self, instance: &str, path: &str) -> io::Result<Vec<Entry>> {
-        self.quietly(|| self.list_now(instance, path))
+        let path = crate::plugin_host::names::plain(path);
+        self.quietly(|| self.list_now(instance, &path))
     }
 
     fn list_now(&self, instance: &str, path: &str) -> io::Result<Vec<Entry>> {
@@ -120,7 +121,8 @@ impl Loaded {
 
     /// How the panel looks at `path`: its title (`None` when the plugin gives none) and its modes.
     pub fn panel_look(&self, instance: &str, path: &str) -> PanelLook {
-        self.quietly(|| self.panel_look_now(instance, path))
+        let path = crate::plugin_host::names::plain(path);
+        self.quietly(|| self.panel_look_now(instance, &path))
     }
 
     fn panel_look_now(&self, instance: &str, path: &str) -> PanelLook {
@@ -133,7 +135,8 @@ impl Loaded {
 
     /// `call` on the file `path` of the panel `instance`.
     pub fn file(&self, instance: &str, path: &str, call: FileCall) -> io::Result<FileAnswer> {
-        self.quietly(|| self.file_now(instance, path, call))
+        let path = crate::plugin_host::names::plain(path);
+        self.quietly(|| self.file_now(instance, &path, call))
     }
 
     fn file_now(&self, instance: &str, path: &str, call: FileCall) -> io::Result<FileAnswer> {
@@ -216,6 +219,8 @@ impl Loaded {
             // SAFETY: as above.
             FileCall::MakeDir => unsafe { (table.make_dir)(state, instance, path) },
             FileCall::Rename { to, replace } => {
+                // The new name as the plugin knows it, as the old one (review A4).
+                let to = crate::plugin_host::names::plain(&to);
                 let to = NcStr::new(&to);
                 // SAFETY: as above.
                 unsafe { (table.rename)(state, instance, path, to, u32::from(replace)) }
@@ -281,7 +286,7 @@ pub(super) fn entry(raw: &NcEntry, position: usize) -> Entry {
         (raw.attributes & !DIRECTORY) | folder
     };
     Entry {
-        name: text(raw.name),
+        name: crate::plugin_host::names::shown(text(raw.name)),
         is_dir: raw.flags & ENTRY_DIR != 0,
         size: raw.size,
         modified: time(raw.modified),

@@ -195,5 +195,6 @@ fn shift_f5_on_a_plugins_file_offers_the_other_panels_folder() {
         })
         .unwrap();
     // FAR's `ProcessCopyKeys` for a file with no real one: F5's target, not the name itself.
-    assert_eq!(line, format!("{}\\", disk.path().display()));
+    let separator = std::path::MAIN_SEPARATOR;
+    assert_eq!(line, format!("{}{separator}", disk.path().display()));
 }

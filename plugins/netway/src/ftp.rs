@@ -7,6 +7,7 @@
 //! FTP(S) tab's settings (S6.6e, `ftp_connect`): MLSD's use, `LIST -a`, the passive address, HOST, the
 //! account, the commands after the login.
 
+use nc_plugin_sdk::msg;
 use std::sync::Arc;
 use std::sync::Mutex as Settled;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -95,7 +96,8 @@ fn text(error: suppaftp::FtpError) -> String {
         suppaftp::FtpError::UnexpectedResponse(response) => {
             let body = String::from_utf8_lossy(&response.body).trim().to_string();
             match body.is_empty() {
-                true => format!("Unexpected response: {:?}", response.status),
+                true => nc_plugin_sdk::msg!(UnexpectedResponse, "Unexpected response: {0}")
+                    .fill(&[&format!("{:?}", response.status)]),
                 false => body,
             }
         }
@@ -263,7 +265,7 @@ impl Ftp {
     pub async fn entry(&self, path: &str) -> Result<RemoteEntry, String> {
         let trimmed = path.trim_end_matches('/');
         let Some((folder, name)) = trimmed.rsplit_once('/') else {
-            return Err(format!("{path}: No such file"));
+            return Err(msg!(NoSuchFile, "{0}: No such file").fill(&[&path]));
         };
         if name.is_empty() {
             return Ok(RemoteEntry {
@@ -275,7 +277,7 @@ impl Ftp {
         let folder = if folder.is_empty() { "/" } else { folder };
         let listed = self.list(folder).await?;
         (listed.into_iter().find(|item| item.name == name))
-            .ok_or_else(|| format!("{path}: No such file"))
+            .ok_or_else(|| msg!(NoSuchFile, "{0}: No such file").fill(&[&path]))
     }
 
     /// The server's full path of `path` (CWD then PWD).
@@ -423,7 +425,7 @@ impl FtpFile {
             }
             Some(_) => Err(std::io::Error::new(
                 std::io::ErrorKind::Unsupported,
-                "Operation not supported.",
+                msg!(OperationNotSupported, "Operation not supported.").text(),
             )),
         }
     }

@@ -152,7 +152,8 @@ impl Browser {
             None => {
                 return Err(io::Error::new(
                     io::ErrorKind::NotFound,
-                    format!("No {name} in the network's {folder}"),
+                    nc_plugin_sdk::msg!(NoName, "No {0} in the network's {1}")
+                        .fill(&[&name, &folder]),
                 ));
             }
         };
@@ -186,7 +187,11 @@ impl Browser {
         if resource.as_ref().is_some_and(is_share) {
             return Err(io::Error::new(
                 io::ErrorKind::NotFound,
-                format!("{} is a share, not a folder of the network", split(path).1),
+                nc_plugin_sdk::msg!(
+                    ShareNotFolder,
+                    "{0} is a share, not a folder of the network"
+                )
+                .fill(&[&split(path).1]),
             ));
         }
         let mut listed = match net.enumerate(resource.as_ref()) {

@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use nc_plugin_sdk::sevenzip::{Library, Opening};
+use nc_plugin_sdk::sevenzip::Opening;
 
 use super::*;
 use crate::library_open::{Request, open};
@@ -14,7 +14,7 @@ impl Opening for NoAsk {}
 fn library_opened(folder: &Path, bytes: &[u8]) -> Opened {
     let path = folder.join("a.7z");
     std::fs::write(&path, bytes).unwrap();
-    let library = Library::find(folder);
+    let library = crate::test_archives::library_in(folder);
     let formats = library.formats();
     let enabled: Vec<usize> = (0..formats.len()).collect();
     let request = Request {
@@ -58,7 +58,7 @@ impl TestAsks for Asks {
 fn files(opened: &Opened) -> Vec<(usize, String)> {
     (opened.items.iter().enumerate())
         .filter(|(_, item)| !item.is_dir)
-        .map(|(index, item)| (index, item.path.join("\\")))
+        .map(|(index, item)| (index, item.path.join(std::path::MAIN_SEPARATOR_STR)))
         .collect()
 }
 
@@ -88,7 +88,10 @@ fn a_damaged_archive_fails() {
         panic!("the damage not found: {tested:?} {files:?}");
     };
     assert_eq!(fault.messages[0], "CRC check failed");
-    assert_eq!(fault.messages[1], r"docs\readme.txt");
+    assert_eq!(
+        fault.messages[1],
+        crate::test_archives::native(r"docs\readme.txt")
+    );
     assert_eq!(fault.messages[2], opened.path.display().to_string());
 }
 
@@ -191,7 +194,7 @@ fn the_progress_comes_to_its_total() {
     assert!(
         asks.shown
             .iter()
-            .any(|(file, _, _)| file == r"docs\readme.txt"),
+            .any(|(file, _, _)| *file == crate::test_archives::native(r"docs\readme.txt")),
         "{:?}",
         asks.shown
     );
@@ -227,10 +230,13 @@ fn a_failure_is_named_by_the_files_path() {
     let mut opened = library_opened(temp.path(), &bytes);
     let index = |path: &str| {
         (opened.items.iter())
-            .position(|item| item.path.join("\\") == path)
+            .position(|item| item.path.join(std::path::MAIN_SEPARATOR_STR) == path)
             .unwrap()
     };
-    let (readme, top) = (index(r"docs\readme.txt"), index("top.txt"));
+    let (readme, top) = (
+        index(&crate::test_archives::native(r"docs\readme.txt")),
+        index("top.txt"),
+    );
     let named = test_files(
         &mut opened,
         &[(readme, "readme.txt".to_string())],
@@ -248,7 +254,10 @@ fn a_failure_is_named_by_the_files_path() {
     let Err(Untested::Failed(fault)) = passed_over else {
         panic!("{passed_over:?}");
     };
-    assert_eq!(fault.messages[1], r"docs\readme.txt");
+    assert_eq!(
+        fault.messages[1],
+        crate::test_archives::native(r"docs\readme.txt")
+    );
 }
 
 /// A password the archive was given is not asked; an empty one is.

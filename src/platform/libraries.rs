@@ -1,5 +1,6 @@
 //! Libraries loaded while the program runs (ADR-0016: the plugins' DLLs): open one, find an exported
-//! function in it; dropping it unloads it. A library's dependencies are looked for beside it first.
+//! function in it; dropping it unloads it. A library's dependencies are looked for beside it first on
+//! Windows; on Linux as the system finds them (`dlopen`: its `RUNPATH`, the cache).
 
 pub use super::os::Library;
 

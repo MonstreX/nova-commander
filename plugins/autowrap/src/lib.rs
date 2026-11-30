@@ -9,10 +9,10 @@
 //! the same file; with none known there, the first key in an editor, a key that types a character is
 //! one - review D10: a line left in another editor counted, the first character typed never wrapped).
 
-use nc_plugin_sdk::{Dialog, DialogItem, Host, Info, Plugin, Position, export_plugin};
+use nc_plugin_sdk::{Dialog, DialogItem, Host, Info, Msg, Plugin, Position, export_plugin, msg};
 
 /// Its item in the editor's plugin commands and its dialog's title (FAR's `MAutoWrap`).
-const ITEM: &str = "Auto wrap";
+const ITEM: Msg = msg!(AutoWrap, "Auto wrap");
 /// The dialog's items read back.
 const ENABLE: usize = 0;
 const MARGIN: usize = 1;
@@ -57,20 +57,41 @@ impl AutoWrap {
         let options = self.options();
         let host = &self.host;
         let items = vec![
-            DialogItem::check("Enable auto &wrap", options.wrap).at(5, 2, 5, 2),
+            DialogItem::check(
+                msg!(EnableAutoWrap, "Enable auto &wrap").text(),
+                options.wrap,
+            )
+            .at(5, 2, 5, 2),
             DialogItem::edit(&options.margin.to_string()).at(5, 3, 7, 3),
-            DialogItem::text("Right &margin").at(9, 3, 21, 3),
+            DialogItem::text(msg!(RightMargin, "Right &margin").text()).at(9, 3, 21, 3),
             DialogItem::separator().at(-1, 4, -1, 4),
-            DialogItem::text("File masks delimited with commas, where wrap should be &enabled")
-                .at(5, 5, 70, 5),
+            DialogItem::text(
+                msg!(
+                    WrapMasks,
+                    "File masks delimited with commas, where wrap should be &enabled"
+                )
+                .text(),
+            )
+            .at(5, 5, 70, 5),
             DialogItem::edit(&options.masks).at(5, 6, 70, 6),
-            DialogItem::text("File masks delimited with commas, where wrap should be &disabled")
-                .at(5, 7, 70, 7),
+            DialogItem::text(
+                msg!(
+                    NoWrapMasks,
+                    "File masks delimited with commas, where wrap should be &disabled"
+                )
+                .text(),
+            )
+            .at(5, 7, 70, 7),
             DialogItem::edit(&options.excluded).at(5, 8, 70, 8),
-            DialogItem::button("Ok").default_button().at(28, 10, 33, 10),
-            DialogItem::button("Cancel").at(36, 10, 45, 10),
+            DialogItem::button(msg!(Ok, "Ok").text())
+                .default_button()
+                .at(28, 10, 33, 10)
+                .center_group(),
+            DialogItem::button(msg!(Cancel, "Cancel").text())
+                .at(36, 10, 45, 10)
+                .center_group(),
         ];
-        let closed = host.dialog(&Dialog::new(ITEM, items).size(76, 13));
+        let closed = host.dialog(&Dialog::new(ITEM.text(), items).size(76, 13).fit_texts());
         if closed.button != Some(OK) {
             return;
         }

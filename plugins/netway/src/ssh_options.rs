@@ -113,6 +113,9 @@ pub fn algo_list(text: &str, table: &[(&str, &str)]) -> Vec<String> {
 
 /// The label of `name` in `table`.
 pub fn label(table: &[(&str, &str)], name: &str) -> String {
+    if name == "WARN" {
+        return nc_plugin_sdk::msg!(WarnBelowHere, "-- warn below here --").to_string();
+    }
     (table.iter().find(|(known, _)| *known == name))
         .map_or_else(|| name.to_string(), |(_, label)| label.to_string())
 }

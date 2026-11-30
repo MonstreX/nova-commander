@@ -28,7 +28,11 @@ pub(crate) fn method_named(named: &str) -> Result<Option<String>, Error> {
     (LIBRARY_METHODS.iter())
         .find(|method| method.eq_ignore_ascii_case(named))
         .map(|method| Some((*method).to_string()))
-        .ok_or_else(|| not_written(&format!("7-Zip's library writes no {named}")))
+        .ok_or_else(|| {
+            not_written(
+                &nc_plugin_sdk::msg!(NoWriter, "7-Zip's library writes no {0}").fill(&[&named]),
+            )
+        })
 }
 
 /// The new archive's format as arclite's `parse_update_command` takes it: `-t`, the profile's (`-pr`),
@@ -155,7 +159,7 @@ impl ArchivePlugin {
         let modules = crate::sfx::Modules(self.library().sfx_modules());
         let sfx = profile.sfx_of(&modules);
         if profile.create_sfx && format == "7z" && sfx.is_none() {
-            return Err(not_written(crate::sfx::WRONG_MODULE));
+            return Err(not_written(crate::sfx::WRONG_MODULE.text()));
         }
         let split = command
             .volumes

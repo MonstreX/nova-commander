@@ -7,6 +7,7 @@
 //! panel's item, Gray + / - move its cursor, the viewer's keys move a file's contents
 //! (`quick_view_text`), and the file keys do nothing.
 
+use crate::platform::files::AsText as _;
 use std::collections::HashMap;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventState, KeyModifiers};
@@ -326,7 +327,7 @@ impl App {
         // FAR's `AnotherPanel->GetCurDir()`: a tree's is the folder under its cursor.
         let dir = match self.tree_panel.as_ref().filter(|tree| tree.side == other) {
             Some(tree) => {
-                (tree.current()).map_or_else(String::new, |item| item.path.display().to_string())
+                (tree.current()).map_or_else(String::new, |item| item.path.text().into_owned())
             }
             None => self.panels[other.index()].path.to_string(),
         };

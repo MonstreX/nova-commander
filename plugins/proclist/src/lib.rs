@@ -26,6 +26,7 @@ pub mod table;
 mod texts;
 pub mod tree;
 
+use nc_plugin_sdk::msg;
 use std::collections::HashMap;
 
 use nc_plugin_sdk::{
@@ -325,7 +326,10 @@ impl nc_plugin_sdk::Plugin for ProcList {
         if command.trim_start().starts_with("\\\\") {
             return Err(Error::new(
                 ErrorKind::Unsupported,
-                "Another computer's processes are not shown yet",
+                msg!(
+                    AnotherComputerSProcessesAre,
+                    "Another computer's processes are not shown yet"
+                ),
             ));
         }
         Ok(KeyAnswer::go(KeyGo::Open(self.open())))
@@ -335,7 +339,7 @@ impl nc_plugin_sdk::Plugin for ProcList {
         if path != "/" {
             return Err(Error::new(
                 ErrorKind::NotFound,
-                format!("The process list has no folder {path}"),
+                nc_plugin_sdk::msg!(NoFolder, "The process list has no folder {0}").fill(&[&path]),
             ));
         }
         Ok(self.entries(instance))

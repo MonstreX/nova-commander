@@ -207,9 +207,17 @@ fn a_name_column_with_o_shows_a_whole_paths_last_name() {
         };
         cell(&entry, &column, false, false, false).text
     };
-    assert_eq!(text(r"E:\dev\a.txt", false), "a.txt     ");
+    // A plugin's whole path: Windows' `E:\dev\a.txt`; elsewhere its `/` as the host shows it.
+    let whole = |path: &str| {
+        if cfg!(windows) {
+            format!("E:{}", path.replace('/', "\\"))
+        } else {
+            path.replace('/', &crate::vfs::SLASH_STAND_IN.to_string())
+        }
+    };
+    assert_eq!(text(&whole("/dev/a.txt"), false), "a.txt     ");
     assert_eq!(
-        text(r"E:\dev\sub\", true),
+        text(&whole("/dev/sub/"), true),
         "sub       ",
         "a folder's ending separator"
     );

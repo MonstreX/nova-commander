@@ -4,6 +4,7 @@
 //! file's path from the folder tested, the archive's path), Esc stops it. Its window: `{N%} Testing
 //! archive...`, the file at hand, how much of how much at what speed, the bar.
 
+use nc_plugin_sdk::{Msg, msg};
 use std::time::Duration;
 
 use crate::extract::Fault;
@@ -12,10 +13,10 @@ use crate::opened::Opened;
 use crate::progress::{SIZES, SPEEDS, WIDTH, bar, data_size, percent};
 
 /// arclite's `MSG_PROGRESS_TEST`.
-pub const TESTING: &str = "Testing archive...";
+pub const TESTING: Msg = msg!(TestingArchive, "Testing archive...");
 
 /// arclite's `MSG_TEST_OK`.
-pub const TEST_OK: &str = "Archive test complete";
+pub const TEST_OK: Msg = msg!(ArchiveTestComplete, "Archive test complete");
 
 /// What a test asks the user and tells.
 pub trait TestAsks {

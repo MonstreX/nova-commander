@@ -9,17 +9,18 @@ use super::panel_names::{
     cased, extension_cell, last_name, link_status_name, name_cell, split_extension,
 };
 use super::size_format::{SizeStyle, format_size};
+use crate::lang::{Msg, msg};
 use crate::platform;
 use crate::platform::files::LinkKind;
 use crate::vfs::{Entry, FolderSize};
 
 /// Labels in the size column of folders and links (`MListUp`, `MListFolder`, `MListJunction`,
 /// `MListSymlink`, `MListUnknownReparsePoint`; `MListBrackets` around them when they fit).
-const UP_LABEL: &str = "Up";
-const FOLDER_LABEL: &str = "Folder";
-const JUNCTION_LABEL: &str = "Junction";
-const SYMLINK_LABEL: &str = "Symlink";
-const UNKNOWN_LINK_LABEL: &str = "?Symlink?";
+const UP_LABEL: Msg = msg!(ListUp, "Up");
+const FOLDER_LABEL: Msg = msg!(ListFolder, "Folder");
+const JUNCTION_LABEL: Msg = msg!(ListJunction, "Junction");
+const SYMLINK_LABEL: Msg = msg!(ListSymlink, "Symlink");
+const UNKNOWN_LINK_LABEL: Msg = msg!(ListUnknownReparsePoint, "?Symlink?");
 /// After a link's name (not in FAR, which can only put a mark before the name): ` →`.
 pub(super) const LINK_ARROW: &str = " →";
 const LABEL_WIDTH: usize = 6;
@@ -173,6 +174,8 @@ pub fn cell_in(
             let text = (entry.texts.as_deref()).map_or("", |texts| texts.description.as_str());
             Cell::plain(clipped(text, width))
         }
+        ColumnKind::Owner => Cell::plain(clipped(entry.owner(), width)),
+        ColumnKind::Group => Cell::plain(clipped(entry.group(), width)),
     }
 }
 
@@ -285,11 +288,11 @@ fn size_text(entry: &Entry, size: u64, column: &Column) -> String {
         );
     }
     let label = if entry.is_parent {
-        format::center(UP_LABEL, LABEL_WIDTH)
+        format::center(&UP_LABEL, LABEL_WIDTH)
     } else if let Some(kind) = entry.link {
         link_label(kind).to_string()
     } else {
-        format::center(FOLDER_LABEL, LABEL_WIDTH)
+        format::center(&FOLDER_LABEL, LABEL_WIDTH)
     };
     let label = if label.chars().count() + 2 <= width {
         format!("<{label}>")
@@ -303,9 +306,9 @@ fn size_text(entry: &Entry, size: u64, column: &Column) -> String {
 /// `MListUnknownReparsePoint`).
 fn link_label(kind: LinkKind) -> &'static str {
     match kind {
-        LinkKind::Junction => JUNCTION_LABEL,
-        LinkKind::Symlink => SYMLINK_LABEL,
-        LinkKind::Reparse(_) => kind.name().unwrap_or(UNKNOWN_LINK_LABEL),
+        LinkKind::Junction => JUNCTION_LABEL.text(),
+        LinkKind::Symlink => SYMLINK_LABEL.text(),
+        LinkKind::Reparse(_) => kind.name().unwrap_or(UNKNOWN_LINK_LABEL.text()),
     }
 }
 

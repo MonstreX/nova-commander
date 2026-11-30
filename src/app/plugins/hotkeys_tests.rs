@@ -1,7 +1,7 @@
 //! The plugins' hotkeys as FAR's (`SetHotKeyDialog`, `CommandsMenu`, `AddPluginItems`): F11's menu with
 //! its automatic hotkeys and "Shift+F1, F4, F3" under it, F4 giving an item its own (kept in the settings,
 //! then "&k  text"), a space taking it away; the drive menu's F4 the same.
-#![cfg(windows)]
+#![cfg(any(windows, target_os = "linux"))]
 
 use std::time::{Duration, Instant};
 
@@ -15,7 +15,7 @@ use crate::plugin_host::tests::{install_probe, load as load_plugins};
 fn probe_app(name: &str) -> (tempfile::TempDir, App) {
     let temp = tempfile::tempdir().unwrap();
     let manifest =
-        format!(r#"{{"name": "{name}", "version": "1", "api": 11, "library": "probe"}}"#);
+        format!(r#"{{"name": "{name}", "version": "1", "api": 12, "library": "probe"}}"#);
     let place = install_probe(temp.path(), name, &manifest);
     std::fs::write(place.join("disks.txt"), "Temp").unwrap();
     let mut app = app_in(temp.path());
@@ -83,7 +83,7 @@ fn f11_gives_its_own_hotkeys_until_one_is_given_then_the_users() {
     );
     let saved = app.to_settings();
     assert_eq!(
-        saved.other.get("plugins.hotone.hotkeys.commands.Say hello"),
+        saved.other.get("plugins.hotone.hotkeys.commands.0"),
         Some(&serde_json::json!("z"))
     );
     // FAR's fixed field of one place: the hotkey shown, the cursor on it, typed over.
@@ -102,7 +102,7 @@ fn f11_gives_its_own_hotkeys_until_one_is_given_then_the_users() {
     assert!(
         !app.plugins
             .kept_settings
-            .contains_key("plugins.hotone.hotkeys.commands.Say hello")
+            .contains_key("plugins.hotone.hotkeys.commands.0")
     );
 }
 

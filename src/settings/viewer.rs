@@ -43,7 +43,8 @@ pub struct ViewerSettings {
     /// FAR's `AutoDetectCodePage`: UTF-8 and UTF-16 told by their bytes; off, by their mark alone.
     #[serde(rename = "viewer.autoDetectCodePage")]
     pub auto_detect: bool,
-    /// FAR's `DefaultCodePage`: a file's code page when nothing tells it (0: ANSI, FAR's `CP_DEFAULT`).
+    /// FAR's `DefaultCodePage`: a file's code page when nothing tells it (0: ANSI, FAR's `CP_DEFAULT`;
+    /// the system's default: `platform::locale::DEFAULT_CODE_PAGE`).
     #[serde(rename = "viewer.defaultCodePage")]
     pub default_page: u32,
     /// FAR's `DetectDumpMode`: a file with a NUL in its first 2 KB opened in dump mode.
@@ -102,7 +103,7 @@ impl Default for ViewerSettings {
             use_external: false,
             external_command: String::new(),
             auto_detect: true,
-            default_page: 0,
+            default_page: crate::platform::locale::DEFAULT_CODE_PAGE,
             detect_dump: true,
             save_position: true,
             save_code_page: true,

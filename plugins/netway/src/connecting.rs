@@ -8,7 +8,7 @@
 
 use std::path::PathBuf;
 
-use nc_plugin_sdk::{Host, InputOptions, Message};
+use nc_plugin_sdk::{Host, InputOptions, Message, msg};
 
 use crate::NetWay;
 use crate::address::Address;
@@ -25,34 +25,14 @@ const WIDTH: usize = 66;
 
 /// WinSCP's `MSG_UNKNOWN_KEY4`, its buttons Yes / No / Cancel.
 pub fn unknown_key_text(key: &HostKey) -> Vec<String> {
-    let text = format!(
-        "Continue connecting to an unknown server and add its host key to a cache?\n\n\
-         The server's host key was not found in the cache. You have no guarantee that the server is \
-         the computer you think it is.\n\n\
-         The server's {} key details are:\n\n{}\n\n\
-         If you trust this host, press Yes. To connect without adding host key to the cache, press \
-         No. To abandon the connection press Cancel.",
-        key.algorithm, key.fingerprint
-    );
+    let text = msg!(ContinueConnectingToAn, "Continue connecting to an unknown server and add its host key to a cache?\n\nThe server's host key was not found in the cache. You have no guarantee that the server is the computer you think it is.\n\nThe server's {0} key details are:\n\n{1}\n\nIf you trust this host, press Yes. To connect without adding host key to the cache, press No. To abandon the connection press Cancel.").fill(&[&key.algorithm, &key.fingerprint]);
     wrapped(&text)
 }
 
 /// WinSCP's `MSG_DIFFERENT_KEY5` (the plugin's name for WinSCP's; no "Add": a key of the kind kept
 /// beside the old one would still be "changed"), its buttons Update / Skip / Cancel.
 pub fn changed_key_text(key: &HostKey) -> Vec<String> {
-    let text = format!(
-        "WARNING - POTENTIAL SECURITY BREACH!\n\n\
-         The server's host key does not match the one NetWay has in cache. This means that either the \
-         server administrator has changed the host key, the server presents different key under \
-         certain circumstance, or you have actually connected to another computer pretending to be \
-         the server.\n\n\
-         The new {} key details are:\n\n{}\n\n\
-         If you were expecting this change, trust the new key and want to continue connecting to the \
-         server, press Update to update cache. If you want to carry on connecting but without updating \
-         the cache, press Skip. If you want to abandon the connection completely, press Cancel. \
-         Pressing Cancel is the ONLY guaranteed safe choice.",
-        key.algorithm, key.fingerprint
-    );
+    let text = msg!(WarningPotentialSecurityBreach, "WARNING - POTENTIAL SECURITY BREACH!\n\nThe server's host key does not match the one NetWay has in cache. This means that either the server administrator has changed the host key, the server presents different key under certain circumstance, or you have actually connected to another computer pretending to be the server.\n\nThe new {0} key details are:\n\n{1}\n\nIf you were expecting this change, trust the new key and want to continue connecting to the server, press Update to update cache. If you want to carry on connecting but without updating the cache, press Skip. If you want to abandon the connection completely, press Cancel. Pressing Cancel is the ONLY guaranteed safe choice.").fill(&[&key.algorithm, &key.fingerprint]);
     wrapped(&text)
 }
 
@@ -88,7 +68,7 @@ pub fn key_answer(button: Option<usize>) -> Answer {
 pub fn failure_text(failure: &Failure) -> Option<String> {
     match failure {
         Failure::Cancelled => None,
-        Failure::Refused => Some("Access denied.".to_string()),
+        Failure::Refused => Some(msg!(AccessDenied, "Access denied.").to_string()),
         other => Some(other.to_string()),
     }
 }
@@ -115,18 +95,37 @@ fn answer(host: &Host, title: &str, question: Question) -> Reply {
 fn certificate_answer(host: &Host, certificate: &crate::ftp_login::Certificate) -> Answer {
     let text = crate::ftp_tls::prompt(&certificate.unknown);
     let lines: Vec<&str> = text.split('\n').collect();
-    let message = (Message::new("Warning", &lines).warning().left_align())
-        .buttons(&["&Yes", "&No", "&Cancel"]);
+    let message = (Message::new(msg!(Warning, "Warning").text(), &lines)
+        .warning()
+        .left_align())
+    .buttons(&[
+        msg!(Yes, "&Yes").text(),
+        msg!(No, "&No").text(),
+        msg!(Cancel2, "&Cancel").text(),
+    ]);
     key_answer(host.show(&message))
 }
 
 fn host_key(host: &Host, key: &HostKey) -> Answer {
     let (lines, buttons) = match key.known {
-        Known::Changed => (changed_key_text(key), ["&Update", "&Skip", "&Cancel"]),
-        _ => (unknown_key_text(key), ["&Yes", "&No", "&Cancel"]),
+        Known::Changed => (
+            changed_key_text(key),
+            [
+                msg!(Update, "&Update"),
+                msg!(Skip, "&Skip"),
+                msg!(Cancel2, "&Cancel"),
+            ],
+        ),
+        _ => (
+            unknown_key_text(key),
+            [msg!(Yes, "&Yes"), msg!(No, "&No"), msg!(Cancel2, "&Cancel")],
+        ),
     };
     let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-    let message = (Message::new("Warning", &lines).warning().left_align()).buttons(&buttons);
+    let message = (Message::new(msg!(Warning, "Warning").text(), &lines)
+        .warning()
+        .left_align())
+    .buttons(&buttons.map(nc_plugin_sdk::Msg::text));
     key_answer(host.show(&message))
 }
 
@@ -175,14 +174,20 @@ impl NetWay {
             Some(stored) => match self.store.load(stored) {
                 Ok(loaded) => (loaded.session, stored.clone()),
                 Err(error) => {
-                    self.error(&format!("Cannot initialize session '{stored}'.\n{error}"));
+                    self.error(
+                        &msg!(
+                            CannotInitializeSession,
+                            "Cannot initialize session '{0}'.\n{1}"
+                        )
+                        .fill(&[&stored, &error]),
+                    );
                     return None;
                 }
             },
             None => (address.session.clone(), address.session.default_name()),
         };
         if session.host.trim().is_empty() {
-            self.error("No host name specified.");
+            self.error(msg!(NoHostNameSpecified, "No host name specified.").text());
             return None;
         }
         let options = session.options();
@@ -211,7 +216,7 @@ impl NetWay {
     /// told why, or stopped it).
     pub(crate) fn log_in(&mut self, plan: &Plan, title: &str) -> Option<login::Started> {
         let host = self.host;
-        host.busy(title, &[login::CONNECTING]);
+        host.busy(title, &[login::CONNECTING.text()]);
         if let Err(error) = self.make_runtime() {
             self.error(&error.to_string());
             return None;

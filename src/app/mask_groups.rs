@@ -10,10 +10,11 @@ use super::dialog::{ConfirmAction, Dialog, FormAction};
 use super::edit_list::EditListKind;
 use super::form::{Control, EditHistory, Form, Item};
 use super::line_input::LineInput;
+use crate::lang::{Msg, msg};
 use crate::settings::MaskGroup;
 use crate::vfs::FileMask;
 
-pub(super) const TITLE: &str = "Groups of file masks";
+pub(super) const TITLE: Msg = msg!(MaskGroupTitle, "Groups of file masks");
 const NAME: usize = 1;
 const MASKS: usize = 3;
 /// FAR's `NameWidth`.
@@ -21,8 +22,104 @@ const NAME_WIDTH: usize = 10;
 /// FAR's `AddEditField(.., 60)`.
 const EDIT_WIDTH: u16 = 60;
 
+/// The default groups: FAR's on Windows, far2l's on Unix.
+const DEFAULTS: &[(&str, &str)] = if crate::platform::files::WINDOWS_ATTRIBUTES {
+    &FAR_DEFAULTS
+} else {
+    &FAR2L_DEFAULTS
+};
+
+/// far2l's `ApplyDefaultMaskGroups` (`cfg/MaskGroups.cpp`; review of the Linux implementation D3: its
+/// highlighting groups name them).
+const FAR2L_DEFAULTS: [(&str, &str); 16] = [
+    (
+        "arc",
+        "*.777,*.[bg]zip,*.[bxg7]z,*.[lw]sz,*.[zj],*.a[0-9][0-9],*.ac[bei],*.ain,*.ar[cj],*.boa,\
+         *.bs[2a],*.bz2,*.cab,*.chz,*.cpio,*.cue,*.ddi,*.deb,*.grp,*.h[ay]p,*.ha,*.hpk,*.hqx,*.ice,\
+         *.imp,*.iso,*.jar,*.lha,*.lim,*.lzh,*.msi,*.nrg,*.pa[ck],*.qpr,*.r[0-9][0-9],*.rar,*.rk,\
+         *.rkv,*.rpm,*.sea,*.sit,*.sqz,*.t[agbx]z,*.tar,*.uc2,*.ufa,*.x2,*.zip,*.zoo,*.zst",
+    ),
+    (
+        "temp",
+        "*.back,*.backup,*.bak,*.cache,*.old,*.temp,*.tmp,temp,temp.*,temporary*",
+    ),
+    ("tmp", "<temp>"),
+    (
+        "exec",
+        "*.AppImage,*.apk,*.bat,*.cmd,*.com,*.elf,*.exe,*.pl,*.rb,*.run,*.sh",
+    ),
+    (
+        "shared",
+        "*.a,*.dll,*.dll.*,*.lib,*.o,*.obj,*.pyo,*.so,*.so.*,*.sys,*.vim",
+    ),
+    (
+        "sound",
+        "*.669,*.aac,*.ac3,*.aif,*.aiff,*.amf,*.amr,*.ams,*.ape,*.as,*.asf,*.au,*.cda,*.cmf,*.dbm,\
+         *.digi,*.dmf,*.dsm,*.fla,*.flac,*.gdm,*.gmd,*.gsm,*.hmi,*.hmp,*.hmz,*.iff,*.imf,*.it,*.itg,\
+         *.itp,*.itz,*.j2b,*.kar,*.la,*.lap,*.lqt,*.m3u,*.m3u8,*.m4a,*.mac,*.mdl,*.mdz,*.med,*.mid,\
+         *.midi,*.mids,*.miz,*.mmf,*.mo3,*.mod,*.mp1,*.mp2,*.mp3,*.mpa,*.mpc,*.mss,*.mt2,*.mtm,\
+         *.mus,*.ogg,*.okt,*.plm,*.pls,*.psm,*.ptm,*.ra,*.ram,*.rm,*.rmi,*.rmj,*.rmm,*.rmx,*.rns,\
+         *.rnx,*.rv,*.s3m,*.s3z,*.sfx,*.snd,*.speex,*.stm,*.stp,*.stz,*.tap,*.tta,*.uax,*.ult,*.voc,\
+         *.wav,*.wma,*.wv,*.xm,*.xmi,*.xmz",
+    ),
+    ("snd", "<sound>"),
+    (
+        "pic",
+        "*.ai,*.ani,*.avif,*.bmp,*.bw,*.cdr,*.cel,*.cgm,*.cmx,*.cpt,*.cur,*.dcx,*.dds,*.dib,*.emf,\
+         *.eps,*.flc,*.fli,*.fpx,*.gif,*.icl,*.ico,*.iff,*.indd,*.j2k,*.jp2,*.jpc,*.jpe,*.jpeg,\
+         *.jpeg2000,*.jpg,*.jps,*.kra,*.lbm,*.mng,*.mpo,*.pbm,*.pcx,*.pdn,*.pgm,*.pic,*.png,*.pns,\
+         *.ppm,*.psd,*.psp,*.ras,*.rgb,*.rle,*.sai,*.sgi,*.spr,*.svg,*.tga,*.tif,*.tiff,*.wbmp,\
+         *.webp,*.wmf,*.xbm,*.xcf,*.xpm,*.heic",
+    ),
+    (
+        "video",
+        "*.3g2,*.3gp,*.asf,*.avchd,*.avi,*.divx,*.enc,*.flv,*.ifo,*.m1v,*.m2ts,*.m2v,*.m4p,*.m4v,\
+         *.mkv,*.mov,*.mp2,*.mp4,*.mpe,*.mpeg,*.mpg,*.mpv,*.mts,*.ogm,*.qt,*.ra,*.ram,*.rmvb,*.swf,\
+         *.ts,*.vob,*.webm,*.wm,*.wmv",
+    ),
+    ("media", "<sound>,<video>"),
+    (
+        "doc",
+        "*.chm,*.csv,*.djvu,*.doc,*.docx,*.dot,*.epub,*.fb2,*.fb2.zip,*.hlp,*.hta,*.htm,*.html,\
+         *.htz,*.key,*.lex,*.log,*.man,*.mcw,*.md,*.mht,*.mhtml,*.nfo,*.odc,*.odf,*.odg,*.odi,*.odm,\
+         *.odp,*.ods,*.odt,*.otf,*.otg,*.oth,*.oti,*.otp,*.ots,*.ott,*.pdf,*.pip,*.pps,*.ppt,*.pptx,\
+         *.rst,*.rtf,*.sdc,*.srt,*.stc,*.sti,*.stw,*.sxc,*.sxi,*.sxw,*.tex,*.txt,*.wiz,*.wpd,*.wri,\
+         *.xlk,*.xls,*.xlsb,*.xlsm,*.xlsx,*.xlt,*.xltm,*.xslm,NEWS,read.me,readme*",
+    ),
+    ("src", "<build>,<cfg>,<code>"),
+    (
+        "build",
+        "*.gradle,makefile,*.cmake,*.make,makefile*,*.sln,*.mak,*.mk,*.in,*.mpp,*.mpt,*.mpw,*.mpx,\
+         *.mpd,*.vcxproj*,*.vcproj,*.project,*.prj,*.pro,*.dsp,*.cue,CMakeLists.txt",
+    ),
+    (
+        "cfg",
+        "*.cfg,*.conf,*.config,*.fm[li],*.hlf,*.hrc,*.hrd,*.inf,*.ini,*.json,*.manifest,*.reg,*.sln,\
+         *.toml,*.xml,*.xsd,*.xsl,*.xslt,*.yaml,*.yml",
+    ),
+    (
+        "code",
+        "*.applescript,*.as,*.asa,*.asax,*.asm,*.awk,*.bas,*.bash,*.bsh,*.c,*.c++,*.cabal,*.cc,*.cgi,\
+         *.clj,*.cp,*.cpp,*.cr,*.cs,*.css,*.csx,*.cxx,*.d,*.dart,*.def,*.di,*.diff,*.dot,*.dpr,*.el,\
+         *.elc,*.elm,*.epp,*.erl,*.ex,*.exs,*.fish,*.frag,*.fragment,*.fragmentshader,*.fs,*.fsh,\
+         *.fsi,*.fsx,*.fx,*.geom,*.glsl,*.go,*.groovy,*.gv,*.gvy,*.h,*.h++,*.hh,*.hlsl,*.hpp,*.hs,\
+         *.htc,*.hxx,*.inc,*.inl,*.ipp,*.ipynb,*.jam,*.java,*.jl,*.js,*.jsm,*.kt,*.kts,*.less,*.lisp,\
+         *.ll,*.ltx,*.lua,*.m,*.m4,*.matlab,*.mir,*.ml,*.mli,*.mn,*.nb,*.p,*.pas,*.patch,*.perl,*.php,\
+         *.pixel,*.pl,*.pm,*.pod,*.pp,*.prf,*.ps1,*.psd1,*.psm1,*.purs,*.py,*.qml,*.r,*.rb,*.reg,*.rs,\
+         *.sample,*.sass,*.sbt,*.scala,*.scss,*.sh,*.sql,*.src,*.swift,*.t,*.tcl,*.td,*.tex,*.ts,\
+         *.tsx,*.vb,*.vert,*.vertex,*.vertexshader,*.vs,*.vsh,*.wsdl,*.xaml,*.xhtml,*.zsh,PKGBUILD",
+    ),
+    (
+        "3d",
+        "*.3d,*.3df,*.3dm,*.3ds,*.3dxml,*.amf,*.asymptote,*.blend,*.collada,*.dds,*.dgn,*.drawings,\
+         *.dwf,*.dwg,*.dxf,*.flt,*.fvrml,*.gltf,*.hdr,*.hsf,*.iges,*.imml,*.ipa,*.jt,*.ktx,*.ma,*.mb,\
+         *.opengex,*.ply,*.pov-ray,*.prc,*.sdkmesh,*.skp,*.step,*.stl,*.u3d,*.vrml,*.x,*.x3d,*.xaml,\
+         *.xgl,*.xvl,*.xvrml",
+    ),
+];
+
 /// FAR's `ApplyDefaultMaskGroups`.
-const DEFAULTS: [(&str, &str); 3] = [
+const FAR_DEFAULTS: [(&str, &str); 3] = [
     (
         "arc",
         "*.zip,*.rar,*.[7bgxl]z,*.[bg]zip,*.tar,*.t[agbxl]z,*.z,*.ar[cj],*.r[0-9][0-9],*.a[0-9][0-9],\
@@ -46,7 +143,7 @@ pub(super) fn restored(saved: &[MaskGroup]) -> Vec<MaskGroup> {
 
 /// The default groups put in, each in place of one of its name.
 fn put_defaults(groups: &mut Vec<MaskGroup>) {
-    for (name, masks) in DEFAULTS {
+    for &(name, masks) in DEFAULTS {
         put(
             groups,
             MaskGroup {
@@ -91,31 +188,44 @@ fn button(y: u16, label: &str, default: bool) -> Item {
 /// FAR's `DialogBuilder` of the group: its name and its masks, OK and Cancel.
 fn group_form(group: &MaskGroup) -> Form {
     let items = vec![
-        Item::new(5, 2, Control::Text("&Name:".to_string())),
+        Item::new(
+            5,
+            2,
+            Control::Text(msg!(MaskGroupName, "&Name:").to_string()),
+        ),
         edit(3, &group.name),
         Item::new(
             5,
             4,
-            Control::Text("A file &mask or several file masks:".to_string()),
+            Control::Text(msg!(FindFileMasks, "A file &mask or several file masks:").to_string()),
         ),
         edit(5, &group.masks),
         Item::new(0, 6, Control::Separator),
-        button(7, "OK", true),
-        button(7, "Cancel", false),
+        button(7, msg!(Ok, "OK").text(), true),
+        button(7, msg!(Cancel, "Cancel").text(), false),
     ];
-    Form::new(TITLE, EDIT_WIDTH + 10, 10, items)
+    Form::new(TITLE.text(), EDIT_WIDTH + 10, 10, items)
 }
 
 /// F7's dialog: the name to look for.
 fn find_form() -> Form {
     let items = vec![
-        Item::new(5, 2, Control::Text("&Mask:".to_string())),
+        Item::new(
+            5,
+            2,
+            Control::Text(msg!(MaskGroupFindMask, "&Mask:").to_string()),
+        ),
         edit(3, "").with_history(EditHistory::new("MaskGroupsFindMask")),
         Item::new(0, 4, Control::Separator),
-        button(5, "OK", true),
-        button(5, "Cancel", false),
+        button(5, msg!(Ok, "OK").text(), true),
+        button(5, msg!(Cancel, "Cancel").text(), false),
     ];
-    Form::new("Filter", EDIT_WIDTH + 10, 8, items)
+    Form::new(
+        msg!(MaskGroupFilterTitle, "Filter").text(),
+        EDIT_WIDTH + 10,
+        8,
+        items,
+    )
 }
 
 impl App {
@@ -191,8 +301,11 @@ impl App {
         };
         self.show_dialog(Dialog::Confirm {
             title: TITLE.to_string(),
-            lines: vec!["Do you wish to delete".to_string(), group.name.clone()],
-            buttons: vec!["Delete", "Cancel"],
+            lines: vec![
+                msg!(MaskGroupAskDelete, "Do you wish to delete").to_string(),
+                group.name.clone(),
+            ],
+            buttons: vec![msg!(Delete, "Delete").text(), msg!(Cancel, "Cancel").text()],
             focused: 0,
             danger: false,
             action: ConfirmAction::RemoveMaskGroup(at),
@@ -209,8 +322,14 @@ impl App {
     pub(super) fn ask_restore_mask_groups(&mut self) {
         self.show_dialog(Dialog::Confirm {
             title: TITLE.to_string(),
-            lines: vec!["Do you wish to restore default mask sets?".to_string()],
-            buttons: vec!["Yes", "Cancel"],
+            lines: vec![
+                msg!(
+                    MaskGroupRestore,
+                    "Do you wish to restore default mask sets?"
+                )
+                .to_string(),
+            ],
+            buttons: vec![msg!(Yes, "Yes").text(), msg!(Cancel, "Cancel").text()],
             focused: 0,
             danger: true,
             action: ConfirmAction::RestoreMaskGroups,

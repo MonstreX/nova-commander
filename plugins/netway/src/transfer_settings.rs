@@ -9,7 +9,9 @@
 //! masks, the speed and the octal rights (WinSCP's messages) and stays on a wrong one. NetBox's speed is a
 //! combo box of 1024 down to 8: here an edit line with its history (the program has no editable combo).
 
-use nc_plugin_sdk::{Controls, Dialog, DialogEvent, DialogItem, Host, Message, Value};
+use nc_plugin_sdk::{
+    Controls, Dialog, DialogEvent, DialogItem, Host, Message, Value, msg, shown_width,
+};
 
 use crate::copy_params::{
     Attrs, CopyParams, NameCase, TransferMode, octal, rights_of_octal, speed_of_text, speed_text,
@@ -75,18 +77,31 @@ fn heading(title: &str, x: i32, y: i32, width: i32) -> DialogItem {
 /// The rights' rows: a label and R, W, X.
 fn rights_items(rights: u16, enabled: bool) -> Vec<DialogItem> {
     let mut items = Vec::new();
-    for (row, label) in ["O&wner ", "Grou&p ", "Ot&hers"].iter().enumerate() {
+    let labels = [
+        msg!(Owner3, "O&wner "),
+        msg!(Group3, "Grou&p "),
+        msg!(Others, "Ot&hers"),
+    ];
+    // The boxes after the widest label of the language shown (NetBox's column 8 at least).
+    let widest = (labels.iter())
+        .map(|label| shown_width(label))
+        .max()
+        .unwrap_or(0);
+    let boxes = RIGHT + (widest + 1).max(8);
+    for (row, label) in labels.iter().enumerate() {
         let y = 4 + i32::try_from(row).unwrap_or(0);
         items.push(at(DialogItem::text(label), RIGHT, y).disabled(!enabled));
         for (column, name) in ["R", "W", "X"].iter().enumerate() {
             let bit = 0o400 >> (row * 3 + column);
-            let x = RIGHT + 8 + 6 * i32::try_from(column).unwrap_or(0);
+            let x = boxes + 6 * i32::try_from(column).unwrap_or(0);
             let check = DialogItem::check(name, rights & bit != 0);
             items.push(at(check, x, y).disabled(!enabled));
         }
     }
-    items.push(at(DialogItem::text("Oct&al:"), RIGHT, 7).disabled(!enabled));
-    items.push(line(DialogItem::fixed("9999", &octal(rights)), RIGHT + 8, 7, 5).disabled(!enabled));
+    let octal_label = msg!(Octal, "Oct&al:");
+    let octal_at = RIGHT + (shown_width(&octal_label) + 1).max(8);
+    items.push(at(DialogItem::text(octal_label.text()), RIGHT, 7).disabled(!enabled));
+    items.push(line(DialogItem::fixed("9999", &octal(rights)), octal_at, 7, 5).disabled(!enabled));
     items
 }
 
@@ -99,21 +114,37 @@ fn ignore_enabled(rights: bool, time: bool, attrs: Attrs) -> bool {
 fn left_items(params: &CopyParams) -> Vec<DialogItem> {
     let mode = params.transfer_mode;
     let automatic = mode == TransferMode::Automatic;
-    let case = |at_case: NameCase| params.name_case == at_case;
-    vec![
+    let mut items = vec![
         at(
-            DialogItem::radio("&Text (plain text, html, ...)", mode == TransferMode::Text).group(),
+            DialogItem::radio(
+                msg!(TextPlainTextHtml, "&Text (plain text, html, ...)").text(),
+                mode == TransferMode::Text,
+            )
+            .group(),
             LEFT,
             3,
         ),
         at(
-            DialogItem::radio("&Binary (archives, doc, ...)", mode == TransferMode::Binary),
+            DialogItem::radio(
+                msg!(BinaryArchivesDoc, "&Binary (archives, doc, ...)").text(),
+                mode == TransferMode::Binary,
+            ),
             LEFT,
             4,
         ),
-        at(DialogItem::radio("Automat&ic", automatic), LEFT, 5),
         at(
-            DialogItem::text("Transfer following files in t&ext mode"),
+            DialogItem::radio(msg!(Automatic3, "Automat&ic").text(), automatic),
+            LEFT,
+            5,
+        ),
+        at(
+            DialogItem::text(
+                msg!(
+                    TransferFollowingFilesInText,
+                    "Transfer following files in t&ext mode"
+                )
+                .text(),
+            ),
             LEFT,
             6,
         )
@@ -125,38 +156,76 @@ fn left_items(params: &CopyParams) -> Vec<DialogItem> {
             37,
         )
         .disabled(!automatic),
-        heading("Filename modification", LEFT - 1, 8, 39),
+    ];
+    items.extend(case_items(params));
+    items
+}
+
+/// The filename modification and the download's options.
+fn case_items(params: &CopyParams) -> Vec<DialogItem> {
+    let case = |at_case: NameCase| params.name_case == at_case;
+    vec![
+        heading(
+            msg!(FilenameModification2, "Filename modification").text(),
+            LEFT - 1,
+            8,
+            39,
+        ),
         at(
-            DialogItem::radio("&No change     ", case(NameCase::NoChange)).group(),
+            DialogItem::radio(
+                msg!(NoChange2, "&No change     ").text(),
+                case(NameCase::NoChange),
+            )
+            .group(),
             LEFT,
             9,
         ),
         at(
-            DialogItem::radio("&Upper case", case(NameCase::Upper)),
+            DialogItem::radio(
+                msg!(UpperCase2, "&Upper case").text(),
+                case(NameCase::Upper),
+            ),
             LEFT + 19,
             9,
         ),
         at(
-            DialogItem::radio("&First upper   ", case(NameCase::FirstUpper)),
+            DialogItem::radio(
+                msg!(FirstUpper, "&First upper   ").text(),
+                case(NameCase::FirstUpper),
+            ),
             LEFT,
             10,
         ),
         at(
-            DialogItem::radio("Lo&wer case", case(NameCase::Lower)),
+            DialogItem::radio(
+                msg!(LowerCase2, "Lo&wer case").text(),
+                case(NameCase::Lower),
+            ),
             LEFT + 19,
             10,
         ),
         at(
-            DialogItem::radio("Lower case &8.3", case(NameCase::LowerShort)),
+            DialogItem::radio(
+                msg!(LowerCase832, "Lower case &8.3").text(),
+                case(NameCase::LowerShort),
+            ),
             LEFT,
             11,
         ),
         at(
-            DialogItem::check("&Replace \\:*\"?", params.replace_invalid),
+            DialogItem::check(
+                msg!(Replace, "&Replace \\:*\"?").text(),
+                params.replace_invalid,
+            ),
             LEFT + 19,
             11,
         ),
-        heading("Download options", LEFT - 1, 12, 39),
+        heading(
+            msg!(DownloadOptions, "Download options").text(),
+            LEFT - 1,
+            12,
+            39,
+        ),
     ]
 }
 
@@ -164,15 +233,22 @@ fn left_items(params: &CopyParams) -> Vec<DialogItem> {
 /// and the editor's transfers (no archive attribute cleared).
 pub fn items(params: &CopyParams, attrs: Attrs, temporary: bool) -> Vec<DialogItem> {
     let rights_on = params.preserve_rights && !attrs.no_rights;
-    let all_x = params.rights & 0o111 == 0o111;
     let mut items = vec![
-        heading("Transfer mode", LEFT - 1, 2, 39),
-        heading("Upload options", RIGHT - 1, 2, 31),
+        heading(msg!(TransferMode, "Transfer mode").text(), LEFT - 1, 2, 39),
+        heading(
+            msg!(UploadOptions, "Upload options").text(),
+            RIGHT - 1,
+            2,
+            31,
+        ),
     ];
     items.extend(left_items(params));
     items.push(
         at(
-            DialogItem::check("Preserve rea&d-only", params.preserve_read_only),
+            DialogItem::check(
+                msg!(PreserveReadOnly2, "Preserve rea&d-only").text(),
+                params.preserve_read_only,
+            ),
             LEFT,
             13,
         )
@@ -180,42 +256,78 @@ pub fn items(params: &CopyParams, attrs: Attrs, temporary: bool) -> Vec<DialogIt
     );
     items.push(
         at(
-            DialogItem::check("&Set permissions", params.preserve_rights),
+            DialogItem::check(
+                msg!(SetPermissions2, "&Set permissions").text(),
+                params.preserve_rights,
+            ),
             RIGHT,
             3,
         )
         .disabled(attrs.no_rights),
     );
     items.extend(rights_items(params.rights, rights_on));
+    items.extend(rights_options(params, attrs, temporary));
+    items.extend(other_items(params));
+    items
+}
+
+/// The rights' options (add X, ignore errors, the archive bit) and the common options.
+fn rights_options(params: &CopyParams, attrs: Attrs, temporary: bool) -> Vec<DialogItem> {
+    let rights_on = params.preserve_rights && !attrs.no_rights;
+    let all_x = params.rights & 0o111 == 0o111;
     let add_x = params.add_x_to_dirs && !all_x;
+    let mut items = Vec::new();
     items.extend([
-        at(DialogItem::check("Add &X to directories", add_x), RIGHT, 8)
-            .disabled(!rights_on || all_x),
         at(
-            DialogItem::check("&Ignore permission errors", params.ignore_perm_errors),
+            DialogItem::check(
+                msg!(AddXToDirectories2, "Add &X to directories").text(),
+                add_x,
+            ),
+            RIGHT,
+            8,
+        )
+        .disabled(!rights_on || all_x),
+        at(
+            DialogItem::check(
+                msg!(IgnorePermissionErrors2, "&Ignore permission errors").text(),
+                params.ignore_perm_errors,
+            ),
             RIGHT,
             9,
         )
         .disabled(!ignore_enabled(rights_on, params.preserve_time, attrs)),
         at(
-            DialogItem::check("Clear 'Archi&ve' attribute", params.clear_archive),
+            DialogItem::check(
+                msg!(ClearArchiveAttribute2, "Clear 'Archi&ve' attribute").text(),
+                params.clear_archive,
+            ),
             RIGHT,
             10,
         )
         .disabled(temporary || attrs.no_clear_archive),
-        heading("Common options", RIGHT - 1, 11, 31),
+        heading(
+            msg!(CommonOptions, "Common options").text(),
+            RIGHT - 1,
+            11,
+            31,
+        ),
         at(
-            DialogItem::check("Preserve timesta&mp", params.preserve_time),
+            DialogItem::check(
+                msg!(PreserveTimestamp, "Preserve timesta&mp").text(),
+                params.preserve_time,
+            ),
             RIGHT,
             12,
         ),
         at(
-            DialogItem::check("&Calculate total size", params.calculate_size),
+            DialogItem::check(
+                msg!(CalculateTotalSize, "&Calculate total size").text(),
+                params.calculate_size,
+            ),
             RIGHT,
             13,
         ),
     ]);
-    items.extend(other_items(params));
     items
 }
 
@@ -228,18 +340,26 @@ fn other_items(params: &CopyParams) -> Vec<DialogItem> {
     };
     vec![
         DialogItem {
-            text: " Other ".to_string(),
+            text: msg!(Other2, " Other ").to_string(),
             ..DialogItem::separator()
         }
         .at(-1, 14, -1, 14),
-        at(DialogItem::text("File mas&k (example: *|.svn/):"), LEFT, 15),
+        at(
+            DialogItem::text(msg!(FileMaskExample, "File mas&k (example: *|.svn/):").text()),
+            LEFT,
+            15,
+        ),
         line(
             DialogItem::edit(&params.include_mask).history("WinscpFileMask", false),
             LEFT,
             16,
             37,
         ),
-        at(DialogItem::text("Sp&eed (KB/s):"), RIGHT, 16),
+        at(
+            DialogItem::text(msg!(SpeedKbS, "Sp&eed (KB/s):").text()),
+            RIGHT,
+            16,
+        ),
         line(
             DialogItem::edit(&speed_text(params.speed_limit)).history("SpeedLimit", false),
             RIGHT + 15,
@@ -247,15 +367,31 @@ fn other_items(params: &CopyParams) -> Vec<DialogItem> {
             12,
         ),
         at(
-            DialogItem::check("Use te&mporary directory for downloads", temp),
+            DialogItem::check(
+                msg!(
+                    UseTemporaryDirectoryForDownloads,
+                    "Use te&mporary directory for downloads"
+                )
+                .text(),
+                temp,
+            ),
             LEFT,
             17,
         ),
-        at(DialogItem::text("&Temporary directory:"), LEFT, 18).disabled(!temp),
+        at(
+            DialogItem::text(msg!(TemporaryDirectory, "&Temporary directory:").text()),
+            LEFT,
+            18,
+        )
+        .disabled(!temp),
         line(DialogItem::edit(&folder).edit_path(), LEFT + 21, 18, 18).disabled(!temp),
         DialogItem::separator().at(-1, 19, -1, 19),
-        at(DialogItem::button("&Ok").default_button(), 31, 20),
-        at(DialogItem::button("&Cancel"), 38, 20),
+        at(
+            DialogItem::button(msg!(Ok3, "&Ok").text()).default_button(),
+            31,
+            20,
+        ),
+        at(DialogItem::button(msg!(Cancel2, "&Cancel").text()), 38, 20),
     ]
 }
 
@@ -374,7 +510,9 @@ pub fn ask(
     attrs: Attrs,
     temporary: bool,
 ) -> Option<CopyParams> {
-    let dialog = Dialog::new(title, items(params, attrs, temporary)).size(79, 23);
+    let dialog = Dialog::new(title, items(params, attrs, temporary))
+        .size(79, 23)
+        .fit_texts();
     let closed = host.dialog_with(&dialog, |event, controls| match event {
         DialogEvent::Changed(item) => {
             follow(controls, item, attrs);
@@ -382,7 +520,11 @@ pub fn ask(
         }
         DialogEvent::Close(Some(OK)) => match wrong(&values_of(controls)) {
             Some((item, error)) => {
-                let _ = host.show(&Message::new("Error", &[&error]).warning().buttons(&["&Ok"]));
+                let _ = host.show(
+                    &Message::new(msg!(Error, "Error").text(), &[&error])
+                        .warning()
+                        .buttons(&[msg!(Ok3, "&Ok").text()]),
+                );
                 controls.focus(item);
                 false
             }

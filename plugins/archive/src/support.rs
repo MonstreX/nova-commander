@@ -87,7 +87,8 @@ pub fn zip_of(files: &[(&str, &[u8])]) -> Vec<u8> {
 pub fn opened(path: &Path) -> Option<Opened> {
     struct NoAsk;
     impl Opening for NoAsk {}
-    let library = Library::find(Path::new("."));
+    let preferred = std::env::var_os("NC_TEST_7Z").map(std::path::PathBuf::from);
+    let library = Library::find_preferring(preferred.as_deref(), Path::new("."));
     let formats = library.formats();
     let enabled: Vec<usize> = (0..formats.len()).collect();
     let request = Request {

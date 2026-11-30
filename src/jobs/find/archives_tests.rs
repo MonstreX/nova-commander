@@ -117,7 +117,8 @@ fn an_archive_is_searched_after_its_file_and_named_by_its_place_inside() {
         "T|sub",
         r"T\sub|b.zip",
         r"T\sub\b.zip:\|z.txt",
-    ];
+    ]
+    .map(sys);
     assert_eq!(found, expected);
     assert_eq!(
         disk.offered(),
@@ -126,7 +127,13 @@ fn an_archive_is_searched_after_its_file_and_named_by_its_place_inside() {
     );
     assert_eq!(disk.closed(), 2, "each archive closed after its walk");
     let first = &found[1];
-    assert!(first.starts_with(r"T\a.zip:\"), "{first}");
+    assert!(first.starts_with(&sys(r"T\a.zip:\")), "{first}");
+}
+
+/// A place written as FAR shows it on Windows (`T\a.zip:\in`), as this system shows it: far2l's
+/// `T/a.zip:/in` elsewhere.
+pub(super) fn sys(windows: &str) -> String {
+    windows.replace('\\', std::path::MAIN_SEPARATOR_STR)
 }
 
 #[test]
@@ -158,7 +165,7 @@ fn the_text_is_looked_for_in_the_archives_files() {
     let found = disk.run(request);
     assert_eq!(
         found,
-        [r"T\a.zip:\|x.txt", "T|notes.txt", r"T\sub\b.zip:\|z.txt"]
+        [r"T\a.zip:\|x.txt", "T|notes.txt", r"T\sub\b.zip:\|z.txt"].map(sys)
     );
 }
 

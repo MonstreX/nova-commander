@@ -1,8 +1,8 @@
 //! Copy and move with an end in a plugin's panel (ADR-0016 §13, 5c-2): the engine against the probe's
 //! provider - files in and out in several chunks, a move within its panel one rename, a move across its
 //! panels a copy and a removal, an overwrite through a temporary name, a write it refuses mid-file.
-//! Each test names its probe alone: the providers' list is the program's.
-#![cfg(windows)]
+//! Each test names its probe alone: the providers' list is the program's. On every system the probe is
+//! built for (review of the Linux implementation E10: they ran on Windows only).
 
 use std::fs;
 
@@ -17,7 +17,7 @@ use crate::vfs::provider_for;
 pub(super) fn probe(name: &str) -> (tempfile::TempDir, PluginHost) {
     let temp = tempfile::tempdir().unwrap();
     let manifest =
-        format!(r#"{{"name": "{name}", "version": "1", "api": 11, "library": "probe"}}"#);
+        format!(r#"{{"name": "{name}", "version": "1", "api": 12, "library": "probe"}}"#);
     install_probe(temp.path(), name, &manifest);
     let host = load(temp.path(), &|_| true);
     assert!(host.failures.is_empty(), "{:?}", host.failures);

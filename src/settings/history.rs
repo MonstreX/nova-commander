@@ -173,7 +173,16 @@ pub fn history_path(settings_path: &Path) -> PathBuf {
 pub fn load(path: &Path) -> io::Result<Histories> {
     let text = match fs::read_to_string(path) {
         Ok(text) => text,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Histories::default()),
+        // No such file, or no folder for it (a file in the folder's place: Unix's ENOTDIR, Windows'
+        // "path not found"): nothing kept; the save then fails and says why.
+        Err(error)
+            if matches!(
+                error.kind(),
+                io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+            ) =>
+        {
+            return Ok(Histories::default());
+        }
         Err(error) => return Err(error),
     };
     let text = text.strip_prefix('\u{feff}').unwrap_or(&text);

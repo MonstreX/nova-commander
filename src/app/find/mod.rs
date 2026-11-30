@@ -10,6 +10,9 @@
 //! only) has the plugins open each file without any window, its insides searched (`jobs::find`); Go to,
 //! F3 / F4 on what was found there in `find::archived` and `extracted`.
 
+use crate::lang::{Msg, msg};
+use crate::platform::files::AsText as _;
+
 mod advanced;
 mod archived;
 mod background;
@@ -41,7 +44,7 @@ use crate::settings::Settings;
 use crate::vfs::{FileMask, FileOpener, VfsPath};
 use results::{FindResults, ResultsOutcome};
 
-pub(super) const FIND_TITLE: &str = "Find file";
+pub(super) const FIND_TITLE: Msg = msg!(FindFileTitle, "Find file");
 /// FAR's `AllFilesMask`.
 const ALL_FILES: &str = "*";
 /// FAR's `FINDAREA`, in the order of its list.
@@ -88,13 +91,19 @@ impl Area {
     /// The line of the list; `root` FAR's "From the root of C:" (`PrepareDriveNameStr`).
     fn label(self, root: &str) -> String {
         match self {
-            Self::AllDrives => "In &all non-removable drives".to_string(),
-            Self::LocalDrives => "In all &local drives".to_string(),
-            Self::Path => "In &PATH folders".to_string(),
+            Self::AllDrives => {
+                msg!(FindFileSearchAllDisks, "In &all non-removable drives").to_string()
+            }
+            Self::LocalDrives => {
+                msg!(FindFileSearchAllButNetwork, "In all &local drives").to_string()
+            }
+            Self::Path => msg!(FindFileSearchInPATH, "In &PATH folders").to_string(),
             Self::Root => root.to_string(),
-            Self::FromCurrent => "From the curre&nt folder".to_string(),
-            Self::Current => "The current folder onl&y".to_string(),
-            Self::Selected => "&Selected folders".to_string(),
+            Self::FromCurrent => {
+                msg!(FindFileSearchFromCurrent, "From the curre&nt folder").to_string()
+            }
+            Self::Current => msg!(FindFileSearchInCurrent, "The current folder onl&y").to_string(),
+            Self::Selected => msg!(FindFileSearchInSelected, "&Selected folders").to_string(),
         }
     }
 }
@@ -262,8 +271,13 @@ impl App {
             .as_deref()
             .map(|root| root.trim_end_matches(['\\', '/']))
         {
-            Some(root) if !root.is_empty() => format!("From the &root of {root}"),
-            _ => "From the &root folder".to_string(),
+            Some(root) if !root.is_empty() => {
+                format!(
+                    "{} {root}",
+                    msg!(FindFileSearchFromRootOfDrive, "From the &root of")
+                )
+            }
+            _ => msg!(FindFileSearchFromRootFolder, "From the &root folder").to_string(),
         }
     }
 
@@ -300,11 +314,10 @@ impl App {
         let Some(mask) = self.file_mask(&self.find.mask) else {
             // FAR's `filemasks::ErrorMessage`; the dialog stays.
             self.find.dialog = Some(form.clone());
-            self.show_dialog(Dialog::Message {
-                title: "Warning".to_string(),
-                lines: vec!["File-mask string contains errors".to_string()],
-                error: true,
-            });
+            self.show_dialog(Dialog::error(
+                msg!(Warning, "Warning").text(),
+                vec![msg!(IncorrectMask, "File-mask string contains errors").to_string()],
+            ));
             return;
         };
         self.start_find(mask);
@@ -315,7 +328,7 @@ impl App {
         let request = self.find_request(mask);
         let mut title = format!("{FIND_TITLE}: {}", self.find.mask);
         if self.find.use_filter {
-            title.push_str(" (using filter)");
+            title.push_str(msg!(FindUsingFilter, " (using filter)").text());
         }
         let text = self.find.shown_pattern();
         // FAR's `FindFolders && !Hex`: the hex box, even with nothing written in it.
@@ -485,8 +498,8 @@ impl App {
             return false;
         };
         let target = AssocTarget {
-            name: name.to_string_lossy().into_owned(),
-            current: file.display().to_string(),
+            name: name.text().into_owned(),
+            current: file.text().into_owned(),
             dir: file.parent().map(std::path::Path::to_path_buf),
         };
         self.open_target_by_association(target, mode)
@@ -526,7 +539,10 @@ impl App {
                 panel.go_to_name(name);
             }
         } else if let Err(error) = panel.change_dir(folder, name) {
-            self.show_error("Change directory", &error);
+            self.show_error(
+                msg!(DriveChangeDirectory, "Change directory").text(),
+                &error,
+            );
             return;
         }
         self.active = side;

@@ -1,6 +1,7 @@
 //! The program's own environment changes (FAR's `set NAME=value` on the command line, ADR-0006): every
 //! command started afterwards gets them. The process environment itself is left alone.
 
+use crate::platform::files::AsText as _;
 use crate::platform::process;
 
 /// FAR's variable with the folder `pushd` remembered last.
@@ -17,9 +18,27 @@ pub struct Environment {
     exit_code: i32,
     /// The code of an `exit` that asked first, while running tasks are being asked about.
     asked_exit_code: i32,
+    /// The lines handed over to run, so the tests see which ran on every system (`set` is FAR's own
+    /// on Windows, the shell's on Linux).
+    #[cfg(test)]
+    ran: Vec<String>,
 }
 
 impl Environment {
+    #[cfg(test)]
+    pub fn note_ran(&mut self, line: &str) {
+        self.ran.push(line.to_string());
+    }
+
+    /// The value the last line handed over as `set NAME=value` gives `name`; `None` for none or an
+    /// empty value (which removes it, as FAR's `set`).
+    #[cfg(test)]
+    pub fn value_set(&self, name: &str) -> Option<String> {
+        let prefix = format!("set {name}=");
+        let value = (self.ran.iter().rev()).find_map(|line| line.strip_prefix(&prefix))?;
+        (!value.is_empty()).then(|| value.to_string())
+    }
+
     /// `set NAME=value`: `%VAR%` in the value is expanded first; an empty value removes the variable.
     pub fn set(&mut self, name: &str, value: &str) {
         let value = (!value.is_empty()).then(|| self.expand(value));
@@ -99,7 +118,7 @@ impl Environment {
     /// The names of the variables the next command will have.
     pub fn names(&self) -> Vec<String> {
         let mut names: Vec<String> = std::env::vars_os()
-            .map(|(name, _)| name.to_string_lossy().into_owned())
+            .map(|(name, _)| name.text().into_owned())
             .chain(self.changes.iter().map(|(name, _)| name.clone()))
             .filter(|name| !name.is_empty() && self.get(name).is_some())
             .collect();

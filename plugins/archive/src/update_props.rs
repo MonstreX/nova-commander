@@ -204,7 +204,10 @@ pub fn properties(options: &UpdateOptions, qs_by_default: bool) -> Vec<(String, 
     let mut named: Vec<(String, Prop)> = Vec::new();
     let mut methods = 0;
     if (is_7z || is_zip) && !parsed.ignore_method {
-        named.push(("0".to_string(), Prop::Text(options.method.clone())));
+        // A zip's method by its own name, `m`: arclite's `0` is refused by 7-Zip's zip before its
+        // chains of methods (p7zip 16.02, far2l's system library: E_INVALIDARG); every 7-Zip takes `m`.
+        let name = if is_zip { "m" } else { "0" };
+        named.push((name.to_string(), Prop::Text(options.method.clone())));
         methods = 1;
     }
     if is_7z || is_zip || format != "bzip2" || level != 0 {

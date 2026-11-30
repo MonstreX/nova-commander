@@ -15,6 +15,7 @@ mod items;
 mod live;
 mod log;
 mod manifest;
+pub mod names;
 mod opening;
 pub mod panel_requests;
 mod plugin_files;
@@ -215,7 +216,7 @@ pub struct Plugin {
     pub place: PathBuf,
     worker: Worker,
     /// Its items asked again as a menu opens, not answered yet (`items`).
-    items_asked: Option<std::sync::mpsc::Receiver<PluginItems>>,
+    items_asked: Option<std::sync::mpsc::Receiver<run::Told>>,
     /// The call the program waits for: its press's number and its call's (ADR-0019 §5).
     waited: std::sync::Mutex<Option<(u64, u64)>>,
 }
@@ -374,7 +375,10 @@ impl PluginHost {
             let taken = (host.plugins.iter())
                 .any(|loaded| loaded.name.eq_ignore_ascii_case(&start.manifest.name));
             let loaded = if taken {
-                Err(format!("Another plugin is named {}", start.manifest.name))
+                Err(
+                    crate::lang::msg!(PlgAnotherNamed, "Another plugin is named {0}")
+                        .fill(&[&start.manifest.name]),
+                )
             } else {
                 start.loaded(deadline)
             };
@@ -389,8 +393,7 @@ impl PluginHost {
         host
     }
 
-    /// The data folder of the plugin `name` (API 7): `settings\Plugins\<name>`, beside the logs'
-    /// `settings\Logs`.
+    /// The data folder of the plugin `name` (API 7): `settings\Plugins\<name>`, by `settings\Logs`.
     fn data_folder(&self, name: &str) -> PathBuf {
         self.logs.with_file_name("Plugins").join(name)
     }
@@ -418,6 +421,7 @@ impl PluginHost {
         let context = HostContext::new(&manifest.name, self.sender.clone(), place, log)
             .with_data_folder(&self.data_folder(&manifest.name))
             .with_settings(plugin_settings(settings, &manifest.name))
+            .with_language(&crate::lang::chosen().main, &crate::lang::settings_folder())
             .with_panels_seen(self.panels_seen.clone());
         let (loaded_from, copied) = copies::loadable(&library);
         let starting = Worker::spawn(loaded_from, copied, context)?;

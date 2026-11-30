@@ -84,7 +84,11 @@ fn a_file_shows_its_type_and_the_parent_entry_its_folder() {
     let Showing::File { type_name, .. } = &shown(&app).what else {
         panic!("a file")
     };
-    assert!(type_name.as_ref().is_some_and(|name| !name.is_empty()));
+    // The shell's type on Windows; far2l's quick view tells none (its `strCurFileType` never set).
+    assert_eq!(
+        type_name.as_ref().is_some_and(|name| !name.is_empty()),
+        cfg!(windows)
+    );
     cursor_on(&mut app, "..");
     assert_eq!(shown(&app).path, VfsPath::local(temp.path()));
     assert!(matches!(shown(&app).what, Showing::Folder { .. }));
@@ -291,7 +295,7 @@ fn an_association_chosen_later_runs_on_the_file_shown() {
     }
     let b = temp.path().join("b.txt").display().to_string();
     assert_eq!(
-        app.environment.get("NC_ASSOC"),
+        app.environment.value_set("NC_ASSOC"),
         Some(b),
         "not the hidden list's item"
     );

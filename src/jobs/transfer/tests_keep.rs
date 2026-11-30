@@ -328,13 +328,8 @@ fn a_followed_link_gets_the_rights_of_what_it_leads_to() {
     fs::write(real.join("f"), "x").unwrap();
     grant_everyone(&real);
     let link = temp.path().join("link");
-    let made = Command::new("cmd")
-        .args(["/C", "mklink", "/J"])
-        .arg(&link)
-        .arg(&real)
-        .output()
+    crate::platform::files::make_link(crate::platform::files::NewLink::Junction, &real, &link)
         .unwrap();
-    assert!(made.status.success(), "{made:?}");
     let wanted = read_security(&real).unwrap();
     let plan = keeping(
         request(&[link], &target, false, Existing::Ask),

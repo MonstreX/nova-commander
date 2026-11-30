@@ -29,11 +29,15 @@ mod tests;
 #[cfg(test)]
 mod tests_elevation;
 #[cfg(test)]
+mod tests_elevation_temporary;
+#[cfg(test)]
 mod tests_filter;
 #[cfg(test)]
 mod tests_hard;
 #[cfg(test)]
 mod tests_keep;
+#[cfg(test)]
+mod tests_keep_unix;
 #[cfg(test)]
 mod tests_link_contents;
 #[cfg(test)]
@@ -43,9 +47,13 @@ mod tests_plugin;
 #[cfg(test)]
 mod tests_plugin_keep;
 #[cfg(test)]
+mod tests_plugin_overwrite;
+#[cfg(test)]
 mod tests_rename;
 #[cfg(test)]
 mod tests_retry;
+#[cfg(test)]
+mod tests_smart_links;
 #[cfg(test)]
 mod tests_verify;
 #[cfg(test)]
@@ -94,8 +102,12 @@ pub struct Keep {
     /// "Preserve all timestamps": creation, last access and change too.
     pub timestamps: bool,
     pub rights: Rights,
-    /// "Copy contents of symbolic links".
+    /// "Copy contents of symbolic links" (far2l's "Always copy target file").
     pub link_contents: bool,
+    /// far2l's "Smartly copy link or target file" (its default, review of the Linux implementation D5): a
+    /// link stays a link when what it leads to is copied too or it stays in its folder, else what it
+    /// leads to is copied; one to a full path inside what is copied leads to the copy, relatively.
+    pub smart_links: bool,
     /// Each copy is read back and compared with its source.
     pub verify: bool,
 }

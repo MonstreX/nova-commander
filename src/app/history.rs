@@ -2,6 +2,7 @@
 //! panels were in (Alt+F12), the files viewed and edited (Alt+F11), and what is kept between runs. Each
 //! is saved only while its switch in System settings is on; with it off it is of this run only.
 
+use crate::platform::files::AsText as _;
 use std::path::{Path, PathBuf};
 
 use super::dialog::Dialog;
@@ -9,6 +10,9 @@ use super::history_menu::HistoryMenu;
 use super::{App, Side};
 use crate::settings::history::{Entry, Histories, Kind, List, Writer, load};
 use crate::vfs::VfsPath;
+
+/// The title of the command history's errors (FAR's `MHistoryTitle`'s Russian, "История команд").
+const HISTORY_TITLE: crate::lang::Msg = crate::lang::msg!(CommandHistoryTitle, "Command history");
 
 /// What the app keeps of the histories.
 #[derive(Debug, Default)]
@@ -52,7 +56,7 @@ impl App {
     /// A command given, with the folder it was given in.
     pub(super) fn push_history(&mut self, command: &str) {
         let entry = Entry {
-            folder: self.active_folder().display().to_string(),
+            folder: self.active_folder().text().into_owned(),
             ..Entry::new(command, Kind::Plain)
         };
         self.add_to_history(List::Commands, entry);
@@ -61,7 +65,7 @@ impl App {
 
     /// A file opened in the viewer or the editor.
     pub(super) fn remember_file(&mut self, path: &Path, kind: Kind) {
-        self.add_to_history(List::Views, Entry::new(&path.display().to_string(), kind));
+        self.add_to_history(List::Views, Entry::new(&path.text(), kind));
     }
 
     /// FAR notes the folder a panel leaves and the one it comes to (`FileList::ChangeDir`).
@@ -118,7 +122,7 @@ impl App {
                 }
                 self.history.writer = Some(Writer::start(path));
             }
-            Err(error) => self.show_error("Command history", &error),
+            Err(error) => self.show_error(HISTORY_TITLE.text(), &error),
         }
     }
 
@@ -140,7 +144,7 @@ impl App {
         }
         let failure = (self.history.writer.as_ref()).and_then(Writer::take_failure);
         if let Some(failure) = failure {
-            self.show_dialog(Dialog::error("Command history", vec![failure]));
+            self.show_dialog(Dialog::error(HISTORY_TITLE.text(), vec![failure]));
         }
     }
 

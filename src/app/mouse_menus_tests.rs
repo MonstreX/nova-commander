@@ -256,6 +256,7 @@ fn the_mouse_passes_over_the_drive_menus_separator_onto_the_plugins_items() {
         size: None,
         associated_path: None,
         volume_read: true,
+        location: None,
     };
     let item = |index: usize| super::DiskItem {
         plugin: 0,
@@ -266,6 +267,7 @@ fn the_mouse_passes_over_the_drive_menus_separator_onto_the_plugins_items() {
     app.overlay = Some(Overlay::DriveMenu(super::DriveMenu {
         side: Side::Left,
         drives: vec![drive('C'), drive('D')],
+        bookmarks: Vec::new(),
         plugins: vec![item(0), item(1)],
         selected: 1,
         columns: crate::vfs::local::DriveColumns::default(),

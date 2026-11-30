@@ -182,6 +182,8 @@ mod tests {
         false
     }
 
+    /// cmd's session (Windows').
+    #[cfg(windows)]
     #[test]
     fn cmd_session_runs_a_typed_line_in_its_folder() {
         let temp = tempfile::tempdir().unwrap();
@@ -212,6 +214,7 @@ mod tests {
     }
 
     /// Consumes output until none arrives for 300 ms (blocking receive, no sleeping).
+    #[cfg(windows)]
     pub(super) fn wait_until_quiet(session: &mut Session) {
         while session
             .pty

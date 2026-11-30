@@ -1,5 +1,6 @@
 //! Centered modal dialogs: messages, confirmations, text input and lists.
 
+use crate::lang::msg;
 use ratatui::Frame;
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Position, Rect};
@@ -51,7 +52,7 @@ pub fn draw(frame: &mut Frame, area: Rect, dialog: &Dialog) -> Drawn {
     {
         // The keys in the bottom frame need their room too.
         let keys = match action {
-            ListAction::UserShells => Some(crate::app::SHELLS_KEYS),
+            ListAction::UserShells => Some(crate::app::SHELLS_KEYS.text()),
             _ => None,
         };
         let mut sizing = items.clone();
@@ -146,10 +147,17 @@ fn draw_other(frame: &mut Frame, area: Rect, dialog: &Dialog) -> Drawn {
             title,
             lines,
             error,
+            ..
         } => {
             let inner = frame_box(frame, area, title, lines, button_rows(), *error);
             write_lines(frame.buffer_mut(), inner, lines, theme::dialog(*error));
-            let buttons = draw_buttons(frame.buffer_mut(), inner, &["OK"], 0, *error);
+            let buttons = draw_buttons(
+                frame.buffer_mut(),
+                inner,
+                &[msg!(Ok, "OK").text()],
+                0,
+                *error,
+            );
             buttons_drawn(inner, buttons)
         }
         Dialog::Counting(count) => {
@@ -446,7 +454,7 @@ mod tests {
         assert!(
             shown
                 .iter()
-                .any(|row| row.contains(crate::app::PLUGINS_KEYS)),
+                .any(|row| row.contains(crate::app::PLUGINS_KEYS.text())),
             "{shown:#?}"
         );
         let at = |text: &str| {

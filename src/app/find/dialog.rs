@@ -3,6 +3,7 @@
 //! Text / Hex: the line shown and the switches of a text, the one turned into the other through the code
 //! page chosen (FAR's `ConvertHexString`: ANSI for the automatic and "All").
 
+use crate::lang::msg;
 use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
 
 use super::super::dialog::{Dialog, FormAction};
@@ -53,48 +54,104 @@ impl FindState {
         let chosen = Area::ALL.iter().position(|&area| area == self.area());
         let (code_pages, code_page) = code_pages::lines(self.code_page, &self.marked, pages);
         let mut items = vec![
-            text(5, 2, "A file &mask or several file masks:"),
+            text(
+                5,
+                2,
+                msg!(FindFileMasks, "A file &mask or several file masks:").text(),
+            ),
             edit(3, &self.mask).with_history(EditHistory::new("Masks").use_last()),
             Item::new(0, 4, Control::Separator),
-            text(5, 5, "Containing"),
+            text(5, 5, msg!(FindFileContaining, "Containing").text()),
             edit(6, &self.text).with_history(EditHistory::new("SearchText")),
             Item::new(
                 5,
                 6,
                 Control::Masked(MaskedInput::new(&hex_mask(), &self.hex)),
             ),
-            radio(17, "&Text", !self.hex_mode, true),
-            radio(27, "&Hex", self.hex_mode, false),
-            text(5, 7, "Using code pa&ge:"),
+            radio(17, msg!(FindFileText, "&Text").text(), !self.hex_mode, true),
+            radio(27, msg!(FindFileHex, "&Hex").text(), self.hex_mode, false),
+            text(5, 7, msg!(FindFileCodePage, "Using code pa&ge:").text()),
             drop_down(8, code_pages, code_page)
                 .wide(EDIT_WIDTH)
                 .with_bottom_title("Space Ins"),
             Item::new(0, 9, Control::Separator),
-            check(5, 10, "&Case sensitive", self.case_sensitive),
-            check(5, 11, "&Whole words", self.whole_words),
-            check(5, 12, "Fu&zzy search", self.fuzzy),
-            check(5, 13, "&Not containing", self.not_containing),
-            check(41, 10, "Search in arch&ives", self.archives),
-            check(41, 11, "Search for f&olders", self.folders),
-            check(41, 12, "Search in symbolic lin&ks", self.links),
-            check(41, 13, "Search in a&lternate streams", self.streams),
+        ];
+        items.extend(self.check_boxes());
+        items.extend([
             Item::new(0, 14, Control::Separator),
             Item::new(39, 9, Control::VRule(6)),
-            text(5, 15, "Select search &area:"),
+            text(
+                5,
+                15,
+                msg!(FindFileSearchArea, "Select search &area:").text(),
+            ),
             drop_down(16, areas.to_vec(), chosen.unwrap_or(0)).wide(AREA_WIDTH),
-            check(41, 16, "&Use filter", self.use_filter),
+            check(
+                41,
+                16,
+                msg!(FindFileUseFilter, "&Use filter").text(),
+                self.use_filter,
+            ),
             Item::new(0, 17, Control::Separator),
-        ];
-        items.extend([
-            button("Find", true),
-            button("Dri&ve", false),
-            button("Filt&er", false).disabled(!self.use_filter),
-            button("Advance&d", false),
-            button("Cancel", false),
+            button(msg!(FindFileFind, "Find").text(), true),
+            button(msg!(FindFileDrive, "Dri&ve").text(), false),
+            button(msg!(FindFileSetFilter, "Filt&er").text(), false).disabled(!self.use_filter),
+            button(msg!(FindFileAdvanced, "Advance&d").text(), false),
+            button(msg!(Cancel, "Cancel").text(), false),
         ]);
-        let mut form = Form::new(FIND_TITLE, WIDTH, HEIGHT, items);
+        let mut form = Form::new(FIND_TITLE.text(), WIDTH, HEIGHT, items);
         show_hex(&mut form, self.hex_mode);
         form
+    }
+
+    /// The dialog's check boxes, left column then right (items `CASE`..=`STREAMS`).
+    fn check_boxes(&self) -> [Item; 8] {
+        let boxes = [
+            (
+                5,
+                10,
+                msg!(FindFileCase, "&Case sensitive"),
+                self.case_sensitive,
+            ),
+            (
+                5,
+                11,
+                msg!(FindFileWholeWords, "&Whole words"),
+                self.whole_words,
+            ),
+            (5, 12, msg!(FindFileFuzzy, "Fu&zzy search"), self.fuzzy),
+            (
+                5,
+                13,
+                msg!(FindFileNotContaining, "&Not containing"),
+                self.not_containing,
+            ),
+            (
+                41,
+                10,
+                msg!(FindFileArchives, "Search in arch&ives"),
+                self.archives,
+            ),
+            (
+                41,
+                11,
+                msg!(FindFileFolders, "Search for f&olders"),
+                self.folders,
+            ),
+            (
+                41,
+                12,
+                msg!(FindFileSymLinks, "Search in symbolic lin&ks"),
+                self.links,
+            ),
+            (
+                41,
+                13,
+                msg!(FindFileAlternateStreams, "Search in a&lternate streams"),
+                self.streams,
+            ),
+        ];
+        boxes.map(|(x, y, label, on)| check(x, y, label.text(), on))
     }
 
     /// FAR's dialog for a plugin's panel (`PluginMode`): the drives' areas grey (one of them chosen gives

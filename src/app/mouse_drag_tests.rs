@@ -166,7 +166,13 @@ fn the_note_names_the_file_quoted_or_counts_the_selected_ones() {
     press(&mut app, 10, FIRST_FILE_ROW + 1);
     drag_to(&mut app, 60, 10);
     let note = app.mouse.drag_text.clone().unwrap();
-    assert_eq!(note.text, "Copy \"b c.txt\"");
+    // far2l's `DragMessage` escapes the name as its command line would (`EscapeSpace`).
+    let shown = if crate::platform::process::NAMES_ESCAPED {
+        r"Copy b\ c.txt"
+    } else {
+        "Copy \"b c.txt\""
+    };
+    assert_eq!(note.text, shown);
     assert_eq!((note.column, note.row), (60, 10));
     release(&mut app, 60, 2);
     app.overlay = None;

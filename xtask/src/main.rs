@@ -1,9 +1,13 @@
-//! Development tasks (ADR-0016). `cargo run -p xtask -- package <folder> [--release] [--test-plugins]`
-//! builds the workspace and lays out the portable folder the program is installed as: the program, and
+//! Development tasks (ADR-0016). `cargo run -p xtask -- package <folder> [--release] [--test-plugins]
+//! [--archive]` builds the workspace and lays out the portable folder the program is installed as (with
+//! `--archive` also `<folder>.tar.gz` of what was laid out, the Linux package: S7.5+), the program, and
 //! `plugins\<name>\` with each plugin's `plugin.json` and library. Plugins marked `"test": true` in their
-//! manifest (the probe) come only with `--test-plugins`. The build's own folder may be the folder
+//! manifest (the probe) come only with `--test-plugins`; those naming `"systems"` (`["windows"]`: the
+//! network's, the process list's) only on those systems. The build's own folder may be the folder
 //! (`package target\debug`): the program stays, the plugins are laid out beside it for the debug runs.
-//! Colorer's syntax schemes go to `hrc\` (ADR-0024).
+//! Colorer's syntax schemes go to `hrc\` (ADR-0024); the language files beside the program, the
+//! English one made from the code's `msg!` (ADR-0033, `lng`); the help files beside them, their
+//! index filled (ADR-0034, `hlf`).
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -21,17 +25,105 @@ fn main() -> ExitCode {
 
 fn run(args: &[String]) -> Result<(), String> {
     let [task, folder, flags @ ..] = args else {
-        return Err("usage: package <folder> [--release] [--test-plugins]".to_string());
+        return Err("usage: package <folder> [--release] [--test-plugins] [--archive]".to_string());
     };
     if task != "package" {
         return Err(format!("unknown task {task:?}"));
     }
     let release = flags.iter().any(|flag| flag == "--release");
-    let test_plugins = flags.iter().any(|flag| flag == "--test-plugins");
+    let plugins = if !PLUGINS_LOAD {
+        Plugins::None
+    } else if flags.iter().any(|flag| flag == "--test-plugins") {
+        Plugins::WithTests
+    } else {
+        Plugins::Real
+    };
     let root = workspace_root()?;
     build(&root, release)?;
     let built = target_dir(&root).join(if release { "release" } else { "debug" });
-    package(&root, &built, Path::new(folder), test_plugins)
+    let laid_out = package(&root, &built, Path::new(folder), plugins)?;
+    if flags.iter().any(|flag| flag == "--archive") {
+        archive(Path::new(folder), &laid_out)?;
+    }
+    Ok(())
+}
+
+/// What the package lays out in its folder, the parts an archive takes (the user's settings and logs
+/// there stay out, and the plugins are the ones this run laid out).
+const LAID_OUT: [&str; 8] = [
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.md",
+    "hrc",
+    "NovaEng.lng",
+    "NovaRus.lng",
+    "NovaEng.hlf",
+    "NovaRus.hlf",
+    "nova-commander",
+];
+
+/// The archive's entries under the folder's own name: the program with the system's suffix, the rest
+/// that is there, and the plugins `plugins` names (review of the Linux implementation E16: other ones
+/// left in the folder were packed too).
+fn archive_entries(
+    folder: &Path,
+    plugins: &[String],
+) -> Result<(PathBuf, String, Vec<String>), String> {
+    let name = folder
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or_else(|| format!("{}: no plain folder name to archive", folder.display()))?
+        .to_string();
+    let parent = folder
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or(Path::new("."))
+        .to_path_buf();
+    let entries = LAID_OUT
+        .iter()
+        .map(|part| match *part {
+            "nova-commander" => format!("nova-commander{}", std::env::consts::EXE_SUFFIX),
+            other => other.to_string(),
+        })
+        .chain(plugins.iter().map(|plugin| format!("plugins/{plugin}")))
+        .filter(|part| folder.join(part).exists())
+        .map(|part| format!("{name}/{part}"))
+        .collect();
+    Ok((parent, name, entries))
+}
+
+/// `<folder>.tar.gz` beside the folder, by the system's `tar` (GNU's on Linux, bsdtar on Windows); on
+/// Unix its entries are root's (review E16: the builder's uid and name went into it).
+fn archive(folder: &Path, plugins: &[String]) -> Result<(), String> {
+    let (parent, name, entries) = archive_entries(folder, plugins)?;
+    let file = format!("{name}.tar.gz");
+    let owner: &[&str] = if cfg!(windows) {
+        &[]
+    } else {
+        &["--owner=0", "--group=0", "--numeric-owner"]
+    };
+    let status = Command::new("tar")
+        .current_dir(&parent)
+        .args(["-czf", &file])
+        .args(owner)
+        .args(&entries)
+        .status()
+        .map_err(|error| format!("tar: {error}"))?;
+    if !status.success() {
+        return Err(format!("tar failed: {status}"));
+    }
+    println!("archived into {}", parent.join(file).display());
+    Ok(())
+}
+
+/// Which of the repository's plugins go into the folder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Plugins {
+    /// None: the program loads none where it is built.
+    None,
+    /// Those not marked `"test": true`.
+    Real,
+    /// All, the probe too.
+    WithTests,
 }
 
 fn workspace_root() -> Result<PathBuf, String> {
@@ -63,8 +155,28 @@ fn build(root: &Path, release: bool) -> Result<(), String> {
         .ok_or_else(|| format!("cargo build failed: {status}"))
 }
 
+/// Whether the program loads plugins where it is built: Windows and Linux (`dlopen` since S7.5e1);
+/// elsewhere the package leaves them out (and takes away those of an earlier packaging), so the program
+/// does not greet the user with an error for each.
+const PLUGINS_LOAD: bool = cfg!(any(windows, target_os = "linux"));
+
+/// Whether a plugin's manifest lets it go to this system: no `"systems"`, or this one among them.
+fn for_this_system(manifest: &serde_json::Value) -> bool {
+    manifest["systems"].as_array().is_none_or(|systems| {
+        systems
+            .iter()
+            .any(|system| system.as_str() == Some(std::env::consts::OS))
+    })
+}
+
 /// The program and its plugins in `folder`.
-fn package(root: &Path, built: &Path, folder: &Path, test_plugins: bool) -> Result<(), String> {
+/// Lays the program out in `folder`; the plugins laid out, by their folders' names.
+fn package(
+    root: &Path,
+    built: &Path,
+    folder: &Path,
+    plugins: Plugins,
+) -> Result<Vec<String>, String> {
     let exe = format!("nova-commander{}", std::env::consts::EXE_SUFFIX);
     std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
     copy(&built.join(&exe), &folder.join(&exe))?;
@@ -78,8 +190,9 @@ fn package(root: &Path, built: &Path, folder: &Path, test_plugins: bool) -> Resu
         &root.join("assets").join("colorer").join("hrc"),
         &folder.join("hrc"),
     )?;
-    let plugins = root.join("plugins");
-    let entries = std::fs::read_dir(&plugins).map_err(|error| error.to_string())?;
+    languages(root, folder)?;
+    let entries = std::fs::read_dir(root.join("plugins")).map_err(|error| error.to_string())?;
+    let mut laid_out = Vec::new();
     for entry in entries.flatten() {
         let manifest_path = entry.path().join("plugin.json");
         let Ok(text) = std::fs::read_to_string(&manifest_path) else {
@@ -93,8 +206,12 @@ fn package(root: &Path, built: &Path, folder: &Path, test_plugins: bool) -> Resu
         if place.exists() {
             std::fs::remove_dir_all(&place).map_err(|error| error.to_string())?;
         }
-        if manifest["test"].as_bool() == Some(true) && !test_plugins {
-            continue;
+        let test = manifest["test"].as_bool() == Some(true);
+        match plugins {
+            Plugins::None => continue,
+            Plugins::Real if test => continue,
+            Plugins::Real | Plugins::WithTests if !for_this_system(&manifest) => continue,
+            Plugins::Real | Plugins::WithTests => {}
         }
         // As the host takes it: letters, digits, `-` and `_`.
         let library = manifest["library"]
@@ -114,9 +231,60 @@ fn package(root: &Path, built: &Path, folder: &Path, test_plugins: bool) -> Resu
         std::fs::create_dir_all(&place).map_err(|error| error.to_string())?;
         copy(&manifest_path, &place.join("plugin.json"))?;
         copy(&built.join(&file), &place.join(&file))?;
+        plugin_languages(&entry.path(), &place)?;
+        laid_out.push(entry.file_name().to_string_lossy().into_owned());
     }
     println!("packaged into {}", folder.display());
-    Ok(())
+    laid_out.sort();
+    Ok(laid_out)
+}
+
+/// The language files beside the program (ADR-0033, FAR's place): the English one made from the code,
+/// the others the repository's.
+fn languages(root: &Path, folder: &Path) -> Result<(), String> {
+    let english = lng::english_file(&lng::code_texts(&root.join("src"))?, lng::ENGLISH_FILE);
+    let path = folder.join(lng::ENGLISH_FILE);
+    std::fs::write(&path, english).map_err(|error| format!("{}: {error}", path.display()))?;
+    let dir = (lng::LANGUAGES_DIR.iter()).fold(root.to_path_buf(), |path, part| path.join(part));
+    let files = std::fs::read_dir(&dir).map_err(|error| format!("{}: {error}", dir.display()))?;
+    for file in files.flatten() {
+        if file.path().extension().is_some_and(|ext| ext == "lng") {
+            copy(&file.path(), &folder.join(file.file_name()))?;
+        }
+    }
+    // The help files beside them (ADR-0034, FAR's place), their index filled.
+    let help = (hlf::HELP_DIR.iter()).fold(root.to_path_buf(), |path, part| path.join(part));
+    hlf::lay_out(&help, folder)
+}
+
+/// A plugin's language files beside its library (ADR-0033, L3; FAR's `AlignEng.lng`): its English one
+/// made from its code's `msg!` (none when it has no texts or no code), the others its `lang` folder's.
+fn plugin_languages(source: &Path, place: &Path) -> Result<(), String> {
+    let name = source
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned());
+    let name = name.unwrap_or_default();
+    let code = source.join("src");
+    let texts = if code.is_dir() {
+        lng::code_texts(&code)?
+    } else {
+        Default::default()
+    };
+    if !texts.is_empty() {
+        let file = lng::plugin_file(&name, "Eng");
+        let path = place.join(&file);
+        std::fs::write(&path, lng::english_file(&texts, &file))
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+    }
+    if let Ok(files) = std::fs::read_dir(source.join(lng::PLUGIN_LANGUAGES_DIR)) {
+        for file in files.flatten() {
+            if file.path().extension().is_some_and(|ext| ext == "lng") {
+                copy(&file.path(), &place.join(file.file_name()))?;
+            }
+        }
+    }
+    // Its help files beside them (ADR-0034, FAR's place).
+    hlf::lay_out(&source.join(hlf::PLUGIN_HELP_DIR), place)
 }
 
 /// A folder's files copied into another, its subfolders too.
@@ -148,6 +316,9 @@ fn copy(from: &Path, to: &Path) -> Result<(), String> {
         .map(|_| ())
         .map_err(|error| format!("{} -> {}: {error}", from.display(), to.display()))
 }
+
+mod hlf;
+mod lng;
 
 #[cfg(test)]
 mod tests;

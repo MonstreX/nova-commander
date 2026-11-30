@@ -5,7 +5,7 @@
 //! next time"; its `UpdateControls` rules; the options kept as WinSCP's `SynchronizeParams` (its `sp*`
 //! flags) and `SynchronizeModeAuto`.
 
-use nc_plugin_sdk::{Controls, DialogItem, Host, Value};
+use nc_plugin_sdk::{Controls, DialogItem, Host, Msg, Value, msg};
 
 use crate::placed::{at, heading, line};
 use crate::sync_collect::{Mode, Settings};
@@ -110,72 +110,156 @@ pub fn items(
     (mode, params): (Mode, i64),
     (timestamps_too, selection): (bool, bool),
 ) -> Vec<DialogItem> {
-    let set = |bit: i64| params & bit != 0;
-    let timestamps = set(TIMESTAMP) && timestamps_too;
-    vec![
-        at(DialogItem::text("Lo&cal directory:"), 5, 2),
+    let mut items = vec![
+        at(
+            DialogItem::text(msg!(LocalDirectory2, "Lo&cal directory:").text()),
+            5,
+            2,
+        ),
         line(
             DialogItem::edit(local).history("WinscpSynchronizeLocal", false),
             5,
             3,
             66,
         ),
-        at(DialogItem::text("Remo&te directory:"), 5, 4),
+        at(
+            DialogItem::text(msg!(RemoteDirectory2, "Remo&te directory:").text()),
+            5,
+            4,
+        ),
         line(
             DialogItem::edit(remote).history("WinscpSynchronizeRemote", false),
             5,
             5,
             66,
         ),
-        heading("Direction/Target directory", 4, 6, 68),
-        at(DialogItem::radio("&Both", mode == Mode::Both).group(), 5, 7),
-        at(DialogItem::radio("&Remote", mode == Mode::Remote), 24, 7),
-        at(DialogItem::radio("&Local", mode == Mode::Local), 41, 7),
-        heading("Mode", 4, 8, 68),
+        heading(
+            msg!(DirectionTargetDirectory, "Direction/Target directory").text(),
+            4,
+            6,
+            68,
+        ),
         at(
-            DialogItem::radio("Synchronize &files", !timestamps && !set(MIRROR)).group(),
+            DialogItem::radio(msg!(Both, "&Both").text(), mode == Mode::Both).group(),
+            5,
+            7,
+        ),
+        at(
+            DialogItem::radio(msg!(Remote2, "&Remote").text(), mode == Mode::Remote),
+            24,
+            7,
+        ),
+        at(
+            DialogItem::radio(msg!(Local2, "&Local").text(), mode == Mode::Local),
+            41,
+            7,
+        ),
+    ];
+    items.extend(mode_items(params, timestamps_too));
+    items.extend(options_items(params, selection));
+    items
+}
+
+/// The synchronization's mode.
+fn mode_items(params: i64, timestamps_too: bool) -> Vec<DialogItem> {
+    let set = |bit: i64| params & bit != 0;
+    let timestamps = set(TIMESTAMP) && timestamps_too;
+    vec![
+        heading(msg!(Mode, "Mode").text(), 4, 8, 68),
+        at(
+            DialogItem::radio(
+                msg!(SynchronizeFiles, "Synchronize &files").text(),
+                !timestamps && !set(MIRROR),
+            )
+            .group(),
             5,
             9,
         ),
         at(
-            DialogItem::radio("&Mirror files", set(MIRROR) && !timestamps),
+            DialogItem::radio(
+                msg!(MirrorFiles, "&Mirror files").text(),
+                set(MIRROR) && !timestamps,
+            ),
             27,
             9,
         ),
         at(
-            DialogItem::radio("Synchronize &timestamps", timestamps).disabled(!timestamps_too),
+            DialogItem::radio(
+                msg!(SynchronizeTimestamps, "Synchronize &timestamps").text(),
+                timestamps,
+            )
+            .disabled(!timestamps_too),
             44,
             9,
         ),
-        heading("Synchronize options", 4, 10, 68),
-        at(DialogItem::check("&Delete files", set(DELETE)), 5, 11),
+    ]
+}
+
+/// The synchronize options, the compare criteria and the buttons.
+fn options_items(params: i64, selection: bool) -> Vec<DialogItem> {
+    let set = |bit: i64| params & bit != 0;
+    vec![
+        heading(
+            msg!(SynchronizeOptions, "Synchronize options").text(),
+            4,
+            10,
+            68,
+        ),
         at(
-            DialogItem::check("&Existing files only", set(EXISTING_ONLY)),
+            DialogItem::check(msg!(DeleteFiles, "&Delete files").text(), set(DELETE)),
+            5,
+            11,
+        ),
+        at(
+            DialogItem::check(
+                msg!(ExistingFilesOnly, "&Existing files only").text(),
+                set(EXISTING_ONLY),
+            ),
             37,
             11,
         ),
-        at(DialogItem::check("Pre&view changes", set(PREVIEW)), 5, 12),
         at(
-            DialogItem::check("Selected files o&nly", set(SELECTED_ONLY) && selection)
-                .disabled(!selection),
+            DialogItem::check(
+                msg!(PreviewChanges, "Pre&view changes").text(),
+                set(PREVIEW),
+            ),
+            5,
+            12,
+        ),
+        at(
+            DialogItem::check(
+                msg!(SelectedFilesOnly, "Selected files o&nly").text(),
+                set(SELECTED_ONLY) && selection,
+            )
+            .disabled(!selection),
             37,
             12,
         ),
-        heading("Compare criteria", 4, 13, 68),
+        heading(msg!(CompareCriteria, "Compare criteria").text(), 4, 13, 68),
         at(
-            DialogItem::check("&Modification time", !set(NOT_BY_TIME)),
+            DialogItem::check(
+                msg!(ModificationTime, "&Modification time").text(),
+                !set(NOT_BY_TIME),
+            ),
             5,
             14,
         ),
-        at(DialogItem::check("File si&ze", set(BY_SIZE)), 37, 14),
         at(
-            DialogItem::check("Use same &options next time", false),
+            DialogItem::check(msg!(FileSize, "File si&ze").text(), set(BY_SIZE)),
+            37,
+            14,
+        ),
+        at(
+            DialogItem::check(
+                msg!(UseSameOptionsNextTime, "Use same &options next time").text(),
+                false,
+            ),
             5,
             16,
         ),
         DialogItem::separator().at(-1, 17, -1, 17),
         at(DialogItem::button("OK").default_button(), 28, 18),
-        at(DialogItem::button("Cancel"), 35, 18),
+        at(DialogItem::button(msg!(Cancel, "Cancel").text()), 35, 18),
     ]
 }
 
@@ -234,18 +318,21 @@ pub fn update(controls: &mut Controls) {
     controls.enable(BY_TIME, !both && !timestamps && !mirror);
     controls.enable(BY_SIZE_ITEM, !both);
     let size_label = if timestamps {
-        "Same si&ze only"
+        msg!(SameSizeOnly, "Same si&ze only")
     } else {
-        "File si&ze"
+        msg!(FileSize, "File si&ze")
     };
-    controls.set_text(BY_SIZE_ITEM, size_label);
+    controls.set_text(BY_SIZE_ITEM, size_label.text());
     if !checked(controls, BY_SIZE_ITEM) && !checked(controls, BY_TIME) {
         controls.set_checked(BY_TIME, true);
     }
 }
 
 /// NetBox's `NB_SAVE_SYNCHRONIZE_MODE`.
-pub const SAVE_MODE: &str = "You have overridden pre-selected synchronization direction. By default the direction is determined from file panel that was active before you run the synchronize function.\n \nDo you want to make direction you have selected the default?";
+pub const SAVE_MODE: Msg = msg!(
+    YouHaveOverriddenPreSelected,
+    "You have overridden pre-selected synchronization direction. By default the direction is determined from file panel that was active before you run the synchronize function.\n \nDo you want to make direction you have selected the default?"
+);
 
 #[cfg(test)]
 #[path = "sync_dialog_tests.rs"]

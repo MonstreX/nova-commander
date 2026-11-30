@@ -7,6 +7,7 @@
 //! key (FAR's `if (!IsVisible()) return false`), an empty one does nothing with them. The tree learns
 //! what was done from the operations' targets and the folders' times (ADR-0014).
 
+use crate::platform::files::AsText as _;
 use std::path::PathBuf;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
@@ -56,7 +57,7 @@ impl App {
             return;
         };
         let move_ = operation == Operation::Move;
-        let target = quote_target(folder.display().to_string(), move_);
+        let target = quote_target(folder.text().into_owned(), move_);
         // FAR's tree: `ToPlugin = 0` for Shift+F5 / Shift+F6.
         self.ask_transfer_of(
             operation,

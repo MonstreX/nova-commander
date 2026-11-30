@@ -3,61 +3,12 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use super::unsupported;
-
 /// Unix file systems tell names apart by case (macOS's usually do not; the port decides per volume).
 pub const NAMES_DIFFER_BY_CASE: bool = true;
-
-pub fn compare_names(a: &str, b: &str) -> std::cmp::Ordering {
-    a.cmp(b)
-}
-
-pub fn compare_wide_names(a: &[u16], b: &[u16]) -> std::cmp::Ordering {
-    String::from_utf16_lossy(a).cmp(&String::from_utf16_lossy(b))
-}
-
-pub fn copy_file(
-    _source: &Path,
-    _destination: &Path,
-    _report: &mut dyn FnMut(u64, u64) -> bool,
-) -> io::Result<()> {
-    unsupported()
-}
-
-pub fn open_past_cache(_path: &Path) -> io::Result<std::fs::File> {
-    unsupported()
-}
-
-pub fn read_security(_path: &Path) -> io::Result<crate::platform::files::SecurityDescriptor> {
-    unsupported()
-}
-
-pub fn reset_security(_path: &Path) -> io::Result<()> {
-    unsupported()
-}
-
-pub fn apply_kept(
-    _path: &Path,
-    _security: Option<&crate::platform::files::SecurityDescriptor>,
-    _times: Option<&crate::platform::files::FileTimes>,
-) -> crate::platform::files::Kept {
-    crate::platform::files::Kept {
-        rights: unsupported(),
-        times: unsupported(),
-    }
-}
 
 /// The marks are Windows' own: nothing to add here.
 pub fn add_marks(_path: &Path, _attributes: crate::platform::files::Attributes) -> io::Result<()> {
     Ok(())
-}
-
-pub fn copy_folder_attributes(_source: &Path, _destination: &Path) -> io::Result<()> {
-    unsupported()
-}
-
-pub fn copy_link(_source: &Path, _destination: &Path) -> io::Result<()> {
-    unsupported()
 }
 
 /// Whether `name` is one name in a folder.
@@ -76,6 +27,7 @@ pub fn reparse_tag(_path: &Path) -> Option<u32> {
 }
 
 /// A folder description file is looked for by the system's wildcards: none on other systems yet.
+#[cfg(not(target_os = "linux"))]
 pub fn first_file_like(_folder: &Path, _pattern: &str) -> Option<std::ffi::OsString> {
     None
 }
@@ -84,46 +36,12 @@ pub fn link_target(link: &Path) -> io::Result<PathBuf> {
     std::fs::read_link(link)
 }
 
-pub fn make_link(
-    _kind: crate::platform::files::NewLink,
-    _target: &Path,
-    _link: &Path,
-) -> io::Result<()> {
-    unsupported()
-}
-
-pub fn move_file(_source: &Path, _target: &Path, _replace: bool) -> io::Result<()> {
-    unsupported()
-}
-
-/// The freedesktop Trash and the Finder's Trash come with the port.
-pub fn move_to_trash(_path: &Path) -> io::Result<()> {
-    unsupported()
-}
-
-/// No shell to ask here.
-pub fn can_recycle(_object: &Path) -> Option<bool> {
-    None
-}
-
-/// The port's own replacement comes with it; saving falls back to a rename.
-pub fn replace_file(
-    _original: &Path,
-    _replacement: &Path,
-) -> Result<(), crate::platform::files::Replaced> {
-    Err(crate::platform::files::Replaced::Untouched)
-}
-
 pub fn may_be_held(_error: &io::Error) -> bool {
     false
 }
 
 pub fn file_holders(_paths: &[&Path]) -> crate::platform::files::Holders {
     crate::platform::files::Holders::default()
-}
-
-pub fn set_read_only(_path: &Path, _read_only: bool) -> io::Result<()> {
-    unsupported()
 }
 
 pub fn alternate_streams(_path: &Path) -> Vec<(String, u64)> {

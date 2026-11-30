@@ -5,9 +5,12 @@
 //! reconnect" after some seconds with at most some retries; "Timeouts": the wait for a reply dialog's
 //! (kept; the program's own wait for a host that does not answer is its own, ADR-0019).
 
-use nc_plugin_sdk::{Dialog, DialogEvent, DialogItem, Host, Value};
+use nc_plugin_sdk::{Dialog, DialogEvent, DialogItem, Host, Msg, Value, msg};
 
 use crate::copy_params::{CopyParams, Resume};
+
+/// The unit after the reconnect's and the timeout's numbers.
+const SECONDS: Msg = msg!(Seconds, "seconds");
 
 /// WinSCP's reconnecting options.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -80,22 +83,36 @@ fn titled(title: &str, y: i32) -> DialogItem {
 /// The dialog's items for the resume of `params` and `reconnect`.
 pub fn items(params: &CopyParams, reconnect: Reconnect) -> Vec<DialogItem> {
     let smart = params.resume == Resume::Smart;
-    let auto = reconnect.auto > 0;
-    let seconds = if auto { reconnect.auto / 1000 } else { 5 };
-    vec![
+    let mut items = vec![
         titled(
-            " Enable transfer resume/transfer to temporary filename for ",
+            msg!(
+                EnableTransferResumeTransferTo,
+                " Enable transfer resume/transfer to temporary filename for "
+            )
+            .text(),
             2,
         ),
         at(
-            DialogItem::radio("A&ll files (not recommended)", params.resume == Resume::On).group(),
+            DialogItem::radio(
+                msg!(AllFilesNotRecommended, "A&ll files (not recommended)").text(),
+                params.resume == Resume::On,
+            )
+            .group(),
             5,
             3,
             0,
         ),
-        at(DialogItem::radio("Files abo&ve", smart), 5, 4, 0),
         at(
-            DialogItem::radio("Di&sable", params.resume == Resume::Off),
+            DialogItem::radio(msg!(FilesAbove, "Files abo&ve").text(), smart),
+            5,
+            4,
+            0,
+        ),
+        at(
+            DialogItem::radio(
+                msg!(Disable, "Di&sable").text(),
+                params.resume == Resume::Off,
+            ),
             5,
             5,
             0,
@@ -107,12 +124,33 @@ pub fn items(params: &CopyParams, reconnect: Reconnect) -> Vec<DialogItem> {
             9,
         )
         .disabled(!smart),
-        at(DialogItem::text("KB"), 32, 4, 2).disabled(!smart),
-        titled(" Automatic reconnect ", 7),
-        at(DialogItem::check("&Reconnect after", auto), 5, 8, 0),
+        at(DialogItem::text(msg!(Kb, "KB").text()), 32, 4, 2).disabled(!smart),
+    ];
+    items.extend(reconnect_items(reconnect));
+    items
+}
+
+/// The automatic reconnect's and the timeouts' items, the buttons.
+fn reconnect_items(reconnect: Reconnect) -> Vec<DialogItem> {
+    let auto = reconnect.auto > 0;
+    let seconds = if auto { reconnect.auto / 1000 } else { 5 };
+    vec![
+        titled(msg!(AutomaticReconnect, " Automatic reconnect ").text(), 7),
+        at(
+            DialogItem::check(msg!(ReconnectAfter, "&Reconnect after").text(), auto),
+            5,
+            8,
+            0,
+        ),
         at(DialogItem::fixed("999", &seconds.to_string()), 26, 8, 5).disabled(!auto),
-        at(DialogItem::text("seconds"), 32, 8, 7).disabled(!auto),
-        at(DialogItem::text("Ma&ximum number of retries: "), 8, 9, 28).disabled(!auto),
+        at(DialogItem::text(SECONDS.text()), 32, 8, 7).disabled(!auto),
+        at(
+            DialogItem::text(msg!(MaximumNumberOfRetries, "Ma&ximum number of retries: ").text()),
+            8,
+            9,
+            28,
+        )
+        .disabled(!auto),
         at(
             DialogItem::fixed("999", &reconnect.retries.min(99).to_string()),
             37,
@@ -121,9 +159,11 @@ pub fn items(params: &CopyParams, reconnect: Reconnect) -> Vec<DialogItem> {
         )
         .disabled(!auto),
         at(DialogItem::text("(0-99)"), 43, 9, 6).disabled(!auto),
-        titled(" Timeouts ", 11),
+        titled(msg!(Timeouts, " Timeouts ").text(), 11),
         at(
-            DialogItem::text("Wait for reply dialog timeout: "),
+            DialogItem::text(
+                msg!(WaitForReplyDialogTimeout, "Wait for reply dialog timeout: ").text(),
+            ),
             5,
             12,
             31,
@@ -134,10 +174,20 @@ pub fn items(params: &CopyParams, reconnect: Reconnect) -> Vec<DialogItem> {
             12,
             5,
         ),
-        at(DialogItem::text("seconds"), 43, 12, 7),
+        at(DialogItem::text(SECONDS.text()), 43, 12, 7),
         DialogItem::separator().at(-1, 13, -1, 13),
-        at(DialogItem::button("&Ok").default_button(), 29, 14, 6),
-        at(DialogItem::button("&Cancel"), 36, 14, 10),
+        at(
+            DialogItem::button(msg!(Ok3, "&Ok").text()).default_button(),
+            29,
+            14,
+            6,
+        ),
+        at(
+            DialogItem::button(msg!(Cancel2, "&Cancel").text()),
+            36,
+            14,
+            10,
+        ),
     ]
 }
 
@@ -178,7 +228,9 @@ pub fn read_values(values: &[Value], params: &CopyParams) -> (CopyParams, Reconn
 /// The dialog titled `title`: true when it was closed by OK (both kept).
 pub fn ask(host: &Host, title: &str) -> bool {
     let params = crate::options::copy_params(host);
-    let dialog = Dialog::new(title, items(&params, reconnect(host))).size(76, 17);
+    let dialog = Dialog::new(title, items(&params, reconnect(host)))
+        .size(76, 17)
+        .fit_texts();
     let closed = host.dialog_with(&dialog, |event, controls| {
         if let DialogEvent::Changed(_) = event {
             let smart = controls.value(SMART).checked();

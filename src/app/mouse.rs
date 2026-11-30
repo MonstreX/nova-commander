@@ -151,24 +151,8 @@ impl App {
         {
             return changed;
         }
-        let elsewhere = !matches!(self.screen, Screen::Panels)
-            || self.main_view != MainView::Panels
-            || self.waiting.is_some()
-            || self.plugin_key_waits();
-        if self.mouse.enabled && !elsewhere {
-            if matches!(self.overlay, Some(super::Overlay::FolderTree(_))) {
-                return self.folder_tree_mouse(&mouse);
-            }
-            if let Some(changed) = self.menu_mouse(&mouse) {
-                return changed;
-            }
-            if let Some(changed) = self.plugin_dialog_mouse(&mouse) {
-                return changed;
-            }
-            if let Some(changed) = self.dialog_mouse(&mouse) {
-                self.tell_plugin_dialog();
-                return changed;
-            }
+        if let Some(changed) = self.front_mouse(&mouse) {
+            return changed;
         }
         if !self.mouse_on_panels() {
             self.forget_panels_mouse();
@@ -225,6 +209,36 @@ impl App {
             return self.panel_mouse(side, &area, &mouse);
         }
         self.key_bar_press(&mouse) || self.command_line_mouse(&mouse)
+    }
+
+    /// What stands in front takes the mouse: the help over any screen; "Find folder", a menu, a
+    /// plugin's dialog or a dialog over the panels.
+    fn front_mouse(&mut self, mouse: &Mouse) -> Option<bool> {
+        if !self.mouse.enabled {
+            return None;
+        }
+        if self.help_mouse(mouse) {
+            return Some(true);
+        }
+        let elsewhere = !matches!(self.screen, Screen::Panels)
+            || self.main_view != MainView::Panels
+            || self.waiting.is_some()
+            || self.plugin_key_waits();
+        if elsewhere {
+            return None;
+        }
+        if matches!(self.overlay, Some(super::Overlay::FolderTree(_))) {
+            return Some(self.folder_tree_mouse(mouse));
+        }
+        if let Some(changed) = self.menu_mouse(mouse) {
+            return Some(changed);
+        }
+        if let Some(changed) = self.plugin_dialog_mouse(mouse) {
+            return Some(changed);
+        }
+        let changed = self.dialog_mouse(mouse)?;
+        self.tell_plugin_dialog();
+        Some(changed)
     }
 
     /// The panel under the mouse, the active one first.

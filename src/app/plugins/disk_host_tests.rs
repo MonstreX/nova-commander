@@ -5,11 +5,10 @@
 //! no panel closed; a plugin or a path that cannot be handed over sending nothing. The program's masks
 //! and confirmations answered as the program answers them; its other panel requests left unanswered.
 
-use std::ffi::OsString;
-use std::os::windows::ffi::OsStringExt;
 use std::path::PathBuf;
 
 use super::*;
+use crate::platform::files::paths::not_unicode;
 use crate::plugin_host::disk_files::{DiskEnd, DiskUse};
 use crate::plugin_host::panel_requests::{PanelAction, PanelAnswer, PanelRequest};
 use crate::plugin_host::tests::next_event;
@@ -312,11 +311,7 @@ fn a_plugin_or_a_path_that_cannot_be_handed_over_sends_nothing() {
         !(stand.host).disk_file(5, (&zip, DiskUse::Commands), folder, (0, 1)),
         "no such plugin"
     );
-    // An unpaired surrogate: no Unicode text names it.
-    let broken = stand.files.path().join(PathBuf::from(OsString::from_wide(&[
-        u16::from(b'x'),
-        0xD800,
-    ])));
+    let broken = stand.files.path().join(not_unicode("x"));
     assert!(!(stand.host).disk_file(0, (&broken, DiskUse::Commands), folder, (0, 2)));
     assert!(!(stand.host).disk_file(0, (&broken, stand.extract(false)), folder, (0, 3)));
     stand.offer("b.docx", DiskUse::Commands, 4);

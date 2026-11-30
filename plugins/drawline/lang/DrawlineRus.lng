@@ -1,0 +1,10 @@
+﻿.Language=Russian,Russian (Русский)
+
+// The drawline plugin's Russian texts (ADR-0033), by key as FAR's language files; FAR's own
+// plugin's Russian where the English is FAR's.
+
+DrawDouble="Shift→←↑↓ линия ╬"
+DrawLines="Рисовать линии"
+DrawSingle="Shift→←↑↓ линия ┼"
+Help="Помощь"
+Quit="Выход"

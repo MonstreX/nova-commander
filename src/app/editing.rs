@@ -3,6 +3,8 @@
 //! moves, with Shift the stream block, typing, Enter, BS, Del, Ctrl+Y, Ctrl+A / Ctrl+U, the clipboard,
 //! Ctrl+Z / Alt+BS and Ctrl+Shift+Z, F2 / Shift+F2 / Shift+F10, Esc / F10, F6, Alt+F8.
 
+use crate::lang::msg;
+use crate::platform::files::AsText as _;
 use std::path::{Path, PathBuf};
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventState, KeyModifiers};
@@ -140,7 +142,7 @@ impl EditorScreen {
         let status = super::text_cut::cut_right(&status, room);
         let name_width = room.saturating_sub(status.chars().count());
         let title =
-            (self.plugin_bars.title.clone()).unwrap_or_else(|| self.path.display().to_string());
+            (self.plugin_bars.title.clone()).unwrap_or_else(|| self.path.text().into_owned());
         let name = super::text_cut::truncate_path(&title, name_width);
         let mut line = format!("{name:name_width$}{status}");
         if clock > 0 {
@@ -162,7 +164,12 @@ impl EditorScreen {
         let code = (self.text.view())
             .and_then(|view| view.char_at_cursor().ok().flatten())
             .map_or_else(String::new, |ch| u32::from(ch).to_string());
-        format!("Ln {lines:>room$}│Col {col:<3}│Ch {char:<3}│{code:<5}")
+        let (ln, co, ch) = (
+            msg!(EditStatusLine, "Ln"),
+            msg!(EditStatusCol, "Col"),
+            msg!(EditStatusChar, "Ch"),
+        );
+        format!("{ln} {lines:>room$}│{co} {col:<3}│{ch} {char:<3}│{code:<5}")
     }
 
     /// The status line's place in the hex mode (ADR-0027): the cursor's byte's offset and the
@@ -179,10 +186,7 @@ impl EditorScreen {
 
     /// F8's label: the code page it would switch to (FAR's `F8CP::NextCPname`).
     pub fn next_page_label(&self) -> &'static str {
-        match self.text.page_number() {
-            Some(page) if page == crate::platform::locale::ansi_code_page() => "OEM",
-            _ => "ANSI",
-        }
+        super::code_page_menu::next_f8_label(self.text.page_number())
     }
 
     pub fn handle_key(&mut self, key: KeyEvent) -> EditorAction {

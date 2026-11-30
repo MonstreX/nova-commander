@@ -71,7 +71,7 @@ impl FileText {
             tentative: false,
             retell: false,
             layout: crate::editor::view::Layout::default(),
-            detection: (true, 0),
+            detection: (true, platform::locale::DEFAULT_CODE_PAGE),
             wrap: (true, false),
             opened: std::time::Instant::now(),
         }
@@ -127,32 +127,17 @@ impl FileText {
 
     /// The label of F8: the code page it would switch to (FAR's `F8CP::NextCPname`).
     pub fn next_code_page(&self) -> &'static str {
-        match self.page() {
-            Some(page) if page == platform::locale::ansi_code_page() => "OEM",
-            _ => "ANSI",
-        }
+        super::code_page_menu::next_f8_label(self.page_number())
     }
 
-    /// The system code page shown, when it is one.
-    fn page(&self) -> Option<u32> {
-        match self.view.as_ref().and_then(TextView::encoding) {
-            Some(Encoding::Page(page, _)) => Some(*page),
-            _ => None,
-        }
-    }
-
-    /// FAR's F8 (`F8CP::NextCP` with its default order: ANSI, OEM): OEM after ANSI, ANSI after any
-    /// other; the screen from its line's start.
+    /// FAR's F8 (`F8CP::NextCP` with its default order): the next code page of the system's round
+    /// (Windows' ANSI and OEM, far2l's UTF-8 first); the screen from its line's start.
     pub fn switch_code_page(&mut self) {
-        let ansi = platform::locale::ansi_code_page();
-        let next = match self.page() {
-            Some(page) if page == ansi => platform::locale::oem_code_page(),
-            _ => ansi,
-        };
+        let next = super::code_page_menu::next_f8_page(self.page_number());
         let Some(view) = self.view.as_mut().filter(|view| view.encoding().is_some()) else {
             return;
         };
-        view.change_encoding(system_page(next));
+        view.change_encoding(encoding_of_page(next));
         // Told by hand: never told again as the file grows.
         self.tentative = false;
         self.laid = None;

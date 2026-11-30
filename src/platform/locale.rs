@@ -7,6 +7,27 @@ pub use super::os::{
     oem_code_page, take_locale_change, two_digit_year_max,
 };
 
+/// UTF-8's code page number.
+const UTF8: u32 = 65001;
+
+/// A file's code page when nothing tells it, the viewer's and the editor's default (FAR's
+/// `DefaultCodePage`): Windows' ANSI (0, FAR's `CP_DEFAULT`); UTF-8 elsewhere, as far2l's.
+#[cfg(windows)]
+pub const DEFAULT_CODE_PAGE: u32 = 0;
+#[cfg(not(windows))]
+pub const DEFAULT_CODE_PAGE: u32 = UTF8;
+
+/// F8's code pages in the viewer and the editor, in turn (FAR's `F8CP` with its default list): ANSI
+/// and OEM on Windows; UTF-8, ANSI and OEM elsewhere, as far2l's.
+pub fn f8_pages() -> Vec<u32> {
+    let system = [ansi_code_page(), oem_code_page()];
+    if cfg!(windows) {
+        system.to_vec()
+    } else {
+        [UTF8].into_iter().chain(system).collect()
+    }
+}
+
 /// A code page the system has: its number, its name ("ANSI - Cyrillic") and its longest character
 /// in bytes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -149,9 +170,35 @@ pub fn group_digits(value: u64, separator: char) -> String {
     digit_groups().apply(value, separator)
 }
 
+/// The language of the user's interface as an ISO 639 code in lower case ("ru"), empty when the
+/// system tells none: Windows' UI language; elsewhere the locale's (`LC_ALL`, `LC_MESSAGES`, `LANG`:
+/// far2l's `ru_RU`).
+pub fn user_language() -> String {
+    language_of(&super::os::user_locale())
+}
+
+/// A locale's language: "ru-RU", "ru_RU.UTF-8", "ru@euro" -> "ru".
+fn language_of(locale: &str) -> String {
+    let language = locale
+        .split(['-', '_', '.', '@'])
+        .next()
+        .unwrap_or_default();
+    language.trim().to_ascii_lowercase()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_locales_language_is_its_first_part_in_lower_case() {
+        assert_eq!(language_of("ru-RU"), "ru");
+        assert_eq!(language_of("ru_RU.UTF-8"), "ru");
+        assert_eq!(language_of("RU@euro"), "ru");
+        assert_eq!(language_of("en"), "en");
+        assert_eq!(language_of("C"), "c");
+        assert_eq!(language_of(""), "");
+    }
 
     #[test]
     fn digits_go_in_the_groups_the_system_says() {
@@ -173,6 +220,18 @@ mod tests {
     fn the_systems_no_grouping_is_no_grouping() {
         assert_eq!(DigitGroups::parse("0;0").apply(1_234_567, ','), "1234567");
         assert_eq!(DigitGroups::parse("0").apply(1_234_567, ','), "1234567");
+    }
+
+    #[test]
+    fn the_default_page_and_f8_s_round_are_the_systems() {
+        let system = [ansi_code_page(), oem_code_page()];
+        if cfg!(windows) {
+            assert_eq!(DEFAULT_CODE_PAGE, 0, "FAR's ANSI");
+            assert_eq!(f8_pages(), system);
+        } else {
+            assert_eq!(DEFAULT_CODE_PAGE, UTF8, "far2l's");
+            assert_eq!(f8_pages(), [UTF8, system[0], system[1]]);
+        }
     }
 
     #[test]

@@ -1,23 +1,16 @@
-//! "Copy contents of symbolic links" (ADR-0009 §10), on junctions in temporary folders.
-
-#![cfg(windows)]
+//! "Copy contents of symbolic links" (ADR-0009 §10), on junctions in temporary folders (symbolic links
+//! on Unix, where they are "Always copy target file": review of the Linux implementation E10).
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::time::{Duration, Instant};
 
 use super::tests::{Script, names, read, request};
 use super::*;
 
 fn junction(link: &Path, target: &Path) {
-    let done = Command::new("cmd")
-        .args(["/C", "mklink", "/J"])
-        .arg(link)
-        .arg(target)
-        .output()
+    crate::platform::files::make_link(crate::platform::files::NewLink::Junction, target, link)
         .unwrap();
-    assert!(done.status.success(), "{done:?}");
 }
 
 fn is_link(path: &Path) -> bool {

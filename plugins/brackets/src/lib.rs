@@ -9,13 +9,14 @@ use nc_plugin_sdk::{
     Block, Dialog, DialogItem, Host, Info, Menu, MenuItem, Plugin, Position, Selection,
     export_plugin,
 };
+use nc_plugin_sdk::{Msg, msg};
 
 pub mod matching;
 
 use matching::{Kind, Options, analyse, search, selection};
 
 /// Its item in the editor's plugin commands and in "Plugins configuration" (FAR's `MTitle`).
-const ITEM: &str = "Brackets matching";
+const ITEM: Msg = msg!(BracketsMatching, "Brackets matching");
 
 pub struct Brackets {
     host: Host,
@@ -45,29 +46,49 @@ impl Brackets {
         let check = |label: &str, on: bool, y: i32| DialogItem::check(label, on).at(5, y, 5, y);
         let field = |text: &str, width: i32, y: i32| DialogItem::edit(text).at(5, y, 5 + width, y);
         let items = vec![
-            DialogItem::single_box("Rules").at(3, 1, 46, 7),
+            DialogItem::single_box(msg!(Rules, "Rules").text()).at(3, 1, 46, 7),
             check(
-                "&Ignore brackets in quotation marks",
+                msg!(IgnoreQuotes, "&Ignore brackets in quotation marks").text(),
                 options.ignore_quotes,
                 2,
             ),
-            check("Do not jump if &after bracket", options.ignore_after, 3),
-            check("&Priority of double brackets", options.bracket_prior, 4),
-            check("&Go to bracket when selecting", options.jump_to_pair, 5),
-            check("&Beep if matched", options.beep, 6),
-            DialogItem::single_box("Definitions").at(3, 8, 46, 15),
-            DialogItem::text("&Quotation marks:").at(5, 9, 22, 9),
+            check(
+                msg!(IgnoreAfter, "Do not jump if &after bracket").text(),
+                options.ignore_after,
+                3,
+            ),
+            check(
+                msg!(Priority, "&Priority of double brackets").text(),
+                options.bracket_prior,
+                4,
+            ),
+            check(
+                msg!(JumpToPair, "&Go to bracket when selecting").text(),
+                options.jump_to_pair,
+                5,
+            ),
+            check(msg!(Beep, "&Beep if matched").text(), options.beep, 6),
+            DialogItem::single_box(msg!(Definitions, "Definitions").text()).at(3, 8, 46, 15),
+            DialogItem::text(msg!(QuotesTypes, "&Quotation marks:").text()).at(5, 9, 22, 9),
             field(&options.quotes, 20, 10),
-            DialogItem::text("&Single brackets:").at(5, 11, 22, 11),
+            DialogItem::text(msg!(SingleBrackets, "&Single brackets:").text()).at(5, 11, 22, 11),
             field(&options.brackets1, 20, 12),
-            DialogItem::text("&Double brackets:").at(5, 13, 22, 13),
+            DialogItem::text(msg!(DoubleBrackets, "&Double brackets:").text()).at(5, 13, 22, 13),
             field(&options.brackets2, 40, 14),
-            DialogItem::button("Save")
+            DialogItem::button(msg!(Save, "Save").text())
                 .default_button()
-                .at(14, 16, 21, 16),
-            DialogItem::button("Cancel").at(24, 16, 33, 16),
+                .at(14, 16, 21, 16)
+                .center_group(),
+            DialogItem::button(msg!(Cancel, "Cancel").text())
+                .at(24, 16, 33, 16)
+                .center_group(),
         ];
-        let dialog = Dialog::new("Brackets matching - Configure", items).size(50, 19);
+        let dialog = Dialog::new(
+            msg!(ConfigTitle, "Brackets matching - Configure").text(),
+            items,
+        )
+        .size(50, 19)
+        .fit_texts();
         let closed = self.host.dialog(&dialog);
         if closed.button != Some(13) {
             return false;
@@ -96,9 +117,9 @@ impl Brackets {
                 MenuItem::new(first),
                 MenuItem::new(second),
                 MenuItem::separator(),
-                MenuItem::new("&Configure"),
+                MenuItem::new(msg!(Configure, "&Configure").text()),
             ];
-            let mut menu = Menu::new(ITEM, items);
+            let mut menu = Menu::new(ITEM.text(), items);
             menu.wrap = true;
             match self.host.menu(&menu)?.item? {
                 3 => {
@@ -111,7 +132,13 @@ impl Brackets {
 
     /// FAR's `OpenW`.
     fn matching(&self) {
-        let Some(select) = self.ask("S&earch", "&Select").map(|item| item == 1) else {
+        let Some(select) = self
+            .ask(
+                msg!(Search, "S&earch").text(),
+                msg!(Select, "&Select").text(),
+            )
+            .map(|item| item == 1)
+        else {
             return;
         };
         let host = &self.host;
@@ -124,7 +151,10 @@ impl Brackets {
             return;
         };
         let direction = match bracket.kind {
-            Kind::OneMath => match self.ask("&Forward", "&Backward") {
+            Kind::OneMath => match self.ask(
+                msg!(Forward, "&Forward").text(),
+                msg!(Backward, "&Backward").text(),
+            ) {
                 Some(1) => -1,
                 Some(_) => 1,
                 None => return,

@@ -54,6 +54,7 @@ fn error_shown(app: &App) -> Option<(String, Vec<String>)> {
             title,
             lines,
             error: true,
+            ..
         })) => Some((title.clone(), lines.clone())),
         _ => None,
     }

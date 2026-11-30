@@ -4,8 +4,10 @@
 //! kept in the settings): names separated by `,` or `;`, quotes keeping them whole. Each name is made
 //! with the folders on its way; with a link type the last one is the link (a junction to the full
 //! target, a symbolic link to a folder); no name at all is FAR's "Incorrect folders list". The cursor
-//! goes onto the last name's first folder.
+//! goes onto the last name's first folder. On Unix far2l's dialog: no link type (review of the Linux
+//! implementation D6), its rows moved up.
 
+use crate::lang::msg;
 use std::path::{Path, PathBuf};
 
 use super::form::{Control, EditHistory, Form, Item, ListLine};
@@ -23,16 +25,23 @@ pub(super) const MULTIPLE: usize = 7;
 /// OK.
 pub(super) const OK: usize = 9;
 
-/// FAR's dialog: its box 3..72 by 1..10, OK the default button.
+/// FAR's dialog: its box 3..72 by 1..10, OK the default button; far2l's without the link's rows, 1..8.
 pub(super) fn form(multiple: bool) -> Form {
+    let links = crate::platform::files::WINDOWS_LINK_KINDS;
+    // far2l's rows: the check box where the link type was.
+    let below = if links { 0 } else { 2 };
     let edit = |x: u16, y: u16, width: u16, history: &str| {
         let mut item = Item::new(x, y, Control::Edit(LineInput::default()));
         item.width = width;
         item.with_history(EditHistory::new(history).use_last())
     };
-    let lines = ["&none", "directory &junction", "symbolic &link"]
-        .map(|line| ListLine::Choice(line.to_string()))
-        .to_vec();
+    let lines = [
+        msg!(MakeFolderLinkNone, "&none").text(),
+        msg!(ScrLinkTypeJunction, "directory &junction").text(),
+        msg!(ScrLinkTypeSymlink, "symbolic &link").text(),
+    ]
+    .map(|line| ListLine::Choice(line.to_string()))
+    .to_vec();
     let mut link_type = Item::new(
         20,
         5,
@@ -49,26 +58,45 @@ pub(super) fn form(multiple: bool) -> Form {
     target.disabled = true;
     let button = |label: &str, default: bool| {
         let label = label.to_string();
-        Item::new(0, 9, Control::Button { label, default })
+        Item::new(0, 9 - below, Control::Button { label, default })
     };
     let check = Control::Check {
-        label: "Process &multiple names".to_string(),
+        label: msg!(MultiMakeDir, "Process &multiple names").to_string(),
         checked: multiple,
     };
     let items = vec![
-        Item::new(5, 2, Control::Text("Create the &folder:".to_string())),
+        Item::new(
+            5,
+            2,
+            Control::Text(msg!(CreateFolder, "Create the &folder:").to_string()),
+        ),
         edit(5, 3, 66, "NewFolder"),
         Item::new(0, 4, Control::Separator),
-        Item::new(5, 5, Control::Text("&Link type:".to_string())),
-        link_type,
-        Item::new(5, 6, Control::Text("&Target:".to_string())),
-        target,
-        Item::new(5, 7, check),
-        Item::new(0, 8, Control::Separator),
-        button("OK", true),
-        button("Cancel", false),
+        Item::new(
+            5,
+            5,
+            Control::Text(msg!(ScrLinkType, "&Link type:").to_string()),
+        )
+        .hidden(!links),
+        link_type.hidden(!links),
+        Item::new(
+            5,
+            6,
+            Control::Text(msg!(MakeFolderLinkTarget, "&Target:").to_string()),
+        )
+        .hidden(!links),
+        target.hidden(!links),
+        Item::new(5, 7 - below, check),
+        Item::new(0, 8 - below, Control::Separator),
+        button(msg!(Ok, "OK").text(), true),
+        button(msg!(Cancel, "Cancel").text(), false),
     ];
-    let mut form = Form::new("Make folder", 76, 12, items);
+    let mut form = Form::new(
+        msg!(MakeFolderTitle, "Make folder").text(),
+        76,
+        12 - below,
+        items,
+    );
     form.focus = NAME;
     form
 }

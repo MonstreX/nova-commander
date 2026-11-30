@@ -3,9 +3,12 @@
 //! While a command runs its output fills the console and every key goes to it; when it ends the
 //! panels come back and are re-read.
 
+use crate::lang::msg;
+use crate::platform::files::AsText as _;
 use std::path::Path;
 
 use super::dialog::Dialog;
+use super::help::topics::Topic;
 use super::terminal_keys;
 use super::{App, MainView};
 use crate::platform;
@@ -66,8 +69,14 @@ impl App {
             match UserScreen::new(rows, cols) {
                 Ok(screen) => self.user_screen = Some(screen),
                 Err(error) => self.show_dialog(Dialog::error(
-                    "Command line",
-                    vec![format!("Cannot open the console for commands: {error}")],
+                    msg!(UserCommandLine, "Command line").text(),
+                    vec![
+                        msg!(
+                            UserCannotOpenConsole,
+                            "Cannot open the console for commands: {0}"
+                        )
+                        .fill(&[&error]),
+                    ],
                 )),
             }
         }
@@ -86,7 +95,7 @@ impl App {
                 .map(|guest| guest.resize(guest_rows, guest_cols)),
         ];
         if let Some(error) = results.into_iter().flatten().find_map(Result::err) {
-            self.show_error("Terminal", &error);
+            self.show_error(msg!(UserTerminal, "Terminal").text(), &error);
         }
         self.resize_detached();
     }
@@ -99,13 +108,17 @@ impl App {
         };
         let pumped = screen.pump();
         let running = screen.has_command();
+        let folder = screen.take_folder();
         let mut changed = match pumped {
             Ok(received) => received,
             Err(error) => {
-                self.show_error("Command line", &error);
+                self.show_error(msg!(UserCommandLine, "Command line").text(), &error);
                 true
             }
         };
+        if let Some(folder) = folder {
+            changed |= self.follow_shell_folder(&folder);
+        }
         if self.main_view == MainView::CommandOutput && !running {
             self.main_view = MainView::Panels;
             self.reread_panels();
@@ -122,20 +135,29 @@ impl App {
         changed
     }
 
+    /// far2l's panel after a line of the back shell: in the folder the line ended in (`cd` there), when
+    /// it is another than the panel's. Whether it moved.
+    fn follow_shell_folder(&mut self, folder: &Path) -> bool {
+        if self.command_panel().local_folder() == Some(folder) {
+            return false;
+        }
+        self.change_folder(&folder.text())
+    }
+
     /// FAR's message after `Execute` failed.
     pub(super) fn show_run_failure(&mut self, line: &str, failure: ExecuteFailure) {
         let (title, lines) = match failure {
             ExecuteFailure::FolderRefused => (
-                "Command line",
+                msg!(UserCommandLine, "Command line").text(),
                 vec![platform::process::INTERPRETER_FOLDER_REFUSAL.to_string()],
             ),
             ExecuteFailure::CannotExecute {
                 interpreter: false,
                 error,
             } => (
-                "Error",
+                msg!(Error, "Error").text(),
                 vec![
-                    "Cannot execute".to_string(),
+                    msg!(CannotExecute, "Cannot execute").to_string(),
                     line.to_string(),
                     system_text(&error, line),
                 ],
@@ -144,16 +166,16 @@ impl App {
                 interpreter: true,
                 error,
             } => (
-                "Error",
+                msg!(Error, "Error").text(),
                 vec![
-                    "Cannot invoke command interpreter".to_string(),
+                    msg!(CannotInvokeComspec, "Cannot invoke command interpreter").to_string(),
                     line.to_string(),
-                    "Check COMSPEC environment variable".to_string(),
+                    msg!(CheckComspecVar, "Check COMSPEC environment variable").to_string(),
                     system_text(&error, line),
                 ],
             ),
         };
-        self.show_dialog(Dialog::error(title, lines));
+        self.show_dialog(Dialog::error(title, lines).with_topic(Topic::ErrCannotExecute));
     }
 
     /// Enter on the command line (FAR's `CommandLine::ExecString`). An empty line only shows the
@@ -171,6 +193,8 @@ impl App {
         if self.plugin_command_line(line, &dir) {
             return;
         }
+        #[cfg(test)]
+        self.environment.note_ran(line);
         match terminal::parse_builtin(line) {
             Some(builtin) => self.carry_out(builtin, &dir, line),
             None => self.run_in_user_screen(&dir, line),
@@ -225,7 +249,7 @@ impl App {
     /// FAR's `IntChDir`, on the panel commands act on; false when it failed.
     fn change_folder(&mut self, target: &str) -> bool {
         if let Some(root) = crate::platform::files::paths::bare_drive_root(target) {
-            self.change_to_drive(&root.to_string_lossy());
+            self.change_to_drive(&root.text());
             return true;
         }
         let panel = &mut self.panels[self.command_side().index()];
@@ -233,7 +257,10 @@ impl App {
         match panel.change_dir(&path, None) {
             Ok(_) => true,
             Err(error) => {
-                self.show_error("Change directory", &error);
+                self.show_error(
+                    msg!(DriveChangeDirectory, "Change directory").text(),
+                    &error,
+                );
                 false
             }
         }
@@ -245,7 +272,7 @@ impl App {
             return;
         };
         if let Err(error) = screen.show(dir, line) {
-            self.show_error("Command line", &error);
+            self.show_error(msg!(UserCommandLine, "Command line").text(), &error);
         }
     }
 
@@ -266,7 +293,7 @@ impl App {
                 true
             }
             Err(error) => {
-                self.show_error("Command line", &error);
+                self.show_error(msg!(UserCommandLine, "Command line").text(), &error);
                 false
             }
         }
@@ -287,12 +314,11 @@ impl App {
             return;
         };
         match self.current_program(&path) {
-            Some(ProgramStart::File) => self.start_detached(
-                path.to_string_lossy().into_owned(),
-                StartMode { file: true, ..mode },
-            ),
+            Some(ProgramStart::File) => {
+                self.start_detached(path.text().into_owned(), StartMode { file: true, ..mode })
+            }
             Some(ProgramStart::Line(line)) => self.start_detached(line, mode),
-            None => self.open_by_system(path, "Open"),
+            None => self.open_by_system(path, msg!(UserOpen, "Open").text()),
         }
     }
 
@@ -316,10 +342,7 @@ impl App {
         let path = self.active_panel().current_path()?;
         Some(match self.current_program(&path) {
             Some(ProgramStart::Line(line)) => (line, mode),
-            _ => (
-                path.to_string_lossy().into_owned(),
-                StartMode { file: true, ..mode },
-            ),
+            _ => (path.text().into_owned(), StartMode { file: true, ..mode }),
         })
     }
 
@@ -348,10 +371,13 @@ impl App {
                         app.show_run_failure(&line, failure);
                     }
                 }
-                Err(error) => app.show_error("Run in a new window", &error),
+                Err(error) => app.show_error(
+                    msg!(UserRunInANewWindow, "Run in a new window").text(),
+                    &error,
+                ),
             })
         });
-        self.label_waiting("Starting the program…");
+        self.label_waiting(msg!(UserStartingTheProgram, "Starting the program…").text());
     }
 
     /// While a command runs every key goes to it (Ctrl+C stops it), as in FAR; FAR's detach key sends
@@ -366,7 +392,7 @@ impl App {
         if let Some(screen) = &mut self.user_screen
             && let Err(error) = screen.send(&bytes)
         {
-            self.show_error("Command line", &error);
+            self.show_error(msg!(UserCommandLine, "Command line").text(), &error);
         }
     }
 
@@ -397,7 +423,7 @@ impl App {
         match self.current_program(&path) {
             Some(ProgramStart::File) => self.run_file_in_user_screen(&dir, &path),
             Some(ProgramStart::Line(line)) => self.run_in_user_screen(&dir, &line),
-            None => self.open_by_system(path, "Open"),
+            None => self.open_by_system(path, msg!(UserOpen, "Open").text()),
         }
     }
 
@@ -420,14 +446,14 @@ impl App {
         };
         match screen.run_file(dir, path, &environment) {
             Ok(()) => self.main_view = MainView::CommandOutput,
-            Err(error) => self.show_error("Command line", &error),
+            Err(error) => self.show_error(msg!(UserCommandLine, "Command line").text(), &error),
         }
     }
 
     /// How the program under the cursor is started; `None` for other files.
     fn current_program(&self, path: &Path) -> Option<ProgramStart> {
         let attributes = self.active_panel().current()?.attributes;
-        platform::process::program_start(&path.file_name()?.to_string_lossy(), attributes)
+        platform::process::program_start(path, attributes)
     }
 }
 

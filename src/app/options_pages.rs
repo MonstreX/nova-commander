@@ -3,6 +3,7 @@
 
 use super::App;
 use super::options::{MenuClick, OptionsPage};
+use crate::lang::{Msg, msg};
 use crate::platform;
 use crate::terminal;
 
@@ -67,53 +68,88 @@ fn check(label: &'static str, get: fn(&App) -> bool, set: fn(&mut App, bool)) ->
 /// The title and the fields of a page.
 pub fn page(options: OptionsPage) -> (&'static str, Vec<Field>) {
     match options {
-        OptionsPage::System => ("System settings", system()),
-        OptionsPage::Panel => ("Panel settings", panel()),
-        OptionsPage::Tree => ("Tree settings", tree()),
-        OptionsPage::Interface => ("Interface settings", interface()),
-        OptionsPage::Dialog => ("Dialog settings", dialog()),
-        OptionsPage::Menu => ("Menu settings", menu()),
-        OptionsPage::CommandLine => ("Command line settings", command_line()),
-        OptionsPage::AutoComplete => ("AutoComplete settings", auto_complete()),
-        OptionsPage::InfoPanel => ("InfoPanel settings", info_panel()),
-        OptionsPage::Confirmations => ("Confirmations", confirmations()),
-        OptionsPage::Viewer => ("Viewer", viewer_pages::viewer()),
-        OptionsPage::ViewerLocal => ("Viewer", viewer_pages::viewer_local()),
-        OptionsPage::Editor => ("Editor", editor_pages::editor()),
-        OptionsPage::EditorLocal => ("Editor", editor_pages::editor_local()),
+        OptionsPage::System => (msg!(ConfigSystemTitle, "System settings").text(), system()),
+        OptionsPage::Panel => (msg!(ConfigPanelTitle, "Panel settings").text(), panel()),
+        OptionsPage::Tree => (msg!(ConfigTreeTitle, "Tree settings").text(), tree()),
+        OptionsPage::Interface => (
+            msg!(ConfigInterfaceTitle, "Interface settings").text(),
+            interface(),
+        ),
+        OptionsPage::Dialog => (msg!(ConfigDlgSetsTitle, "Dialog settings").text(), dialog()),
+        OptionsPage::Menu => (msg!(ConfigVMenuTitle, "Menu settings").text(), menu()),
+        OptionsPage::CommandLine => (
+            msg!(ConfigCmdlineTitle, "Command line settings").text(),
+            command_line(),
+        ),
+        OptionsPage::AutoComplete => (
+            msg!(ConfigAutoCompleteTitle, "AutoComplete settings").text(),
+            auto_complete(),
+        ),
+        OptionsPage::InfoPanel => (
+            msg!(ConfigInfoPanelTitle, "InfoPanel settings").text(),
+            info_panel(),
+        ),
+        OptionsPage::Confirmations => (
+            msg!(SetConfirmTitle, "Confirmations").text(),
+            confirmations(),
+        ),
+        OptionsPage::Viewer => (
+            msg!(ViewConfigTitle, "Viewer").text(),
+            viewer_pages::viewer(),
+        ),
+        OptionsPage::ViewerLocal => (
+            msg!(ViewConfigTitle, "Viewer").text(),
+            viewer_pages::viewer_local(),
+        ),
+        OptionsPage::Editor => (
+            msg!(EditConfigTitle, "Editor").text(),
+            editor_pages::editor(),
+        ),
+        OptionsPage::EditorLocal => (
+            msg!(EditConfigTitle, "Editor").text(),
+            editor_pages::editor_local(),
+        ),
     }
 }
 
 fn system() -> Vec<Field> {
     vec![
         check(
-            "&Delete to Recycle Bin",
+            crate::platform::files::DELETE_TO_TRASH,
             |app| app.config.delete_settings.to_recycle_bin,
             |app, on| app.config.delete_settings.to_recycle_bin = on,
         ),
         check(
-            "Save commands &history",
+            msg!(ConfigSaveHistory, "Save commands &history").text(),
             |app| app.prefs.save_history,
             |app, on| app.prefs.save_history = on,
         ),
         check(
-            "Save &folders history",
+            msg!(ConfigSaveFoldersHistory, "Save &folders history").text(),
             |app| app.prefs.save_folders_history,
             |app, on| app.prefs.save_folders_history = on,
         ),
         check(
-            "Save &view and edit history",
+            msg!(ConfigSaveViewHistory, "Save &view and edit history").text(),
             |app| app.prefs.save_view_history,
             |app, on| app.prefs.save_view_history = on,
         ),
         check(
-            "Automatic update of &environment variables",
+            msg!(
+                ConfigUpdateEnvironment,
+                "Automatic update of &environment variables"
+            )
+            .text(),
             |app| app.prefs.update_environment,
             |app, on| app.prefs.update_environment = on,
         ),
         // The program's own (ADR-0010): FAR's operations do not go to the background.
         Field::Number {
-            label: "Keep finished &tasks, seconds:",
+            label: msg!(
+                ConfigKeepFinishedTasksSeconds,
+                "Keep finished &tasks, seconds:"
+            )
+            .text(),
             width: 5,
             get: |app| usize::try_from(app.tasks.keep_done.as_secs()).unwrap_or(usize::MAX),
             set: |app, seconds| {
@@ -127,17 +163,17 @@ fn system() -> Vec<Field> {
 fn panel() -> Vec<Field> {
     vec![
         check(
-            "Show &hidden and system files",
+            msg!(ConfigHidden, "Show &hidden and system files").text(),
             |app| app.show_hidden,
             App::set_show_hidden,
         ),
         check(
-            "Hi&ghlight files",
+            msg!(ConfigHighlight, "Hi&ghlight files").text(),
             |app| app.panels[0].options.highlight,
             |app, on| app.panels.iter_mut().for_each(|p| p.options.highlight = on),
         ),
         check(
-            "Select &folders",
+            msg!(ConfigSelectFolders, "Select &folders").text(),
             |app| app.panels[0].options.select_folders,
             |app, on| {
                 app.panels
@@ -146,7 +182,7 @@ fn panel() -> Vec<Field> {
             },
         ),
         check(
-            "Right clic&k selects files",
+            msg!(ConfigRightClickSelect, "Right clic&k selects files").text(),
             |app| app.panels[0].options.right_click_select,
             |app, on| {
                 app.panels
@@ -155,7 +191,7 @@ fn panel() -> Vec<Field> {
             },
         ),
         check(
-            "Allow re&verse sort modes",
+            msg!(ConfigAllowReverseSort, "Allow re&verse sort modes").text(),
             |app| app.panels[0].options.allow_reverse,
             |app, on| {
                 app.panels
@@ -164,18 +200,18 @@ fn panel() -> Vec<Field> {
             },
         ),
         Field::Limit {
-            label: "&Disable automatic panel update",
-            text: "if ob&ject count exceeds",
+            label: msg!(ConfigAutoUpdateLimit, "&Disable automatic panel update").text(),
+            text: msg!(ConfigAutoUpdateLimit2, "if ob&ject count exceeds").text(),
             get: |app| app.config.auto_update_limit,
             set: |app, limit| app.config.auto_update_limit = limit,
         },
         check(
-            "Network drives autor&efresh",
+            msg!(ConfigAutoUpdateRemoteDrive, "Network drives autor&efresh").text(),
             |app| app.config.auto_update_remote_drives,
             App::set_auto_update_remote,
         ),
         check(
-            "Show scroll&bar",
+            msg!(ConfigShowScrollbar, "Show scroll&bar").text(),
             |app| app.prefs.panel_scrollbar,
             |app, on| app.prefs.panel_scrollbar = on,
         ),
@@ -186,12 +222,12 @@ fn panel() -> Vec<Field> {
 fn tree() -> Vec<Field> {
     vec![
         check(
-            "&Auto change folder",
+            msg!(ConfigTreeAutoChange, "&Auto change folder").text(),
             |app| app.prefs.tree.auto_change_folder,
             |app, on| app.prefs.tree.auto_change_folder = on,
         ),
         Field::Number {
-            label: "&Minimum number of folders:",
+            label: msg!(ConfigTreeLabelMinFolder, "&Minimum number of folders:").text(),
             width: 3,
             get: |app| app.prefs.tree.min_tree_count,
             set: |app, count| app.prefs.tree.min_tree_count = count,
@@ -202,13 +238,17 @@ fn tree() -> Vec<Field> {
 fn interface() -> Vec<Field> {
     vec![
         check(
-            "&Clock",
+            msg!(ConfigClock, "&Clock").text(),
             |app| app.prefs.clock,
             |app, on| app.prefs.clock = on,
         ),
-        check("M&ouse", |app| app.mouse.enabled, App::set_mouse),
         check(
-            "Show &key bar",
+            msg!(ConfigMouse, "M&ouse").text(),
+            |app| app.mouse.enabled,
+            App::set_mouse,
+        ),
+        check(
+            msg!(ConfigKeyBar, "Show &key bar").text(),
             |app| app.show_key_bar,
             |app, on| {
                 app.show_key_bar = on;
@@ -216,13 +256,13 @@ fn interface() -> Vec<Field> {
             },
         ),
         check(
-            "Show total &delete progress indicator",
+            msg!(ConfigDeleteTotal, "Show total &delete progress indicator").text(),
             |app| app.config.delete_settings.show_total,
             |app, on| app.config.delete_settings.show_total = on,
         ),
         // FAR's three states: off, on, `[?]` (2: a network drive's share in the network plugin first).
         Field::Tristate {
-            label: "Use Ctrl+Pg&Up to change drive",
+            label: msg!(ConfigPgUpChangeDisk, "Use Ctrl+Pg&Up to change drive").text(),
             get: |app| match app.prefs.ctrl_pg_up_changes_drive {
                 0 => Some(false),
                 1 => Some(true),
@@ -238,12 +278,16 @@ fn interface() -> Vec<Field> {
 fn dialog() -> Vec<Field> {
     vec![
         check(
-            "&History in dialog edit controls",
+            msg!(ConfigDialogsEditHistory, "&History in dialog edit controls").text(),
             |app| app.prefs.dialogs.edit_history,
             |app, on| app.prefs.dialogs.edit_history = on,
         ),
         check(
-            "Mouse click &outside a dialog closes it",
+            msg!(
+                ConfigDialogsMouseButton,
+                "Mouse click &outside a dialog closes it"
+            )
+            .text(),
             |app| app.prefs.click_outside_dialog,
             |app, on| app.prefs.click_outside_dialog = on,
         ),
@@ -251,9 +295,13 @@ fn dialog() -> Vec<Field> {
 }
 
 fn click_lines(_: &App) -> Vec<String> {
-    ["Cancel menu", "Execute selected item", "Do nothing"]
-        .map(String::from)
-        .to_vec()
+    [
+        msg!(ConfigVMenuClickCancel, "Cancel menu").text(),
+        msg!(ConfigVMenuClickApply, "Execute selected item").text(),
+        msg!(ConfigVMenuClickIgnore, "Do nothing").text(),
+    ]
+    .map(String::from)
+    .to_vec()
 }
 
 fn click_index(click: MenuClick) -> usize {
@@ -273,19 +321,19 @@ fn click_at(index: usize) -> MenuClick {
 fn menu() -> Vec<Field> {
     vec![
         Field::Choice {
-            label: "&Left mouse click outside a menu",
+            label: msg!(ConfigVMenuLBtnClick, "&Left mouse click outside a menu").text(),
             lines: click_lines,
             get: |app| click_index(app.prefs.menu_left),
             set: |app, index| app.prefs.menu_left = click_at(index),
         },
         Field::Choice {
-            label: "&Right mouse click outside a menu",
+            label: msg!(ConfigVMenuRBtnClick, "&Right mouse click outside a menu").text(),
             lines: click_lines,
             get: |app| click_index(app.prefs.menu_right),
             set: |app, index| app.prefs.menu_right = click_at(index),
         },
         Field::Choice {
-            label: "&Middle mouse click outside a menu",
+            label: msg!(ConfigVMenuMBtnClick, "&Middle mouse click outside a menu").text(),
             lines: click_lines,
             get: |app| click_index(app.prefs.menu_middle),
             set: |app, index| app.prefs.menu_middle = click_at(index),
@@ -299,7 +347,7 @@ fn command_line() -> Vec<Field> {
         press: App::open_user_shells,
     };
     let default_shell = Field::Choice {
-        label: "Default &shell",
+        label: msg!(ConfigDefaultShell, "Default &shell").text(),
         lines: |app| {
             terminal::available_shells(&app.user_shells)
                 .iter()
@@ -326,7 +374,7 @@ fn command_line() -> Vec<Field> {
 
 fn auto_complete() -> Vec<Field> {
     vec![check(
-        "&Show a list",
+        msg!(ConfigAutoCompleteShowList, "&Show a list").text(),
         |app| app.prefs.completion_list,
         |app, on| app.prefs.completion_list = on,
     )]
@@ -337,17 +385,17 @@ fn info_panel() -> Vec<Field> {
     use crate::platform::system::{ComputerNameFormat, UserNameFormat};
     vec![
         check(
-            "Show &power status",
+            msg!(ConfigInfoPanelShowPowerStatus, "Show &power status").text(),
             |app| app.info_sections().power,
             App::set_info_power,
         ),
         check(
-            "Show &CD drive parameters",
+            msg!(ConfigInfoPanelShowCDInfo, "Show &CD drive parameters").text(),
             |app| app.config.info_options.show_cd_info,
             |app, on| app.set_info_options(|options| options.show_cd_info = on),
         ),
         Field::Choice {
-            label: "Computer &name format",
+            label: msg!(ConfigInfoPanelCNTitle, "Computer &name format").text(),
             lines: |_| COMPUTER_NAMES.map(String::from).to_vec(),
             get: |app| {
                 (ComputerNameFormat::ALL.iter())
@@ -360,7 +408,7 @@ fn info_panel() -> Vec<Field> {
             },
         },
         Field::Choice {
-            label: "&User name format",
+            label: msg!(ConfigInfoPanelUNTitle, "&User name format").text(),
             lines: |_| USER_NAMES.map(String::from).to_vec(),
             get: |app| {
                 (UserNameFormat::ALL.iter())
@@ -376,91 +424,103 @@ fn info_panel() -> Vec<Field> {
 }
 
 /// FAR's `CNListItems`, in `ComputerNameFormat::ALL`'s order.
-const COMPUTER_NAMES: [&str; 8] = [
-    "NetBIOS",
-    "DNS hostname",
-    "DNS domain",
-    "DNS fully-qualified (FQDN)",
-    "Physical NetBIOS",
-    "Physical DNS hostname",
-    "Physical DNS domain",
-    "Physical DNS fully-qualified (FQDN)",
+const COMPUTER_NAMES: [Msg; 8] = [
+    msg!(ConfigInfoPanelCNNetBIOS, "NetBIOS"),
+    msg!(ConfigInfoPanelCNDnsHostname, "DNS hostname"),
+    msg!(ConfigInfoPanelCNDnsDomain, "DNS domain"),
+    msg!(
+        ConfigInfoPanelCNDnsFullyQualified,
+        "DNS fully-qualified (FQDN)"
+    ),
+    msg!(ConfigInfoPanelCNPhysicalNetBIOS, "Physical NetBIOS"),
+    msg!(
+        ConfigInfoPanelCNPhysicalDnsHostname,
+        "Physical DNS hostname"
+    ),
+    msg!(ConfigInfoPanelCNPhysicalDnsDomain, "Physical DNS domain"),
+    msg!(
+        ConfigInfoPanelCNPhysicalDnsFullyQualified,
+        "Physical DNS fully-qualified (FQDN)"
+    ),
 ];
 
 /// FAR's `UNListItems`, in `UserNameFormat::ALL`'s order (its "Principial" spelt right).
-const USER_NAMES: [&str; 11] = [
-    "Logon name",
-    "Fully Qualified Domain Name (FQDN)",
-    "Sam Compatible",
-    "Display Name",
-    "Unique Id",
-    "Canonical Name",
-    "User Principal Name",
-    "Service Principal",
-    "DNS domain",
-    "Given name",
-    "Surname",
+const USER_NAMES: [Msg; 11] = [
+    msg!(ConfigInfoPanelUNLogon, "Logon name"),
+    msg!(
+        ConfigInfoPanelUNFullyQualifiedDN,
+        "Fully Qualified Domain Name (FQDN)"
+    ),
+    msg!(ConfigInfoPanelUNSamCompatible, "Sam Compatible"),
+    msg!(ConfigInfoPanelUNDisplay, "Display Name"),
+    msg!(ConfigInfoPanelUNUniqueId, "Unique Id"),
+    msg!(ConfigInfoPanelUNCanonical, "Canonical Name"),
+    msg!(ConfigUserPrincipalName, "User Principal Name"),
+    msg!(ConfigInfoPanelUNServicePrincipal, "Service Principal"),
+    msg!(ConfigInfoPanelUNDnsDomain, "DNS domain"),
+    msg!(ConfigInfoPanelUNGivenName, "Given name"),
+    msg!(ConfigInfoPanelUNSurname, "Surname"),
 ];
 
 fn confirmations() -> Vec<Field> {
     vec![
         check(
-            "&Overwrite and delete R/O files",
+            msg!(SetConfirmRO, "&Overwrite and delete R/O files").text(),
             |app| app.config.delete_settings.confirm_read_only,
             |app, on| app.config.delete_settings.confirm_read_only = on,
         ),
         check(
-            "&Drag and drop",
+            msg!(SetConfirmDrag, "&Drag and drop").text(),
             |app| app.prefs.confirm_drag,
             |app, on| app.prefs.confirm_drag = on,
         ),
         check(
-            "De&lete",
+            msg!(SetConfirmDelete, "De&lete").text(),
             |app| app.config.delete_settings.confirm,
             |app, on| app.config.delete_settings.confirm = on,
         ),
         check(
-            "Delete non-empty &folders",
+            msg!(SetConfirmDeleteFolders, "Delete non-empty &folders").text(),
             |app| app.config.delete_settings.confirm_folders,
             |app, on| app.config.delete_settings.confirm_folders = on,
         ),
         check(
-            "&Interrupt operation",
+            msg!(SetConfirmEsc, "&Interrupt operation").text(),
             |app| app.prefs.confirm_interrupt,
             |app, on| app.prefs.confirm_interrupt = on,
         ),
         check(
-            "Disconnect &network drive",
+            msg!(SetConfirmRemoveConnection, "Disconnect &network drive").text(),
             |app| app.prefs.confirm_connection,
             |app, on| app.prefs.confirm_connection = on,
         ),
         check(
-            "Delete &SUBST-disk",
+            msg!(SetConfirmRemoveSUBST, "Delete &SUBST-disk").text(),
             |app| app.prefs.confirm_subst,
             |app, on| app.prefs.confirm_subst = on,
         ),
         check(
-            "Detach &virtual disk",
+            msg!(SetConfirmDetachVHD, "Detach &virtual disk").text(),
             |app| app.prefs.confirm_virtual,
             |app, on| app.prefs.confirm_virtual = on,
         ),
         check(
-            "Hot&Plug-device removal",
+            msg!(SetConfirmRemoveHotPlug, "Hot&Plug-device removal").text(),
             |app| app.prefs.confirm_hotplug,
             |app, on| app.prefs.confirm_hotplug = on,
         ),
         check(
-            "&Reload edited file",
+            msg!(SetConfirmAllowReedit, "&Reload edited file").text(),
             |app| app.prefs.confirm_reedit,
             |app, on| app.prefs.confirm_reedit = on,
         ),
         check(
-            "Clear &history list",
+            msg!(SetConfirmHistoryClear, "Clear &history list").text(),
             |app| app.prefs.confirm_history_clear,
             |app, on| app.prefs.confirm_history_clear = on,
         ),
         check(
-            "E&xit",
+            msg!(SetConfirmExit, "E&xit").text(),
             |app| app.prefs.confirm_exit,
             |app, on| app.prefs.confirm_exit = on,
         ),

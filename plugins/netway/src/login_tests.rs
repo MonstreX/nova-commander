@@ -104,7 +104,7 @@ fn the_user_and_the_password_are_asked() {
     assert_eq!(texts(&seen)[..2], [USER_PROMPT, PASSWORD_PROMPT]);
     assert_eq!(
         texts(&seen).last().map(String::as_str),
-        Some(PASSWORD_PROMPT)
+        Some(PASSWORD_PROMPT.text())
     );
 }
 

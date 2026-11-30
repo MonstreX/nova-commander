@@ -3,6 +3,7 @@
 
 use super::{FindResults, ResultLine};
 use crate::jobs::find::Found;
+use crate::platform::files::AsText as _;
 use crate::vfs::VfsPath;
 
 /// What F3 / F4 open of a found file: a plugin's by its real name when it has one (FAR's
@@ -44,7 +45,7 @@ impl FindResults {
                 if let Some((archive, _)) = in_archive(item) {
                     let path = archive.as_local()?.to_path_buf();
                     return Some(crate::vfs::Entry {
-                        name: path.display().to_string(),
+                        name: path.text().into_owned(),
                         real_path: Some(path),
                         is_dir: false,
                         attributes: Default::default(),
@@ -54,7 +55,7 @@ impl FindResults {
                 let path = (item.entry.real_path.clone())
                     .or_else(|| item.path().as_local().map(std::path::Path::to_path_buf))?;
                 Some(crate::vfs::Entry {
-                    name: path.display().to_string(),
+                    name: path.text().into_owned(),
                     real_path: Some(path),
                     ..item.entry.clone()
                 })

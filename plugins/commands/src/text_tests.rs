@@ -18,6 +18,8 @@ fn quotes_go_and_the_name_starts_after_the_last_separator() {
     assert_eq!(name_start(r"C:\a\"), 5);
 }
 
+/// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
+#[cfg(windows)]
 #[test]
 fn a_name_is_made_whole_against_the_folder() {
     let folder = Path::new(r"C:\work\sub");

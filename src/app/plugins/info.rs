@@ -10,6 +10,8 @@ use super::super::form::{Control, Form, Item};
 use super::super::line_input::LineInput;
 use super::super::{App, Side};
 use super::HotkeyMenu;
+use crate::lang::msg;
+use crate::platform::files::AsText as _;
 
 /// FAR's field width.
 const WIDTH: u16 = 36;
@@ -26,14 +28,38 @@ impl App {
             return;
         };
         let lines = [
-            ("&Title:", loaded.info.title.clone()),
-            ("&Description:", loaded.info.description.clone()),
-            ("&Author:", loaded.info.author.clone()),
-            ("&Version:", loaded.info.version.clone()),
-            ("&Module path:", loaded.library.display().to_string()),
-            ("Plugin &name:", loaded.name.clone()),
-            ("Plugin &item:", label.to_string()),
-            ("Plugin &prefix:", loaded.prefixes.join(":")),
+            (
+                msg!(PluginModuleTitle, "&Title:").text(),
+                loaded.info.title.clone(),
+            ),
+            (
+                msg!(PluginDescription, "&Description:").text(),
+                loaded.info.description.clone(),
+            ),
+            (
+                msg!(PluginAuthor, "&Author:").text(),
+                loaded.info.author.clone(),
+            ),
+            (
+                msg!(PluginVersion, "&Version:").text(),
+                loaded.info.version.clone(),
+            ),
+            (
+                msg!(PluginModulePath, "&Module path:").text(),
+                loaded.library.text().into_owned(),
+            ),
+            (
+                msg!(PlPluginName, "Plugin &name:").text(),
+                loaded.name.clone(),
+            ),
+            (
+                msg!(PlPluginItem, "Plugin &item:").text(),
+                label.to_string(),
+            ),
+            (
+                msg!(PluginPrefix, "Plugin &prefix:").text(),
+                loaded.prefixes.join(":"),
+            ),
         ];
         let mut items = Vec::new();
         let mut row = 2;
@@ -48,11 +74,16 @@ impl App {
             0,
             row + 1,
             Control::Button {
-                label: "OK".to_string(),
+                label: msg!(Ok, "OK").to_string(),
                 default: true,
             },
         ));
-        let form = Form::new("Plugin information", WIDTH + 10, row + 3, items);
+        let form = Form::new(
+            msg!(PluginInformation, "Plugin information").text(),
+            WIDTH + 10,
+            row + 3,
+            items,
+        );
         self.show_dialog(Dialog::Form {
             form,
             action: FormAction::PluginInfo(menu, selected, side),

@@ -20,7 +20,8 @@ pub struct EditorSettings {
     /// FAR's `AutoDetectCodePage`.
     #[serde(rename = "editor.autoDetectCodePage")]
     pub auto_detect: bool,
-    /// FAR's `DefaultCodePage` (0: ANSI, FAR's `CP_DEFAULT`).
+    /// FAR's `DefaultCodePage` (0: ANSI, FAR's `CP_DEFAULT`; the system's default:
+    /// `platform::locale::DEFAULT_CODE_PAGE`).
     #[serde(rename = "editor.defaultCodePage")]
     pub default_page: u32,
     /// The syntax highlighting (ADR-0024; FAR's Colorer's switch).
@@ -94,7 +95,7 @@ impl Default for EditorSettings {
             external_command: String::new(),
             tab_size: DEFAULT_TAB,
             auto_detect: true,
-            default_page: 0,
+            default_page: crate::platform::locale::DEFAULT_CODE_PAGE,
             highlighting: true,
             expand_tabs: 0,
             persistent_blocks: false,

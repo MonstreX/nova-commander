@@ -69,6 +69,8 @@ pub struct DialogItem {
     pub edit_path: bool,
     /// An edit line read only (`DIF_READONLY`).
     pub read_only: bool,
+    /// A button centred with the others of its row in a placed dialog (`DIF_CENTERGROUP`, API 12).
+    pub center_group: bool,
     /// A fixed line's mask.
     pub mask: String,
     /// A list box's lines shown (0: as many as it has, up to 8).
@@ -222,6 +224,14 @@ impl DialogItem {
         self
     }
 
+    /// A button of a placed dialog centred with the others of its row that are (FAR's
+    /// `DIF_CENTERGROUP`): its `X1` not read, its label of any language's length.
+    #[must_use]
+    pub fn center_group(mut self) -> Self {
+        self.center_group = true;
+        self
+    }
+
     /// A list box's lines shown.
     #[must_use]
     pub fn height(mut self, rows: u32) -> Self {
@@ -264,6 +274,7 @@ impl DialogItem {
             | flag(self.use_last_history, api::ITEM_USE_LAST_HISTORY)
             | flag(self.edit_path, api::ITEM_EDIT_PATH)
             | flag(self.read_only, api::ITEM_READ_ONLY)
+            | flag(self.center_group, api::ITEM_CENTER_GROUP)
     }
 }
 
@@ -370,9 +381,12 @@ pub struct Closed {
     pub values: Vec<Value>,
 }
 
+#[path = "dialog_fit.rs"]
+mod fit;
 #[path = "dialog_run.rs"]
 mod run;
 
+pub use fit::shown_width;
 pub use run::Controls;
 
 #[cfg(test)]

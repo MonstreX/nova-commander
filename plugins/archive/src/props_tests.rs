@@ -100,13 +100,13 @@ fn the_ratio_is_rounded() {
 /// ratio, the sizes and the counts.
 #[test]
 fn a_7zs_info_lines_are_arclites() {
-    use nc_plugin_sdk::sevenzip::{InStream, Library, Opening};
+    use nc_plugin_sdk::sevenzip::{InStream, Opening};
     struct Quiet;
     impl Opening for Quiet {}
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("a.7z");
     std::fs::write(&path, include_bytes!("../testdata/a.7z")).unwrap();
-    let library = Library::find(folder.path());
+    let library = crate::test_archives::library_in(folder.path());
     let seven = (library.formats().iter())
         .position(|format| format.name == "7z")
         .unwrap();
@@ -151,13 +151,13 @@ fn a_7zs_info_lines_are_arclites() {
 /// A tar's info lines: every file tells its packed size, so it is there; a file only (no folder).
 #[test]
 fn a_tars_info_lines_have_the_packed_size() {
-    use nc_plugin_sdk::sevenzip::{InStream, Library, Opening};
+    use nc_plugin_sdk::sevenzip::{InStream, Opening};
     struct Quiet;
     impl Opening for Quiet {}
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("nested.tar");
     std::fs::write(&path, include_bytes!("../testdata/nested.tar")).unwrap();
-    let library = Library::find(folder.path());
+    let library = crate::test_archives::library_in(folder.path());
     let tar = (library.formats().iter())
         .position(|format| format.name == "tar")
         .unwrap();

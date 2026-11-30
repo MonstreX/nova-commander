@@ -3,6 +3,7 @@
 //! the plugin's panels in place of its own.
 
 use crate::app::{App, Side};
+use crate::platform::files::AsText as _;
 use crate::plugin_host::KeyGo;
 use crate::vfs::VfsPath;
 
@@ -44,9 +45,7 @@ impl App {
 
     /// TmpPanel's `GoToFile`: the panel `side` to the file's folder, the cursor on it.
     fn go_to_file(&mut self, side: Side, file: &std::path::Path) -> std::io::Result<()> {
-        let name = file
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned());
+        let name = file.file_name().map(|name| name.text().into_owned());
         match file.parent() {
             Some(folder) => {
                 self.panels[side.index()].change_dir(&VfsPath::local(folder), name.as_deref())

@@ -5,6 +5,8 @@
 //! Del removes an ended one. F10 while tasks run asks Wait / Cancel all / Back.
 
 use crate::app::text_cut::{truncate_path, truncate_right};
+use crate::lang::{counted, msg};
+use crate::platform::files::AsText as _;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::dialog::{ConfirmAction, Dialog, ListAction};
@@ -66,24 +68,24 @@ pub fn task_label(task: &Task) -> String {
         _ => percent_text(task_percent(task)),
     };
     let state = match task.status() {
-        Status::Queued => "queued".to_string(),
+        Status::Queued => msg!(ScrQueued, "queued").to_string(),
         Status::Running | Status::Paused if percent.is_empty() => {
             let paused = task.status() == Status::Paused;
             return if paused {
-                format!("{kind} paused")
+                msg!(ScrKindPaused, "{0} paused").fill(&[&kind])
             } else {
                 kind.to_string()
             };
         }
         Status::Running => percent,
-        Status::Paused => format!("paused {percent}"),
-        Status::Waiting => "question!".to_string(),
-        Status::Done => "done".to_string(),
+        Status::Paused => msg!(ScrPausedAt, "paused {0}").fill(&[&percent]),
+        Status::Waiting => msg!(ScrQuestion, "question!").to_string(),
+        Status::Done => msg!(ScrDone, "done").to_string(),
         Status::Failed => {
             let count = task.report().map_or(0, |report| report.failures.len());
-            format!("{count} failed")
+            msg!(ScrFailed, "{0} failed").fill(&[&count])
         }
-        Status::Cancelled => "cancelled".to_string(),
+        Status::Cancelled => msg!(ScrCancelled, "cancelled").to_string(),
     };
     format!("{kind} {state}")
 }
@@ -141,12 +143,12 @@ impl App {
             !shares.is_empty() || active.iter().all(|task| task.kind != Kind::Attributes);
         let percent = counting.then(|| combined_percent(&shares)).flatten();
         let verb = match first.kind {
-            Kind::Copy => "Copying",
-            Kind::Move => "Moving",
-            Kind::Link => "Linking",
-            Kind::Delete => "Deleting",
+            Kind::Copy => msg!(CopyCopyingTitle, "Copying").text(),
+            Kind::Move => msg!(CopyMovingTitle, "Moving").text(),
+            Kind::Link => msg!(ScrLinking, "Linking").text(),
+            Kind::Delete => msg!(DeletingTitle, "Deleting").text(),
             // FAR's console title while it sets attributes (`MSetAttrTitle`).
-            Kind::Attributes => "Attributes",
+            Kind::Attributes => msg!(SetAttrTitle, "Attributes").text(),
         };
         let text = match active.len() {
             1 => verb.to_string(),
@@ -180,7 +182,7 @@ impl App {
     fn show_screens_at(&mut self, cursor: usize) {
         let (ids, items) = self.screen_list();
         self.show_dialog(Dialog::List {
-            title: "Screens".to_string(),
+            title: msg!(ScreensTitle, "Screens").to_string(),
             cursor: cursor.min(items.len() - 1),
             items,
             top: Default::default(),
@@ -228,7 +230,12 @@ impl App {
     fn screen_list(&self) -> (Vec<ScreenEntry>, Vec<String>) {
         let width = list_width(self.width);
         let mut ids = vec![ScreenEntry::Panels];
-        let mut items = vec![screen_line(0, "Panels", "", width)];
+        let mut items = vec![screen_line(
+            0,
+            msg!(ScreensPanels, "Panels").text(),
+            "",
+            width,
+        )];
         // FAR's `WindowMenu` line: the type, `*` when the file is modified, the name.
         for window in self.window_lines() {
             let mark = if window.modified { '*' } else { ' ' };
@@ -239,7 +246,7 @@ impl App {
             ids.push(ScreenEntry::Window(window.id));
         }
         for task in self.tasks.iter() {
-            let target = task.target.display().to_string();
+            let target = task.target.text().into_owned();
             items.push(screen_line(
                 ids.len(),
                 &task_label(task),
@@ -255,9 +262,9 @@ impl App {
         }
         for (index, command) in self.detached.iter().enumerate() {
             let kind = if command.ended {
-                "Command ended"
+                msg!(ScrCommandEnded, "Command ended").text()
             } else {
-                "Command"
+                msg!(ScrCommand, "Command").text()
             };
             let columns = command_columns(&command.line, width.saturating_sub(NAME_AT));
             items.push(screen_line(ids.len(), kind, &columns, width));
@@ -280,7 +287,7 @@ impl App {
             return self.enter_screen(ScreenEntry::Task(id));
         }
         let title = task_label(task);
-        let mut lines = vec![task.target.display().to_string()];
+        let mut lines = vec![task.target.text().into_owned()];
         if let Some(report) = task.report() {
             lines.extend(report_lines(report));
         }
@@ -311,7 +318,8 @@ impl App {
         let running = self.tasks.active();
         let searches = self.finds_running();
         if running == 0 {
-            let mut lines = vec!["Do you want to quit nova-commander?".to_string()];
+            let mut lines =
+                vec![msg!(ScrDoYouWantToQuit, "Do you want to quit nova-commander?").to_string()];
             let commands = self.detached_running();
             lines.extend(background_lines(commands, searches));
             // FAR's Confirmations > Exit; running commands and searches are always said.
@@ -319,9 +327,9 @@ impl App {
                 return self.finish_confirm(ConfirmAction::Quit, 0);
             }
             self.show_dialog(Dialog::Confirm {
-                title: "Quit".to_string(),
+                title: msg!(Quit, "Quit").to_string(),
                 lines,
-                buttons: vec!["Yes", "No"],
+                buttons: vec![msg!(Yes, "Yes").text(), msg!(No, "No").text()],
                 focused: 0,
                 danger: false,
                 action: ConfirmAction::Quit,
@@ -329,9 +337,13 @@ impl App {
             return;
         }
         self.show_dialog(Dialog::Confirm {
-            title: "Quit".to_string(),
+            title: msg!(Quit, "Quit").to_string(),
             lines: quit_with_tasks_lines(running, self.detached_running(), searches),
-            buttons: vec!["Wait", "Cancel all", "Back"],
+            buttons: vec![
+                msg!(ScrWait, "Wait").text(),
+                msg!(ScrCancelAll, "Cancel all").text(),
+                msg!(ScrBack, "Back").text(),
+            ],
             focused: 0,
             danger: true,
             action: ConfirmAction::QuitWithTasks,
@@ -342,8 +354,15 @@ impl App {
 /// The question of F10 while tasks run; commands and searches in the background end with the program.
 fn quit_with_tasks_lines(tasks: usize, commands: usize, searches: usize) -> Vec<String> {
     let mut lines = vec![
-        format!("{tasks} task(s) are running or queued."),
-        "Wait for them to end, or cancel them?".to_string(),
+        counted(
+            tasks,
+            [
+                msg!(ScrTasksRunning1, "{0} task(s) are running or queued."),
+                msg!(ScrTasksRunning2, "{0} task(s) are running or queued."),
+                msg!(ScrTasksRunning5, "{0} task(s) are running or queued."),
+            ],
+        ),
+        msg!(ScrWaitForThemToEnd, "Wait for them to end, or cancel them?").to_string(),
     ];
     lines.extend(background_lines(commands, searches));
     lines
@@ -353,13 +372,41 @@ fn quit_with_tasks_lines(tasks: usize, commands: usize, searches: usize) -> Vec<
 fn background_lines(commands: usize, searches: usize) -> Vec<String> {
     let mut lines = Vec::new();
     if commands > 0 {
-        lines.push(format!(
-            "{commands} command(s) in the background will be ended."
+        lines.push(counted(
+            commands,
+            [
+                msg!(
+                    ScrCommandsEnded1,
+                    "{0} command(s) in the background will be ended."
+                ),
+                msg!(
+                    ScrCommandsEnded2,
+                    "{0} command(s) in the background will be ended."
+                ),
+                msg!(
+                    ScrCommandsEnded5,
+                    "{0} command(s) in the background will be ended."
+                ),
+            ],
         ));
     }
     if searches > 0 {
-        lines.push(format!(
-            "{searches} search(es) in the background will be stopped."
+        lines.push(counted(
+            searches,
+            [
+                msg!(
+                    ScrSearchesStopped1,
+                    "{0} search(es) in the background will be stopped."
+                ),
+                msg!(
+                    ScrSearchesStopped2,
+                    "{0} search(es) in the background will be stopped."
+                ),
+                msg!(
+                    ScrSearchesStopped5,
+                    "{0} search(es) in the background will be stopped."
+                ),
+            ],
         ));
     }
     lines

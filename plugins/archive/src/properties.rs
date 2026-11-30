@@ -3,7 +3,7 @@
 //! ([`crate::props::item_properties`]); on ".." at the root the archive's own (the info panel's lines).
 //! Its "..." leaves Ctrl+A to the program (arclite's `false`: FAR's own attributes dialog).
 
-use nc_plugin_sdk::{Dialog, DialogItem};
+use nc_plugin_sdk::{Dialog, DialogItem, msg};
 
 use crate::layout::Layout;
 use crate::opened::Opened;
@@ -139,7 +139,10 @@ pub fn dialog(properties: &[(String, String)], width: usize) -> Dialog {
     let names = names.min(width / 2);
     let values = values.min(width.saturating_sub(names + 1));
     let as_i32 = |value: usize| i32::try_from(value).unwrap_or(i32::MAX);
-    let mut layout = Layout::new("Attributes", as_i32(names + 1 + values));
+    let mut layout = Layout::new(
+        msg!(Attributes, "Attributes").text(),
+        as_i32(names + 1 + values),
+    );
     for (name, value) in properties {
         let shown: String = name.chars().take(names).collect();
         layout.label(&shown.replace('&', "&&"));
@@ -150,7 +153,7 @@ pub fn dialog(properties: &[(String, String)], width: usize) -> Dialog {
     layout.separator();
     layout.new_line();
     layout.buttons(vec![
-        DialogItem::button("OK").default_button(),
+        DialogItem::button(msg!(Ok, "OK").text()).default_button(),
         DialogItem::button("..."),
     ]);
     layout.new_line();

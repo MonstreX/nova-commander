@@ -12,7 +12,7 @@ fn widths(columns: &[ColumnDef]) -> Vec<usize> {
 
 #[test]
 fn fars_modes_are_the_modes_of_old() {
-    let modes = PanelModes::default();
+    let modes = PanelModes::make(crate::settings::PanelModes::far_defaults());
     let detailed = modes.spec(ViewMode::Detailed);
     use ColumnKind::*;
     assert_eq!(
@@ -43,6 +43,36 @@ fn fars_modes_are_the_modes_of_old() {
     assert_eq!(kinds(&modes.spec(ViewMode::Full).status), [Name]);
 }
 
+/// Review of the Linux implementation D8: far2l's modes show the owner and the group, in the status
+/// lines and in Detailed; a first start on Unix has them.
+#[test]
+fn far2l_s_modes_show_the_owner_and_the_group() {
+    let modes = PanelModes::make(crate::settings::PanelModes::far2l_defaults());
+    use ColumnKind::*;
+    if crate::platform::files::OWNER_COLUMNS {
+        assert_eq!(
+            kinds(&modes.spec(ViewMode::Medium).status),
+            [Name, Owner, Group, Size, Date, Time]
+        );
+        assert_eq!(
+            kinds(&modes.spec(ViewMode::Full).status),
+            [Name, Owner, Group]
+        );
+        let detailed = modes.spec(ViewMode::Detailed);
+        assert_eq!(&kinds(&detailed.panel)[6..], [Owner, Group, Attributes]);
+        assert_eq!(widths(&detailed.panel)[6..8], [6, 6]);
+        assert_eq!(
+            crate::settings::PanelModes::defaults(),
+            crate::settings::PanelModes::far2l_defaults()
+        );
+    } else {
+        assert_eq!(
+            crate::settings::PanelModes::defaults(),
+            crate::settings::PanelModes::far_defaults()
+        );
+    }
+}
+
 #[test]
 fn modifiers_follow_the_letter_of_the_type() {
     let made = columns("NMDORFN,SCEFT,PE,DMBM,DEB,XR,DC", "");
@@ -69,19 +99,22 @@ fn an_unknown_type_is_left_out_and_one_not_drawn_keeps_its_width() {
     assert_eq!(kinds(&unknown), [ColumnKind::Name, ColumnKind::Size]);
     assert_eq!(widths(&unknown), [0, 7], "the unknown type takes no width");
     let not_drawn = columns("N,Z,O,LN,F,G,C0,<Mine>,S", "0,1,2,3,4,5,6,7,9");
-    assert_eq!(
-        kinds(&not_drawn),
-        [
-            ColumnKind::Name,
-            ColumnKind::Description,
-            ColumnKind::Custom(0),
-            ColumnKind::Size
-        ]
-    );
+    // The owner (`O`) is drawn on Unix (far2l's, review D8).
+    let (owner, owner_width) = match crate::platform::files::OWNER_COLUMNS {
+        true => (vec![ColumnKind::Owner], vec![2]),
+        false => (Vec::new(), Vec::new()),
+    };
+    let expected: Vec<ColumnKind> = [vec![ColumnKind::Name, ColumnKind::Description], owner]
+        .concat()
+        .into_iter()
+        .chain([ColumnKind::Custom(0), ColumnKind::Size])
+        .collect();
+    assert_eq!(kinds(&not_drawn), expected);
+    let expected_widths = [vec![0, 1], owner_width, vec![6, 9]].concat();
     assert_eq!(
         widths(&not_drawn),
-        [0, 1, 6, 9],
-        "owners, links, streams, plugins' named ones take theirs"
+        expected_widths,
+        "links, streams, plugins' named ones take theirs"
     );
 }
 
@@ -138,8 +171,8 @@ fn the_modes_come_from_the_settings_and_are_saved() {
     let fresh = super::super::App::new(temp.path(), 100, 40, &settings::Settings::default());
     assert_eq!(
         fresh.to_settings().panel_modes,
-        Some(settings::PanelModes::far_defaults()),
-        "none kept: FAR's"
+        Some(settings::PanelModes::defaults()),
+        "none kept: FAR's (far2l's on Unix)"
     );
 }
 
@@ -164,7 +197,7 @@ fn a_c_without_a_number_is_a_name_and_a_width_past_an_int_the_default() {
 #[test]
 fn a_providers_texts_and_description_are_columns_titled_by_their_place() {
     let titles = ["One", "owner", "Two", "", "Three"].map(|title| Some(title.to_string()));
-    let (made, made_titles) = titled_columns("N,O,C0,Z,C12", "0,3,6,0,4", &titles);
+    let (made, made_titles) = titled_columns("N,LN,C0,Z,C12", "0,3,6,0,4", &titles);
     use ColumnKind::*;
     assert_eq!(kinds(&made), [Name, Custom(0), Description, Custom(12)]);
     assert_eq!(widths(&made), [0, 6, 0, 4]);
@@ -176,7 +209,7 @@ fn a_providers_texts_and_description_are_columns_titled_by_their_place() {
             Some("".to_string()),
             Some("Three".to_string())
         ],
-        "the owners' title leaves with its column, an empty one stays"
+        "the links' title leaves with its column, an empty one stays"
     );
     let (_, short) = titled_columns("N,S", "", &[Some("Only".to_string())]);
     assert_eq!(

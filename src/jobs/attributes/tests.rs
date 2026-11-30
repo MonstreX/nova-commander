@@ -80,6 +80,7 @@ pub(super) fn hide(paths: &[&Path], owner: &str) -> Request {
         format: DMY,
         subfolders: false,
         link_target: None,
+        unix: None,
     }
 }
 
@@ -139,6 +140,8 @@ fn nothing_asked_for_changes_nothing() {
     assert_eq!(changes(&properties, &[None; 20], &owner, |_, own| own), []);
 }
 
+/// FAR's request: Windows' Hidden and accounts (Unix's own: tests_unix).
+#[cfg(windows)]
 #[test]
 fn skip_leaves_out_that_change_and_goes_on_with_the_next() {
     let (_temp, [a, b]) = two_files();
@@ -162,6 +165,8 @@ fn skip_leaves_out_that_change_and_goes_on_with_the_next() {
     assert_eq!(host.progress.finished, done);
 }
 
+/// FAR's request: Windows' Hidden and accounts (Unix's own: tests_unix).
+#[cfg(windows)]
 #[test]
 fn skip_all_asks_no_more() {
     let (_temp, [a, b]) = two_files();
@@ -175,6 +180,8 @@ fn skip_all_asks_no_more() {
     assert!(hidden(&b));
 }
 
+/// FAR's request: Windows' Hidden and accounts (Unix's own: tests_unix).
+#[cfg(windows)]
 #[test]
 fn retry_tries_the_change_again() {
     let (_temp, [a, _]) = two_files();
@@ -201,6 +208,8 @@ fn cancel_in_the_question_stops_the_task() {
     assert!(host.progress.finished.is_empty());
 }
 
+/// FAR's request: Windows' Hidden and accounts (Unix's own: tests_unix).
+#[cfg(windows)]
 #[test]
 fn a_cancelled_task_leaves_the_rest() {
     let (_temp, [a, b]) = two_files();
@@ -219,10 +228,13 @@ fn a_cancelled_task_leaves_the_rest() {
 }
 
 /// `link` made a junction to `target`.
+#[cfg(windows)]
 fn junction(target: &Path, link: &Path) {
     files::make_link(files::NewLink::Junction, target, link).unwrap();
 }
 
+/// FAR's request: Windows' Hidden and accounts (Unix's own: tests_unix).
+#[cfg(windows)]
 #[test]
 fn subfolders_go_through_the_tree_and_into_links_once_per_place() {
     let temp = tempfile::tempdir().unwrap();
@@ -256,6 +268,8 @@ fn subfolders_go_through_the_tree_and_into_links_once_per_place() {
     assert_eq!(host.progress.finished, [VfsPath::local(&root)]);
 }
 
+/// FAR's request: Windows' Hidden and accounts (Unix's own: tests_unix).
+#[cfg(windows)]
 #[test]
 fn without_subfolders_a_folder_alone_changes() {
     let temp = tempfile::tempdir().unwrap();
@@ -334,6 +348,8 @@ fn a_line_as_shown_keeps_the_folders_time_and_gives_it_to_what_is_inside() {
     assert_eq!(modified(&root), Some(folder_time));
 }
 
+/// FAR's request: Windows' Hidden and accounts (Unix's own: tests_unix).
+#[cfg(windows)]
 #[test]
 fn a_folder_a_link_leads_back_to_is_gone_through_once() {
     let temp = tempfile::tempdir().unwrap();
@@ -352,4 +368,45 @@ fn a_folder_a_link_leads_back_to_is_gone_through_once() {
         .filter(|question| matches!(question, Question::Failed { path, .. } if path.ends_with("deep.txt")))
         .count();
     assert_eq!(deep, 1, "{:?}", host.asked);
+}
+
+/// Review of the Linux implementation C4: `o+r` through a tree with `keys -> ../ssh` in it reaches
+/// neither what the link leads to nor what that folder holds; the tree's own files change.
+#[cfg(unix)]
+#[test]
+fn subfolders_leave_the_links_inside_and_what_they_lead_to() {
+    use std::os::unix::fs::PermissionsExt;
+    let temp = tempfile::tempdir().unwrap();
+    let (root, ssh) = (temp.path().join("www"), temp.path().join("ssh"));
+    std::fs::create_dir_all(root.join("inner")).unwrap();
+    std::fs::create_dir_all(&ssh).unwrap();
+    let mode = |path: &Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
+    let private = |path: &Path| {
+        std::fs::write(path, "x").unwrap();
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600)).unwrap();
+    };
+    private(&root.join("inner").join("page.html"));
+    private(&ssh.join("id_rsa"));
+    private(&temp.path().join("secret"));
+    std::fs::set_permissions(&ssh, std::fs::Permissions::from_mode(0o700)).unwrap();
+    std::os::unix::fs::symlink(&ssh, root.join("keys")).unwrap();
+    std::os::unix::fs::symlink(temp.path().join("secret"), root.join("inner").join("s")).unwrap();
+    let mut request = hide(&[&root], "");
+    request.wanted = [None; 20];
+    request.subfolders = true;
+    request.unix = Some(UnixRequest {
+        set_mode: 0o004,
+        ..UnixRequest::default()
+    });
+    let report = run(&request, &mut Script::default());
+
+    assert_eq!(report, Report::default());
+    assert_eq!(
+        mode(&root.join("inner").join("page.html")),
+        0o604,
+        "the tree's own"
+    );
+    assert_eq!(mode(&ssh), 0o700, "a linked folder");
+    assert_eq!(mode(&ssh.join("id_rsa")), 0o600, "not walked into");
+    assert_eq!(mode(&temp.path().join("secret")), 0o600, "a linked file");
 }

@@ -6,7 +6,7 @@
 //! items and each counter, per second too where it can be.
 
 use nc_plugin_sdk::api;
-use nc_plugin_sdk::{MenuItem, SortBy};
+use nc_plugin_sdk::{MenuItem, Msg, SortBy, msg};
 
 use crate::counters::{self, COUNTERS};
 use crate::table::Process;
@@ -36,18 +36,13 @@ pub const TREE: u32 = 255;
 /// A sort of FAR's menu's first part: its label, its mode, its key, whether it starts descending
 /// (FAR's `StaticItems`).
 pub struct Fixed {
-    pub label: &'static str,
+    pub label: Msg,
     pub mode: u32,
     pub key: Option<&'static str>,
     pub descending: bool,
 }
 
-const fn fixed(
-    label: &'static str,
-    mode: u32,
-    key: Option<&'static str>,
-    descending: bool,
-) -> Fixed {
+const fn fixed(label: Msg, mode: u32, key: Option<&'static str>, descending: bool) -> Fixed {
     Fixed {
         label,
         mode,
@@ -58,47 +53,52 @@ const fn fixed(
 
 pub const FIXED: [Fixed; 12] = [
     fixed(
-        "&Name                 Ctrl+F3",
+        msg!(NameCtrlF3, "&Name                 Ctrl+F3"),
         NAME,
         Some("Ctrl+F3"),
         false,
     ),
     fixed(
-        "E&xtension            Ctrl+F4",
+        msg!(ExtensionCtrlF4, "E&xtension            Ctrl+F4"),
         EXTENSION,
         Some("Ctrl+F4"),
         false,
     ),
-    fixed("&Size                 Ctrl+F6", SIZE, Some("Ctrl+F6"), true),
     fixed(
-        "&Unsorted             Ctrl+F7",
+        msg!(SizeCtrlF6, "&Size                 Ctrl+F6"),
+        SIZE,
+        Some("Ctrl+F6"),
+        true,
+    ),
+    fixed(
+        msg!(UnsortedCtrlF7, "&Unsorted             Ctrl+F7"),
         UNSORTED,
         Some("Ctrl+F7"),
         false,
     ),
     fixed(
-        "S&tart time           Ctrl+F8",
+        msg!(StartTimeCtrlF8, "S&tart time           Ctrl+F8"),
         CREATED,
         Some("Ctrl+F8"),
         true,
     ),
     fixed(
-        "&Descriptions         Ctrl+F10",
+        msg!(DescriptionsCtrlF10, "&Descriptions         Ctrl+F10"),
         DESCRIPTION,
         Some("Ctrl+F10"),
         false,
     ),
     fixed(
-        "&Owner                Ctrl+F11",
+        msg!(OwnerCtrlF11, "&Owner                Ctrl+F11"),
         OWNER,
         Some("Ctrl+F11"),
         false,
     ),
-    fixed("PID", PID, None, false),
-    fixed("Parent PID", PARENT, None, false),
-    fixed("Threads", THREADS, None, true),
-    fixed("Priority", PRIORITY, None, true),
-    fixed("Process tree", TREE, None, false),
+    fixed(msg!(Pid, "PID"), PID, None, false),
+    fixed(msg!(ParentPid, "Parent PID"), PARENT, None, false),
+    fixed(msg!(Threads, "Threads"), THREADS, None, true),
+    fixed(msg!(Priority, "Priority"), PRIORITY, None, true),
+    fixed(msg!(ProcessTree, "Process tree"), TREE, None, false),
 ];
 
 /// The keys FAR takes and does nothing on (the write and the access times).

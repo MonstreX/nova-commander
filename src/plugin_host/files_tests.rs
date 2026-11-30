@@ -2,7 +2,7 @@
 //! chunk at once), writing new and appended, folders made, renames, removals, each failure by its kind,
 //! and a window the plugin asks for in a panel's call answered Esc at once. Each test names its probe
 //! alone: the providers' list is the program's.
-#![cfg(windows)]
+#![cfg(any(windows, target_os = "linux"))]
 
 use std::io::{Read, Write};
 
@@ -13,7 +13,7 @@ use crate::vfs::{Removal, WriteMode};
 fn probe(name: &str) -> (tempfile::TempDir, PluginHost) {
     let temp = tempfile::tempdir().unwrap();
     let manifest =
-        format!(r#"{{"name": "{name}", "version": "1", "api": 11, "library": "probe"}}"#);
+        format!(r#"{{"name": "{name}", "version": "1", "api": 12, "library": "probe"}}"#);
     install_probe(temp.path(), name, &manifest);
     let host = load(temp.path(), &|_| true);
     assert!(host.failures.is_empty(), "{:?}", host.failures);

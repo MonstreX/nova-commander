@@ -4,15 +4,19 @@
 //! left as each file has it (`[?]`); the octal line follows the boxes and the boxes the octal typed (empty
 //! while a right is left as it is).
 
-use nc_plugin_sdk::{Controls, DialogItem, Value};
+use nc_plugin_sdk::{Controls, DialogItem, Msg, Value, msg};
 
 use crate::copy_params::{DEFAULT_RIGHTS, octal, rights_of_octal};
 
 /// The rows' labels and their special bits' labels and bits.
-const ROWS: [(&str, &str, u16); 3] = [
-    ("O&wner ", "Set UID   ", 0o4000),
-    ("Grou&p ", "Set GID   ", 0o2000),
-    ("Ot&hers", "Sticky bit", 0o1000),
+const ROWS: [(Msg, Msg, u16); 3] = [
+    (msg!(Owner3, "O&wner "), msg!(SetUid, "Set UID   "), 0o4000),
+    (msg!(Group3, "Grou&p "), msg!(SetGid, "Set GID   "), 0o2000),
+    (
+        msg!(Others, "Ot&hers"),
+        msg!(StickyBit, "Sticky bit"),
+        0o1000,
+    ),
 ];
 
 /// The bits every box can set.
@@ -135,7 +139,7 @@ impl RightsBox {
                 items.push(check.same_row().disabled(!enabled));
             }
         }
-        items.push(DialogItem::text("Oct&al:").disabled(!enabled));
+        items.push(DialogItem::text(msg!(Octal, "Oct&al:").text()).disabled(!enabled));
         let shown = if rights.is_undef() {
             String::new()
         } else {
@@ -147,9 +151,13 @@ impl RightsBox {
                 .disabled(!enabled),
         );
         if self.buttons {
-            for label in ["&None", "&Default", "A&ll"] {
+            for label in [
+                msg!(None2, "&None"),
+                msg!(Default2, "&Default"),
+                msg!(All, "A&ll"),
+            ] {
                 items.push(
-                    DialogItem::button(label)
+                    DialogItem::button(label.text())
                         .no_close()
                         .same_row()
                         .disabled(!enabled),
@@ -157,7 +165,13 @@ impl RightsBox {
             }
         }
         if self.add_x {
-            items.push(DialogItem::check("Add &X to directories", add_x).disabled(!enabled));
+            items.push(
+                DialogItem::check(
+                    msg!(AddXToDirectories2, "Add &X to directories").text(),
+                    add_x,
+                )
+                .disabled(!enabled),
+            );
         }
         items
     }

@@ -1,12 +1,15 @@
 //! The plugins' hotkeys, as FAR's (`plugins.cpp` `GetPluginHotKey`, `SetHotKeyDialog`, `CommandsMenu`;
 //! `diskmenu.cpp` `AddPluginItems`): none by default, the user's own given with F4 in F11's "Plugin
 //! commands" and in the drive menu ("Assign plugin hot key", a letter or a digit; empty or a space takes
-//! it away), kept in the settings by the plugin's name, the menu and the item's text (FAR keys them by the
-//! item's GUID: our plugins' items have none). F11's menu: with no hotkey given its items' own and
+//! it away), kept in the settings by the plugin's name, the menu and the item's place in it (FAR keys
+//! them by the item's GUID, which our plugins' items have not; FAR 1.x by its number, `<plugin>%<N>`): its
+//! text is the language's (ADR-0033 L4). A hotkey kept by the text before is read still and dropped once
+//! given anew. F11's menu: with no hotkey given its items' own and
 //! automatic ones (`EnableAutoHighlight`), else each "&k  text" or "   text" (`AddHotkey`); sorted by
 //! their text; "Shift+F1, F4, F3" under it (F3 "Plugin information", `plugins::info`). Options > Plugins configuration is the same menu of the
 //! plugins' configurations (FAR's `Configure`), its hotkeys its own.
 
+use crate::lang::msg;
 use ratatui::crossterm::event::KeyEvent;
 
 use super::super::dialog::{Dialog, FormAction};
@@ -19,12 +22,13 @@ use super::{PluginMenu, Plugins};
 use crate::plugin_host::windows::{MenuLine, MenuRequest};
 
 /// FAR's `Options::SetDriveMenuHotkeys` (`config.cpp:2329`): the drive menu's hotkeys its own plugins get
-/// once - ProcList "0", TmpPanel "1", NetBox (ours: NetWay) "2", Network "3" (the plugin, its item, the key).
-pub(in crate::app) const DRIVE_MENU_HOTKEYS: [(&str, &str, &str); 4] = [
-    ("proclist", "Process list", "0"),
-    ("tmppanel", "Temporary panel", "1"),
-    ("netway", "NetWay", "2"),
-    ("network", "network", "3"),
+/// once - ProcList "0", TmpPanel "1", NetBox (ours: NetWay) "2", Network "3" (the plugin, its item's
+/// place in its drive menu items, the key).
+pub(in crate::app) const DRIVE_MENU_HOTKEYS: [(&str, usize, &str); 4] = [
+    ("proclist", 0, "0"),
+    ("tmppanel", 0, "1"),
+    ("netway", 0, "2"),
+    ("network", 0, "3"),
 ];
 
 /// FAR's `Interface.InitDriveMenuHotkeys`: false once they were set.
@@ -39,8 +43,8 @@ impl Plugins {
         if done {
             return;
         }
-        for (plugin, label, hotkey) in DRIVE_MENU_HOTKEYS {
-            let key = format!("plugins.{plugin}.hotkeys.disks.{label}");
+        for (plugin, index, hotkey) in DRIVE_MENU_HOTKEYS {
+            let key = format!("plugins.{plugin}.hotkeys.disks.{index}");
             self.kept_settings.insert(key, hotkey.into());
         }
         (self.kept_settings).insert(INIT_DRIVE_MENU_HOTKEYS.to_string(), false.into());
@@ -97,11 +101,48 @@ fn break_keys(config: bool) -> Vec<&'static str> {
 }
 const OK: usize = 4;
 
+/// The settings' keys of a plugin item's hotkey: its own, and those it was kept by before.
+struct HotkeyKeys {
+    /// `plugins.<name>.hotkeys.<menu>.<N>` (the editor's commands `e<N>`).
+    key: String,
+    /// By the item's text (before L4), and for a menu of one item any such (another language's text).
+    earlier: Vec<String>,
+}
+
+/// Whether the last part of a hotkey's key is an item's place (`3`, `e0`), not a text kept before.
+fn is_place(part: &str) -> bool {
+    let digits = part.strip_prefix('e').unwrap_or(part);
+    !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
+}
+
 impl App {
-    /// The settings' key of a plugin item's hotkey.
-    fn hotkey_setting(&self, plugin: usize, menu: HotkeyMenu, label: &str) -> Option<String> {
-        let name = &self.plugins.host.plugins.get(plugin)?.name;
-        Some(format!("plugins.{name}.hotkeys.{}.{label}", menu.id()))
+    /// The settings' keys of the hotkey of `plugin`'s item `label` in `menu`; none when it has no such.
+    fn hotkey_keys(&self, plugin: usize, menu: HotkeyMenu, label: &str) -> Option<HotkeyKeys> {
+        let loaded = self.plugins.host.plugins.get(plugin)?;
+        let base = format!("plugins.{}.hotkeys.{}.", loaded.name, menu.id());
+        let lists: Vec<(&[String], &str)> = match menu {
+            HotkeyMenu::Commands => vec![(&loaded.commands, ""), (&loaded.editor, "e")],
+            HotkeyMenu::Disks => vec![(&loaded.disks, "")],
+            HotkeyMenu::Config => vec![(&loaded.configs, "")],
+        };
+        let place = (lists.iter()).find_map(|(labels, mark)| {
+            (labels.iter().position(|one| one == label)).map(|at| format!("{mark}{at}"))
+        })?;
+        let mut earlier = vec![format!("{base}{label}")];
+        if lists.iter().map(|(labels, _)| labels.len()).sum::<usize>() == 1 {
+            earlier.extend(
+                (self.plugins.kept_settings.keys())
+                    .filter(|key| {
+                        (key.strip_prefix(&base))
+                            .is_some_and(|part| !is_place(part) && part != label)
+                    })
+                    .cloned(),
+            );
+        }
+        Some(HotkeyKeys {
+            key: format!("{base}{place}"),
+            earlier,
+        })
     }
 
     /// The hotkey the user gave a plugin's item.
@@ -111,9 +152,11 @@ impl App {
         menu: HotkeyMenu,
         label: &str,
     ) -> Option<char> {
-        let key = self.hotkey_setting(plugin, menu, label)?;
-        let value = self.plugins.kept_settings.get(&key)?.as_str()?;
-        value.chars().next()
+        let keys = self.hotkey_keys(plugin, menu, label)?;
+        (std::iter::once(&keys.key).chain(&keys.earlier)).find_map(|key| {
+            let value = self.plugins.kept_settings.get(key)?.as_str()?;
+            value.chars().next()
+        })
     }
 
     /// Whether any item of `menu` has a hotkey (FAR's `HotkeysPresent`).
@@ -183,8 +226,8 @@ impl App {
         // (FAR's `CommandsMenu`).
         let break_keys = break_keys(config).into_iter().map(String::from).collect();
         let title = match config {
-            true => "Plugins configuration",
-            false => "Plugin commands",
+            true => msg!(PluginConfigTitle, "Plugins configuration").text(),
+            false => msg!(PluginCommandsMenuTitle, "Plugin commands").text(),
         };
         let request = MenuRequest {
             title: title.to_string(),
@@ -269,44 +312,11 @@ impl App {
     /// FAR's `SetHotKeyDialog`: "Assign plugin hot key" for the item `edit` names.
     pub(in crate::app) fn ask_plugin_hotkey(&mut self, edit: HotkeyEdit) {
         let current = self.plugin_hotkey(edit.plugin, edit.menu, &edit.label);
-        let items = vec![
-            Item::new(
-                5,
-                2,
-                Control::Text("Enter hot key (letter or digit)".to_string()),
-            ),
-            // FAR's `AddFixEditField(strHotKey, 1)`: one place, typed over, the cursor on it.
-            Item::new(
-                5,
-                3,
-                Control::Masked(MaskedInput::new(
-                    "X",
-                    &current.map(String::from).unwrap_or_default(),
-                )),
-            ),
-            Item::new(7, 3, Control::Label(edit.label.clone())),
-            Item::new(0, 4, Control::Separator),
-            Item::new(
-                0,
-                5,
-                Control::Button {
-                    label: "OK".to_string(),
-                    default: true,
-                },
-            ),
-            Item::new(
-                0,
-                5,
-                Control::Button {
-                    label: "Cancel".to_string(),
-                    default: false,
-                },
-            ),
-        ];
-        let width = u16::try_from(edit.label.chars().count() + 14)
-            .unwrap_or(u16::MAX)
-            .max(44);
-        let form = Form::new("Assign plugin hot key", width, 7, items);
+        let form = hotkey_form(
+            msg!(PluginHotKeyTitle, "Assign plugin hot key").text(),
+            current,
+            &edit.label,
+        );
         self.show_dialog(Dialog::Form {
             form,
             action: FormAction::PluginHotkey(Box::new(edit)),
@@ -320,22 +330,20 @@ impl App {
         form: &Form,
         button: Option<usize>,
     ) {
-        if button == Some(OK)
-            && let Some(key) = self.hotkey_setting(edit.plugin, edit.menu, &edit.label)
+        if let Some(typed) = hotkey_typed(form, button)
+            && let Some(keys) = self.hotkey_keys(edit.plugin, edit.menu, &edit.label)
         {
-            match form
-                .masked_text(KEY)
-                .chars()
-                .next()
-                .filter(|key| *key != ' ')
-            {
+            for earlier in &keys.earlier {
+                self.plugins.kept_settings.remove(earlier);
+            }
+            match typed {
                 Some(typed) => {
                     self.plugins
                         .kept_settings
-                        .insert(key, typed.to_string().into());
+                        .insert(keys.key, typed.to_string().into());
                 }
                 None => {
-                    self.plugins.kept_settings.remove(&key);
+                    self.plugins.kept_settings.remove(&keys.key);
                 }
             }
         }
@@ -354,6 +362,54 @@ impl App {
 pub(in crate::app) fn menu_order(a: &str, b: &str) -> std::cmp::Ordering {
     use crate::app::user_menu::without_marks;
     crate::platform::files::compare_names(&without_marks(a), &without_marks(b))
+}
+
+/// FAR's hot key dialog (`SetHotKeyDialog`, far2l's `HotkeyLetterDialog`) titled `title`, the key
+/// `current` in its one place, `label` beside it.
+pub(in crate::app) fn hotkey_form(title: &str, current: Option<char>, label: &str) -> Form {
+    let items = vec![
+        Item::new(
+            5,
+            2,
+            Control::Text(msg!(PluginHotKey, "Enter hot key (letter or digit)").to_string()),
+        ),
+        // FAR's `AddFixEditField(strHotKey, 1)`: one place, typed over, the cursor on it.
+        Item::new(
+            5,
+            3,
+            Control::Masked(MaskedInput::new(
+                "X",
+                &current.map(String::from).unwrap_or_default(),
+            )),
+        ),
+        Item::new(7, 3, Control::Label(label.to_string())),
+        Item::new(0, 4, Control::Separator),
+        Item::new(
+            0,
+            5,
+            Control::Button {
+                label: msg!(Ok, "OK").to_string(),
+                default: true,
+            },
+        ),
+        Item::new(
+            0,
+            5,
+            Control::Button {
+                label: msg!(Cancel, "Cancel").to_string(),
+                default: false,
+            },
+        ),
+    ];
+    let width = u16::try_from(label.chars().count() + 14)
+        .unwrap_or(u16::MAX)
+        .max(44);
+    Form::new(title, width, 7, items)
+}
+
+/// The key the hot key dialog closed with: none for no OK; OK with nothing or a space: no key.
+pub(in crate::app) fn hotkey_typed(form: &Form, button: Option<usize>) -> Option<Option<char>> {
+    (button == Some(OK)).then(|| (form.masked_text(KEY).chars().next()).filter(|key| *key != ' '))
 }
 
 #[cfg(test)]

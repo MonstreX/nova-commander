@@ -1,6 +1,8 @@
 //! FAR's "Access denied" (`elevation.cpp`, `ElevationApproveDlg`, ADR-0007 §2): why the administrator's
 //! rights are needed, the object, "Do this for all current objects", "Do not ask again".
 
+use crate::lang::{Msg, msg};
+use crate::platform::files::AsText as _;
 use std::path::PathBuf;
 
 use super::App;
@@ -11,7 +13,11 @@ use crate::platform;
 use crate::vfs::VfsPath;
 use crate::vfs::local::elevated_session::{self, Policy};
 
-const TITLE: &str = "Access denied";
+#[path = "sudo_password.rs"]
+mod sudo_password;
+pub use sudo_password::SudoPasswords;
+
+const TITLE: Msg = msg!(AccessDenied, "Access denied");
 const WIDTH: u16 = 56;
 /// The item of "Do this for all current objects".
 pub const FOR_ALL: usize = 3;
@@ -22,19 +28,29 @@ pub const SKIP: usize = 7;
 
 fn reason(verb: Verb) -> &'static str {
     match verb {
-        Verb::Create => "to create this object:",
-        Verb::Open => "to open this object:",
-        Verb::SetOwner => "to set owner of this object:",
-        Verb::Encrypt => "to encrypt this object:",
-        Verb::Decrypt => "to decrypt this object:",
-        Verb::Replace => "to replace this object:",
-        Verb::SetAttributes => "to set attributes of this object:",
-        Verb::Delete => "to delete this object:",
-        Verb::Copy => "to copy this object:",
-        Verb::Move => "to move this object:",
-        Verb::Recycle => "to move this object to recycle bin:",
-        Verb::HardLink => "to create this hard link:",
-        Verb::SymbolicLink => "to create this symbolic link:",
+        Verb::Create => msg!(ElevationRequiredCreate, "to create this object:").text(),
+        Verb::Open => msg!(ElevationRequiredOpen, "to open this object:").text(),
+        Verb::SetOwner => msg!(ElevationRequiredSetOwner, "to set owner of this object:").text(),
+        Verb::Encrypt => msg!(ElevationRequiredEncryptFile, "to encrypt this object:").text(),
+        Verb::Decrypt => msg!(ElevationRequiredDecryptFile, "to decrypt this object:").text(),
+        Verb::Replace => msg!(ElevationRequiredReplace, "to replace this object:").text(),
+        Verb::SetAttributes => msg!(
+            ElevationRequiredSetAttributes,
+            "to set attributes of this object:"
+        )
+        .text(),
+        Verb::Delete => msg!(ElevationRequiredDelete, "to delete this object:").text(),
+        Verb::Copy => msg!(ElevationRequiredCopy, "to copy this object:").text(),
+        Verb::Move => msg!(ElevationRequiredMove, "to move this object:").text(),
+        Verb::Recycle => msg!(
+            ElevationRequiredRecycle,
+            "to move this object to recycle bin:"
+        )
+        .text(),
+        Verb::HardLink => msg!(ElevationRequiredHardLink, "to create this hard link:").text(),
+        Verb::SymbolicLink => {
+            msg!(ElevationRequiredSymLink, "to create this symbolic link:").text()
+        }
     }
 }
 
@@ -66,16 +82,30 @@ pub fn form(path: &VfsPath, verb: Verb) -> Form {
         )
     };
     let items = vec![
-        line("You need to provide administrator permission", 2),
+        line(crate::platform::elevation::RIGHTS_NEEDED.text(), 2),
         line(reason(verb), 3),
         line(&fit(&path.to_string()), 4),
-        check("Do this for &all current objects", true, 6),
-        check("Do not ask again in the current session", false, 7),
+        check(
+            msg!(ElevationDoForAll, "Do this for &all current objects").text(),
+            true,
+            6,
+        ),
+        check(
+            msg!(
+                ElevationDoNotAskAgainInTheCurrentSession,
+                "Do not ask again in the current session"
+            )
+            .text(),
+            false,
+            7,
+        ),
         Item::new(0, 8, Control::Separator),
-        button("&Ok", true),
-        button("&Skip", false),
+        button(msg!(DriveOk, "&Ok").text(), true),
+        button(msg!(HSkip, "&Skip").text(), false),
     ];
-    Form::new(TITLE, WIDTH, 12, items).warning()
+    // WIDTH for the English, wider for a longer language's labels (L4).
+    let width = crate::app::form::labels_width(&items, WIDTH);
+    Form::new(TITLE.text(), width, 12, items).warning()
 }
 
 /// Whether `form` is this question.
@@ -108,22 +138,24 @@ impl App {
             platform::elevation::can_elevate(),
             elevated_session::policy(),
         ) {
-            DeniedStep::Report => self.show_error("Make directory", error),
+            DeniedStep::Report => {
+                self.show_error(msg!(TrMakeDirectory, "Make directory").text(), error)
+            }
             DeniedStep::Elevate => self.make_dir_elevated(parent, name, error.to_string()),
             DeniedStep::Ask => self.ask_make_dir_elevated(parent, name, error.to_string()),
         }
     }
 
     fn ask_make_dir_elevated(&mut self, parent: PathBuf, name: String, error: String) {
-        let object = parent.join(name.trim()).display().to_string();
+        let object = parent.join(name.trim()).text().into_owned();
         self.show_dialog(Dialog::Confirm {
-            title: "Access denied".to_string(),
+            title: msg!(AccessDenied, "Access denied").to_string(),
             lines: vec![
-                "You need to provide administrator permission".to_string(),
-                "to create this object:".to_string(),
+                crate::platform::elevation::RIGHTS_NEEDED.to_string(),
+                msg!(ElevationRequiredCreate, "to create this object:").to_string(),
                 object,
             ],
-            buttons: vec!["Ok", "Skip"],
+            buttons: vec![msg!(SelectOk, "Ok").text(), msg!(Skip, "Skip").text()],
             focused: 0,
             danger: false,
             action: ConfirmAction::MakeDirElevated {
@@ -146,12 +178,15 @@ impl App {
             );
             Box::new(move |app: &mut App| match made {
                 Err(failed) if elevated_session::is_not_started(&failed) => {
-                    app.show_dialog(Dialog::error("Make directory", vec![error]));
+                    app.show_dialog(Dialog::error(
+                        msg!(TrMakeDirectory, "Make directory").text(),
+                        vec![error],
+                    ));
                 }
                 made => app.made_dir(&parent, made),
             })
         });
-        self.label_waiting("Making the folder as administrator…");
+        self.label_waiting(crate::platform::elevation::MAKING_FOLDER.text());
     }
 }
 
@@ -185,7 +220,7 @@ mod tests {
             Control::Label(text) => text.clone(),
             other => panic!("{other:?}"),
         };
-        assert_eq!(label(0), "You need to provide administrator permission");
+        assert_eq!(label(0), crate::platform::elevation::RIGHTS_NEEDED);
         assert_eq!(label(1), "to move this object:");
         assert_eq!(label(2), r"E:\AI.Tools\README.md");
         assert!(form.is_checked(FOR_ALL), "on by default, as FAR");

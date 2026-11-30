@@ -1,0 +1,29 @@
+﻿.Language=Russian,Russian (Русский)
+
+// The commands plugin's Russian texts (ADR-0033), by key as FAR's language files; FAR's own
+// plugin's Russian where the English is FAR's.
+
+Cancel="Отмена"
+CannotCreateLink="Не удалось создать ссылку"
+CannotRun="Не удалось выполнить команду"
+CatchAllInOne="&Перехватывать stdout и stderr"
+CatchSeparate="Перехватывать stdout и stderr &раздельно"
+CatchStdError="Перехватывать только stderr"
+CatchStdOutput="Перехватывать только stdout"
+ClipboardKept="Буфер обмена остался прежним."
+EchoOutput="К&опировать перехваченный вывод на экран"
+EditNewFiles="Редактировать &новые файлы"
+EndedAll="Команда завершена вместе со всем, что она запустила."
+Error="Ошибка"
+FileHoldsOutput="В её файле то, что она вывела."
+HideOutput="&Скрывать экранный вывод внешних команд"
+KeepOutput="Со&хранять экранный вывод внешних команд"
+MaxDataSize="Ра&змер читаемых данных"
+MountFailed="Ошибка при монтировании диска '{0}'"
+MountFailed2="на '{0}'"
+Ok="&OK"
+OutputShown="Показано то, что она вывела."
+RunNeedsFile="run: нужен файл для вывода"
+Stopped="Остановлено"
+Title="Префиксы команд"
+ViewZeroFiles="Открывать на просмотр/редактирование п&устые файлы"

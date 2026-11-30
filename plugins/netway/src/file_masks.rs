@@ -9,6 +9,7 @@
 //! an including mask of folders (or there is none) and no excluding one matches it. The masks' relative
 //! folders (`./`) match nothing: WinSCP's roots for them come with the synchronization.
 
+use nc_plugin_sdk::msg;
 use nc_plugin_sdk::system::{dos_time_of, dos_time_ticks, now_ticks};
 
 /// 100 ns units between 1601 and 1970.
@@ -57,7 +58,7 @@ pub struct FileMasks {
 
 /// WinSCP's `MASK_ERROR`.
 pub fn mask_error(near: &str) -> String {
-    format!("Mask is invalid near '{near}'.")
+    msg!(MaskIsInvalidNear, "Mask is invalid near '{0}'.").fill(&[&near])
 }
 
 /// `text` cut at `delimiters` (a doubled one is the character): each piece and the delimiter after it.

@@ -6,7 +6,7 @@
 //! which the program has not: left out; "Create session" and "Include raw settings" do nothing in NetBox
 //! (WinSCP's raw settings are not built into it): shown disabled.
 
-use nc_plugin_sdk::{Controls, Dialog, DialogEvent, DialogItem, Host, Value};
+use nc_plugin_sdk::{Controls, Dialog, DialogEvent, DialogItem, Host, Value, msg};
 
 use crate::session::{
     Encryption, FTP_PORT, FTPS_IMPLICIT_PORT, HTTP_PORT, HTTPS_PORT, Protocol, SSH_PORT,
@@ -151,18 +151,28 @@ pub fn items(parts: &Parts) -> Vec<DialogItem> {
         ..Include::default()
     };
     vec![
-        DialogItem::check("Include &username", include.user),
-        DialogItem::check("Include &password", false).same_row(),
-        DialogItem::check("Include &host key", false).same_row(),
-        DialogItem::check("Include &remote directory", false),
-        DialogItem::check("Create &session", false)
+        DialogItem::check(
+            msg!(IncludeUsername, "Include &username").text(),
+            include.user,
+        ),
+        DialogItem::check(msg!(IncludePassword, "Include &password").text(), false).same_row(),
+        DialogItem::check(msg!(IncludeHostKey, "Include &host key").text(), false).same_row(),
+        DialogItem::check(
+            msg!(IncludeRemoteDirectory, "Include &remote directory").text(),
+            false,
+        ),
+        DialogItem::check(msg!(CreateSession, "Create &session").text(), false)
             .same_row()
             .disabled(true),
-        DialogItem::check("Include &raw settings", false).disabled(true),
-        DialogItem::check("Save &extension", false).same_row(),
-        DialogItem::text("&Result:"),
+        DialogItem::check(
+            msg!(IncludeRawSettings, "Include &raw settings").text(),
+            false,
+        )
+        .disabled(true),
+        DialogItem::check(msg!(SaveExtension, "Save &extension").text(), false).same_row(),
+        DialogItem::text(msg!(Result, "&Result:").text()),
         DialogItem::edit(&url(parts, include)).read_only().width(60),
-        DialogItem::button("Copy to &clipboard").no_close(),
+        DialogItem::button(msg!(CopyToClipboard2, "Copy to &clipboard").text()).no_close(),
         DialogItem::separator(),
         DialogItem::button("OK").default_button(),
     ]
@@ -177,7 +187,7 @@ fn refreshed(controls: &mut Controls, parts: &Parts) {
 
 /// The dialog for the session's `parts`.
 pub fn show(host: &Host, parts: &Parts) {
-    let dialog = Dialog::new("Generate URL", items(parts));
+    let dialog = Dialog::new(msg!(GenerateUrl, "Generate URL").text(), items(parts));
     host.dialog_with(&dialog, |event, controls| {
         match event {
             DialogEvent::Changed(item) if item <= SAVE_EXTENSION => refreshed(controls, parts),

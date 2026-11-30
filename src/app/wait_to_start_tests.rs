@@ -44,7 +44,7 @@ fn esc_on_f8s_looks_at_the_disks_asks_nothing_and_deletes_nothing() {
     esc(&mut app);
     assert_eq!(
         notice(&app).as_deref(),
-        Some(NOT_STARTED[0]),
+        Some(NOT_STARTED[0].text()),
         "it never started"
     );
     drop(release);
@@ -79,7 +79,7 @@ fn esc_before_a_copy_starts_leaves_no_task() {
         "its volumes asked off the screen's thread"
     );
     esc(&mut app);
-    assert_eq!(notice(&app).as_deref(), Some(NOT_STARTED[0]));
+    assert_eq!(notice(&app).as_deref(), Some(NOT_STARTED[0].text()));
     drop(release);
     std::thread::sleep(std::time::Duration::from_millis(50));
     assert!(!app.pump_waiting());

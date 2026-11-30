@@ -1,20 +1,5 @@
-//! The console input's stubs: crossterm reads the input until the port.
-
-use std::io;
-
-use super::unsupported;
-use crate::platform::input::ConsoleRecord;
-
-/// crossterm reads the input here until the port.
-pub const READS_CONSOLE: bool = false;
-
-pub fn read_console(_wait: std::time::Duration) -> io::Result<Option<ConsoleRecord>> {
-    unsupported()
-}
-
-pub fn begin_console_input(_mouse: bool) -> io::Result<()> {
-    Ok(())
-}
+//! The console input's stubs: the system's times and the layouts' characters (Linux reads the terminal
+//! itself: `platform/linux/input.rs`; elsewhere crossterm reads it, `replaced`).
 
 pub fn double_click_time() -> std::time::Duration {
     std::time::Duration::from_millis(500)
@@ -33,12 +18,6 @@ pub fn keyboard_repeat() -> (std::time::Duration, std::time::Duration) {
         std::time::Duration::from_millis(500),
         std::time::Duration::from_millis(33),
     )
-}
-
-pub fn end_console_input() {}
-
-pub fn set_console_mouse(_mouse: bool) -> io::Result<()> {
-    Ok(())
 }
 
 pub fn is_altgr_text(_ch: char) -> bool {

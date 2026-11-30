@@ -2,7 +2,9 @@
 //! with F2), its own process's or console's window checked; Enter brings the window to the front, Del
 //! asks and ends its process, Ctrl+R lists them anew. A menu as FAR's `VMenu2` (wrapping, `&` shown,
 //! automatic hotkeys) in the middle of the screen, over whatever was in front, which comes back after.
+//! On Linux far2l's list of processes stands in its place (`process_list`).
 
+use crate::lang::{Msg, msg};
 use ratatui::crossterm::event::KeyEvent;
 
 use super::dialog::{ConfirmAction, Dialog};
@@ -11,8 +13,12 @@ use super::{App, Overlay, PluginMenu};
 use crate::platform::process::{self as os, TaskWindow};
 use crate::plugin_host::windows::{MenuLine, MenuRequest};
 
-const TITLE: &str = "Task list";
-const KILL_TITLE: &str = "Kill task";
+#[path = "process_list.rs"]
+mod process_list;
+pub use process_list::ProcessList;
+
+const TITLE: Msg = msg!(ProcessListTitle, "Task list");
+const KILL_TITLE: Msg = msg!(KillProcessTitle, "Kill task");
 /// FAR's `KeysToLocalizedText(KEY_DEL, KEY_F2, KEY_CTRLR)`, the break keys in their order.
 const KEYS: [&str; 3] = ["Del", "F2", "Ctrl+R"];
 const DEL: usize = 0;
@@ -34,6 +40,8 @@ pub struct TaskListState {
     behind: Option<Overlay>,
     /// The list opens again (FAR refills it after Del) with its images shown or not.
     reopen: Option<bool>,
+    /// far2l's list, kept while its question stands in front.
+    processes: Option<process_list::Kept>,
 }
 
 /// FAR's `SetSelectPos` without a direction: the line asked for, past the end the last one.
@@ -104,7 +112,8 @@ impl App {
             return false;
         }
         let busy = matches!(self.overlay, Some(Overlay::Dialog(Dialog::Counting(_))))
-            || matches!(&self.overlay, Some(Overlay::PluginMenu(menu)) if menu.tasks.is_some());
+            || matches!(&self.overlay, Some(Overlay::PluginMenu(menu))
+                if menu.tasks.is_some() || menu.processes.is_some());
         let program = self.overlay.is_none()
             && matches!(self.screen, super::Screen::Panels)
             && matches!(
@@ -120,6 +129,7 @@ impl App {
             || program
             || plugin
             || self.task_list.reopen.is_some()
+            || self.task_list.processes.is_some()
             || self.task_list.behind.is_some()
         {
             return false;
@@ -132,7 +142,11 @@ impl App {
     /// Commands > Task list.
     pub(super) fn show_task_list(&mut self) {
         let behind = self.overlay.take();
-        if self.open_task_list(false, 0) {
+        let opened = match os::TASK_LIST_OF_PROCESSES {
+            true => self.show_processes(Box::default(), None),
+            false => self.open_task_list(false, 0),
+        };
+        if opened {
             self.task_list.behind = behind;
         } else {
             self.overlay = behind;
@@ -198,11 +212,18 @@ impl App {
         self.show_dialog(Dialog::Confirm {
             title: KILL_TITLE.to_string(),
             lines: vec![
-                "Do you wish to kill selected task?".to_string(),
+                msg!(AskKillProcess, "Do you wish to kill selected task?").to_string(),
                 window.title.clone(),
-                "You will lose any unsaved information in this program".to_string(),
+                msg!(
+                    KillProcessWarning,
+                    "You will lose any unsaved information in this program"
+                )
+                .to_string(),
             ],
-            buttons: vec!["Kill", "Cancel"],
+            buttons: vec![
+                msg!(KillProcessKill, "Kill").text(),
+                msg!(Cancel, "Cancel").text(),
+            ],
             focused: 0,
             danger: true,
             action: ConfirmAction::KillTask(window.pid),
@@ -213,9 +234,9 @@ impl App {
     pub(super) fn kill_task(&mut self, pid: u32) {
         if let Err(error) = os::terminate_process(pid) {
             self.show_dialog(Dialog::error(
-                KILL_TITLE,
+                KILL_TITLE.text(),
                 vec![
-                    "Cannot kill the specified task".to_string(),
+                    msg!(CannotKillProcess, "Cannot kill the specified task").to_string(),
                     error.to_string(),
                 ],
             ));
@@ -226,6 +247,9 @@ impl App {
     pub(super) fn resume_task_list(&mut self) -> bool {
         if self.overlay.is_some() {
             return false;
+        }
+        if self.resume_process_list() {
+            return true;
         }
         if let Some(show_image) = self.task_list.reopen.take()
             && self.open_task_list(show_image, 0)

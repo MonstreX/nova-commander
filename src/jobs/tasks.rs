@@ -34,11 +34,11 @@ impl Kind {
     /// The operation's name: the report's title, the Screens list's line.
     pub fn title(self) -> &'static str {
         match self {
-            Self::Copy => "Copy",
-            Self::Move => "Move",
-            Self::Link => "Link",
-            Self::Delete => "Delete",
-            Self::Attributes => "Attributes",
+            Self::Copy => crate::lang::msg!(CopyDlgTitle, "Copy").text(),
+            Self::Move => crate::lang::msg!(TaskMove, "Move").text(),
+            Self::Link => crate::lang::msg!(TaskLink, "Link").text(),
+            Self::Delete => crate::lang::msg!(DeleteTitle, "Delete").text(),
+            Self::Attributes => crate::lang::msg!(SetAttrTitle, "Attributes").text(),
         }
     }
 }

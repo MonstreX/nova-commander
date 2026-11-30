@@ -3,6 +3,7 @@
 //! however the panel left it (".." at its root, another drive, a folder typed, the history) - or when it
 //! never came to be shown (its root refused, its reading stopped or overtaken by another folder).
 
+use crate::lang::msg;
 use std::path::PathBuf;
 
 use super::super::{App, Side};
@@ -10,7 +11,7 @@ use crate::vfs::VfsPath;
 
 /// Where an edited copy not put back is kept (the extracted copies' words).
 fn kept_line(copy: &std::path::Path) -> String {
-    format!("The edited copy is kept: {}", copy.display())
+    msg!(ScrCopyKept, "The edited copy is kept: {0}").fill(&[&copy.display()])
 }
 
 /// A put sent to a plugin and not ended.
@@ -49,7 +50,7 @@ impl App {
     pub fn prompt_folder(&self) -> String {
         let path = &self.command_panel().path;
         if !self.plugins.host.is_plugin_panel(path) {
-            return path.to_string();
+            return crate::platform::process::prompt_path(&path.to_string()).into_owned();
         }
         (path.session_path())
             .map(|(_, inner)| {
@@ -98,7 +99,13 @@ impl App {
         let plugin = target.provider().unwrap_or_default().to_string();
         if paths.is_empty() {
             let title = self.plugin_title(&plugin);
-            let lines = vec!["Only files and folders on a disk can be put here".to_string()];
+            let lines = vec![
+                msg!(
+                    PlOnlyFilesAndFoldersOn,
+                    "Only files and folders on a disk can be put here"
+                )
+                .to_string(),
+            ];
             return self.show_dialog(super::super::Dialog::error(&title, lines));
         }
         let selection = (!self.tree_has_keys()).then_some(self.active);

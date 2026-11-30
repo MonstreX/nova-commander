@@ -77,6 +77,28 @@ pub fn lower(ch: char) -> char {
     ch.to_lowercase().next().unwrap_or(ch)
 }
 
+/// The item whose hotkey `pressed` is, in FAR's two passes (`VMenu::CheckKeyHiOrAcc`): the first
+/// hotkey that is the character itself, else the first typed by the same key in another installed
+/// layout (FAR's `KeyToKeyLayoutCompare`), so "а" on a Russian layout takes "&File" and "f" takes
+/// "&Файлы" (ADR-0033). `None` in `hotkeys`: an item that takes no hotkey.
+pub fn hotkey_at(hotkeys: &[Option<char>], pressed: char) -> Option<usize> {
+    hotkey_at_by(hotkeys, pressed, super::keyboard::SYSTEM.key_for_char)
+}
+
+fn hotkey_at_by(
+    hotkeys: &[Option<char>],
+    pressed: char,
+    key_for_char: super::keyboard::KeyLookup,
+) -> Option<usize> {
+    let pressed = lower(pressed);
+    let exact = hotkeys.iter().position(|hotkey| *hotkey == Some(pressed));
+    exact.or_else(|| {
+        let key = |ch: char| key_for_char(ch).map(|(latin, _)| lower(latin));
+        let typed = key(pressed)?;
+        (hotkeys.iter()).position(|hotkey| hotkey.is_some_and(|hotkey| key(hotkey) == Some(typed)))
+    })
+}
+
 /// FAR's `AssignHighlights`: a hotkey marked again in a later label is taken from it; a label without
 /// a hotkey is given its first letter or digit that no other label has as its hotkey yet, marked with
 /// `&`.
@@ -181,6 +203,35 @@ pub fn step_in(skip: &[bool], selected: usize, key: KeyCode, (rows, wrap): (usiz
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A US and a Russian layout: the key of each character as its Latin one.
+    fn us_and_russian(ch: char) -> Option<(char, bool)> {
+        match ch {
+            'a'..='z' => Some((ch, false)),
+            'а' => Some(('f', false)),
+            'ф' => Some(('a', false)),
+            'л' => Some(('k', false)),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn a_hotkey_is_its_character_first_then_the_same_key_in_another_layout() {
+        let hotkeys = [Some('ф'), None, Some('f'), Some('а')];
+        let at = |pressed| hotkey_at_by(&hotkeys, pressed, us_and_russian);
+        assert_eq!(at('а'), Some(3), "the character itself first");
+        assert_eq!(at('А'), Some(3), "any case");
+        assert_eq!(at('a'), Some(0), "the key of 'ф'");
+        assert_eq!(at('f'), Some(2));
+        assert_eq!(at('k'), None);
+        let russian = [Some('л')];
+        assert_eq!(hotkey_at_by(&russian, 'k', us_and_russian), Some(0));
+        assert_eq!(
+            hotkey_at_by(&russian, 'k', |_| None),
+            None,
+            "no layouts known"
+        );
+    }
 
     const LINES: [bool; 6] = [true, false, false, true, false, false];
 

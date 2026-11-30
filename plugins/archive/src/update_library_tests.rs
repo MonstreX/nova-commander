@@ -138,7 +138,7 @@ fn sources() -> tempfile::TempDir {
 #[test]
 fn a_new_7z_is_written() {
     let folder = sources();
-    let library = Library::find(folder.path());
+    let library = crate::test_archives::library_in(folder.path());
     let mut asks = Asks::default();
     let mut faults = Faults {
         asks: &mut asks,
@@ -168,7 +168,7 @@ fn a_new_7z_is_written() {
 #[test]
 fn a_7z_is_changed() {
     let folder = sources();
-    let library = Library::find(folder.path());
+    let library = crate::test_archives::library_in(folder.path());
     let mut asks = Asks::default();
     let mut faults = Faults {
         asks: &mut asks,
@@ -221,7 +221,7 @@ fn a_new_archive_is_split_into_volumes() {
     let folder = tempfile::tempdir().unwrap();
     let data: Vec<u8> = (0..5000u32).map(|at| (at * 7919 % 251) as u8).collect();
     std::fs::write(folder.path().join("big.bin"), &data).unwrap();
-    let library = Library::find(folder.path());
+    let library = crate::test_archives::library_in(folder.path());
     let mut asks = Asks::default();
     let mut faults = Faults {
         asks: &mut asks,
@@ -246,10 +246,12 @@ fn a_new_archive_is_split_into_volumes() {
 
 /// A self-extracting 7z: the installed 7-Zip's `7z.sfx` first, the 7z after it opened as one; a module
 /// that cannot be made (its icon not there) leaves nothing.
+/// Windows only: 7-Zip's Windows SFX module (`7z.sfx`), which its Linux build has not.
+#[cfg(windows)]
 #[test]
 fn a_new_7z_is_written_after_its_module() {
     let folder = sources();
-    let library = Library::find(folder.path());
+    let library = crate::test_archives::library_in(folder.path());
     let modules = library.sfx_modules();
     let module = (modules.iter())
         .find(|path| path.ends_with("7z.sfx"))
@@ -306,7 +308,7 @@ fn a_new_7z_is_written_after_its_module() {
 #[test]
 fn a_stop_leaves_nothing_and_a_source_let_be_is_left_out() {
     let folder = sources();
-    let library = Library::find(folder.path());
+    let library = crate::test_archives::library_in(folder.path());
     let mut asks = Asks {
         stop_after: Some(0),
         ..Asks::default()

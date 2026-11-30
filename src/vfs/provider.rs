@@ -163,7 +163,8 @@ pub fn provider_for(path: &VfsPath) -> io::Result<Arc<dyn Provider>> {
             .ok_or_else(|| {
                 io::Error::new(
                     io::ErrorKind::Unsupported,
-                    format!("No provider for \"{provider}:\" paths is installed"),
+                    crate::lang::msg!(VfsNoProvider, "No provider for \"{0}:\" paths is installed")
+                        .fill(&[&provider]),
                 )
             }),
     }

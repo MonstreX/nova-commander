@@ -479,10 +479,10 @@ fn the_files_menu_and_esc_on_the_drive_menus_f4_bring_fars_dialog_and_the_menu_b
     assert!(files_menu.iter().any(|item| matches!(
         item,
         crate::app::MenuItem::Item {
-            label: "File &attributes",
+            label,
             key: "Ctrl+A",
             command: crate::app::Command::Attributes
-        }
+        } if label.text() == "File &attributes"
     )));
     let root = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into()) + "\\";
     let place = MenuPlace {

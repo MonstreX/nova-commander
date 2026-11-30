@@ -1,12 +1,13 @@
 //! The worker's side of "Set": each object's changes, a question on each failure, the walk through the
 //! selected folders with "Process subfolders".
 
+use crate::platform::files::AsText as _;
 use std::collections::HashSet;
 use std::io;
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
-use super::{Change, Host, Question, Reply, Report, Request, changes, failure, verb};
+use super::{Change, Host, Question, Reply, Report, Request, changes, failure, unix_changes, verb};
 use crate::jobs::elevation::{Approval, Decision};
 use crate::jobs::folder_size::identity;
 use crate::platform::files::{self, FileProperties, FileTimes};
@@ -61,6 +62,7 @@ fn properties_of(entry: &Entry) -> FileProperties {
         link: None,
         names: Vec::new(),
         name_count: 1,
+        unix: None,
     }
 }
 
@@ -98,7 +100,7 @@ impl Engine<'_> {
         let mut properties = match files::file_properties(path) {
             Ok(properties) => properties,
             Err(error) => {
-                self.fail(&path.display().to_string(), &error);
+                self.fail(&path.text(), &error);
                 return Ok(());
             }
         };
@@ -136,6 +138,12 @@ impl Engine<'_> {
                 }
             };
             for entry in entries {
+                // Review of the Linux implementation C4: on Unix a change would reach what a link
+                // inside leads to (`keys -> ~/.ssh` made readable by all with `o+r`): links inside
+                // are left as they are and not walked, as `chmod -R` leaves them (far2l follows them).
+                if files::CHANGES_GO_THROUGH_LINKS && entry.points_elsewhere() {
+                    continue;
+                }
                 let path = folder.join(&entry.name);
                 let Some(local) = path.as_local() else {
                     continue;
@@ -168,13 +176,15 @@ impl Engine<'_> {
         if self.host.cancelled() {
             return Err(Cancelled);
         }
-        let shown = path.display().to_string();
+        let shown = path.text().into_owned();
         self.host
             .progress(&mut |progress| progress.current.clone_from(&shown));
         let request = self.request;
-        let planned = changes(properties, &request.wanted, &request.owner, |row, own| {
-            request.time(row, own, selected)
-        });
+        let time = |row, own| request.time(row, own, selected);
+        let planned = match &request.unix {
+            Some(unix) => unix_changes(properties, &request.owner, unix, time),
+            None => changes(properties, &request.wanted, &request.owner, time),
+        };
         for change in planned {
             self.make(path, &change)?;
         }

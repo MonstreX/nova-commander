@@ -3,7 +3,7 @@
 //! patterns run on the server for the selected files (once with `!&`), directories and recursion as
 //! chosen, its output shown in the viewer or put on the clipboard - and "Server and protocol information".
 
-use nc_plugin_sdk::{Dialog, DialogItem, Message, Value, Which};
+use nc_plugin_sdk::{Dialog, DialogItem, Message, Value, Which, msg};
 
 use crate::NetWay;
 use crate::custom_command::{self, Data};
@@ -28,27 +28,77 @@ const OK: usize = 15;
 pub fn apply_items(command: &str, params: i64) -> Vec<DialogItem> {
     let set = |flag: i64| params & flag != 0;
     vec![
-        DialogItem::text("Enter &command to process selected files"),
+        DialogItem::text(
+            msg!(
+                EnterCommandToProcessSelected,
+                "Enter &command to process selected files"
+            )
+            .text(),
+        ),
         DialogItem::edit(command)
             .history("WinscpApplyCmd", false)
             .focus(),
-        DialogItem::text("Patterns: !! - exclamation mark; ! - file name"),
-        DialogItem::text("!&& - list of selected files (quoted, space-delimited)"),
-        DialogItem::text("!/ - current remote path; !@ - current hostname"),
-        DialogItem::text("!U - current username; !P - current password (if known)"),
-        DialogItem::text("!?prompt[\\]?default! - prompts user for parameter value"),
+        DialogItem::text(
+            msg!(
+                PatternsExclamationMarkFileName,
+                "Patterns: !! - exclamation mark; ! - file name"
+            )
+            .text(),
+        ),
+        DialogItem::text(
+            msg!(
+                ListOfSelectedFilesQuoted,
+                "!&& - list of selected files (quoted, space-delimited)"
+            )
+            .text(),
+        ),
+        DialogItem::text(
+            msg!(
+                CurrentRemotePathCurrentHostname,
+                "!/ - current remote path; !@ - current hostname"
+            )
+            .text(),
+        ),
+        DialogItem::text(
+            msg!(
+                UCurrentUsernamePCurrent,
+                "!U - current username; !P - current password (if known)"
+            )
+            .text(),
+        ),
+        DialogItem::text(
+            msg!(
+                PromptDefaultPromptsUserFor,
+                "!?prompt[\\]?default! - prompts user for parameter value"
+            )
+            .text(),
+        ),
         DialogItem::separator(),
-        DialogItem::radio("&Remote command", true).group(),
-        DialogItem::radio("&Local command", false)
+        DialogItem::radio(msg!(RemoteCommand, "&Remote command").text(), true).group(),
+        DialogItem::radio(msg!(LocalCommand, "&Local command").text(), false)
             .same_row()
             .disabled(true),
-        DialogItem::check("&Apply to directories", set(TO_DIRECTORIES)),
-        DialogItem::check("&Execute recursively", set(RECURSIVE)).same_row(),
-        DialogItem::check("&Show results in console", set(SHOW_RESULTS)),
-        DialogItem::check("Copy results to clip&board", set(COPY_RESULTS)).same_row(),
+        DialogItem::check(
+            msg!(ApplyToDirectories, "&Apply to directories").text(),
+            set(TO_DIRECTORIES),
+        ),
+        DialogItem::check(
+            msg!(ExecuteRecursively, "&Execute recursively").text(),
+            set(RECURSIVE),
+        )
+        .same_row(),
+        DialogItem::check(
+            msg!(ShowResultsInConsole, "&Show results in console").text(),
+            set(SHOW_RESULTS),
+        ),
+        DialogItem::check(
+            msg!(CopyResultsToClipboard, "Copy results to clip&board").text(),
+            set(COPY_RESULTS),
+        )
+        .same_row(),
         DialogItem::separator(),
         DialogItem::button("OK").default_button(),
-        DialogItem::button("Cancel").same_row(),
+        DialogItem::button(msg!(Cancel, "Cancel").text()).same_row(),
     ]
 }
 
@@ -91,13 +141,20 @@ impl NetWay {
     /// Ctrl+G: NetBox's "Apply command" on the panel `instance`'s selected files at `path`.
     pub(crate) fn apply_command(&mut self, instance: &str, path: &str, targets: &[String]) -> bool {
         if targets.is_empty() {
-            let message = Message::new("Apply command", &["No files selected"]).buttons(&["&OK"]);
+            let message = Message::new(
+                msg!(ApplyCommand, "Apply command").text(),
+                &[msg!(NoFilesSelected, "No files selected").text()],
+            )
+            .buttons(&[msg!(Ok, "&OK").text()]);
             self.host.show(&message);
             return false;
         }
         let command = self.host.setting("ApplyCommandCommand").unwrap_or_default();
         let params = self.host.int_setting("ApplyCommandParams", 0);
-        let dialog = Dialog::new("Apply command", apply_items(&command, params));
+        let dialog = Dialog::new(
+            msg!(ApplyCommand, "Apply command").text(),
+            apply_items(&command, params),
+        );
         let closed = self.host.dialog(&dialog);
         if closed.button != Some(OK) {
             return false;
@@ -107,8 +164,11 @@ impl NetWay {
         self.host.set_int("ApplyCommandParams", params);
         let mut answers = Vec::new();
         for prompt in custom_command::prompts(&command) {
-            let title = "Apply command parameter";
-            match self.host.input(title, &prompt.prompt, &prompt.default) {
+            let title = msg!(ApplyCommandParameter, "Apply command parameter");
+            match self
+                .host
+                .input(title.text(), &prompt.prompt, &prompt.default)
+            {
                 Some(answer) => answers.push(answer),
                 None => return false,
             }
@@ -128,9 +188,18 @@ impl NetWay {
         targets: &[String],
         (command, params, answers): (&str, i64, &[String]),
     ) -> Result<String, String> {
-        let remote = self.remotes.get(instance).ok_or("Lost connection.")?;
-        let runtime = self.runtime.as_ref().ok_or("Lost connection.")?;
-        let commands = (remote.fs.commands()).ok_or("Cannot execute arbitrary command.")?;
+        let remote = self
+            .remotes
+            .get(instance)
+            .ok_or(msg!(LostConnection, "Lost connection."))?;
+        let runtime = self
+            .runtime
+            .as_ref()
+            .ok_or(msg!(LostConnection, "Lost connection."))?;
+        let commands = (remote.fs.commands()).ok_or(msg!(
+            CannotExecuteArbitraryCommand,
+            "Cannot execute arbitrary command."
+        ))?;
         let data = Data {
             folder: path.to_string(),
             host: remote.plan.host.clone(),
@@ -152,7 +221,8 @@ impl NetWay {
             Ok(output)
         };
         let host = self.host;
-        (runtime.wait(work, &|| host.cancelled())).map_err(|_| "Cancelled".to_string())?
+        (runtime.wait(work, &|| host.cancelled()))
+            .map_err(|_| msg!(Cancelled, "Cancelled").to_string())?
     }
 
     /// "Show results in console": the output in the viewer; "Copy results to clipboard".
@@ -175,7 +245,13 @@ impl NetWay {
         let Some(remote) = self.remotes.get(instance) else {
             return;
         };
-        let yes = |can: bool| if can { "Yes" } else { "No" };
+        let yes = |can: bool| {
+            if can {
+                msg!(Yes2, "Yes")
+            } else {
+                msg!(No2, "No")
+            }
+        };
         let fs = &remote.fs;
         // WinSCP's `TSessionInfo` of each file system: its base protocol and what it can do.
         let (session, transfer) = match fs.protocol() {
@@ -187,37 +263,54 @@ impl NetWay {
         };
         let ssh = session == "SSH-2";
         let lines = [
-            " Server information ".to_string(),
-            format!("Session protocol: {session}"),
-            format!("File transfer protocol: {transfer}"),
-            format!(
-                "Server host key fingerprint (SHA256): {}",
-                (remote.connection.as_ref())
-                    .and_then(|connection| connection.fingerprint.as_deref())
-                    .unwrap_or("Unknown")
-            ),
-            " Protocol capabilities/information ".to_string(),
-            format!("Can change permissions: {}", yes(ssh || transfer == "FTP")),
-            format!("Can change owner/group: {}", yes(ssh)),
-            format!(
-                "Can execute arbitrary command: {}",
-                yes(fs.commands().is_some())
-            ),
-            format!("Can create symlink/hardlink: {}", yes(ssh)),
-            format!(
-                "Can duplicate remote files: {}",
-                yes(fs.commands().is_some())
-            ),
-            format!("Native text (ASCII) mode transfers: {}", yes(false)),
-            format!(
-                "Can resume transfers: {}",
-                yes(fs.can(crate::fs::Capability::Resume))
-            ),
+            msg!(ServerInformation, " Server information ").to_string(),
+            msg!(SessionProtocol, "Session protocol: {0}").fill(&[&session]),
+            msg!(FileTransferProtocol, "File transfer protocol: {0}").fill(&[&transfer]),
+            msg!(
+                ServerHostKeyFingerprint,
+                "Server host key fingerprint (SHA256): {0}"
+            )
+            .fill(&[&(remote.connection.as_ref())
+                .and_then(|connection| connection.fingerprint.as_deref())
+                .unwrap_or(msg!(Unknown, "Unknown").text())]),
+            msg!(
+                ProtocolCapabilitiesInformation,
+                " Protocol capabilities/information "
+            )
+            .to_string(),
+            msg!(CanChangePermissions, "Can change permissions: {0}")
+                .fill(&[&yes(ssh || transfer == "FTP")]),
+            msg!(CanChangeOwnerGroup, "Can change owner/group: {0}").fill(&[&yes(ssh)]),
+            msg!(
+                CanExecuteArbitraryCommand,
+                "Can execute arbitrary command: {0}"
+            )
+            .fill(&[&yes(fs.commands().is_some())]),
+            msg!(CanCreateSymlinkHardlink, "Can create symlink/hardlink: {0}").fill(&[&yes(ssh)]),
+            msg!(CanDuplicateRemoteFiles, "Can duplicate remote files: {0}")
+                .fill(&[&yes(fs.commands().is_some())]),
+            msg!(
+                NativeTextAsciiMode,
+                "Native text (ASCII) mode transfers: {0}"
+            )
+            .fill(&[&yes(false)]),
+            msg!(CanResumeTransfers, "Can resume transfers: {0}")
+                .fill(&[&yes(fs.can(crate::fs::Capability::Resume))]),
         ];
         let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-        let message = Message::new("Server and protocol information", &lines)
-            .left_align()
-            .buttons(&["&Copy to Clipboard", "&Close"]);
+        let message = Message::new(
+            msg!(
+                ServerAndProtocolInformation,
+                "Server and protocol information"
+            )
+            .text(),
+            &lines,
+        )
+        .left_align()
+        .buttons(&[
+            msg!(CopyToClipboard, "&Copy to Clipboard").text(),
+            msg!(Close, "&Close").text(),
+        ]);
         if self.host.show(&message) == Some(0) {
             self.host.set_clipboard(&lines.join("\r\n"));
         }

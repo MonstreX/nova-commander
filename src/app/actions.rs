@@ -7,6 +7,8 @@ use super::drive_actions::DriveAction;
 use super::menu::MenuState;
 use super::viewer::Viewer;
 use super::{App, Overlay, Panel, Screen, Side, ViewMode};
+use crate::lang::msg;
+use crate::platform::files::AsText as _;
 use crate::settings::history::Kind;
 use crate::terminal;
 
@@ -39,7 +41,7 @@ impl App {
 
     pub fn execute(&mut self, command: Command) {
         match command {
-            Command::Help => self.show_help(),
+            Command::Help => self.open_help(self.panels_topic().name()),
             Command::SaveSetup => self.show_dialog(save_setup_question()),
             Command::ChooseShell => self.choose_shell(),
             Command::UserMenu => self.open_user_menu(),
@@ -56,6 +58,7 @@ impl App {
             Command::EditAlt => self.open_editor_by(AssocMode::AltEdit),
             Command::EditNew => self.ask_edit_new(),
             Command::ChooseTheme => self.choose_theme(),
+            Command::Languages => self.choose_languages(),
             Command::OpenMenu => self.overlay = Some(Overlay::Menu(self.first_menu())),
             Command::OpenLastMenuItem => self.open_last_menu_item(),
             Command::View => self.open_viewer_by(AssocMode::View),
@@ -270,6 +273,7 @@ impl App {
                 return self.answer_editor_to_viewer(button);
             }
             (ConfirmAction::KillTask(pid), 0) => self.kill_task(pid),
+            (ConfirmAction::EndProcess(pid, signal), 0) => self.end_process(pid, signal),
             (ConfirmAction::ClearHistory(list), 0) => self.clear_history(list),
             (ConfirmAction::RemoveUserShell(index), 0) => self.remove_user_shell(index),
             (ConfirmAction::RemoveAssociation(at), 0) => self.remove_association(at),
@@ -294,9 +298,15 @@ impl App {
                 0,
             ) => self.make_dir_elevated(parent, name, error),
             (ConfirmAction::MakeDirElevated { error, .. }, 1) => {
-                self.show_dialog(Dialog::error("Make directory", vec![error]));
+                self.show_dialog(Dialog::error(
+                    msg!(TrMakeDirectory, "Make directory").text(),
+                    vec![error],
+                ));
             }
             (ConfirmAction::RetrySkipped(request), 1) => self.retry_skipped(*request),
+            (ConfirmAction::LinkTargetMissing(request, menu), button) => {
+                self.answer_link_target(*request, menu, button == 1);
+            }
             (ConfirmAction::StopTransfer(id), 0) => self.stop_transfer(id),
             (stop @ (ConfirmAction::StopFind | ConfirmAction::StopReading), button) => {
                 return self.answer_stop(&stop, button);
@@ -380,6 +390,8 @@ impl App {
                     self.themes.chosen.clone_from(name);
                 }
             }
+            ListAction::Language(names) => self.finish_language(&names, index),
+            ListAction::HelpLanguage(names) => self.finish_help_language(&names, index),
         }
     }
 
@@ -394,7 +406,7 @@ impl App {
             .position(|shell| shell.id() == self.shell.id())
             .unwrap_or(0);
         self.show_dialog(Dialog::List {
-            title: "Shell".to_string(),
+            title: msg!(TrShell, "Shell").to_string(),
             items,
             cursor,
             top: Default::default(),
@@ -502,9 +514,7 @@ impl App {
         let Some(path) = self.current_file().filter(|_| !command.is_empty()) else {
             return false;
         };
-        let name = path
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned());
+        let name = path.file_name().map(|name| name.text().into_owned());
         let target = super::associations::AssocTarget {
             name: name.unwrap_or_default(),
             current: self.menu_facts().active.current,
@@ -566,12 +576,15 @@ impl App {
 /// FAR's question before "Save setup" (`Options::Save(Manual)`, R7 review D9).
 fn save_setup_question() -> Dialog {
     Dialog::Confirm {
-        title: "Save setup".to_string(),
+        title: msg!(SaveSetupTitle, "Save setup").to_string(),
         lines: vec![
-            "Do you wish to save".to_string(),
-            "current setup?".to_string(),
+            msg!(SaveSetupAsk1, "Do you wish to save").to_string(),
+            msg!(SaveSetupAsk2, "current setup?").to_string(),
         ],
-        buttons: vec!["Save", "Cancel"],
+        buttons: vec![
+            msg!(EditorSave, "Save").text(),
+            msg!(Cancel, "Cancel").text(),
+        ],
         focused: 0,
         danger: false,
         action: ConfirmAction::SaveSetup,

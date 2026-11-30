@@ -8,9 +8,17 @@ use ratatui::backend::TestBackend;
 use super::*;
 use crate::app::Side;
 
+/// The tree's root as this system writes one: `R:\`, `/`.
+const ROOT: &str = if cfg!(windows) { "R:\\" } else { "/" };
+
 fn tree() -> TreePanel {
-    let folders = ["R:\\a", "R:\\a\\b", "R:\\a\\c", "R:\\d"].map(PathBuf::from);
-    TreePanel::showing(Side::Left, Path::new("R:\\"), folders.to_vec())
+    let folders = ["a", "a/b", "a/c", "d"].map(at);
+    TreePanel::showing(Side::Left, Path::new(ROOT), folders.to_vec())
+}
+
+/// A folder under [`ROOT`], written `a/b`.
+fn at(folder: &str) -> PathBuf {
+    (folder.split('/')).fold(PathBuf::from(ROOT), |path, name| path.join(name))
 }
 
 fn rows(tree: &mut TreePanel, focused: bool) -> Vec<String> {
@@ -31,13 +39,15 @@ fn folders_hang_on_fars_lines_and_the_cursor_is_bracketed_without_the_focus() {
     tree.work = Some(1);
     let shown = rows(&mut tree, false);
     assert!(shown[0].contains(" Tree "), "{shown:#?}");
-    assert_eq!(shown[1], "║ \\                    ║");
+    let separator = std::path::MAIN_SEPARATOR;
+    assert_eq!(shown[1], format!("║ {separator}                    ║"));
     assert_eq!(shown[2], "║ ├─a                  ║");
     assert_eq!(shown[3], "║ │ ├[b]               ║");
     assert_eq!(shown[4], "║ │ └─c                ║");
     assert_eq!(shown[5], "║ └─d                  ║");
     assert!(shown[7].starts_with("╟───"), "the separator");
-    assert_eq!(shown[8], "║R:\\a\\b                ║", "the cursor's path");
+    let path = at("a/b").display().to_string();
+    assert_eq!(shown[8], format!("║{path:<22}║"), "the cursor's path");
     assert_eq!(tree.rows, 6);
 }
 

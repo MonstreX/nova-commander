@@ -27,11 +27,18 @@ fn ids_are_7zips() {
     assert!(!same(&IID_IN_STREAM, &IID_SEQUENTIAL_IN_STREAM));
 }
 
+/// A value's words: the first `value`, the rest 0.
+fn words(value: u64) -> [u64; VALUE_WORDS] {
+    let mut words = [0; VALUE_WORDS];
+    words[0] = value;
+    words
+}
+
 fn variant(vt: u16, value: u64) -> PropVariant {
     PropVariant {
         vt,
         reserved: [0; 3],
-        value: [value, 0],
+        value: words(value),
     }
 }
 
@@ -66,7 +73,10 @@ fn bstrs_are_read_as_text_or_bytes() {
     let text = variant(VT_BSTR, new_bstr("héllo") as usize as u64);
     assert_eq!(text.read(false), Prop::Text("héllo".to_string()));
     let bytes = variant(VT_BSTR, new_bstr("AB") as usize as u64);
-    assert_eq!(bytes.read(true), Prop::Bytes(vec![b'A', 0, b'B', 0]));
+    let expected: Vec<u8> = (super::super::wide::wide("AB").iter())
+        .flat_map(|unit| unit.to_ne_bytes())
+        .collect();
+    assert_eq!(bytes.read(true), Prop::Bytes(expected), "the units' bytes");
     assert_eq!(variant(VT_BSTR, 0).read(false), Prop::Text(String::new()));
     assert_eq!(take_bstr(std::ptr::null_mut()), None);
     assert_eq!(take_bstr(new_bstr("x")), Some("x".to_string()));
@@ -131,16 +141,16 @@ fn values_are_written_with_their_types() {
     ];
     for (prop, vt, value) in cases {
         let mut out = variant(VT_EMPTY, 0);
-        out.value[1] = 0xDEAD;
+        out.value[VALUE_WORDS - 1] |= 0xDEAD << 48;
         // SAFETY: a live variant of the test's.
         unsafe { PropVariant::write(&raw mut out, &prop) };
-        assert_eq!((out.vt, out.value), (vt, [value, 0]), "{prop:?}");
+        assert_eq!((out.vt, out.value), (vt, words(value)), "{prop:?}");
     }
     let mut text = PropVariant::empty();
     // SAFETY: a live variant of the test's.
     unsafe { PropVariant::write(&raw mut text, &Prop::Text(String::new())) };
     assert_eq!(text.vt, VT_BSTR);
-    assert_ne!(text.value[0], 0, "a BSTR even for no text");
+    assert_ne!(text.value[0], 0, "a Bstr even for no text");
 }
 
 /// A `VARIANT_BOOL` is 16 bits: what is above them is not read.

@@ -52,11 +52,16 @@ fn reads_items_separators_submenus_and_odd_hotkeys() {
 fn what_is_written_reads_back_the_same() {
     let menu = parse(FAR_MENU);
     let text = serialize(&menu);
+    // The system's line breaks (far2l's `\n` on Linux).
+    let native = |text: &str| text.replace("\r\n", crate::platform::LINE_BREAK);
     assert!(
-        text.starts_with("A:   Archive the file\r\n     7z a"),
+        text.starts_with(&native("A:   Archive the file\r\n     7z a")),
         "{text}"
     );
-    assert!(text.contains("T:   Tools\r\n{\r\n1:   Notepad"), "{text}");
+    assert!(
+        text.contains(&native("T:   Tools\r\n{\r\n1:   Notepad")),
+        "{text}"
+    );
     assert_eq!(parse(&text), menu);
 }
 

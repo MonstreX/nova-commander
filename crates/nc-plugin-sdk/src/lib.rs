@@ -23,6 +23,7 @@ mod host;
 mod items;
 mod kept;
 mod keys;
+mod lang;
 mod open;
 mod own_ops;
 mod panel;
@@ -34,11 +35,12 @@ mod settings;
 pub mod sevenzip;
 pub mod system;
 
-pub use dialog::{Closed, Controls, Dialog, DialogEvent, DialogItem, ItemKind, Value};
+pub use dialog::{Closed, Controls, Dialog, DialogEvent, DialogItem, ItemKind, Value, shown_width};
 pub use editor::{Block, EditorInfo, EditorLine, Position, Selection};
 pub use get::{GetMode, GetRequest};
 pub use host::{ButtonSet, Chosen, Host, InputOptions, Menu, MenuItem, Message};
 pub use keys::{KeyAnswer, KeyGo, KeyPress, PanelKey};
+pub use lang::{Msg, counted, plural};
 pub use open::{CodePage, OpenHow};
 pub use own_ops::HostFileDone;
 pub use panel::{
@@ -419,6 +421,8 @@ fn unsupported(message: String) -> Error {
 /// own allocation, so a call's `&mut State` never covers what the host reads.
 struct State<P> {
     table: *mut NcPlugin,
+    /// The host's table, its texts asked again when the language changes.
+    host: *const NcHost,
     /// The generation it was loaded as (its [`Synchro`]s ask nothing once it is released).
     generation: u64,
     plugin: P,
@@ -471,6 +475,13 @@ unsafe extern "C" fn last_error<P: Plugin>(raw: *mut c_void) -> NcStr {
     NcStr::new(&state.error)
 }
 
+unsafe extern "C" fn language<P: Plugin>(raw: *mut c_void) {
+    // SAFETY: the host passes back the state of this table.
+    let state = unsafe { state::<P>(raw) };
+    // SAFETY: the host's table lives while the plugin is loaded; called on the plugin's thread.
+    unsafe { lang::read(state.host) };
+}
+
 unsafe extern "C" fn release<P: Plugin>(raw: *mut c_void) {
     // SAFETY: the host's last call: the state `entry` boxed goes back to its box once.
     let state = unsafe { Box::from_raw(raw.cast::<State<P>>()) };
@@ -500,6 +511,9 @@ pub unsafe fn entry<P: Plugin>(host: *const NcHost) -> *const NcPlugin {
         return std::ptr::null();
     }
     let generation = program::loaded(host);
+    // Its texts first: `new` may already show some.
+    // SAFETY: as above, on the plugin's thread.
+    unsafe { lang::read(host) };
     let Ok(plugin) = catch_unwind(|| P::new(Host { table: host })) else {
         program::released(generation);
         return std::ptr::null();
@@ -537,9 +551,11 @@ pub unsafe fn entry<P: Plugin>(host: *const NcHost) -> *const NcPlugin {
         synchro: program::synchro::<P>,
         get: get::get::<P>,
         editor_key: editor::editor_key::<P>,
+        language: language::<P>,
     }));
     let state = Box::into_raw(Box::new(State {
         table,
+        host,
         generation,
         plugin,
         kept: Kept::default(),

@@ -2,7 +2,7 @@ use super::*;
 
 use std::time::{Duration, UNIX_EPOCH};
 
-use nc_plugin_sdk::sevenzip::{InStream, Library, Opening};
+use nc_plugin_sdk::sevenzip::{InStream, Opening};
 
 fn gzip() -> Format {
     Format {
@@ -47,6 +47,19 @@ fn a_unix_mode_is_told_by_any_high_bit() {
     assert_eq!(attributes(&Prop::U64(0x20), false), 0);
 }
 
+/// The Unix mode as arclite reads it: the attributes' high half under any high bit, the archive's own
+/// posix property over it; none from a plain Windows value.
+#[test]
+fn the_unix_mode_is_the_high_half_or_the_posix_property() {
+    assert_eq!(mode(&Prop::U32(0x81A4_8020), &Prop::Empty), 0o100_644);
+    assert_eq!(mode(&Prop::U32(0x20), &Prop::Empty), 0);
+    assert_eq!(
+        mode(&Prop::U32(0x81A4_8020), &Prop::U32(0o100_600)),
+        0o100_600
+    );
+    assert_eq!(mode(&Prop::Empty, &Prop::U32(0o40_755)), 0o40_755);
+}
+
 /// The inner extension's case is the name's when it has it already; it replaces the name's own
 /// extension otherwise; an extension is after the last dot of the last part.
 #[test]
@@ -65,7 +78,7 @@ fn opened(bytes: &[u8], name: &str, format: &str) -> (tempfile::TempDir, Archive
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join(name);
     std::fs::write(&path, bytes).unwrap();
-    let library = Library::find(folder.path());
+    let library = crate::test_archives::library_in(folder.path());
     let index = (library.formats().iter())
         .position(|it| it.name == format)
         .unwrap();
@@ -128,7 +141,7 @@ fn encrypted_files_are_told() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("locked.7z");
     std::fs::write(&path, include_bytes!("../testdata/locked.7z")).unwrap();
-    let library = Library::find(folder.path());
+    let library = crate::test_archives::library_in(folder.path());
     let index = (library.formats().iter())
         .position(|it| it.name == "7z")
         .unwrap();

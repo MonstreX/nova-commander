@@ -321,6 +321,8 @@ fn a_folder_renamed_in_its_case_only_takes_its_new_name_with_those_in_it() {
     assert_eq!(names(&root, &items), ["", "Work", "Work/in", "z"]);
 }
 
+/// Names without case are Windows'.
+#[cfg(windows)]
 #[test]
 fn the_other_panels_folder_in_another_case_still_comes_first() {
     let (_temp, root) = temp_tree(&["a/a1", "x/new/deep", "z"]);

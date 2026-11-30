@@ -3,15 +3,23 @@
 
 use super::App;
 use super::dialog::{Dialog, FormAction};
-use super::form::{Control, EditHistory, Form, Item, ListLine};
-use super::line_input::LineInput;
+use super::form::Form;
 use crate::jobs::transfer::{Keep, Rights};
+use crate::lang::{Msg, msg};
+use crate::platform::files::AsText as _;
 use crate::platform::files::NewLink;
 use crate::vfs::VfsPath;
 
+#[path = "transfer_forms.rs"]
+mod forms;
+#[path = "transfer_links.rs"]
+mod links;
 #[path = "transfer_targets.rs"]
 mod targets;
 
+use forms::{link_form, transfer_form};
+use links::link_choice;
+pub use links::link_types;
 pub use targets::split_targets;
 pub(super) use targets::unquote;
 
@@ -44,15 +52,6 @@ pub const LINK_USE_FILTER: usize = 7;
 pub const LINK_BUTTON: usize = 9;
 pub const LINK_TREE: usize = 10;
 pub const LINK_FILTER: usize = 11;
-/// "Link type" in FAR's order (`MLinkType*`).
-pub const LINK_TYPES: [(&str, NewLink); 5] = [
-    ("&hard link", NewLink::Hard),
-    ("directory &junction", NewLink::Junction),
-    ("&symbolic link", NewLink::Symbolic),
-    ("symbolic link (&file)", NewLink::SymbolicFile),
-    ("symbolic link (fol&der)", NewLink::SymbolicFolder),
-];
-
 /// What F5, F6 and Alt+F6 do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Operation {
@@ -81,21 +80,21 @@ impl Operation {
     /// The title of its dialogs and messages.
     pub fn title(self) -> &'static str {
         match self {
-            Self::Copy => "Copy",
-            Self::Move => "Move",
-            Self::Link => "Link",
+            Self::Copy => msg!(CopyDlgTitle, "Copy").text(),
+            Self::Move => msg!(OperationMove, "Move").text(),
+            Self::Link => msg!(LinkDlgTitle, "Link").text(),
         }
     }
 }
 
 /// The lines of "Already existing files" (FAR's `CM_*`).
-pub const EXISTING_LINES: [&str; 6] = [
-    "&Ask",
-    "&Overwrite",
-    "&Skip",
-    "R&ename",
-    "A&ppend",
-    "Only ne&wer file(s)",
+pub const EXISTING_LINES: [Msg; 6] = [
+    msg!(CopyAsk, "&Ask"),
+    msg!(CopyOverwrite, "&Overwrite"),
+    msg!(CopySkip, "&Skip"),
+    msg!(CopyRename, "R&ename"),
+    msg!(CopyAppend, "A&ppend"),
+    msg!(CopyOnlyNewerFiles, "Only ne&wer file(s)"),
 ];
 /// The marked line after the separator: "Also ask on R/O files".
 pub const ASK_READ_ONLY_LINE: usize = EXISTING_LINES.len() + 1;
@@ -110,6 +109,8 @@ pub struct TransferAnswers {
     pub security: usize,
     pub preserve_timestamps: bool,
     pub link_contents: bool,
+    /// far2l's "Smartly copy link or target file".
+    pub smart_links: bool,
     pub verify: bool,
     /// Alt+F6's "Link type".
     pub link: Option<NewLink>,
@@ -128,6 +129,7 @@ impl TransferAnswers {
                 _ => Rights::Default,
             },
             link_contents: self.link_contents,
+            smart_links: self.smart_links,
             verify: self.verify,
         }
     }
@@ -153,7 +155,8 @@ impl TransferAnswers {
             ask_read_only: form.line_checked(EXISTING, ASK_READ_ONLY_LINE),
             security,
             preserve_timestamps: form.is_checked(PRESERVE_TIMESTAMPS),
-            link_contents: form.is_checked(LINK_CONTENTS),
+            link_contents: link_choice(form) == (true, false),
+            smart_links: link_choice(form) == (false, true),
             verify: form.is_checked(VERIFY),
             link: None,
             use_filter: form.is_checked(USE_FILTER),
@@ -167,7 +170,7 @@ impl TransferAnswers {
         } else {
             vec![unquote(target)]
         };
-        let kind = LINK_TYPES
+        let kind = link_types()
             .get(form.chosen(LINK_TYPE))
             .map(|(_, kind)| *kind);
         Self {
@@ -177,6 +180,7 @@ impl TransferAnswers {
             security: 0,
             preserve_timestamps: false,
             link_contents: false,
+            smart_links: false,
             verify: false,
             link: kind.or(Some(NewLink::Hard)),
             use_filter: form.is_checked(LINK_USE_FILTER),
@@ -300,7 +304,7 @@ impl App {
             let Some(folder) = folder else {
                 return;
             };
-            let path = folder.display().to_string();
+            let path = folder.text().into_owned();
             let target = if crate::platform::files::same_path(&path, &target_dir) {
                 quote_target(path, move_)
             } else {
@@ -405,22 +409,43 @@ pub struct PluginTarget {
 /// `whole`: the item by its whole path, cut at its end with FAR's ellipsis where the line ends (FAR's
 /// `truncate_right` in its dialog's box).
 fn prompt(sources: &[VfsPath], operation: Operation, whole: bool) -> String {
-    let (verb, plural, to) = match operation {
-        Operation::Copy => ("Copy", "Copy", "t&o"),
-        Operation::Move => ("Rename or move", "Rename or move", "t&o"),
-        Operation::Link => ("Create link to", "Create links to", "&in"),
+    let to_word = msg!(CMLTargetTO, "t&o");
+    let (one, several, to) = match operation {
+        Operation::Copy => (
+            msg!(CopyFile, "Copy {0} {1}:"),
+            msg!(CopyFiles, "Copy {0} item{1} {2}:"),
+            to_word,
+        ),
+        Operation::Move => (
+            msg!(MoveFile, "Rename or move {0} {1}:"),
+            msg!(MoveFiles, "Rename or move {0} item{1} {2}:"),
+            to_word,
+        ),
+        Operation::Link => (
+            msg!(LinkFile, "Create link to {0} {1}:"),
+            msg!(LinkFiles, "Create links to {0} item{1} {2}:"),
+            msg!(CMLTargetIN, "&in"),
+        ),
     };
+    // FAR's `escape_ampersands`: a name's `&` is shown, not a hotkey.
+    let quoted = |name: &str| format!("\"{}\"", name.replace('&', "&&"));
     match sources {
         [single] if whole => {
             // The box's inside less the words around the name (`&` draws nothing).
-            let room = usize::from(WIDTH - 4 - 3 - 2).saturating_sub(verb.len() + to.len() + 4);
+            let words = (one.fill(&[&"\"\"", &to]).chars())
+                .filter(|&ch| ch != '&')
+                .count();
+            let room = usize::from(WIDTH - 4 - 3 - 2).saturating_sub(words);
             let path = single.to_string();
             let name = crate::app::text_cut::truncate_right(&path, room);
-            // FAR's `escape_ampersands`: a name's `&` is shown, not a hotkey.
-            format!("{verb} \"{}\" {to}:", name.replace('&', "&&"))
+            one.fill(&[&quoted(&name), &to])
         }
-        [single] => format!("{verb} \"{}\" {to}:", name_of(single).replace('&', "&&")),
-        _ => format!("{plural} {} items {to}:", sources.len()),
+        [single] => one.fill(&[&quoted(&name_of(single)), &to]),
+        _ => several.fill(&[
+            &sources.len(),
+            &crate::lang::items_ending(sources.len()),
+            &to,
+        ]),
     }
 }
 
@@ -460,129 +485,6 @@ pub(super) fn quote_target(target: String, move_: bool) -> String {
     } else {
         target
     }
-}
-
-/// FAR's target line (`ID_SC_TARGETEDIT`): its history "Copy", the last line when it is empty.
-fn copy_line(input: LineInput) -> Item {
-    (Item::new(5, 3, Control::Edit(input)).wide(66))
-        .with_history(EditHistory::new("Copy").use_last())
-}
-
-/// The dialog's items as FAR places them (`copy.cpp`, `MakeDialogItems<ID_SC_COUNT>`).
-fn transfer_form(prompt: &str, target: &str, move_: bool) -> Form {
-    let mut input = LineInput::with_text(target);
-    input.select_all();
-    let text = |s: &str| Control::Text(s.to_string());
-    let check = |label: &str, checked| Control::Check {
-        label: label.to_string(),
-        checked,
-    };
-    let radio = |label: &str, checked, group| Control::Radio {
-        label: label.to_string(),
-        checked,
-        group,
-    };
-    let button = |label: &str, default| Control::Button {
-        label: label.to_string(),
-        default,
-    };
-    let mut lines: Vec<ListLine> = EXISTING_LINES
-        .iter()
-        .map(|line| ListLine::Choice((*line).to_string()))
-        .collect();
-    lines.push(ListLine::Separator);
-    lines.push(ListLine::Toggle {
-        label: "Also ask on &R/O files".to_string(),
-        checked: true,
-    });
-    // The radio buttons follow their title, each after the previous label and four spaces.
-    let default_x = 5 + 14 + 1;
-    let copy_x = default_x + 7 + 5;
-    let inherit_x = copy_x + 4 + 5;
-    let items = vec![
-        Item::new(5, 2, text(prompt)),
-        copy_line(input),
-        Item::new(0, 4, Control::Separator),
-        Item::new(5, 5, text("&Access rights:")),
-        Item::new(default_x, 5, radio("Defau&lt", true, true)),
-        Item::new(copy_x, 5, radio("Co&py", false, false)),
-        Item::new(inherit_x, 5, radio("&Inherit", false, false)),
-        Item::new(0, 6, Control::Separator),
-        Item::new(5, 7, text("Already e&xisting files:")),
-        Item::new(
-            29,
-            7,
-            Control::DropDown {
-                lines,
-                chosen: 0,
-                open: None,
-                caption: None,
-                bottom_title: None,
-            },
-        )
-        .wide(42),
-        Item::new(5, 8, check("Preserve all timestamps", false)),
-        Item::new(5, 9, check("Cop&y contents of symbolic links", false)),
-        Item::new(5, 10, check("Process &multiple destinations", false)).disabled(move_),
-        Item::new(42, 10, check("&Verify the copies", false)),
-        Item::new(0, 11, Control::Separator),
-        Item::new(5, 12, check("&Use filter", false)),
-        Item::new(0, 13, Control::Separator),
-        Item::new(0, 14, button(if move_ { "&Rename" } else { "&Copy" }, true)),
-        Item::new(0, 14, button("F10-&Tree", false)),
-        Item::new(0, 14, button("Filt&er", false)).disabled(true),
-        Item::new(0, 14, button("Ca&ncel", false)),
-    ];
-    let title = if move_ { "Rename/Move" } else { "Copy" };
-    Form::new(title, WIDTH, HEIGHT, items)
-}
-
-/// FAR's link dialog (`copy.cpp` with `Link`): "Link type" where "Already existing files" was,
-/// several destinations, the filter, `{ Create link }`.
-fn link_form(prompt: &str, target: &str, files: bool) -> Form {
-    let mut input = LineInput::with_text(target);
-    input.select_all();
-    let text = |s: &str| Control::Text(s.to_string());
-    let check = |label: &str| Control::Check {
-        label: label.to_string(),
-        checked: false,
-    };
-    let button = |label: &str, default| Control::Button {
-        label: label.to_string(),
-        default,
-    };
-    let lines = LINK_TYPES
-        .iter()
-        .map(|(line, _)| ListLine::Choice((*line).to_string()))
-        .collect();
-    let chosen = usize::from(!files);
-    let items = vec![
-        Item::new(5, 2, text(prompt)),
-        copy_line(input),
-        Item::new(0, 4, Control::Separator),
-        Item::new(5, 5, text("Link t&ype:")),
-        Item::new(
-            29,
-            5,
-            Control::DropDown {
-                lines,
-                chosen,
-                open: None,
-                caption: None,
-                bottom_title: None,
-            },
-        )
-        .wide(42),
-        Item::new(5, 7, check("Process &multiple destinations")),
-        Item::new(0, 8, Control::Separator),
-        Item::new(5, 9, check("&Use filter")),
-        Item::new(0, 10, Control::Separator),
-        Item::new(0, 11, button("Create &link", true)),
-        Item::new(0, 11, button("F10-&Tree", false)),
-        Item::new(0, 11, button("Filt&er", false)).disabled(true),
-        Item::new(0, 11, button("Ca&ncel", false)),
-    ];
-    Form::new("Link", WIDTH, LINK_HEIGHT, items)
 }
 
 fn name_of(path: &VfsPath) -> String {

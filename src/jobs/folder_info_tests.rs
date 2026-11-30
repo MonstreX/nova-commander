@@ -73,9 +73,14 @@ fn a_link_back_up_is_walked_once() {
     let info = over(&InfoCount::start(VfsPath::local(temp.path())));
     let up = InfoCount::start(VfsPath::local(sub.join("up")));
     over(&up);
-    let link = up.now().link.expect("a junction");
-    assert_eq!(link.kind, LinkKind::Junction);
-    assert_eq!(link.target, Some(temp.path().display().to_string()));
+    // FAR's quick view tells a junction and its target; far2l's tells no link of the folder shown.
+    if cfg!(windows) {
+        let link = up.now().link.expect("a junction");
+        assert_eq!(link.kind, LinkKind::Junction);
+        assert_eq!(link.target, Some(temp.path().display().to_string()));
+    } else {
+        assert_eq!(up.now().link, None);
+    }
     // sub and the link are folders; the link leads where the count began: not walked again.
     assert_eq!((info.folders, info.files, info.bytes), (2, 1, 1));
 }
@@ -90,11 +95,6 @@ fn dropping_the_count_stops_it() {
 }
 
 fn junction(link: &Path, target: &Path) {
-    let done = std::process::Command::new("cmd")
-        .args(["/C", "mklink", "/J"])
-        .arg(link)
-        .arg(target)
-        .output()
+    crate::platform::files::make_link(crate::platform::files::NewLink::Junction, target, link)
         .unwrap();
-    assert!(done.status.success());
 }

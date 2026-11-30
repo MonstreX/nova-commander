@@ -6,12 +6,14 @@
 //! library's, the archive's parameters set as arclite sets them; written beside the archive (what is
 //! before an archive after a stub copied first) or, split, into volumes at their place.
 
+use nc_plugin_sdk::{Msg, msg};
 use std::collections::BTreeSet;
 use std::fs::File;
 use std::io::{self, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use nc_plugin_sdk::sevenzip::{Feed, Library, Prop, UpdateItem, Updating, prop};
+use nc_plugin_sdk::system::create_new_private;
 
 use crate::extract::Fault;
 use crate::opened::Opened;
@@ -21,7 +23,7 @@ use crate::update_volumes::{Output, Volumes};
 use crate::update_write::{Stop, open_source, temp_name};
 
 /// arclite's `MSG_ERROR_UPDATE_UNKNOWN`: the library failed to write an item.
-pub const UPDATE_UNKNOWN: &str = "Unknown update error";
+pub const UPDATE_UNKNOWN: Msg = msg!(UnknownUpdateError, "Unknown update error");
 
 /// One item of the new archive, as 7-Zip numbers them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,7 +63,8 @@ pub fn added_property(added: &Added, id: u32) -> Prop {
             .map_or(Prop::Empty, |ticks| Prop::Time(ticks.cast_unsigned()))
     };
     match id {
-        prop::PATH => Prop::Text(added.path.join("\\")),
+        // The library's own separator: `\` on Windows, `/` on Unix (a `\` is part of a name there).
+        prop::PATH => Prop::Text(added.path.join(std::path::MAIN_SEPARATOR_STR)),
         prop::NAME => Prop::Text(added.path.last().cloned().unwrap_or_default()),
         prop::IS_DIR => Prop::Bool(added.is_dir),
         prop::SIZE => Prop::U64(added.size),
@@ -251,13 +254,17 @@ fn write_with(
 ) -> Result<PathBuf, Stop> {
     let Some((chain, _)) = opened.library() else {
         return Err(Stop::Failed(Fault::message(vec![
-            "Archive modification not supported".to_string(),
+            msg!(
+                ArchiveModificationNotSupported,
+                "Archive modification not supported"
+            )
+            .to_string(),
         ])));
     };
     let archive = chain.archive();
     let temp = temp_name(&opened.path);
     let failed = |error: &io::Error| Stop::Failed(Fault::system(error, &temp));
-    let mut file = File::create_new(&temp).map_err(|error| failed(&error))?;
+    let mut file = create_new_private(&temp).map_err(|error| failed(&error))?;
     // arclite's `copy_prologue`: what is before the archive (an SFX's program) kept.
     let start = chain.parts.first().map_or(0, |part| part.offset);
     let copied = copy_prologue(&opened.path, start, &mut file);
@@ -315,9 +322,9 @@ fn copy_prologue(path: &Path, length: u64, out: &mut File) -> io::Result<()> {
 /// file deleted when the module fails).
 fn beside(temp: &Path, sfx: Option<&crate::sfx::Sfx>) -> io::Result<Output> {
     let Some(sfx) = sfx else {
-        return File::create_new(temp).map(Output::File);
+        return create_new_private(temp).map(Output::File);
     };
-    File::create_new(temp)?;
+    create_new_private(temp)?;
     let made = crate::sfx_module::create_module(temp, &sfx.module, &sfx.options)
         .and_then(|()| {
             std::fs::OpenOptions::new()
@@ -354,7 +361,11 @@ pub fn write_new(
     let formats = library.formats();
     let format = (formats.iter())
         .position(|format| format.name.eq_ignore_ascii_case(&options.kind.format))
-        .ok_or_else(|| Stop::Failed(Fault::message(vec!["Select archive format".to_string()])))?;
+        .ok_or_else(|| {
+            Stop::Failed(Fault::message(vec![
+                msg!(SelectArchiveFormat, "Select archive format").to_string(),
+            ]))
+        })?;
     let (out, made, target) = match options.kind.volume_size {
         Some(size) => {
             let volumes = Volumes::new(archive, size)

@@ -6,6 +6,7 @@
 //! copied through SFTP piece by piece with their times (WinSCP's copy through the shell's `cp` comes with
 //! S6.5f's command session); properties set on each item, a folder's items too when recursive.
 
+use nc_plugin_sdk::msg;
 use russh_sftp::protocol::FileAttributes;
 
 use crate::copy_names::mask_file_name;
@@ -44,27 +45,31 @@ impl Properties {
 
 /// WinSCP's headlines of the operations' failures.
 pub fn delete_error(path: &str) -> String {
-    format!("Error deleting file '{path}'.")
+    msg!(ErrorDeletingFile, "Error deleting file '{0}'.").fill(&[&path])
 }
 
 pub fn folder_error(path: &str) -> String {
-    format!("Error creating folder '{path}'.")
+    msg!(ErrorCreatingFolder, "Error creating folder '{0}'.").fill(&[&path])
 }
 
 pub fn rename_error(from: &str, to: &str) -> String {
-    format!("Error renaming file '{from}' to '{to}'.")
+    msg!(ErrorRenamingFileTo, "Error renaming file '{0}' to '{1}'.").fill(&[&from, &to])
 }
 
 pub fn copy_error(from: &str, to: &str) -> String {
-    format!("Error copying file '{from}' to '{to}'.")
+    msg!(ErrorCopyingFileTo, "Error copying file '{0}' to '{1}'.").fill(&[&from, &to])
 }
 
 pub fn properties_error(path: &str) -> String {
-    format!("Cannot change properties of file '{path}'.")
+    msg!(
+        CannotChangePropertiesOf,
+        "Cannot change properties of file '{0}'."
+    )
+    .fill(&[&path])
 }
 
 pub fn link_error(path: &str) -> String {
-    format!("Cannot create link '{path}'.")
+    msg!(CannotCreateLink, "Cannot create link '{0}'.").fill(&[&path])
 }
 
 /// The target of `name` moved or copied into `target` with WinSCP's mask (`*.*` or `*`: the same name).
@@ -376,7 +381,9 @@ impl Job<'_> {
             true => sftp.symlink(path, point_to).await.map_err(fault),
             false => match sftp.hardlink(point_to, path).await.map_err(fault)? {
                 true => Ok(()),
-                false => Err(Fault::Failed("The server makes no hard links".to_string())),
+                false => Err(Fault::Failed(
+                    msg!(TheServerMakesNoHard, "The server makes no hard links").to_string(),
+                )),
             },
         };
         self.retrying_about(&mut answers, &link_error(path), make)

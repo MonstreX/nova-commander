@@ -167,9 +167,11 @@ pub struct Amount {
 pub struct MemoryFacts {
     /// Memory that can be committed: physical memory and the page file.
     pub committable: Amount,
-    /// The program's own address space.
-    pub addressable: Amount,
+    /// The program's own address space (Windows'; none on Linux, far2l shows none).
+    pub addressable: Option<Amount>,
     pub physical: Amount,
+    /// The swap (Linux: far2l's "Swap" lines); Windows counts its page file in `committable`.
+    pub swap: Option<Amount>,
     /// The memory installed in the computer, part of it kept by the hardware.
     pub installed: Option<u64>,
 }

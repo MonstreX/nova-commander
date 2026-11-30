@@ -68,3 +68,39 @@ fn a_command_asked_to_stop_ends_with_what_it_started_and_gives_nothing() {
         "ended at once, not after the command"
     );
 }
+
+/// Off Windows: `/bin/sh -c`, its errors in their place too.
+#[cfg(unix)]
+#[test]
+fn a_shells_output_and_errors_are_its_lines() {
+    let temp = tempfile::tempdir().unwrap();
+    std::fs::write(temp.path().join("one.txt"), "1").unwrap();
+    std::fs::write(temp.path().join("two.txt"), "2").unwrap();
+    let line = "echo first >&2; ls *.txt; echo oops >&2";
+    let bytes = output(line, Some(temp.path()), &|| false).unwrap();
+    let lines = listfile::lines(&bytes, &|line| String::from_utf8_lossy(line).into_owned());
+    assert_eq!(lines, ["first", "one.txt", "two.txt", "oops"]);
+    assert_eq!(
+        output("echo x", Some(&temp.path().join("gone")), &|| false),
+        None,
+        "a folder that is not there runs nothing"
+    );
+}
+
+/// ADR-0019 §5 off Windows: the shell's process group ended, the `sleep` it started with it (its pipe
+/// would hold the reading 30 s otherwise).
+#[cfg(unix)]
+#[test]
+fn a_shells_command_asked_to_stop_ends_with_what_it_started() {
+    let started = std::time::Instant::now();
+    let asked = std::cell::Cell::new(0);
+    let stopped = || {
+        asked.set(asked.get() + 1);
+        asked.get() > 4
+    };
+    assert_eq!(output("sleep 30; echo late", None, &stopped), None);
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(10),
+        "ended at once, not after the command"
+    );
+}

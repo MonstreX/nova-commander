@@ -445,6 +445,21 @@ impl HelperProcess {
         // SAFETY: the handle is live; a zero wait only looks.
         unsafe { WaitForSingleObject(self.process.0, 0) == WAIT_TIMEOUT }
     }
+
+    /// Windows' helper has no askpass to stop.
+    pub fn connected(&mut self) {}
+}
+
+/// Windows asks with UAC, not for a password.
+pub fn set_password_asker(_asker: std::sync::Arc<crate::platform::elevation::PasswordAsker>) {}
+
+/// Windows has no askpass.
+pub fn askpass_socket() -> Option<OsString> {
+    None
+}
+
+pub fn run_askpass(_socket: &OsStr, _prompt: &str) -> i32 {
+    1
 }
 
 /// Starts this program with `arguments` and the administrator's rights (`ShellExecuteExW`, `runas`).

@@ -1,6 +1,6 @@
 //! What a plugin does to the panels (API 3) on the probe's script, with the panels read in the background
 //! (no wait), so that a request for a panel being read is answered only once it is read.
-#![cfg(windows)]
+#![cfg(any(windows, target_os = "linux"))]
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -22,7 +22,7 @@ struct Probe {
 fn probe(name: &str) -> Probe {
     let temp = tempfile::tempdir().unwrap();
     let manifest =
-        format!(r#"{{"name": "{name}", "version": "1", "api": 11, "library": "probe"}}"#);
+        format!(r#"{{"name": "{name}", "version": "1", "api": 12, "library": "probe"}}"#);
     let place = install_probe(temp.path(), name, &manifest);
     std::fs::write(place.join("commands.txt"), "Run script").unwrap();
     std::fs::write(place.join("disks.txt"), "Panel one").unwrap();
@@ -92,7 +92,7 @@ fn a_folder_set_is_answered_once_read_and_a_missing_one_fails() {
         "state|passive".to_string(),
         "names|passive".to_string(),
         format!("folder|passive|{missing}"),
-        "folder|passive|..\\right".to_string(),
+        format!("folder|passive|..{}right", std::path::MAIN_SEPARATOR),
         "state|passive".to_string(),
     ]);
     assert_eq!(answer(&said[0]), "ok");

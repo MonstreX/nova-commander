@@ -8,9 +8,10 @@ use super::dialog::{ConfirmAction, Dialog, FormAction};
 use super::edit_list::EditListKind;
 use super::form::{Control, Form, Item};
 use super::line_input::LineInput;
+use crate::lang::{Msg, msg};
 use crate::settings::{Association, AssociationCommand};
 
-const TITLE: &str = "File associations";
+const TITLE: Msg = msg!(AssocTitle, "File associations");
 const MASKS: usize = 1;
 const DESCRIPTION: usize = 3;
 /// The first command's check box; its edit line follows it.
@@ -35,13 +36,13 @@ fn association_form(association: &Association) -> Form {
         Item::new(
             5,
             2,
-            Control::Text("A file &mask or several file masks:".to_string()),
+            Control::Text(msg!(FindFileMasks, "A file &mask or several file masks:").to_string()),
         ),
         edit(5, 3, &association.masks, 66),
         Item::new(
             5,
             4,
-            Control::Text("&Description of the association:".to_string()),
+            Control::Text(msg!(FileAssocDescr, "&Description of the association:").to_string()),
         ),
         edit(5, 5, &association.description, 66),
         Item::new(0, 6, Control::Separator),
@@ -59,9 +60,18 @@ fn association_form(association: &Association) -> Form {
         items.push(edit(9, 8 + row * 2, &command.command, 62));
     }
     items.push(Item::new(0, 19, Control::Separator));
-    items.push(Item::new(0, 20, button("OK", true)));
-    items.push(Item::new(0, 20, button("Cancel", false)));
-    Form::new("Edit file associations", 76, 23, items)
+    items.push(Item::new(0, 20, button(msg!(Ok, "OK").text(), true)));
+    items.push(Item::new(
+        0,
+        20,
+        button(msg!(Cancel, "Cancel").text(), false),
+    ));
+    Form::new(
+        msg!(FileAssocTitle, "Edit file associations").text(),
+        76,
+        23,
+        items,
+    )
 }
 
 /// What the dialog holds.
@@ -148,8 +158,8 @@ impl App {
             let action = FormAction::Association { at, insert };
             self.edit_lists.form = Some((Box::new(form.clone()), action));
             self.show_dialog(Dialog::error(
-                "Warning",
-                vec!["File-mask string contains errors".to_string()],
+                msg!(Warning, "Warning").text(),
+                vec![msg!(IncorrectMask, "File-mask string contains errors").to_string()],
             ));
             return;
         }
@@ -172,8 +182,14 @@ impl App {
         let masks = format!("\"{}\"", association.masks);
         self.show_dialog(Dialog::Confirm {
             title: TITLE.to_string(),
-            lines: vec!["Do you wish to delete association for".to_string(), masks],
-            buttons: vec!["&Delete", "Cancel"],
+            lines: vec![
+                msg!(AskDelAssoc, "Do you wish to delete association for").to_string(),
+                masks,
+            ],
+            buttons: vec![
+                msg!(HDelete, "&Delete").text(),
+                msg!(Cancel, "Cancel").text(),
+            ],
             focused: 0,
             danger: true,
             action: ConfirmAction::RemoveAssociation(at),

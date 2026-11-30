@@ -5,12 +5,14 @@
 //! "Reformat block", only spreads its lines. Its settings by FAR's names. Differs: the work is one undo
 //! step (FAR's is a step per line it changes).
 
-use nc_plugin_sdk::{Block, Dialog, DialogItem, Host, Info, Plugin, Position, export_plugin};
+use nc_plugin_sdk::{
+    Block, Dialog, DialogItem, Host, Info, Msg, Plugin, Position, export_plugin, msg,
+};
 
 pub mod format;
 
 /// Its item in the editor's plugin commands and its dialog's title (FAR's `MAlign`).
-const ITEM: &str = "Align block";
+const ITEM: Msg = msg!(Align, "Align block");
 /// The dialog's items read back.
 const MARGIN: usize = 0;
 const REFORMAT: usize = 2;
@@ -40,20 +42,37 @@ impl Align {
         };
         let items = vec![
             DialogItem::edit(&margin.to_string()).at(5, 2, 7, 2),
-            DialogItem::text("Right &margin").at(9, 2, 21, 2),
-            check("&Reformat block", "Reformat", true, 3),
+            DialogItem::text(msg!(RightMargin, "Right &margin").text()).at(9, 2, 21, 2),
             check(
-                "Do not leave &short words at line ends",
+                msg!(Reformat, "&Reformat block").text(),
+                "Reformat",
+                true,
+                3,
+            ),
+            check(
+                msg!(SmartMode, "Do not leave &short words at line ends").text(),
                 "SmartMode",
                 false,
                 4,
             ),
-            check("&Justify right border", "Justify", false, 5),
+            check(
+                msg!(Justify, "&Justify right border").text(),
+                "Justify",
+                false,
+                5,
+            ),
             DialogItem::separator().at(-1, 6, -1, 6),
-            DialogItem::button("Ok").default_button().at(16, 7, 21, 7),
-            DialogItem::button("Cancel").at(24, 7, 33, 7),
+            // FAR's `DIF_CENTERGROUP`: the labels of any language side by side.
+            DialogItem::button(msg!(Ok, "Ok").text())
+                .default_button()
+                .at(16, 7, 21, 7)
+                .center_group(),
+            DialogItem::button(msg!(Cancel, "Cancel").text())
+                .at(24, 7, 33, 7)
+                .center_group(),
         ];
-        let closed = host.dialog(&Dialog::new(ITEM, items).size(54, 10));
+        // FAR's `DialogBuilder`: as wide as its labels want in the language shown.
+        let closed = host.dialog(&Dialog::new(ITEM.text(), items).size(54, 10).fit_texts());
         if closed.button != Some(OK) {
             return None;
         }

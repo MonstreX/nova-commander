@@ -7,8 +7,8 @@ use crate::create_options::{Profile, ProfileOptions};
 
 fn modules() -> Modules {
     Modules(vec![
-        PathBuf::from(r"C:\7\7z.sfx"),
-        PathBuf::from(r"C:\7\7zSD.sfx"),
+        PathBuf::from("7").join("7z.sfx"),
+        PathBuf::from("7").join("7zSD.sfx"),
     ])
 }
 
@@ -328,7 +328,10 @@ fn ok_reads_the_options() {
             value(item)
         }
     };
-    assert_eq!(shown.read(&missing), Err("Icon path is invalid"));
+    assert_eq!(
+        shown.read(&missing).map_err(Msg::text),
+        Err("Icon path is invalid")
+    );
     let gui = |item: usize| {
         if item == MODULE {
             (0, String::new())

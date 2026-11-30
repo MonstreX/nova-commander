@@ -64,7 +64,8 @@ fn a_7zs_parameters() {
     assert!(properties(&seven, true).contains(&("qs".to_string(), text("on"))));
 }
 
-/// Another format: its level only; a bzip2 stored gives none; a zip its method too.
+/// Another format: its level only; a bzip2 stored gives none; a zip its method too, by the zip's own
+/// name `m` (older 7-Zips refuse a zip's `0`).
 #[test]
 fn other_formats_parameters() {
     assert_eq!(
@@ -74,7 +75,7 @@ fn other_formats_parameters() {
     assert!(properties(&options("bzip2", 0, "Copy", ""), false).is_empty());
     assert_eq!(
         properties(&options("zip", 7, "Deflate", ""), false),
-        named(&[("0", text("Deflate")), ("x", Prop::U32(7))])
+        named(&[("m", text("Deflate")), ("x", Prop::U32(7))])
     );
 }
 

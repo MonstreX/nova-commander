@@ -231,15 +231,20 @@ mod tests {
 
     #[test]
     fn a_folders_line_ends_with_a_slash() {
-        assert_eq!(with_end_slash(&VfsPath::local("C:\\x")), "C:\\x\\");
-        assert_eq!(with_end_slash(&VfsPath::local("C:\\")), "C:\\");
-        let archive = VfsPath::parse(r"archive:C:\a.zip!/");
-        assert_eq!(
-            with_end_slash(&archive),
-            r"C:\a.zip:\",
-            "FAR's archive's root"
-        );
-        assert_eq!(with_end_slash(&archive.join("d")), r"C:\a.zip:\d\");
+        if cfg!(windows) {
+            assert_eq!(with_end_slash(&VfsPath::local("C:\\x")), "C:\\x\\");
+            assert_eq!(with_end_slash(&VfsPath::local("C:\\")), "C:\\");
+            let archive = VfsPath::parse(r"archive:C:\a.zip!/");
+            assert_eq!(
+                with_end_slash(&archive),
+                r"C:\a.zip:\",
+                "FAR's archive's root"
+            );
+            assert_eq!(with_end_slash(&archive.join("d")), r"C:\a.zip:\d\");
+        } else {
+            assert_eq!(with_end_slash(&VfsPath::local("/x")), "/x/");
+            assert_eq!(with_end_slash(&VfsPath::local("/")), "/");
+        }
         let session = VfsPath::in_session("tmp", "1", "/d");
         assert_eq!(with_end_slash(&session), "tmp://1/d/");
     }

@@ -23,7 +23,11 @@ fn the_first_break_is_the_file_s() {
     assert_eq!(first_break(b"a\nb\r\n", &Encoding::Utf8), "\n");
     assert_eq!(first_break(b"a\r\nb", &Encoding::Utf8), "\r\n");
     assert_eq!(first_break(b"a\rb", &Encoding::Utf8), "\r");
-    assert_eq!(first_break(b"none", &Encoding::Utf8), "\r\n");
+    assert_eq!(
+        first_break(b"none", &Encoding::Utf8),
+        crate::platform::LINE_BREAK,
+        "none: the system's"
+    );
     let le: Vec<u8> = "a\nb".encode_utf16().flat_map(u16::to_le_bytes).collect();
     assert_eq!(first_break(&le, &Encoding::Utf16Le), "\n");
 }

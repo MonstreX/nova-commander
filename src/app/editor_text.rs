@@ -10,7 +10,7 @@ use std::collections::VecDeque;
 use crate::editor::syntax::highlight::Wait;
 use crate::editor::view::edit_view::{EditScreen, EditView, Step};
 use crate::editor::view::pieces::PieceTable;
-use crate::editor::view::{BLOCK, Encoding, Missing, detect};
+use crate::editor::view::{BLOCK, Encoding, Missing};
 use crate::jobs::file_reader::FileReader;
 use crate::vfs::VfsPath;
 
@@ -102,7 +102,7 @@ impl EditorText {
         let name = path.file_name().unwrap_or_default();
         Self {
             syntax: super::editor_syntax::TextSyntax::new(&name),
-            detection: (true, 0),
+            detection: (true, crate::platform::locale::DEFAULT_CODE_PAGE),
             tab: crate::editor::view::Layout::default().tab,
             options: crate::editor::view::edit_view::EditOptions::default(),
             white: false,
@@ -127,11 +127,11 @@ impl EditorText {
         }
     }
 
-    /// A file not there yet: empty, in the system's ANSI code page (FAR's default for a new file).
+    /// A file not there yet: empty, in the system's default code page (FAR's ANSI, far2l's UTF-8).
     pub fn new_file() -> Self {
         let mut text = Self {
             syntax: super::editor_syntax::TextSyntax::new(""),
-            detection: (true, 0),
+            detection: (true, crate::platform::locale::DEFAULT_CODE_PAGE),
             tab: crate::editor::view::Layout::default().tab,
             options: crate::editor::view::edit_view::EditOptions::default(),
             white: false,
@@ -187,7 +187,8 @@ impl EditorText {
             .map(|view| super::quick_view_text::page_number_of(view.encoding()))
     }
 
-    /// Another code page (none: told again from the first block), the file read in it as it is; false
+    /// Another code page (none: told again from the first block, else the default page: FAR's
+    /// `CP_AUTODETECT`), the file read in it as it is; false
     /// for an edited document (its edits are in the page it has).
     pub fn set_page(&mut self, page: Option<u32>) -> bool {
         if self.is_changed() {
@@ -195,7 +196,7 @@ impl EditorText {
         }
         let encoding = match (page, self.first.as_ref()) {
             (Some(page), _) => super::quick_view_text::encoding_of_page(page),
-            (None, Some(first)) => super::quick_view_text::encoding_of(detect(first).0),
+            (None, Some(first)) => super::quick_view_text::told((true, self.detection.1), first).0,
             (None, None) => return true,
         };
         if let Some(view) = self.view.as_mut() {

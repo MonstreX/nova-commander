@@ -6,6 +6,7 @@
 //! seconds while it is on screen (ours: FAR reads it on each redraw, so memory and free space stay
 //! current there too).
 
+use crate::lang::{Msg, msg};
 use std::path::PathBuf;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -26,12 +27,18 @@ const REFRESH: Duration = Duration::from_secs(3);
 const BESIDE_AT_MOST: Duration = Duration::from_secs(1);
 
 /// FAR's "Show Info" menu: its items and the sections they fold.
-const SECTIONS: [(&str, Section); 5] = [
-    ("&Disk", Section::Disk),
-    ("&Memory", Section::Memory),
-    ("&Description", Section::Description),
-    ("Plu&gin panel", Section::Plugin),
-    ("&Power status", Section::Power),
+const SECTIONS: [(Msg, Section); 5] = [
+    (msg!(MenuInfoShowModeDisk, "&Disk"), Section::Disk),
+    (msg!(MenuInfoShowModeMemory, "&Memory"), Section::Memory),
+    (
+        msg!(MenuInfoShowModeDirDiz, "&Description"),
+        Section::Description,
+    ),
+    (
+        msg!(MenuInfoShowModePluginDiz, "Plu&gin panel"),
+        Section::Plugin,
+    ),
+    (msg!(MenuInfoShowModePower, "&Power status"), Section::Power),
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -325,11 +332,11 @@ impl App {
                 } else {
                     '-'
                 };
-                PopupItem::new(label, "", Some(check))
+                PopupItem::new(&label, "", Some(check))
             })
             .collect();
         self.overlay = Some(Overlay::Popup(Popup {
-            title: "Show Info".to_string(),
+            title: msg!(MenuInfoShowModeTitle, "Show Info").to_string(),
             bottom_title: String::new(),
             items,
             selected: 0,

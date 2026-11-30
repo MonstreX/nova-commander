@@ -54,6 +54,12 @@ pub fn is_plain_name(name: &str) -> bool {
     !matches!(name, "" | "." | "..") && !name.contains(['\\', '/', ':', '\0'])
 }
 
+/// Windows mounts a volume on a folder as a junction (`IO_REPARSE_TAG_MOUNT_POINT`): a link, which no
+/// walk enters already; no folder is a mount point otherwise.
+pub fn is_mount_point(_path: &Path) -> bool {
+    false
+}
+
 /// The reparse tag of the object at `path` (what kind of link it is), `None` when it is no reparse
 /// point or cannot be read; the object itself, not what it points to.
 pub fn reparse_tag(path: &Path) -> Option<u32> {

@@ -2,7 +2,7 @@
 //! menu's wait and its answer taken as it comes.
 
 use std::time::Duration;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 use std::time::Instant;
 
 use super::super::tests::{load, plugins_with_probe};
@@ -21,7 +21,7 @@ fn the_items_are_asked_again_and_a_change_is_told() {
 }
 
 #[test]
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 fn a_busy_plugin_is_waited_for_a_while_only_and_its_answer_taken_later() {
     let plugins = plugins_with_probe(|_| {});
     let place = plugins.path().join("probe");
@@ -57,12 +57,12 @@ fn a_busy_plugin_is_waited_for_a_while_only_and_its_answer_taken_later() {
 }
 
 #[test]
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 fn a_busy_plugin_takes_none_of_the_others_wait() {
     let temp = tempfile::tempdir().unwrap();
     for (folder, name, commands) in [("a", "one", "Stubborn"), ("b", "two", "Old")] {
         let manifest =
-            format!(r#"{{"name": "{name}", "version": "1", "api": 11, "library": "probe"}}"#);
+            format!(r#"{{"name": "{name}", "version": "1", "api": 12, "library": "probe"}}"#);
         let place = super::super::tests::install_probe(temp.path(), folder, &manifest);
         std::fs::write(place.join("commands.txt"), commands).unwrap();
     }

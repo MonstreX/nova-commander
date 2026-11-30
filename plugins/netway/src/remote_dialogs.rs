@@ -6,7 +6,7 @@
 //! and a group by their numbers (WinSCP's `fcGroupOwnerChangingByID`): the numbers are typed, the names
 //! shown beside them.
 
-use nc_plugin_sdk::{Dialog, DialogEvent, DialogItem, Host, InputOptions, Message, Value};
+use nc_plugin_sdk::{Dialog, DialogEvent, DialogItem, Host, InputOptions, Message, Value, msg};
 
 use crate::copy_params::{DEFAULT_RIGHTS, rights_of_text, rights_text};
 use crate::remote_ops::Properties;
@@ -21,24 +21,36 @@ const NEW_FOLDER_HISTORY: &str = "NewFolder";
 /// NetBox's `DeleteFilesEx` question: the file's name or how many.
 pub fn delete_question(names: &[String]) -> String {
     match names {
-        [one] => format!("Do you wish to delete the file {one}"),
-        many => format!("Do you wish to delete {} items", many.len()),
+        [one] => msg!(DoYouWishTo2, "Do you wish to delete the file {0}").fill(&[&one]),
+        many => msg!(DoYouWishTo, "Do you wish to delete {0} items").fill(&[&many.len()]),
     }
 }
 
 /// The question asked: true for OK.
 pub fn ask_delete(host: &Host, names: &[String]) -> bool {
     let question = delete_question(names);
-    let message = Message::new("Confirmation", &[&question]).buttons(&["&Ok", "&Cancel"]);
+    let message = Message::new(msg!(Confirmation, "Confirmation").text(), &[&question])
+        .buttons(&[msg!(Ok3, "&Ok").text(), msg!(Cancel2, "&Cancel").text()]);
     host.show(&message) == Some(0)
 }
 
 /// NetBox's `FileNameFormatString` of `RemoteTransferDialog`: the file's name or how many.
 pub fn transfer_prompt(names: &[String], moving: bool) -> String {
-    let verb = if moving { "Move" } else { "Duplicate" };
+    // Whole sentences for each verb, so a language words them its own way.
+    let (one_file, files) = if moving {
+        (
+            msg!(MoveFileTo, "Move file '{0}' to remote directory:"),
+            msg!(MoveFilesTo, "Move {0} files to remote directory:"),
+        )
+    } else {
+        (
+            msg!(DuplicateFileTo, "Duplicate file '{0}' to remote directory:"),
+            msg!(DuplicateFilesTo, "Duplicate {0} files to remote directory:"),
+        )
+    };
     match names {
-        [one] => format!("{verb} file '{one}' to remote directory:"),
-        many => format!("{verb} {} files to remote directory:", many.len()),
+        [one] => one_file.fill(&[&one]),
+        many => files.fill(&[&many.len()]),
     }
 }
 
@@ -67,10 +79,14 @@ pub fn ask_transfer(
     names: &[String],
     moving: bool,
 ) -> Option<(String, String)> {
-    let title = if moving { "Move" } else { "Duplicate" };
+    let title = if moving {
+        msg!(Move, "Move")
+    } else {
+        msg!(Duplicate, "Duplicate")
+    };
     let prompt = transfer_prompt(names, moving);
     let typed = host.input_history(
-        title,
+        title.text(),
         &prompt,
         &transfer_value(folder, names),
         MOVE_TO_HISTORY,
@@ -82,8 +98,8 @@ pub fn ask_transfer(
 
 /// NetBox's `RenameFileDialog`: the new name, none on Esc or an empty line.
 pub fn ask_rename(host: &Host, name: &str) -> Option<String> {
-    let prompt = format!("Rename file '{name}' to:");
-    let typed = host.input("Rename", &prompt, name)?;
+    let prompt = msg!(RenameFileTo, "Rename file '{0}' to:").fill(&[&name]);
+    let typed = host.input(msg!(Rename2, "Rename").text(), &prompt, name)?;
     (!typed.trim().is_empty()).then(|| typed.trim().to_string())
 }
 
@@ -110,22 +126,28 @@ const FOLDER_BOX: RightsBox = RightsBox {
 pub fn folder_items(name: &str, rights: Option<u16>) -> Vec<DialogItem> {
     let shown = Rights::of(rights.unwrap_or(DEFAULT_RIGHTS));
     let mut items = vec![
-        DialogItem::text("New &folder name:"),
+        DialogItem::text(msg!(NewFolderName, "New &folder name:").text()),
         DialogItem::edit(name)
             .history(NEW_FOLDER_HISTORY, false)
             .focus(),
         DialogItem {
-            text: " Attributes ".to_string(),
+            text: msg!(Attributes, " Attributes ").to_string(),
             ..DialogItem::separator()
         },
-        DialogItem::check("Set pe&rmissions", rights.is_some()),
+        DialogItem::check(
+            msg!(SetPermissions, "Set pe&rmissions").text(),
+            rights.is_some(),
+        ),
     ];
     items.extend(FOLDER_BOX.items(shown, false, rights.is_some()));
     items.extend([
-        DialogItem::check("Use &same settings next time", false),
+        DialogItem::check(
+            msg!(UseSameSettingsNextTime, "Use &same settings next time").text(),
+            false,
+        ),
         DialogItem::separator(),
-        DialogItem::button("&Ok").default_button(),
-        DialogItem::button("&Cancel"),
+        DialogItem::button(msg!(Ok3, "&Ok").text()).default_button(),
+        DialogItem::button(msg!(Cancel2, "&Cancel").text()),
     ]);
     items
 }
@@ -143,7 +165,10 @@ pub fn folder_of(values: &[Value]) -> NewFolder {
 
 /// NetBox's `CreateDirectoryDialog` over `name` and the rights kept for new folders.
 pub fn ask_folder(host: &Host, name: &str, rights: Option<u16>) -> Option<NewFolder> {
-    let dialog = Dialog::new("Make folder", folder_items(name, rights));
+    let dialog = Dialog::new(
+        msg!(MakeFolder, "Make folder").text(),
+        folder_items(name, rights),
+    );
     let ok = FOLDER_BOX.end() + 2;
     let closed = host.dialog_with(&dialog, |event, controls| {
         match event {
@@ -234,30 +259,30 @@ pub fn attribute_items(current: &Current) -> Vec<DialogItem> {
     let slots = attribute_slots(current);
     let target = match &current.names[..] {
         [one] => one.clone(),
-        many => format!("selected objects ({})", many.len()),
+        many => msg!(SelectedObjects, "selected objects ({0})").fill(&[&many.len()]),
     };
     let mut items = vec![
-        DialogItem::text("Change file attributes for"),
+        DialogItem::text(msg!(ChangeFileAttributesFor, "Change file attributes for").text()),
         DialogItem::text(&target),
     ];
     if let Some(link_to) = &current.link_to {
-        items.push(DialogItem::text("Link to:"));
+        items.push(DialogItem::text(msg!(LinkTo, "Link to:").text()));
         items.push(DialogItem::edit(link_to).read_only().same_row());
     }
     items.extend([
         DialogItem::separator(),
-        DialogItem::text("&Owner:"),
+        DialogItem::text(msg!(Owner2, "&Owner:").text()),
         DialogItem::fixed("99999999", &number_text(current.uid)).same_row(),
         DialogItem::text(&named(current.owner.as_ref()))
             .same_row()
             .disabled(true),
-        DialogItem::text("&Group:"),
+        DialogItem::text(msg!(Group2, "&Group:").text()),
         DialogItem::fixed("99999999", &number_text(current.gid)).same_row(),
         DialogItem::text(&named(current.group.as_ref()))
             .same_row()
             .disabled(true),
         DialogItem {
-            text: " Permissions ".to_string(),
+            text: msg!(Permissions, " Permissions ").to_string(),
             ..DialogItem::separator()
         },
     ]);
@@ -265,12 +290,17 @@ pub fn attribute_items(current: &Current) -> Vec<DialogItem> {
     items.extend(slots.rights.items(current.rights, false, true));
     if current.any_folder {
         items.push(DialogItem::separator());
-        items.push(DialogItem::check("Set attributes &recursively", false));
+        items.push(DialogItem::check(
+            msg!(SetAttributesRecursively, "Set attributes &recursively").text(),
+            false,
+        ));
     }
     items.extend([
         DialogItem::separator(),
-        DialogItem::button("&Ok").default_button().disabled(true),
-        DialogItem::button("&Cancel"),
+        DialogItem::button(msg!(Ok3, "&Ok").text())
+            .default_button()
+            .disabled(true),
+        DialogItem::button(msg!(Cancel2, "&Cancel").text()),
     ]);
     items
 }
@@ -303,7 +333,10 @@ pub fn changed(current: &Current, values: &[Value]) -> Option<Properties> {
 /// NetBox's `PropertiesDialog`: the properties changed on OK (enabled once something changed).
 pub fn ask_attributes(host: &Host, current: &Current) -> Option<Properties> {
     let slots = attribute_slots(current);
-    let dialog = Dialog::new("Attributes", attribute_items(current));
+    let dialog = Dialog::new(
+        msg!(Attributes2, "Attributes").text(),
+        attribute_items(current),
+    );
     let closed = host.dialog_with(&dialog, |event, controls| {
         match event {
             DialogEvent::Button(item) => {
@@ -338,23 +371,30 @@ const LINK_OK: usize = 7;
 pub fn link_items(link: &Link, edit: bool) -> Vec<DialogItem> {
     let filled = !link.name.is_empty() && !link.point_to.is_empty();
     vec![
-        DialogItem::text("&Link file:").disabled(edit),
+        DialogItem::text(msg!(LinkFile, "&Link file:").text()).disabled(edit),
         DialogItem::edit(&link.name)
             .history(LINK_HISTORY, false)
             .disabled(edit),
-        DialogItem::text("&Point link to:"),
+        DialogItem::text(msg!(PointLinkTo, "&Point link to:").text()),
         DialogItem::edit(&link.point_to).history(LINK_TO_HISTORY, false),
         DialogItem::separator(),
-        DialogItem::check("Sy&mbolic link", link.symbolic).disabled(edit),
+        DialogItem::check(msg!(SymbolicLink, "Sy&mbolic link").text(), link.symbolic)
+            .disabled(edit),
         DialogItem::separator(),
-        DialogItem::button("&Ok").default_button().disabled(!filled),
-        DialogItem::button("&Cancel"),
+        DialogItem::button(msg!(Ok3, "&Ok").text())
+            .default_button()
+            .disabled(!filled),
+        DialogItem::button(msg!(Cancel2, "&Cancel").text()),
     ]
 }
 
 pub fn ask_link(host: &Host, link: &Link, edit: bool) -> Option<Link> {
-    let title = if edit { "Edit link" } else { "Add link" };
-    let dialog = Dialog::new(title, link_items(link, edit));
+    let title = if edit {
+        msg!(EditLink, "Edit link")
+    } else {
+        msg!(AddLink, "Add link")
+    };
+    let dialog = Dialog::new(title.text(), link_items(link, edit));
     let closed = host.dialog_with(&dialog, |event, controls| {
         if let DialogEvent::Changed(_) = event {
             let filled = !controls.value(LINK_NAME).text.is_empty()

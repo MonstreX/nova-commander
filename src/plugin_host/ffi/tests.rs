@@ -273,8 +273,11 @@ fn table(version: u32, size: usize) -> NcPlugin {
         open_new: no_open_new,
         process_host_file: no_host_file,
         editor_key: no_editor_key,
+        language: no_language,
     }
 }
+
+unsafe extern "C" fn no_language(_state: *mut c_void) {}
 
 #[test]
 fn a_table_of_this_version_and_exactly_this_size_is_taken() {

@@ -139,13 +139,8 @@ fn links_to_folders_are_walked_into_only_when_asked() {
 }
 
 fn junction(link: &std::path::Path, target: &std::path::Path) {
-    let done = std::process::Command::new("cmd")
-        .args(["/C", "mklink", "/J"])
-        .arg(link)
-        .arg(target)
-        .output()
+    crate::platform::files::make_link(crate::platform::files::NewLink::Junction, target, link)
         .unwrap();
-    assert!(done.status.success());
 }
 
 #[test]

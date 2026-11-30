@@ -1,0 +1,24 @@
+﻿.Language=Russian,Russian (Русский)
+
+// The brackets plugin's Russian texts (ADR-0033), by key as FAR's language files; FAR's own
+// plugin's Russian where the English is FAR's.
+
+Backward="&Назад"
+Beep="Звуковой си&гнал"
+BracketsMatching="Парные скобки"
+Cancel="Отмена"
+ConfigTitle="Парные скобки - Настройка"
+Configure="&Конфигурация"
+Definitions="Описания"
+DoubleBrackets="&Двойные парные скобки:"
+Forward="&Вперёд"
+IgnoreAfter="Игнорировать поведение '&за скобкой'"
+IgnoreQuotes="Игнорировать скобки в &кавычках"
+JumpToPair="Переход на &скобку (для 'Выделить')"
+Priority="Первыми &рассматриваются двойные скобки"
+QuotesTypes="&Типы кавычек:"
+Rules="Правила"
+Save="Сохранить"
+Search="&Найти"
+Select="&Выделить"
+SingleBrackets="&Одинарные парные скобки:"

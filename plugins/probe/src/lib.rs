@@ -334,9 +334,15 @@ impl Plugin for Probe {
             let shown = self.host.message("Probe", &["telling"]);
             std::fs::write(self.folder.join("answered"), shown.to_string()).ok();
         }
+        // Its description in the language chosen when asked (the program's tests of a plugin's
+        // information told anew after a change of the language, ADR-0033 L4).
+        let description = match self.asked("language") {
+            true => nc_plugin_sdk::msg!(ProbeDescription, "The tests' plugin").to_string(),
+            false => "The tests' plugin".to_string(),
+        };
         Info {
             title: "Probe".to_string(),
-            description: "The tests' plugin".to_string(),
+            description,
             author: "nova-commander".to_string(),
             version: env!("CARGO_PKG_VERSION").to_string(),
         }
@@ -353,6 +359,9 @@ impl Plugin for Probe {
         }
         if let Some(count) = self.host.setting("count") {
             commands.push(format!("Configured {count}"));
+        }
+        if self.asked("language") {
+            commands.push(nc_plugin_sdk::msg!(ProbeLanguage, "In English").to_string());
         }
         commands
     }

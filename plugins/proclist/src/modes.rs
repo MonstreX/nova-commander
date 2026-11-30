@@ -11,6 +11,7 @@
 //! the entry's own name (`svchost.exe 1234`) is the status line's.
 
 use crate::counters::{self, COUNT};
+use nc_plugin_sdk::msg;
 
 /// The number of modes (FAR's `NPANELMODES`).
 pub const MODES: usize = 10;
@@ -181,14 +182,15 @@ fn turn(column: &str) -> Option<Turned> {
 /// A column's title (FAR's `generate_titles`); none: the program's.
 fn title(turned: &Turned) -> Option<String> {
     let text = match turned {
-        Turned::Plain(column) if column.eq_ignore_ascii_case("N") => "Module",
+        Turned::Plain(column) if column.eq_ignore_ascii_case("N") => msg!(Module, "Module").text(),
         Turned::Plain(_) => return None,
         Turned::Description(kind) => match kind {
-            Described::Path => "Full path",
-            Described::Window => "Window title",
-            Described::FileDescription => "Description",
-            Described::CommandLine => "Command Line",
-        },
+            Described::Path => msg!(FullPath, "Full path"),
+            Described::Window => msg!(WindowTitle, "Window title"),
+            Described::FileDescription => msg!(Description, "Description"),
+            Described::CommandLine => msg!(CommandLine, "Command Line"),
+        }
+        .text(),
         Turned::Custom(source) => return Some(source_title(*source)),
     };
     Some(text.to_string())
@@ -196,15 +198,15 @@ fn title(turned: &Turned) -> Option<String> {
 
 fn source_title(source: Source) -> String {
     let text = match source {
-        Source::Friendly => "Module",
-        Source::Priority => "Priority",
+        Source::Friendly => msg!(Module, "Module").text(),
+        Source::Priority => msg!(Priority, "Priority").text(),
         Source::Pid => "PID",
         Source::Parent => "PtID",
-        Source::Threads => "Threads",
+        Source::Threads => msg!(Threads, "Threads").text(),
         Source::Bits => "Bt",
         Source::Gdi => "GDI",
         Source::User => "USER",
-        Source::Owner => "Owner",
+        Source::Owner => msg!(Owner, "Owner").text(),
         Source::Counter {
             index, per_second, ..
         } => {

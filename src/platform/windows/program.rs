@@ -56,6 +56,27 @@ pub fn open_with_association(path: &Path) -> io::Result<()> {
     }
 }
 
+/// Opens a URL with the system's handler for it (the help's links, FAR's `OpenURL`): as
+/// [`open_with_association`], with no folder to start in.
+pub fn open_url(url: &str) -> io::Result<()> {
+    let _com = super::com::Apartment::enter();
+    let file = wide_os(std::ffi::OsStr::new(url));
+    let mut info = SHELLEXECUTEINFOW {
+        cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+        fMask: SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC,
+        lpFile: file.as_ptr(),
+        nShow: SW_SHOWNORMAL,
+        ..Default::default()
+    };
+    // SAFETY: `info` is a fully initialised SHELLEXECUTEINFOW of the right size; its string is
+    // NUL-terminated and lives until the call returns. No verb, no parameters, no folder.
+    if unsafe { ShellExecuteExW(&mut info) } != 0 {
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error())
+    }
+}
+
 fn subsystem(path: &Path) -> io::Result<u16> {
     let mut file = File::open(path)?;
     let mut dos_header = [0u8; 64];
@@ -95,10 +116,25 @@ pub fn shells() -> &'static [ShellKind] {
 /// The shell when the saved one is missing or not installed.
 pub const DEFAULT_SHELL: ShellKind = ShellKind::Cmd;
 
+/// Windows' shells are its own kinds ([`shells`]); a POSIX shell is the user's to add.
+pub fn posix_shells() -> Vec<std::path::PathBuf> {
+    Vec::new()
+}
+
+/// Every command line is a runner of its own (ADR-0006), not a line of one shell.
+pub const COMMANDS_IN_SHELL: bool = false;
+
+/// What ends the prompt after the folder: FAR's `$p$g`.
+pub fn prompt_mark() -> &'static str {
+    ">"
+}
+
 /// How the program file `name` is started from its folder (Enter on it, FAR's `<exec>` group): a
 /// PowerShell script by a line for Windows PowerShell, other programs as they are; `None` for files that
 /// are not programs.
-pub fn program_start(name: &str, attributes: Attributes) -> Option<ProgramStart> {
+pub fn program_start(path: &Path, attributes: Attributes) -> Option<ProgramStart> {
+    let name = path.file_name()?.to_string_lossy();
+    let name = name.as_ref();
     if name.to_lowercase().ends_with(".ps1") {
         return Some(ProgramStart::Line(format!(
             "powershell.exe -NoLogo -File \"{name}\""
@@ -187,7 +223,7 @@ mod tests {
 
     #[test]
     fn program_files_are_started_as_they_are_and_scripts_by_their_interpreter() {
-        let start = |name| program_start(name, Attributes::default());
+        let start = |name: &str| program_start(Path::new(name), Attributes::default());
         assert_eq!(
             start("My Script.PS1"),
             Some(ProgramStart::Line(

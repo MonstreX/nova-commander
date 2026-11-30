@@ -62,26 +62,26 @@ pub(super) fn current(app: &App) -> String {
 
 #[test]
 fn the_lines_know_which_folder_is_the_last_of_its_parent() {
-    let root = Path::new("R:\\");
-    let folders = ["R:\\d", "R:\\a\\c", "R:\\a", "R:\\a\\b", "R:\\a\\b"].map(PathBuf::from);
-    let items = make_items(root, folders.to_vec());
-    let shown: Vec<(String, usize, Vec<bool>)> = (items.iter())
-        .map(|item| {
-            (
-                item.path.to_string_lossy().into_owned(),
-                item.depth,
-                item.last.clone(),
-            )
-        })
+    // A root as this system writes one, and folders under it written `a/b`.
+    let root = PathBuf::from(if cfg!(windows) { "R:\\" } else { "/r" });
+    let at = |folder: &str| {
+        folder
+            .split('/')
+            .fold(root.clone(), |path, name| path.join(name))
+    };
+    let folders = ["d", "a/c", "a", "a/b", "a/b"].map(at);
+    let items = make_items(Path::new(&root), folders.to_vec());
+    let shown: Vec<(PathBuf, usize, Vec<bool>)> = (items.iter())
+        .map(|item| (item.path.clone(), item.depth, item.last.clone()))
         .collect();
     assert_eq!(
         shown,
         [
-            ("R:\\".to_string(), 0, vec![]),
-            ("R:\\a".to_string(), 1, vec![false]),
-            ("R:\\a\\b".to_string(), 2, vec![false, false]),
-            ("R:\\a\\c".to_string(), 2, vec![false, true]),
-            ("R:\\d".to_string(), 1, vec![true]),
+            (root.clone(), 0, vec![]),
+            (at("a"), 1, vec![false]),
+            (at("a/b"), 2, vec![false, false]),
+            (at("a/c"), 2, vec![false, true]),
+            (at("d"), 1, vec![true]),
         ],
         "each once, a folder before what is in it"
     );

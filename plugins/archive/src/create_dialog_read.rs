@@ -4,6 +4,7 @@
 //! `MSG_UPDATE_DLG_SFX_NO_ENCRYPT`), the volumes' size; the default extension (`get_default_ext`) and the
 //! path made whole (`eval_arc_path`).
 
+use nc_plugin_sdk::msg;
 use std::path::PathBuf;
 
 use nc_plugin_sdk::Closed;
@@ -41,12 +42,20 @@ impl CreateDialog {
     /// arclite's checks of a self-extracting archive's module: there, and with every codec when PPMD
     /// or encryption is asked.
     fn sfx_checked(&self, method: &str, encrypt: bool) -> Result<(), &'static str> {
-        let at = (self.modules.by_name(&self.sfx.name)).ok_or(crate::sfx::WRONG_MODULE)?;
+        let at = (self.modules.by_name(&self.sfx.name)).ok_or(crate::sfx::WRONG_MODULE.text())?;
         if method.eq_ignore_ascii_case("PPMD") && !self.modules.all_codecs(at) {
-            return Err("Selected SFX module does not support PPMD compression");
+            return Err(msg!(
+                SelectedSfxModuleDoesNot,
+                "Selected SFX module does not support PPMD compression"
+            )
+            .text());
         }
         if encrypt && !self.modules.all_codecs(at) {
-            return Err("Selected SFX module does not support encryption");
+            return Err(msg!(
+                SelectedSfxModuleDoesNot2,
+                "Selected SFX module does not support encryption"
+            )
+            .text());
         }
         Ok(())
     }
@@ -81,11 +90,13 @@ impl CreateDialog {
         value: &dyn Fn(usize) -> (i32, String),
     ) -> Result<NewArchive, &'static str> {
         let state = |item: usize| value(item).0;
-        let format = self.format_of(&state).ok_or("Select archive format")?;
+        let format = self
+            .format_of(&state)
+            .ok_or(msg!(SelectArchiveFormat, "Select archive format").text())?;
         let (is_7z, is_zip) = (format == "7z", format.eq_ignore_ascii_case("zip"));
         let at = |item: usize| usize::try_from(value(item).0).unwrap_or(usize::MAX);
-        let level =
-            (LEVELS.get(at(LEVEL)).map(|(_, level)| *level)).ok_or("Select compression level")?;
+        let level = (LEVELS.get(at(LEVEL)).map(|(_, level)| *level))
+            .ok_or(msg!(SelectCompressionLevel, "Select compression level").text())?;
         let level = fit_level(&format, level);
         let start = &self.start.profile;
         let method = if level == 0 {
@@ -94,7 +105,7 @@ impl CreateDialog {
             (methods_of(&format)
                 .get(at(METHOD))
                 .map(|method| (*method).to_string()))
-            .ok_or("Select compression method")?
+            .ok_or(msg!(SelectCompressionMethod, "Select compression method").text())?
         } else {
             start.method.clone()
         };
@@ -120,7 +131,7 @@ impl CreateDialog {
         let enable_volumes = value(ENABLE_VOLUMES).0 == 1 && !create_sfx;
         let volume_size = value(VOLUME_SIZE).1;
         if enable_volumes && parse_size(&volume_size) < MIN_VOLUME_SIZE {
-            return Err("Invalid volume size");
+            return Err(msg!(InvalidVolumeSize, "Invalid volume size").text());
         }
         let solid = if is_7z && level != 0 {
             value(SOLID).0 == 1
@@ -167,16 +178,15 @@ impl CreateDialog {
     /// there whatever its case; whole from the panel's folder.
     pub fn eval_path_with(&self, typed: &str, append_ext: bool, ext: &str) -> PathBuf {
         let mut path = expand_env(&typed.trim().replace('"', ""));
-        if path.is_empty() || path.ends_with('\\') {
+        if path.is_empty() || path.ends_with(std::path::is_separator) {
             path.push_str(&self.default_name);
             path.push_str(ext);
         }
         if append_ext && !path.to_lowercase().ends_with(&ext.to_lowercase()) {
             path.push_str(ext);
         }
-        let whole = full_path(&path, Some(&self.folder));
-        // FAR's `ConvertNameToFull`: `.` and `..` resolved (the system's full path).
-        std::path::absolute(&whole).unwrap_or(whole)
+        // FAR's `ConvertNameToFull`: `.` and `..` resolved (`full_path`).
+        full_path(&path, Some(&self.folder))
     }
 
     /// The new archive and its whole path the dialog closed with by OK; none for Cancel or Esc.

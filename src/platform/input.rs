@@ -8,6 +8,11 @@ pub use super::os::{
     wheel_scroll_lines,
 };
 
+/// far2l's rule where a terminal does not tell the keypad's `+` `-` `*` from the main row's
+/// (`FileList::ProcessKey`): typed alone on the panels with the command line empty they select as the
+/// gray keys do. Windows tells the keys apart, as FAR does.
+pub const TYPED_GRAY_KEYS: bool = cfg!(target_os = "linux");
+
 /// Modifier keys held down.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Modifiers {
