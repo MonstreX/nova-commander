@@ -58,9 +58,11 @@ fn a_file_bigger_than_its_disks_bin_is_not_recycled() {
     let temp = tempfile::tempdir().unwrap();
     let file = temp.path().join("first.txt");
     std::fs::write(&file, "stay").unwrap();
-    let probe = super::first_recyclable(&[item(&file, 4, false)]) != Some(false);
+    // The shell's one answer for every check: it may answer differently from one call to the next.
+    let answer = super::first_recyclable(&[item(&file, 4, false)]);
+    let probe = answer != Some(false);
     assert_eq!(
-        super::recyclable(&[item(&file, 4, false)]),
+        super::recyclable_by(answer, &[item(&file, 4, false)]),
         probe,
         "a small file: the probe's"
     );
@@ -68,8 +70,15 @@ fn a_file_bigger_than_its_disks_bin_is_not_recycled() {
         item(&file, 4, false),
         item(&file, u64::MAX, false)
     ]));
+    assert!(!super::recyclable_by(
+        Some(true),
+        &[item(&file, 4, false), item(&file, u64::MAX, false)]
+    ));
     assert_eq!(
-        super::recyclable(&[item(&file, 4, false), item(temp.path(), u64::MAX, true)]),
+        super::recyclable_by(
+            answer,
+            &[item(&file, 4, false), item(temp.path(), u64::MAX, true)]
+        ),
         probe,
         "a folder's size is not asked"
     );

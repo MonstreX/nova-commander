@@ -32,6 +32,12 @@ pub(super) fn first_recyclable(items: &[crate::jobs::delete::Item]) -> Option<bo
 /// though the probe says yes (review R1, checked on a test disk; owner's choice over FAR). A folder's
 /// size is not known before the question.
 pub(super) fn recyclable(items: &[crate::jobs::delete::Item]) -> bool {
+    recyclable_by(first_recyclable(items), items)
+}
+
+/// [`recyclable`] with the shell's answer for the first item given (the shell may answer one file
+/// differently from one call to the next, as on CI's machines).
+pub(super) fn recyclable_by(probe: Option<bool>, items: &[crate::jobs::delete::Item]) -> bool {
     let mut biggest: std::collections::HashMap<&std::path::Path, u64> =
         std::collections::HashMap::new();
     for item in items.iter().filter(|item| !item.entry.is_dir) {
@@ -40,7 +46,7 @@ pub(super) fn recyclable(items: &[crate::jobs::delete::Item]) -> bool {
             *size = (*size).max(item.entry.size);
         }
     }
-    first_recyclable(items) != Some(false)
+    probe != Some(false)
         && (biggest.iter()).all(|(folder, &size)| crate::vfs::local::bin_takes(folder, size))
 }
 
