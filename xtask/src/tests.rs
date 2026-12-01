@@ -82,6 +82,17 @@ fn workspace() -> (Temp, PathBuf, PathBuf, PathBuf) {
         &root.join("assets").join("lang").join("NovaRus.lng"),
         ".Language=Russian,Russian\nTitle=\"Нова\"\n",
     );
+    write(
+        &root
+            .join("assets")
+            .join("linux")
+            .join("install-desktop-entry.sh"),
+        "#!/bin/sh\n",
+    );
+    write(
+        &root.join("assets").join("icon").join("nova-commander.png"),
+        "the icon",
+    );
     std::fs::create_dir_all(root.join("plugins").join("unfinished")).unwrap();
     write(&built.join(exe()), "the program");
     write(&built.join(library("real_lib")), "real's code");
@@ -342,18 +353,23 @@ fn the_archive_holds_what_was_laid_out_only() {
         (parent.as_path(), name.as_str()),
         (folder.parent().unwrap(), "portable")
     );
-    assert_eq!(
-        entries,
-        [
-            "portable/LICENSE".to_string(),
-            "portable/THIRD-PARTY-NOTICES.md".to_string(),
-            "portable/hrc".to_string(),
-            "portable/NovaEng.lng".to_string(),
-            "portable/NovaRus.lng".to_string(),
-            format!("portable/{}", exe()),
-            "portable/plugins/real".to_string(),
-        ]
-    );
+    let mut expected = vec![
+        "portable/LICENSE".to_string(),
+        "portable/THIRD-PARTY-NOTICES.md".to_string(),
+        "portable/hrc".to_string(),
+        "portable/NovaEng.lng".to_string(),
+        "portable/NovaRus.lng".to_string(),
+        format!("portable/{}", exe()),
+    ];
+    // Linux's desktop entry script and its icon (the alpha.4 archive came without them at first).
+    if cfg!(target_os = "linux") {
+        expected.push("portable/install-desktop-entry.sh".to_string());
+        expected.push("portable/nova-commander.png".to_string());
+    }
+    expected.push("portable/plugins/real".to_string());
+    assert_eq!(entries, expected);
+    #[cfg(unix)]
+    writable_by_all(&folder.join(exe()));
     archive(&folder, &laid_out).unwrap();
     let listed = Command::new("tar")
         .args(["-tzf"])
@@ -380,7 +396,22 @@ fn the_archive_holds_what_was_laid_out_only() {
             owners.lines().all(|line| line.contains(" 0/0 ")),
             "{owners}"
         );
+        // A file writable by all (WSL's /mnt makes every file so) is the owner's alone to write.
+        let modes = |line: &str| line.chars().take(10).collect::<Vec<char>>();
+        assert!(
+            owners
+                .lines()
+                .all(|line| modes(line)[5] != 'w' && modes(line)[8] != 'w'),
+            "{owners}"
+        );
     }
+}
+
+/// Before archiving on Unix, the program made writable by all, as a build from WSL's /mnt lays it out.
+#[cfg(unix)]
+fn writable_by_all(path: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o777)).unwrap();
 }
 
 #[test]

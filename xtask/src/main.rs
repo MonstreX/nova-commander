@@ -50,7 +50,7 @@ fn run(args: &[String]) -> Result<(), String> {
 
 /// What the package lays out in its folder, the parts an archive takes (the user's settings and logs
 /// there stay out, and the plugins are the ones this run laid out).
-const LAID_OUT: [&str; 8] = [
+const LAID_OUT: [&str; 10] = [
     "LICENSE",
     "THIRD-PARTY-NOTICES.md",
     "hrc",
@@ -59,6 +59,9 @@ const LAID_OUT: [&str; 8] = [
     "NovaEng.hlf",
     "NovaRus.hlf",
     "nova-commander",
+    // Linux's only (`desktop_entry`).
+    "install-desktop-entry.sh",
+    "nova-commander.png",
 ];
 
 /// The archive's entries under the folder's own name: the program with the system's suffix, the rest
@@ -92,14 +95,16 @@ fn archive_entries(
 }
 
 /// `<folder>.tar.gz` beside the folder, by the system's `tar` (GNU's on Linux, bsdtar on Windows); on
-/// Unix its entries are root's (review E16: the builder's uid and name went into it).
+/// Unix its entries are root's (review E16: the builder's uid and name went into it) and nobody else's
+/// to write.
 fn archive(folder: &Path, plugins: &[String]) -> Result<(), String> {
     let (parent, name, entries) = archive_entries(folder, plugins)?;
     let file = format!("{name}.tar.gz");
     let owner: &[&str] = if cfg!(windows) {
         &[]
     } else {
-        &["--owner=0", "--group=0", "--numeric-owner"]
+        // Writable by the owner alone: built from a Windows drive (WSL's /mnt), every file is 777.
+        &["--owner=0", "--group=0", "--numeric-owner", "--mode=go-w"]
     };
     let status = Command::new("tar")
         .current_dir(&parent)
