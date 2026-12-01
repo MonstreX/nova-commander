@@ -62,7 +62,7 @@ fn a_file_bigger_than_its_disks_bin_is_not_recycled() {
     let answer = super::first_recyclable(&[item(&file, 4, false)]);
     let probe = answer != Some(false);
     assert_eq!(
-        super::recyclable_by(answer, &[item(&file, 4, false)]),
+        super::disks::recyclable_by(answer, &[item(&file, 4, false)]),
         probe,
         "a small file: the probe's"
     );
@@ -70,12 +70,12 @@ fn a_file_bigger_than_its_disks_bin_is_not_recycled() {
         item(&file, 4, false),
         item(&file, u64::MAX, false)
     ]));
-    assert!(!super::recyclable_by(
+    assert!(!super::disks::recyclable_by(
         Some(true),
         &[item(&file, 4, false), item(&file, u64::MAX, false)]
     ));
     assert_eq!(
-        super::recyclable_by(
+        super::disks::recyclable_by(
             answer,
             &[item(&file, 4, false), item(temp.path(), u64::MAX, true)]
         ),

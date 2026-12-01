@@ -21,6 +21,7 @@ impl App {
         let ctrl = key.modifiers == KeyModifiers::CONTROL;
         let ctrl_shift = key.modifiers == KeyModifiers::CONTROL | KeyModifiers::SHIFT;
         match key.code {
+            KeyCode::F(1) if key.modifiers.is_empty() => self.open_screen_help(),
             KeyCode::Char('o') if ctrl => self.backdrop = true,
             KeyCode::Char('b') if ctrl => self.toggle_text_bar(true),
             KeyCode::Char('b' | 'B') if ctrl_shift => self.toggle_text_bar(false),

@@ -77,6 +77,168 @@ fn f1_in_the_sort_menu_and_on_a_failed_command_shows_their_topics() {
     assert_eq!(shown_topic(&app).as_deref(), Some("ErrCannotExecute"));
 }
 
+/// F1 shows `topic`; Esc closes the help.
+fn f1_shows(app: &mut App, topic: &str, what: &str) {
+    press(app, KeyCode::F(1), KeyModifiers::NONE);
+    assert_eq!(shown_topic(app).as_deref(), Some(topic), "{what}");
+    press(app, KeyCode::Esc, KeyModifiers::NONE);
+}
+
+#[test]
+fn f1_on_the_tree_the_info_panel_and_quick_view_shows_the_active_panels_topic() {
+    let (_temp, mut app) = app();
+    press(&mut app, KeyCode::Char('t'), KeyModifiers::CONTROL);
+    press(&mut app, KeyCode::Tab, KeyModifiers::NONE);
+    f1_shows(&mut app, "TreePanel", "the tree");
+    press(&mut app, KeyCode::Char('t'), KeyModifiers::CONTROL);
+    app.active = Side::Left;
+    press(&mut app, KeyCode::Char('l'), KeyModifiers::CONTROL);
+    press(&mut app, KeyCode::Tab, KeyModifiers::NONE);
+    f1_shows(&mut app, "InfoPanel", "the info panel");
+    press(&mut app, KeyCode::F(12), KeyModifiers::CONTROL);
+    f1_shows(&mut app, "InfoPanelShowMode", "its Show Info menu");
+    app.overlay = None;
+    press(&mut app, KeyCode::Char('l'), KeyModifiers::CONTROL);
+    app.active = Side::Left;
+    press(&mut app, KeyCode::Char('q'), KeyModifiers::CONTROL);
+    press(&mut app, KeyCode::Tab, KeyModifiers::NONE);
+    f1_shows(&mut app, "QViewPanel", "quick view");
+}
+
+#[test]
+fn f1_in_the_panel_modes_and_the_select_dialog_shows_their_topics() {
+    let (_temp, mut app) = app();
+    app.execute(Command::PanelModes);
+    f1_shows(&mut app, "PanelViewModes", "the modes' list");
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    f1_shows(&mut app, "PanelViewModes", "a mode's dialog");
+    app.overlay = None;
+    app.execute(Command::SelectGroup);
+    f1_shows(&mut app, "SelectFiles", "the select dialog");
+}
+
+#[test]
+fn f1_in_the_menu_bar_and_the_settings_shows_their_topics() {
+    let (_temp, mut app) = app();
+    app.execute(Command::OpenMenu);
+    f1_shows(&mut app, "LeftRightMenu", "the left menu");
+    for topic in ["FilesMenu", "CmdMenu", "OptMenu", "LeftRightMenu"] {
+        press(&mut app, KeyCode::Right, KeyModifiers::NONE);
+        f1_shows(&mut app, topic, "the next menu");
+    }
+    app.overlay = None;
+    for (page, topic) in [
+        (crate::app::OptionsPage::System, "SystemSettings"),
+        (crate::app::OptionsPage::Confirmations, "ConfirmDlg"),
+        (crate::app::OptionsPage::CommandLine, "CmdlineSettings"),
+    ] {
+        app.execute(Command::Options(page));
+        f1_shows(&mut app, topic, "a settings dialog");
+        app.overlay = None;
+    }
+    app.execute(Command::MaskGroups);
+    f1_shows(&mut app, "MaskGroupsSettings", "the groups of masks");
+    app.overlay = None;
+    app.execute(Command::DescriptionFiles);
+    f1_shows(&mut app, "FolderDiz", "the description files");
+}
+
+#[test]
+fn f1_in_the_file_operations_dialogs_and_the_drive_menu_shows_their_topics() {
+    let (_temp, mut app) = app();
+    press(&mut app, KeyCode::End, KeyModifiers::NONE);
+    for (command, topic) in [
+        (Command::MakeDir, "MakeFolder"),
+        (Command::Copy, "CopyFiles"),
+        (Command::Move, "CopyFiles"),
+        (Command::Link, "HardSymLink"),
+        (Command::Attributes, "FileAttrDlg"),
+        (Command::Apply, "ApplyCmd"),
+        (Command::ChangeDrive(Side::Left), "DriveDlg"),
+    ] {
+        app.execute(command);
+        f1_shows(&mut app, topic, &format!("{command:?}"));
+        app.overlay = None;
+    }
+    app.execute(Command::ChangeDrive(Side::Left));
+    press(&mut app, KeyCode::F(9), KeyModifiers::NONE);
+    f1_shows(&mut app, "ChangeDriveMode", "the drive menu's options");
+}
+
+#[test]
+fn f1_in_find_the_screens_filters_associations_and_shortcuts_shows_their_topics() {
+    let (_temp, mut app) = app();
+    for (command, topic) in [
+        (Command::FindFile, "FindFile"),
+        (Command::FindFolder, "FindFolder"),
+        (Command::Screens, "ScrSwitch"),
+        (Command::Filter, "FiltersMenu"),
+        (Command::FileAssociations, "FileAssoc"),
+        (Command::FolderShortcuts, "FolderShortcuts"),
+        (Command::ChooseTheme, "Themes"),
+        (Command::Languages, "Languages"),
+        (Command::ChooseShell, "GuestShell"),
+    ] {
+        app.execute(command);
+        f1_shows(&mut app, topic, &format!("{command:?}"));
+        app.overlay = None;
+    }
+}
+
+/// The editor's file read and laid out (its keys wait until then).
+fn settle_editor(app: &mut App) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    loop {
+        app.tick();
+        let ready = match &mut app.screen {
+            Screen::Editor(editor) => {
+                editor.text.room.set((40, 5));
+                editor.text.settled() && editor.pending.is_none()
+            }
+            _ => false,
+        };
+        if ready && !app.is_waiting() {
+            return;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the editor never opened"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+}
+
+#[test]
+fn f1_in_the_viewer_the_editor_and_their_dialogs_shows_their_topics() {
+    let (_temp, mut app) = app();
+    press(&mut app, KeyCode::End, KeyModifiers::NONE);
+    app.execute(Command::View);
+    f1_shows(&mut app, "Viewer", "the viewer");
+    for (code, modifiers, topic) in [
+        (KeyCode::F(7), KeyModifiers::NONE, "ViewerSearch"),
+        (KeyCode::F(8), KeyModifiers::ALT, "ViewerGotoPos"),
+        (KeyCode::F(8), KeyModifiers::SHIFT, "CodePagesMenu"),
+        (KeyCode::F(4), KeyModifiers::SHIFT, "ViewerMode"),
+    ] {
+        press(&mut app, code, modifiers);
+        f1_shows(&mut app, topic, topic);
+        press(&mut app, KeyCode::Esc, KeyModifiers::NONE);
+    }
+    press(&mut app, KeyCode::F(6), KeyModifiers::NONE);
+    settle_editor(&mut app);
+    f1_shows(&mut app, "Editor", "the editor");
+    for (code, modifiers, topic) in [
+        (KeyCode::F(7), KeyModifiers::NONE, "EditorSearch"),
+        (KeyCode::F(7), KeyModifiers::CONTROL, "EditorSearch"),
+        (KeyCode::F(8), KeyModifiers::ALT, "EditorGotoPos"),
+        (KeyCode::F(2), KeyModifiers::SHIFT, "FileSaveAs"),
+    ] {
+        press(&mut app, code, modifiers);
+        f1_shows(&mut app, topic, topic);
+        press(&mut app, KeyCode::Esc, KeyModifiers::NONE);
+    }
+}
+
 #[test]
 fn f1_on_the_panels_shows_the_contents_and_one_with_no_topic_keeps_its_key() {
     let (_temp, mut app) = app();

@@ -5,7 +5,7 @@
 A console file manager in the style of [FAR Manager](https://github.com/FarGroup/FarManager), written in Rust:
 two panels, an embedded terminal, a built-in viewer and editor, native plugins.
 
-> **Alpha.** Version 0.1.0-alpha.3 is an early public build. It is used daily by its author, but expect
+> **Alpha.** Version 0.1.0-alpha.4 is an early public build. It is used daily by its author, but expect
 > rough edges; please report what you find in the issues.
 
 ## Why
@@ -63,6 +63,10 @@ file attributes, links, elevation, themes.
 Unpack the release archive into a folder you can write to (for example `D:\Programs\NC`; not
 `Program Files`, the settings are kept beside the program) and run `nova-commander.exe`. On Linux unpack
 the `.tar.gz` (for example into `~/nova-commander`) and run `nova-commander` from a terminal.
+Started from the desktop instead (a file manager's double click, a launcher), it opens itself in your
+terminal emulator: `$TERMINAL` if set, else `x-terminal-emulator`, `gnome-terminal`, `konsole`,
+`xfce4-terminal`, `xterm` and others. `./install-desktop-entry.sh` in the program's folder adds it to
+the desktop's application menu for you alone (`--remove` takes it away).
 
 The alpha's program is not signed yet, so Windows SmartScreen may warn on its first start ("Windows
 protected your PC"): choose "More info", then "Run anyway".
@@ -81,8 +85,8 @@ the Font tab.
 ## Status
 
 Alpha: the file manager, the viewer, the editor and the shipped plugins are complete enough for daily use.
-Linux and the languages (English, Russian) came with alpha.3; next come the rest of the help's topics (F1)
-and whatever daily use brings up.
+Linux and the languages (English, Russian) came with alpha.3, the program's help (F1) with alpha.4; next
+come the plugins' help and whatever daily use brings up.
 
 ## License
 

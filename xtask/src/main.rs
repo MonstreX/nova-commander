@@ -184,6 +184,9 @@ fn package(
     for notice in ["LICENSE", "THIRD-PARTY-NOTICES.md"] {
         copy(&root.join(notice), &folder.join(notice))?;
     }
+    if cfg!(target_os = "linux") {
+        desktop_entry(root, folder)?;
+    }
     // Colorer's syntax schemes as data beside the program (ADR-0024 §2): the repository's files
     // written over, the user's own ones there kept.
     copy_tree(
@@ -285,6 +288,28 @@ fn plugin_languages(source: &Path, place: &Path) -> Result<(), String> {
     }
     // Its help files beside them (ADR-0034, FAR's place).
     hlf::lay_out(&source.join(hlf::PLUGIN_HELP_DIR), place)
+}
+
+/// Linux's way into the desktop's application menu: the script that adds the program's desktop entry
+/// (run in a terminal, as far2l's `far2l-tty.desktop`), runnable, and the icon it names.
+fn desktop_entry(root: &Path, folder: &Path) -> Result<(), String> {
+    let script = "install-desktop-entry.sh";
+    copy(
+        &root.join("assets").join("linux").join(script),
+        &folder.join(script),
+    )?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let path = folder.join(script);
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+    }
+    let icon = "nova-commander.png";
+    copy(
+        &root.join("assets").join("icon").join(icon),
+        &folder.join(icon),
+    )
 }
 
 /// A folder's files copied into another, its subfolders too.

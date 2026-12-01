@@ -13,6 +13,48 @@ $^#Console file manager#
 
  ~Keyboard reference~@KeyRef@
 
+ ~Menus~@Menus@:
+  ~Left and right menus~@LeftRightMenu@
+  ~Files menu~@FilesMenu@
+  ~Commands menu~@CmdMenu@
+  ~Options menu~@OptMenu@
+
+ ~Panels~@Panels@:
+  ~File panel~@FilePanel@
+  ~Tree panel~@TreePanel@
+  ~Info panel~@InfoPanel@
+  ~Quick view panel~@QViewPanel@
+  ~Drag and drop files~@DragAndDrop@
+  ~Customizing file panel view modes~@PanelViewModes@
+  ~Selecting files~@SelectFiles@
+
+ ~Commands and the user screen~@UserScreen@
+ ~Guest shell~@GuestShell@
+ ~Themes~@Themes@
+ ~Languages~@Languages@
+ ~Location menu (Linux)~@LocationMenu@
+
+ ~Internal viewer~@Viewer@
+ ~Internal editor~@Editor@
+ ~Regular expressions~@RegExp@
+ ~Code pages~@CodePagesMenu@
+ ~Syntax highlighting~@SyntaxHighlighting@
+
+ ~File masks~@FileMasks@
+ ~Groups of file masks~@MaskGroupsSettings@
+
+ ~System settings~@SystemSettings@
+ ~Panel settings~@PanelSettings@
+ ~Tree settings~@TreeSettings@
+ ~Interface settings~@InterfSettings@
+ ~Dialog settings~@DialogSettings@
+ ~Menu settings~@VMenuSettings@
+ ~Command line settings~@CmdlineSettings@
+ ~AutoComplete settings~@AutoCompleteSettings@
+ ~InfoPanel settings~@InfoPanelSettings@
+ ~Confirmations~@ConfirmDlg@
+ ~Folder descriptions~@FolderDiz@
+
 
 @Help
 $ #How to use help#
@@ -51,7 +93,7 @@ and editor.
 MIT ~license~@License@.
 
  Commands typed in the command line run on the user screen, as in Far
-Manager. The #guest shell# (#Alt+Shift+T#) keeps a shell of your choice
+Manager. The ~guest shell~@GuestShell@ (#Alt+Shift+T#) keeps a shell of your choice
 running beside the panels.
 
  Archives, network folders and remote file systems are handled by plugins:
@@ -146,8 +188,8 @@ $ #Panel control commands#
  Swap panels                                                 #Ctrl+U#
  Re-read panel                                               #Ctrl+R#
  Toggle info panel                                           #Ctrl+L#
- Toggle quick view panel                                     #Ctrl+Q#
- Toggle tree panel                                           #Ctrl+T#
+ Toggle ~quick view panel~@QViewPanel@                                     #Ctrl+Q#
+ Toggle ~tree panel~@TreePanel@                                           #Ctrl+T#
  Hide/show both panels                                       #Ctrl+O#
  Hide/show inactive panel                                    #Ctrl+P#
  Hide/show left panel                                       #Ctrl+F1#
@@ -156,11 +198,11 @@ $ #Panel control commands#
  Change panels width                           #Ctrl+Left,Ctrl+Right#
  (when the command line is empty)
  Show/Hide functional key bar at the bottom line.            #Ctrl+B#
- Show/hide the guest shell                              #Alt+Shift+T#
+ Show/hide the ~guest shell~@GuestShell@                              #Alt+Shift+T#
 
  #File panel commands#
 
- Select/deselect file                        #Ins, Shift+Cursor keys#
+ ~Select/deselect file~@SelectFiles@                        #Ins, Shift+Cursor keys#
                                                  #Right mouse button#
  Select group                                                #Gray +#
  Deselect group                                              #Gray -#
@@ -198,11 +240,12 @@ $ #Panel control commands#
  Use group sorting                                        #Shift+F11#
  Show selected files first                                #Shift+F12#
 
- Create a folder shortcut             #Ctrl+Shift+0…9, Alt+Shift+0…9#
+ Create a ~folder shortcut~@FolderShortcuts@             #Ctrl+Shift+0…9, Alt+Shift+0…9#
  Jump to a folder shortcut                            #RightCtrl+0…9#
 
- If the active panel is a quick view panel, a tree panel or an information
-panel, the directory is changed not on the active, but on the passive panel.
+ If the active panel is a ~quick view panel~@QViewPanel@, a ~tree panel~@TreePanel@ or
+an ~information panel~@InfoPanel@, the directory is changed not on the active, but on the
+passive panel.
 
  #Ctrl+Ins#
  Copy names of the selected files to clipboard (if the command line is empty).
@@ -226,7 +269,7 @@ panel, the directory is changed not on the active, but on the passive panel.
 
  Notes:
 
- 1. ^<wrap>If "Allow reverse sort modes" option in Panel settings
+ 1. ^<wrap>If "Allow reverse sort modes" option in ~Panel settings~@PanelSettings@
 dialog is enabled, pressing the same sort key second time toggles the sort direction
 from ascending to descending and vice versa;
 
@@ -346,47 +389,47 @@ the block in the command line also when the panels are on.
 
  4. ^<wrap>With both panels hidden #Up# and #Down# work as #Ctrl+E# and #Ctrl+X#.
 
- 5. ^<wrap>While a command runs, the keys go to it. #Ctrl+C# stops it.
+ 5. ^<wrap>While a ~command runs~@UserScreen@, the keys go to it. #Ctrl+C# stops it.
 
 
 @FuncCmd
 $ #Panel control commands - service commands#
  Context help                                                    #F1#
 
- Show user menu                                                  #F2#
+ Show ~user menu~@UserMenu@                                                  #F2#
 
- View                                                            #F3#
+ ~View~@Viewer@                                                            #F3#
  If pressed on a file, #F3# invokes internal, external or associated
-viewer, depending upon the file type and Viewer settings.
+viewer, depending upon the file type and ~Viewer settings~@ViewerSettings@.
  If pressed on a folder, calculates and shows the size of selected folders.
 
- Edit                                                            #F4#
+ ~Edit~@Editor@                                                            #F4#
  #F4# invokes internal, external or associated editor, depending upon the
-file type and external editor settings.
-#F4# for directories invokes the change file attributes dialog.
+file type and external ~editor settings~@EditorSettings@.
+#F4# for directories invokes the change ~file attributes~@FileAttrDlg@ dialog.
 
- Copy                                                            #F5#
+ ~Copy~@CopyFiles@                                                            #F5#
  Copies files and folders. If you wish to create the destination folder
 before copying, terminate the name with a backslash.
 
- Rename or move                                                  #F6#
+ ~Rename or move~@CopyFiles@                                                  #F6#
  Moves or renames files and folders. If you wish to create the destination
 folder before moving, terminate the name with a backslash.
 
- Create new folder                                               #F7#
+ ~Create new folder~@MakeFolder@                                               #F7#
 
  ~Delete~@DeleteFile@                                     #Shift+Del, Shift+F8, F8#
  #Del# deletes too, when the command line is empty.
 
- Show menus bar                                                  #F9#
+ Show ~menus~@Menus@ bar                                                  #F9#
 
  Quit Nova Commander                                            #F10#
 
  Show plugin commands                                           #F11#
 
- Show the screens list                                          #F12#
+ Show the ~screens list~@ScrSwitch@                                          #F12#
 
- Change the current drive for left panel                     #Alt+F1#
+ Change the ~current drive~@DriveDlg@ for left panel                     #Alt+F1#
 
  Change the current drive for right panel                    #Alt+F2#
 
@@ -402,19 +445,19 @@ specified in the settings or the associated editor program
 for the file type. If the external editor is used by default, invokes the
 internal editor.
 
- Create file links                                           #Alt+F6#
+ Create ~file links~@HardSymLink@                                           #Alt+F6#
  Using hard file links you can have several different file names referring
 to the same data.
 
- Perform find file command                                   #Alt+F7#
+ Perform ~find file~@FindFile@ command                                   #Alt+F7#
 
- Display commands history                                    #Alt+F8#
+ Display ~commands history~@History@                                    #Alt+F8#
 
- Perform find folder command                                #Alt+F10#
+ Perform ~find folder~@FindFolder@ command                                #Alt+F10#
 
- Display file view and edit history                         #Alt+F11#
+ Display ~file view and edit history~@HistoryViews@                         #Alt+F11#
 
- Display folders history                                    #Alt+F12#
+ Display ~folders history~@HistoryFolders@                                    #Alt+F12#
 
  Add files to archive                                      #Shift+F1#
  Extract files from archive                                #Shift+F2#
@@ -455,15 +498,15 @@ an associated command is executed or the archive is opened.
 
  Change to the parent folder                              #Ctrl+PgUp#
  The behavior in root folders depends on "Use Ctrl+PgUp to change drive" option
-of the Interface settings.
+of the ~Interface settings~@InterfSettings@.
 
  Create shortcut to the current folder               #Ctrl+Shift+0…9#
 
  Use folder shortcut                                  #RightCtrl+0…9#
 
- Set file attributes                                         #Ctrl+A#
+ Set ~file attributes~@FileAttrDlg@                                         #Ctrl+A#
 
- Apply command to selected files                             #Ctrl+G#
+ ~Apply command~@ApplyCmd@ to selected files                             #Ctrl+G#
 
  Show Explorer's context menu                      #Apps, Shift+Apps#
 
@@ -487,7 +530,7 @@ the object currently under cursor will be deleted.
 
  Remarks:
 
- 1. ^<wrap>In accordance to System settings the hotkeys #F8# and
+ 1. ^<wrap>In accordance to ~System settings~@SystemSettings@ the hotkeys #F8# and
 #Shift+F8# do or do not move the deleted files to the Recycle Bin. The
 #Shift+Del# hotkey always deletes, skipping the Recycle Bin.
 
@@ -560,6 +603,2898 @@ Pressing the #middle button# has the same effect as pressing #Enter#.
  #Menus#
  Wheel scrolling works as #Up#/#Down# keys. Pressing the #middle button# has the same effect as
 pressing #Enter#.
+
+
+@Panels
+$ #Panels#
+ Normally Nova Commander shows two panels (left and right windows), with
+different information. If you want to change the type of information displayed
+in the panel, use the ~panel menu~@LeftRightMenu@ or corresponding ~keyboard commands~@KeyRef@.
+
+ See also the following topics for more information:
+
+ ~File panel~@FilePanel@
+ ~Tree panel~@TreePanel@
+ ~Info panel~@InfoPanel@
+ ~Quick view panel~@QViewPanel@
+
+ ~Drag and drop files~@DragAndDrop@
+ ~Selecting files~@SelectFiles@
+ ~Customizing file panel view modes~@PanelViewModes@
+
+
+@FilePanel
+$ #Panels: file panel#
+ The file panel displays the current folder. You can select or deselect
+files and folders, perform different file and archive operations. Read
+~Keyboard reference~@KeyRef@ for commands list.
+
+ Default view modes of the file panel are:
+
+ #Brief#         File names are displayed within three columns.
+
+ #Medium#        File names are displayed within two columns.
+
+ #Full#          Name, size, date and time of the file are displayed.
+
+ #Wide#          File names and sizes are displayed.
+
+ #Detailed#      ^<wrap>File names, sizes, allocation sizes, last write,
+creation, access time and attributes are displayed. Fullscreen mode.
+
+ #Alternative#   ^<wrap>File name, size (formatted with commas) and date of the file are displayed.
+ #full#
+
+ You can ~customize file panel view modes~@PanelViewModes@ and add your
+own.
+
+ Some file systems may not support file creation and access dates.
+
+ If you wish to change the panel view mode, choose it from the ~panel menu~@LeftRightMenu@.
+After the mode change or drive change action, if the initial panel type differs
+it will be automatically set to the file panel.
+
+ ~Fast find~@FastFind@ action can be used to point to the required file
+by the first letters of its name.
+
+
+@TreePanel
+$ #Panels: tree panel#
+ The tree panel displays the folder structure of the current disk as a tree.
+Within tree mode you can change to a folder quickly and perform folder
+operations.
+
+ Nova Commander stores folder tree information in a file of each disk in the
+#TreeCache# folder beside its settings, never on the disk itself. The tree is
+shown from that file at once; the disk is read in the background, the title
+says "Reading" while it goes on, and the folders come as they are read. The
+changes made in Nova Commander (folders made, moved or deleted) go into the
+file. If changes were made outside of Nova Commander, the tree can be
+refreshed by pressing #Ctrl+R#.
+
+ #Enter# changes the other panel to the folder under the cursor; with the
+"Auto change folder" option of the ~Tree settings~@TreeSettings@ every move of the cursor
+does it.
+
+ You can find a folder quickly with the help of #fast find# action. Hold
+the Alt key and type the folder name until you point to the right folder.
+Pressing #Ctrl+Enter# keys simultaneously will select the next match.
+
+ #Gray +# and #Gray -# keys move up and down the tree to the next branch
+on the same level.
+
+
+@InfoPanel
+$ #Panels: info panel#
+ The information panel contains the following data:
+
+ 1. ^<wrap>#network# names of the computer and the current user (their
+formats are chosen in the ~Info panel settings~@InfoPanelSettings@);
+
+ 2. ^<wrap>name and type of the #current disk#, type of the file system, network
+name, total and free space, disk volume label and serial number;
+
+ 3. ^<wrap>Memory information
+    ^<wrap>#memory# load percentage (100% means all of available memory is used),
+total and free size of the physical memory, virtual memory and paging file;
+
+ 4. ^<wrap>#folder description# file
+    ^<wrap>You can view the contents of the folder description file in full screen by
+pressing the #F3# key or clicking the #left mouse button#. To edit or create the
+description file, press #F4# or click the #right mouse button#. You can also use
+the viewer's keys to move the description in the panel.
+    ^<wrap>A list of possible folder description file names can be defined using
+"Folder description files" command in the ~Options menu~@OptMenu@.
+
+ 5. Plugin panel
+    ^<wrap>Contains information about the opposite plugin panel, if provided by the plugin.
+
+ 6. Power status.
+    - ^<wrap>AC power status (offline, online, unknown);
+    - ^<wrap>Battery percentage;
+    - ^<wrap>Charge status;
+    - ^<wrap>Battery life time.
+
+ The panel is read again when the other panel changes to another folder, and
+every few seconds while it is on the screen; #Ctrl+R# reads it at once.
+
+ All sections (except computer and user names) can be hidden or shown (see ~InfoPanel display modes~@InfoPanelShowMode@).
+
+
+@InfoPanelShowMode
+$ #InfoPanel display modes#
+ ~InfoPanel~@InfoPanel@ display modes menu can be called with #Ctrl+F12# and affects currently
+active information panel. Available display modes:
+
+ - Drive information
+ - Memory information
+ - Description file content
+ - Plugin panel information
+ - Power status information
+
+ #+# key shows the selected section.
+ #-# key hides the selected section.
+ #*# key flips the visibility of the selected section.
+
+
+@QViewPanel
+$ #Panels: quick view panel#
+ The quick view panel is used to show information about the selected item in
+the ~file panel~@FilePanel@ or ~tree panel~@TreePanel@.
+
+ If the selected item is a file then the contents of the file is displayed.
+Many of the internal viewer commands can be used with the file displayed in
+the panel; #F3# views it. For files of registered Windows types the type is
+shown as well.
+
+ For folders, the quick view panel displays total size, total allocation
+size, number of files and subfolders in the folder, current disk cluster size,
+real files size, including files slack (sum of the unused cluster parts). The
+folder is counted in the background: the panel shows the numbers as they
+grow.
+
+ When viewing ~links and junctions~@HardSymLink@, the path to the source folder is also displayed.
+
+ For folders, the total size value may not match the actual value if the
+folder or its subfolders contain multiple hard links to the same file.
+
+
+@DragAndDrop
+$ #Copying: drag and drop files#
+ It is possible to perform #Copy# and #Move# file operations using #drag and
+drop#. Press left mouse button on the source file or folder, drag it to the
+another panel and release the mouse button.
+
+ If you wish to process a group of files or folders, select them before
+dragging, click the left mouse button on the source panel and drag the files
+group to the other panel.
+
+ You can switch between copy and move operations by pressing the right mouse
+button while dragging. Also to move files you can hold the #Shift# key while
+pressing the left mouse button.
+
+ Released over a folder of the other panel, the files go into that folder.
+
+
+@PanelViewModes
+$ #Customizing file panel view modes#
+ The ~file panel~@FilePanel@ can represent information using 6 predefined
+modes: brief, medium, full, wide, detailed and alternative full. Usually it is
+enough, but if you wish, you can either customize its parameters or add
+completely new modes.
+
+ The command #File panel modes# from the ~Options menu~@OptMenu@ allows to change the
+view mode settings. First, it offers to select the desired mode from the list.
+In this list "Brief mode" item corresponds to brief panel mode
+(#LeftCtrl+1#), "Medium" corresponds to medium panel mode (#LeftCtrl+2#) and so
+on. The last item, "Alternative full", corresponds to view mode called with
+#LeftCtrl+0#. Your own modes come after them.
+
+ #Enter# or #F4# opens the mode's settings, #Ins# adds a new mode of your
+own, #Del# removes one of yours. #Ctrl+Enter# shows the mode under the cursor
+in the active panel and #Ctrl+Shift+Enter# in the passive one.
+
+ After selecting the mode, you can change the following settings:
+
+ #Column types# - a comma-separated list. Each column type starts with
+a file property character, such as name, size, etc. Some file properties
+may be followed by modifiers. Supported column types (properties and
+their modifiers) are listed below.
+
+ If the list of column types consists of two or more repeated groups,
+the files on the panel will be listed in “stripes”. Properties of each
+file will be displayed in the columns of a stripe, and the list of files
+will wrap from one stripe to the next like text of a newspaper article.
+If column type list cannot be properly split into the equal groups, the
+files will be listed on a single stripe.
+
+ The following column types are supported:
+
+@-
+ N[M[D],O,R[F],N] - file name, where:
+                    M - show selection marks where:
+                        D - dynamic selection marks;
+                    O - show names without paths (intended mostly for plugins);
+                    R - right align names that do not fit in column, where:
+                        F - right align all names;
+                    N - do not show extensions in name column;
+@+
+
+ These modifiers can be used in combination, for example NMR.
+
+@-
+ X[R]       - file extension, where:
+              R - right align file extension;
+
+ S[C,T,F,E] - file size
+ P[C,T,F,E] - allocation file size, where:
+              C - group digits using the character from Windows settings;
+              T - use decimal units instead of binary;
+              F - show size as a decimal fraction (#1.00 K#);
+              E - economic mode, no space before the unit (#1.00k#);
+
+ D          - file last write date;
+ T          - file last write time;
+
+ DM[B,M]    - file last write date and time;
+ DC[B,M]    - file creation date and time;
+ DA[B,M]    - file last access date and time;
+ DE[B,M]    - file change date and time, where:
+              B - brief (Unix style) file time format;
+              M - use text month names;
+
+ A          - file attributes;
+ Z          - file descriptions (given by plugins);
+ C0..C99    - a plugin's own columns.
+@+
+
+ If the column types description contains more than one file name column,
+the file panel will be displayed in multicolumn form.
+
+ #Column widths# - used to change width of panel columns.
+If the width is equal to 0, the default value will be used. If the width of
+the Name or Description column is 0, it will be calculated
+automatically, depending upon the panel width. For correct operation with
+different screen widths, it is highly recommended to have at least one column
+with automatically calculated width. Width can be also set as a percentage of
+remaining free space after the fixed width columns by adding the "%" character
+after the numerical value. If the total size of such columns exceeds 100%,
+their sizes are scaled. A negative width makes an empty column.
+
+ Incrementing the default width of the file time column or file date and
+time column by 1 will force a 12-hour time format. Further increase will lead
+to the display of seconds and milliseconds.
+
+ #Status line column types# and #Status line column widths# -
+similar to "Column types" and "Column widths", but for panel status line.
+
+ #Fullscreen view# - force fullscreen view instead of half-screen.
+
+ #Align file extensions# - show file extensions aligned.
+
+ #Align folder extensions# - show folder extensions aligned.
+
+ #Show folders in uppercase# - display all folder names in upper
+case, ignoring the original case.
+
+ #Show files in lowercase# - display all file names in lower case,
+ignoring the original case.
+
+ #Show uppercase file names in lowercase# - display all uppercase
+file names in lower case. All these settings only change the method of
+displaying files, when processing files Nova Commander always uses the real
+case.
+
+ #Reset# puts back the predefined settings of the mode.
+
+ See also: common ~menu~@MenuCmd@ keyboard commands.
+
+
+@SelectFiles
+$ #Selecting files#
+ ~File panel~@FilePanel@ items (files and folders) can be selected
+for group processing. If no items are selected, only the item under
+cursor will be processed.
+
+ #Keyboard Selection#
+
+ #Ins# toggles selection on the item under cursor and moves the
+cursor down.
+
+ #Shift+Arrow keys# move the cursor while selecting or deselecting
+items along the way. The action (selection or deselection) depends
+on the state of the item under cursor before pressing the key
+combination.
+
+ #Gray +# selects, and #Gray -# deselects the items using one or more
+~File masks~@FileMasks@. #†# The #Filter# button of its dialog selects by
+filters instead.
+
+ #Gray *# inverts the current selection. #†#
+
+ #Ctrl+<Gray +># selects, and #Ctrl+<Gray -># deselects all items
+with the same #extension# as that of the item under cursor. #†#
+
+ #Alt+<Gray +># selects, and #Alt+<Gray -># deselects all items with
+the same #name# as that of the item under cursor. #†#
+
+ #Shift+<Gray +># selects, and #Shift+<Gray -># deselects all items. #†#
+
+ #Ctrl+<Gray *># inverts the current selection on all items,
+including folders.
+
+ #Alt+<Gray *># inverts the current selection on files only,
+folders are deselected.
+
+ #Ctrl+M# restores the last selection.
+
+ #Mouse Selection#
+
+ #Right click# toggles selection on the clicked item and moves the
+cursor to it. See also #Right click selects files# option of the
+~Panel settings~@PanelSettings@ dialog.
+
+ #Right click and hold# on the #status line# or #column titles# moves
+the cursor forward or backward respectively, while selecting
+or deselecting items along the way. The action (selection
+or deselection) depends on the state of the item under cursor before the
+click.
+
+ ────────────────
+ #†# If the #Select folders# option of the ~Panel settings~@PanelSettings@ dialog is off,
+only files are selected or deselected. Otherwise, the selection on the
+folders is changed as well.
+
+
+@FileMasks
+$ #File masks#
+ File masks are frequently used in Nova Commander commands to select single
+file or folder, or group of items. Masks can contain common valid file name
+characters, wildcards (‘*’ and ‘?’) and special expressions:
+
+ #*#           zero or more characters;
+
+ #?#           any single character;
+
+ #[cx-z]#      any character enclosed by the brackets.
+             Both separate characters and character intervals
+             are allowed.
+
+ For example, files ftp.exe, fc.exe and f.ext can be selected using mask
+f*.ex?, mask *co* will select both color.ini and edit.com, mask [c-ft]*.txt
+can select config.txt, demo.txt, faq.txt and tips.txt.
+
+ In many commands you can enter several file masks separated with commas
+or semicolons. For example, to select all the documents, you can enter
+#*.doc,*.txt,*.wri# in the "Select" command.
+
+ It is allowed to put any of the masks in quotes but not the whole list. For
+example, you have to do this when a mask contains any of the delimiter
+characters (a comma or a semicolon), so that the mask doesn't get confused with
+a list.
+
+ File mask surrounded with slashes #/# is treated as a ~regular expression~@RegExp@.
+
+ Example:
+ #/(eng|rus)/i# - any files with filenames containing string “eng” or “rus”,
+the character case is not taken into account.
+
+ An #exclude mask# is one or multiple file masks that must not be matched by the
+files matching the mask. The exclude mask is delimited from the main mask by
+the character ‘#|#’.
+
+ Usage examples of exclude masks:
+
+ 1. *.cpp
+    All files with the extension #cpp#.
+ 2. *.*|*.bak,*.tmp
+    All files except for the files with extensions #bak# and #tmp#.
+ 3. *.*|
+    The character | is entered, but the mask itself is not specified,
+    expression treated as *.*
+ 4. *.*|*.bak|*.tmp
+    The character | can be used in the mask only once,
+    expression treated as *.*|*.bak
+ 5. |*.bak
+    The same as *|*.bak
+ 6. *.*|/^pict\\d{1,3}\\.gif$/i
+    All files except for pict0.gif — pict999.gif, disregard the character case.
+
+ The comma (or semicolon) is used for separating file masks from each other,
+and the ‘|’ character separates include masks from exclude masks.
+
+ File masks can be joined into ~groups~@MaskGroupsSettings@ (Options > Groups of file masks), a
+group named in a mask as #<name>#.
+
+
+@Menus
+$ #Menus#
+ To choose an action from the menu you can press #F9# or click on top of the
+screen.
+
+ When the menu is activated by pressing #F9#, the menu for the active panel
+is selected automatically. When the menu is active, pressing #Tab# switches
+between the menus for the left and right panel. If the menus "Files",
+"Commands" or "Options" are active, pressing #Tab# switches to the menu of the
+passive panel.
+
+ Use the #Shift+F10# key combination to select the last used menu command.
+
+ Read the following topics for information about a particular menu:
+
+ ~Left and right menus~@LeftRightMenu@
+ ~Files menu~@FilesMenu@
+ ~Commands menu~@CmdMenu@
+ ~Options menu~@OptMenu@
+
+
+@LeftRightMenu
+$ #Menus: left and right menus#
+ The #Left# and #Right# menus allow to change left and right panel settings
+respectively. These menus include the following items:
+
+ #Brief#                Display files within three columns.
+
+ #Medium#               Display files within two columns.
+
+ #Full#                 Display file name, size, date and time.
+
+ #Wide#                 Display file name and size.
+
+ #Detailed#             ^<wrap>Display file name, size, allocation size,
+last write, creation and access time, attributes. Fullscreen mode.
+
+ #Alternative full#     ^<wrap>File name, formatted size and date.
+
+ #Info panel#           Change panel type to ~info panel~@InfoPanel@.
+
+ #Tree panel#           Change panel type to ~tree panel~@TreePanel@.
+
+ #Quick view#           Change panel type to ~quick view~@QViewPanel@.
+
+ #Sort modes#           Show available ~sort modes~@PanelCmdSort@.
+
+ #Panel On/Off#         Show/hide panel.
+
+ #Re-read#              Re-read panel.
+
+ #Change drive#         ~Change current drive~@DriveDlg@.
+
+ Your own ~view modes~@PanelViewModes@ come after the predefined ones; on a
+plugin's panel its own modes of #Ctrl+6#..#Ctrl+9# are added.
+
+ See also: common ~menu~@MenuCmd@ keyboard commands.
+
+
+@FilesMenu
+$ #Menus: files menu#
+ #View#               ~View~@Viewer@ files, count folder sizes.
+
+ #Edit#               ~Edit~@Editor@ files.
+
+ #Copy#               ~Copy~@CopyFiles@ files and folders.
+
+ #Rename or move#     ~Rename or move~@CopyFiles@ files and folders.
+
+ #Link#               Create ~file links~@HardSymLink@.
+
+ #Make folder#        ~Create~@MakeFolder@ new folder.
+
+ #Delete#             ~Delete~@DeleteFile@ files and folders.
+
+ #File attributes#    ~Change file attributes~@FileAttrDlg@ and time.
+
+ #Apply command#      ~Apply command~@ApplyCmd@ to selected files.
+
+ #Select group#       ~Select~@SelectFiles@ a group of files with a wildcard.
+
+ #Unselect group#     ~Deselect~@SelectFiles@ a group of files with a wildcard.
+
+ #Invert selection#   ~Invert~@SelectFiles@ current file selection.
+
+ #Restore selection#  ^<wrap>~Restore~@SelectFiles@ previous file selection after file
+processing or group select operation.
+
+ Some commands from this menu are also described in the
+~File management and service commands~@FuncCmd@ topic.
+
+ See also: common ~menu~@MenuCmd@ keyboard commands.
+
+
+@CmdMenu
+$ #Menus: commands menu#
+@-
+ #Find file#            Search for files in the ~folders tree~@FindFile@,
+                      wildcards can be used.
+
+ #History#              Display the ~previous commands~@History@.
+
+ #Find folder#          Search for a folder in the ~folders tree~@FindFolder@.
+
+ #File view history#    Display ~file view and edit history~@HistoryViews@.
+
+ #Folders history#      Display folders ~changing history~@HistoryFolders@.
+
+                      Items in "Folders history" and "File view
+                      history" are moved to the end of list after
+                      selection. Use #Shift+Enter# to select item
+                      without changing its position.
+
+ #Swap panels#          Swap left and right panels.
+
+ #Panels On/Off#        Show/hide both panels.
+
+ #Edit user menu#       Allows to edit main or local ~user menu~@UserMenu@.
+                      You can press #Ins# to insert, #Del# to delete
+                      and #F4# to edit menu records.
+
+ #File associations#    Displays the list of ~file associations~@FileAssoc@.
+                      You can press #Ins# to insert, #Del# to delete
+                      and #F4# to edit file associations.
+
+ #Folder shortcuts#     Displays current ~folder shortcuts~@FolderShortcuts@.
+
+ #File panel filter#    Allows to control file panel ~contents~@FiltersMenu@.
+
+ #Screens list#         Show open ~screens list~@ScrSwitch@.
+
+ #Task list#            Shows active ~tasks list~@TaskList@.
+
+ #Guest shell#          Switch to the ~guest shell~@GuestShell@ (#Alt+Shift+T#).
+
+ #Choose shell#         Choose the shell the guest shell runs.
+@+
+
+ See also: common ~menu~@MenuCmd@ keyboard commands.
+
+
+@OptMenu
+$ #Menus: options menu#
+@-
+ #System settings#       Shows ~System settings~@SystemSettings@ dialog.
+
+ #Panel settings#        Shows ~Panel settings~@PanelSettings@ dialog.
+
+ #Tree settings#         Shows ~Tree settings~@TreeSettings@ dialog.
+
+ #Interface settings#    Shows ~Interface settings~@InterfSettings@ dialog.
+
+ #Languages#             Select main and help ~language~@Languages@.
+
+ #Plugins#               Shows the plugins' configuration menu.
+ #configuration#
+
+ #Plugins#               Load and unload plugins while the program runs.
+
+ #Dialog settings#       Shows ~Dialog settings~@DialogSettings@ dialog.
+
+ #Menu settings#         Shows ~Menu settings~@VMenuSettings@ dialog.
+
+ #Command line settings# Shows ~Command line settings~@CmdlineSettings@ dialog.
+
+ #AutoComplete settings# Shows ~AutoComplete settings~@AutoCompleteSettings@ dialog.
+
+ #InfoPanel settings#    Shows ~InfoPanel settings~@InfoPanelSettings@ dialog.
+
+ #Groups of file masks#  Shows ~Groups of file masks~@MaskGroupsSettings@ dialog.
+
+ #Confirmations#         Shows dialog to turn on or off ~confirmations~@ConfirmDlg@
+                       of some operations.
+
+ #File panel modes#      Shows ~Edit panel modes~@PanelViewModes@ dialog.
+
+ #Folder description#    Shows ~Folder description files~@FolderDiz@ dialog.
+ #files#
+
+ #Viewer settings#       External and internal ~viewer~@ViewerSettings@ settings.
+
+ #Editor settings#       External and internal ~editor~@EditorSettings@ settings.
+
+ #Themes#                Choose the ~colours~@Themes@ of the program.
+
+ #Save setup#            Save current configuration and screen layout.
+@+
+
+ See also: common ~menu~@MenuCmd@ keyboard commands.
+
+
+@ConfirmDlg
+$ #Confirmations#
+ In the #Confirmations# dialog you can switch on or off confirmations for
+following operations:
+
+ - ^<wrap>overwrite and delete files with "read only" attribute;
+ - ~drag and drop~@DragAndDrop@ files;
+ - ~delete~@DeleteFile@ files;
+ - delete non-empty folders;
+ - interrupt operation;
+ - disconnect network drives from the Disks menu;
+ - delete SUBST-disks from the Disks menu;
+ - detach virtual disks from the Disks menu;
+ - removal of USB storage devices from the Disks menu;
+ - reloading a file in the editor;
+ - clearing the view/edit, folder and command history lists;
+ - exit from Nova Commander.
+
+
+@MaskGroupsSettings
+$ #Groups of file masks#
+ An arbitrary number of ~file masks~@FileMasks@ can be joined into a named group.
+
+ Hereinafter the group name, enclosed in angle brackets (i.e. #<#name#>#), can be used wherever masks can be used.
+
+ Groups can contain other groups.
+
+ For example, the #<arc># group contains the "*.rar,*.zip,*.[zj],*.[bg7]z,*.[bg]zip,*.tar" masks.
+To select all archives except "*.rar" #<arc>|*.rar# should be used.
+
+ Control keys:
+
+ #Ctrl+R#      - ^<wrap>restore the default predefined groups ("arc", "temp" and "exec").
+
+ #Ins#         - ^<wrap>add a new group
+
+ #Del#         - ^<wrap>remove the current group
+
+ #Enter#/#F4#  - ^<wrap>edit the current group
+
+ #F7#          - ^<wrap>find all groups containing the specified mask
+
+ Also see ~Options menu~@OptMenu@ and ~Menu control commands~@MenuCmd@.
+
+
+@SystemSettings
+$ #Settings dialog: system#
+ #Delete to Recycle Bin#
+ Enables file deletion via the Recycle Bin (on Linux, the Trash).
+
+ #Save commands history#
+ Forces saving commands history before exit and restoring after starting
+Nova Commander.
+
+ #Save folders history#
+ Forces saving folders history before exit and restoring after starting
+Nova Commander. Folders history list can be activated by #Alt+F12#.
+
+ #Save view and edit history#
+ Forces saving file view and edit history before exit and restoring it after
+starting Nova Commander. View and edit history list can be activated by
+#Alt+F11#.
+
+ #Automatic update of environment variables#
+ Automatically update the environment variables if they have been changed globally.
+
+ #Keep finished tasks, seconds#
+ Copying, moving and deleting run as tasks, which can go to the background.
+A finished task stays in the screens list (#F12#) for this many seconds, so
+that its result can be seen.
+
+
+@PanelSettings
+$ #Settings dialog: panel#
+ #Show hidden and system files#
+ Enables displaying files with Hidden or System attributes. This option can also be switched by #Ctrl+H#.
+
+ #Highlight files#
+ Enables files highlighting.
+
+ #Select folders#
+ Enables folder selection with #Gray +# and #Gray *#. If this option is off, these keys select only files.
+
+ #Right click selects files#
+ If this option is on, #right mouse click# selects files. Otherwise, it opens Windows Explorer Context menu.
+
+ #Allow reverse sort modes#
+ If this option is on and the current file panel sort mode is reselected, reverse sort mode will be set.
+
+ #Disable automatic panel update#
+ If this option is on and the number of file objects exceeds the specified value,
+the automatic panel update when the file system state changes is disabled.
+The value of 0 means "update always".
+To force an update of the panels press #Ctrl+R#.
+
+ #Network drives autorefresh#
+ This option enables panel autorefresh when the file system state of a network drive is changed.
+It may be helpful to disable this option on slow network connections.
+
+ #Show scrollbar#
+ Enables displaying file and ~tree panel~@TreePanel@ scrollbars.
+
+
+@TreeSettings
+$ #Tree settings#
+ #Auto change folder#
+ If turned on, moving cursor on the ~tree panel~@TreePanel@ will synchronously change the folder on the other panel.
+If turned off, to change the folder from the tree panel, you need to press #Enter#.
+
+ #Minimum number of folders#
+ The minimal number of folders on the disk for which folder tree cache file will be created.
+
+
+@InterfSettings
+$ #Settings dialog: interface#
+ #Clock#
+ Show clock at the right top corner of the screen.
+
+ #Mouse#
+ Use the mouse.
+
+ #Show key bar#
+ Show the functional key bar at the bottom line.
+This option can also be switched by #Ctrl+B#.
+
+ #Show total delete indicator#
+ Show total progress bar, when performing a file delete operation.
+This could require some additional time before starting deleting
+to calculate the total files count.
+
+ #Use Ctrl+PgUp to change drive#
+ Pressing #Ctrl+PgUp# in the root directory shows the drive selection menu.
+ If Network plugin is installed, for network folders (and network drives, if switch
+is in the third state) a list of server shared resources will be shown.
+
+
+@DialogSettings
+$ #Settings dialog: dialogs#
+@-
+ #History in dialog#       Keep history in edit controls of some
+ #edit controls#           dialogs. The previous strings history
+                         list can be activated with the mouse or using
+                         #Ctrl+Down#. If you do not wish to track such
+                         history, for example due to security reasons,
+                         switch this option off.
+
+ #Mouse click outside#     #Mouse click# outside a dialog closes the
+ #a dialog closes it#      dialog (see ~Common controls~@MiscCmd@).
+                         This option allows to switch off this
+                         functionality.
+@+
+
+
+@VMenuSettings
+$ #Menu settings#
+ #Left/Right/Middle mouse click outside a menu#
+ You can choose action for mouse buttons, when click occurs outside a menu:
+#Cancel menu#, #Execute selected item# or #Do nothing#.
+
+
+@CmdlineSettings
+$ #Settings dialog: command line#
+ #Default shell#
+ The shell the ~guest shell~@GuestShell@ (#Alt+Shift+T#) runs: cmd, Windows PowerShell,
+pwsh, WSL, Git Bash or one of your own (on Linux the system's shells).
+
+ #Shells...#
+ Your own shells: #Ins# adds one, #Enter# or #F4# changes it, #Del# removes
+it. A shell has a name, a program, its arguments and a type, which says how
+the shell speaks (its prompt, how its folder is changed, the keys that empty
+its input line).
+
+
+@AutoCompleteSettings
+$ #Settings dialog: AutoComplete#
+ #Show a list#
+ Show completion suggestions as a list above the command line while you
+type: the commands of the history that begin as the line does, the files of
+the folder, the environment variables, the shell's own commands and the
+programs along the PATH. #Ctrl+Space# shows the list when it is off.
+
+
+@InfoPanelSettings
+$ #InfoPanel settings#
+ #Show power status#
+ If enabled, ~InfoPanel~@InfoPanel@ will contain a section with power status details.
+
+ #Show CD drive parameters#
+ If enabled, the program will try to detect the CD drive type.
+Supported types: CD-ROM, CD-RW, CD-RW/DVD, DVD-ROM, DVD-RW and DVD-RAM.
+
+ #Computer name format#
+ Can be one of:
+
+ -                                                          #NetBIOS#
+   ^<wrap>The NetBIOS name of the local computer. If the local computer is a node in a cluster, the NetBIOS name of the cluster virtual server.
+
+ -                                                     #DNS hostname#
+   ^<wrap>The DNS host name of the local computer. If the local computer is a node in a cluster, the DNS host name of the cluster virtual server.
+
+ -                                                       #DNS domain#
+   ^<wrap>The name of the DNS domain assigned to the local computer. If the local computer is a node in a cluster, the DNS domain name of the cluster virtual server.
+
+ -                                              #DNS fully-qualified#
+   ^<wrap>The fully qualified DNS name that uniquely identifies the local computer. This name is a combination of the DNS host name and the DNS domain name, using the form HostName.DomainName. If the local computer is a node in a cluster, the fully qualified DNS name of the cluster virtual server.
+
+ -                                                 #Physical NetBIOS#
+   ^<wrap>The NetBIOS name of the local computer. If the local computer is a node in a cluster, the NetBIOS name of the local computer, not the name of the cluster virtual server.
+
+ -                                            #Physical DNS hostname#
+   ^<wrap>The DNS host name of the local computer. If the local computer is a node in a cluster, the DNS host name of the local computer, not the name of the cluster virtual server.
+
+ -                                              #Physical DNS domain#
+   ^<wrap>The name of the DNS domain assigned to the local computer. If the local computer is a node in a cluster, the DNS domain name of the local computer, not the name of the cluster virtual server.
+
+ -                                     #Physical DNS fully-qualified#
+   ^<wrap>The fully qualified DNS name that uniquely identifies the computer. If the local computer is a node in a cluster, the fully qualified DNS name of the local computer, not the name of the cluster virtual server. The fully qualified DNS name is a combination of the DNS host name and the DNS domain name, using the form HostName.DomainName.
+
+ The output format depends on the domain structure, group policies and DNS settings.
+
+ #User name format#
+ Can be one of:
+
+ -                                                       #Logon Name#
+   User login, (for example, JeffSmith)
+
+ -                                      #Fully Qualified Domain Name#
+   ^<wrap>The fully qualified distinguished name (for example, CN=Jeff Smith,OU=Users,DC=Engineering,DC=Microsoft,DC=Com).
+
+ -                                                   #Sam Compatible#
+   ^<wrap>A legacy account name (for example, Engineering\\JSmith). The domain-only version includes trailing backslashes (\\).
+
+ -                                                     #Display Name#
+   ^<wrap>A "friendly" display name (for example, Jeff Smith). The display name is not necessarily the defining relative distinguished name (RDN).
+
+ -                                                        #Unique Id#
+   ^<wrap>An UUID string (for example, {4fa050f0-f561-11cf-bdd9-00aa003a77b6}).
+
+ -                                                   #Canonical Name#
+   ^<wrap>The complete canonical name (for example, engineering.microsoft.com/software/someone). The domain-only version includes a trailing forward slash (/).
+
+ -                                              #User Principal Name#
+   ^<wrap>The user principal name (for example, someone@@example.com).
+
+ -                                                #Service Principal#
+   ^<wrap>The generalized service principal name (for example, www/www.microsoft.com@@microsoft.com).
+
+ -                                                       #DNS Domain#
+   ^<wrap>The DNS domain name followed by a backward-slash and the SAM user name.
+
+   #Given Name#
+
+   #Surname#
+
+ The output format depends on the domain structure.
+
+
+@FolderDiz
+$ #Folder descriptions#
+ Specify names (~wildcards~@FileMasks@ are allowed) of files displayed
+in the ~Info panel~@InfoPanel@ as folder descriptions, separated by commas.
+The first file of the folder that one of them names is shown.
+
+
+@MakeFolder
+$ #Make folder#
+ This function allows you to create folders. You can use environment
+variables in the input line, which are expanded to their values before creating
+the folder. Also you can create multiple nested subfolders at the same time:
+simply separate the folder names with the backslash character. For example:
+
+ #%USERDOMAIN%\\%USERNAME%\\Folder3#
+
+ The "#Link Type#" option allows to choose the link ~type~@HardSymLink@
+("#directory junction#" or "#symbolic link#"). If selected, the #Target# field
+should contain a target directory path.
+
+ If the option "#Process multiple names#" is enabled, it is possible to
+create multiple folders in a single operation. In this case, folder names
+should be separated with the character "#;#" or "#,#". If the option is enabled
+and the name of the folder contains a character "#;#" (or "#,#"), it must be
+enclosed in quotes. For example, if the user enters
+#C:\\Foo1;"E:\\foo,2;";D:\\foo3#, folders called "#C:\\Foo1#", "#E:\\foo,2;#"
+and "#D:\\foo3#" will be created.
+
+
+@CopyFiles
+$ #Copying, moving, renaming and creating links#
+ The following commands can be used to copy, move and rename files and folders:
+
+ Copy ~selected~@SelectFiles@ files                                             #F5#
+
+ Copy the file under cursor regardless of selection        #Shift+F5#
+
+ Rename or move selected files                                   #F6#
+
+ Rename or move the file under the cursor                  #Shift+F6#
+ regardless of selection
+
+ Create ~file links~@HardSymLink@                                           #Alt+F6#
+
+ For a folder: if the folder at the specified target path (relative
+or absolute) exists, the source folder will be copied / moved inside the
+target folder. Otherwise, a new folder will be created at the target
+path and the contents of the source folder will be copied / moved into
+the newly created folder.
+
+ For example, when moving #c:\\folder1\\# to #d:\\folder2\\#:
+
+ - ^<wrap>if #d:\\folder2\\# exists, the contents of #c:\\folder1\\# will be moved into
+#d:\\folder2\\folder1\\#. Otherwise, the contents of #c:\\folder1\\# will be moved into the newly
+created #d:\\folder2\\#.
+
+ If the option “#Process multiple destinations#” is enabled, you can specify
+multiple copy or move targets on the input line. The targets should be separated
+with character “#;#” or “#,#”. If a target name contains these characters,
+enclose it in double quotes.
+
+ If you want to create the destination folder before copying,
+append backslash to its name.
+
+ You can use the ~Find folder~@FindFolder@ dialog to select the target path.
+ The following shortcuts open the dialog with different pre-selected folders:
+ - ^<wrap>#F10# selects the folder from the active panel.
+ - ^<wrap>#Alt+F10# selects the folder from the passive panel.
+ - ^<wrap>#Shift+F10# selects the specified target folder. If several
+paths are entered on the input line, only the first one is used.
+
+ Whether copying, moving or renaming files works for a plugin depends
+upon the plugin functionality.
+
+ The #Access rights# parameter is valid only for the NTFS file system
+and controls how access rights of the created files and folders are set.
+The #Default# option leaves access rights processing to the operating system.
+The #Copy# option applies the access rights of the original objects. The
+#Inherit# option applies the inheritable access rights of the
+destination’s parent folder.
+
+ The “#Already existing files#” parameter controls the behavior
+if the target file with the same name already exists.
+
+ Possible values:
+ - ^<wrap>#Ask# - a ~confirmation dialog~@CopyAskOverwrite@ will be shown;
+ - #Overwrite# - all target files will be replaced;
+ - #Skip# - target files will not be replaced;
+ - #Rename# - existing target files will stay unchanged, copied files will be renamed;
+ - #Append# - target file will be appended with the file being copied;
+ - #Only newer file(s)# - only files with the newer write date and time
+will be copied;
+ - #Also ask on R/O files# - controls whether an additional confirmation
+dialog should be displayed for the read-only files.
+
+ The “#Copy contents of symbolic links#” parameter controls the
+~logic~@CopyRule@ of ~symbolic links~@HardSymLink@ processing.
+
+ #Preserve all timestamps# sets the creation, last access, last write and
+change time of the copies as the originals have them; without it a file
+keeps its last write time.
+
+ #Verify the copies# reads each copied file back and compares it with its
+source; a mismatch is told and the copy never stays under the real name. A
+move deletes the source only after the check has passed.
+
+ To copy only the files that match the user defined criteria, check
+the #Use filter# checkbox, then press the #Filter# button to open the
+~filters menu~@FiltersMenu@. Remember that if you copy a folder and none
+of the files in it match the criteria, the empty folder will #not# be
+created at the destination.
+
+ The copy runs as a task: its progress window has #Background#, #Pause#
+and #Cancel#. A task sent to the background goes on while you work and is
+shown in the screens list (#F12#); copies to the same disk wait for each
+other.
+
+
+@CopyAskOverwrite
+$ #Copying: confirmation dialog#
+ If a file of the same name exists in the target folder the user will be
+prompted to select on of the following actions:
+
+ #Overwrite# - target file will be replaced;
+
+ #Skip# - target file will not be replaced;
+
+ #Rename# - existing file will not be changed, a new name will be given to
+the file being copied;
+
+ #Append# - target file will be appended with the file being copied;
+
+ If #Remember choice# is checked, the selected action will be applied to
+all existing files and the confirmation dialog will not be displayed again for
+the current copying session.
+
+ If sizes and last modification dates are not enough for you to make a decision,
+you can try to inspect the content of the files with internal viewer by moving the cursor
+to any of them and pressing the F3 key.
+
+
+@CopyRule
+$ #Copying: rules#
+ When ~copying/moving~@CopyFiles@ folders and/or
+~symbolic links~@HardSymLink@ the following rules apply:
+
+ #Copying of symbolic links#
+
+ If the "Copy contents of symbolic links" option is on, then a folder (or a
+file) will be created at the destination and the contents of the source
+symbolic link will be copied to it. A link back to a folder being copied is
+reported and left out.
+
+ If the "Copy contents of symbolic links" option is off, then a symbolic
+link pointing to the same target will be created at the destination.
+
+ #Moving of symbolic links#
+
+ If the "Copy contents of symbolic links" option is on, then the contents
+of the source symbolic link will be copied to the destination and the source
+symbolic link is then deleted; what it leads to stays.
+
+ If the "Copy contents of symbolic links" option is off, then the source
+symbolic link will be moved to the destination. Recursive descent of the tree
+will not be made.
+
+
+@HardSymLink
+$ #Hard and Symbolic link#
+ On NTFS volumes you can create #hard links# for files, #directory junctions# for
+folders and #symbolic links# for files and folders using the #Alt+F6# command.
+On Linux the command creates hard and symbolic links.
+
+ #Hard links#
+
+ A #hard link# is an additional directory entry for the given file. When a
+hard link is created, the file is not copied itself, but receives one more name
+or location, while its previous name and location remain intact. Since the
+moment of its creation, a hard link is indistinguishable from the original
+entry.
+
+ When the file size or date changes, all of the corresponding directory
+entries are updated automatically. When a file is deleted, it is not deleted
+physically until all the hard links pointing at it will be deleted. The
+deletion order doesn't matter. When a hard link is deleted into the recycle
+bin, the number of links of a file does not change.
+
+ Hard links can only be created on the same partition as the source file.
+
+ #Directory junctions#
+
+ Directory junctions allows to access to any local folders as to any other
+local folders. For example, if the directory junction D:\\JUNCTION points to
+C:\\WINNT\\SYSTEM32, a program accessing D:\\JUNCTION\\DRIVERS will actually access
+C:\\WINNT\\SYSTEM32\\DRIVERS.
+
+ Directory junctions can not point to network folders.
+
+ #Symbolic links#
+
+ Symbolic links can point to files and folders, local and network ones;
+relative paths are also supported.
+
+ By default, only members of "Administrators" group can create symbolic links,
+this can be changed in the local security settings (or with the developer
+mode of Windows).
+
+
+@FileAttrDlg
+$ #File attributes dialog#
+ With this command it is possible to change file attributes and file time.
+Either single file or group of files can be processed.
+
+ #File attributes#
+
+ Checkboxes used in the dialog can have the following 3 states:
+
+ #[x]# - attribute is set for all selected items
+       (set the attribute for all items)
+
+ #[ ]# - attribute is not set for all selected items
+       (clear the attribute for all items)
+
+ #[?]# - attribute state is not the same for selected items
+       (don't change the attribute)
+
+ When all selected files have the same attribute value, the corresponding
+checkbox will be in 2-state mode - set/clear only. When there are selected
+folders, all checkboxes will always be 3-state.
+
+ Only those attributes will be changed for which the state of the
+corresponding checkboxes was changed from the initial state.
+
+ The #Compressed#, #Encrypted#, #Not indexed#, #Sparse#, #Temporary#,
+#Offline#, #Reparse point# attributes are available only on NTFS drives.
+The #Compressed# and #Encrypted# attributes are mutually exclusive, that is, you can set only
+one of them. The #Integrity stream# and #No scrub data# attributes are supported only on ReFS
+volumes. #More# shows the rest of the attributes.
+
+ #Process subfolders# changes the files and folders inside the selected
+folders too.
+
+ For ~symbolic links~@HardSymLink@ the dialog will display the path where it refers to.
+If this information is not available, then the "#(data not available)#" message will be shown.
+
+ #File date and time#
+
+ Four different file times are supported:
+ - last write time;
+ - creation time;
+ - last access time;
+ - change time.
+
+ If you do not want to change the file time, leave the respective field
+empty. You can push the #Blank# button to clear all the date and time fields
+and then change an individual component of the date or time, for example, only
+month or only minutes. All the other date and time components will remain
+unchanged.
+
+ The #Current# button fills the file time fields with the current time.
+ The #Original# button fills the file time fields with their original
+values. Available only when the dialog is invoked for a single file object.
+ You can also press #*# in date and time fields to copy their values into all the other date and time fields.
+
+ The #System properties# button invoke the system properties dialog for
+selected objects.
+
+ On Linux the dialog shows far2l's Unix attributes: the permissions of the
+owner, the group and the others, the special bits, the owner and the group.
+
+
+@ApplyCmd
+$ #Apply command#
+ With #Apply command# item in ~Files menu~@FilesMenu@ (#Ctrl+G#) it is possible to
+apply a command to each selected file. The same ~special symbols~@MetaSymbols@ as in file
+~associations~@FileAssoc@ and the ~user menu~@UserMenu@ should be used to denote the file name.
+
+ For example, 'type !.!' will output to the screen all selected files, one
+at a time, and the command 'rar32 m !.!.rar !.!' will move all selected files
+into RAR archives with the same names. The command 'explorer /select,!.!' will
+start the Windows Explorer and set the cursor to the current file or directory.
+
+ Each file leaves the selection once its command has run; the selection
+before the command can be restored with #Ctrl+M#.
+
+
+@ElevationDlg
+$ #Request administrative rights#
+ The current user may not have enough rights for certain file system
+operations. In this case Nova Commander asks permission to retry the
+operation with the elevated (administrative) rights.
+
+ Available options:
+
+ #Do this for all current objects#
+ Do not ask for elevated rights during the current file system
+operation.
+
+ #Do not ask again in the current session#
+ During the current session Nova Commander will elevate rights without
+asking the user.
+
+ On Linux the rights are those of root, through #sudo#: the program asks
+for your password.
+
+
+@DriveDlg
+$ #Change drive#
+ This menu (#Alt+F1#, #Alt+F2#) allows to change the current drive of a
+panel or open a new plugin panel.
+
+ Select the item with the corresponding drive letter to change the drive or
+the item with the plugin name to create a new plugin panel. If the panel type
+is not a ~file panel~@FilePanel@, it will be changed to the file panel.
+
+ #Ctrl+A#, #F4# hotkeys invoke the ~file attributes~@FileAttrDlg@ for drives.
+
+ #Ctrl+A#, #F4# hotkeys can be used to assign a hotkey to plugin item.
+
+ #F3# key shows plugin technical information.
+
+ #Del# key can be used:
+ - ^<wrap>to ~disconnect~@DisconnectDrive@ network drives;
+ - to delete a substituted disk;
+ - to detach a virtual disk;
+ - to eject disks from CD-ROM and removable drives.
+
+ #Ins# closes a CD-ROM or connects a remembered network drive.
+
+ The #Shift+Del# hotkey is used to prepare a USB storage device for safe
+removal.
+
+ #Ctrl+1# - #Ctrl+9# toggle displaying of various information:
+
+ #Ctrl+1# - ^<wrap>disk type;
+ #Ctrl+2# - ^<wrap>network name / path associated with a SUBST disk
+/ path to virtual disk container;
+ #Ctrl+3# - ^<wrap>disk label;
+ #Ctrl+4# - ^<wrap>file system;
+ #Ctrl+5# - ^<wrap>disk size and free space (this option has two
+display modes, press twice to see);
+ #Ctrl+6# - ^<wrap>removable disk parameters;
+ #Ctrl+7# - ^<wrap>plugins;
+ #Ctrl+8# - ^<wrap>CD parameters;
+ #Ctrl+9# - ^<wrap>network parameters.
+
+ #F9# shows the ~dialog~@ChangeDriveMode@ to control displaying
+of this information.
+
+ If the option "~Use Ctrl+PgUp to change drive~@InterfSettings@" is enabled,
+pressing #Ctrl+PgUp# works the same as pressing #Esc# - cancels drive selection
+and closes the menu.
+
+ Pressing #Shift+Enter# invokes the Windows Explorer showing the root
+directory of the selected drives (works only for disk drives and not for
+plugins).
+
+ #Ctrl+H# shows unmapped volumes.
+
+ #Shift+F6# allows to change the volume label.
+
+ #Ctrl+R# allows to refresh the disk selection menu.
+
+ #Shift+F9# in the plugins list opens the configuration dialog of the
+currently selected plugin.
+
+ On Linux, which has no drives, this menu is far2l's ~location menu~@LocationMenu@: the
+other panel's folder, the home folder, the root, the mounts, your favorites
+and the folder shortcuts as bookmarks.
+
+ See also: common ~menu~@MenuCmd@ keyboard commands.
+
+
+@ChangeDriveMode
+$ #Change Drive Menu Options#
+ The dialog allows to control the information shown in the
+~Change drive~@DriveDlg@ menu.
+
+ #Show disk type#
+ Show disk type: “fixed”, “network”, etc.
+ Key combination in #Change drive# menu: #Ctrl+1#.
+
+ #Show disk label#
+ Show disk label (if available).
+ Key combination in #Change drive# menu: #Ctrl+3#.
+
+ #Use shell name#
+ Request the disk name from Windows Shell.
+ Key combination in #Change drive# menu: #Ctrl+3# (press twice).
+
+ #Show file system type#
+ Show file system type: “NTFS”, “FAT”, etc.
+ Key combination in #Change drive# menu: #Ctrl+4#.
+
+ #Show size#
+ Show disk size and free space.
+ Key combination in #Change drive# menu: #Ctrl+5#.
+
+ #Show size as a decimal fraction#
+ Show disk size and free space as a decimal fraction with no more
+than three digits before decimal point. If this option is on, 1 GiB (2
+to the power of 30) will be shown as #1.00 G#, otherwise as #1024 M#.
+ Key combination in #Change drive# menu: #Ctrl+5# (press twice).
+
+ #Show plugins#
+ Show plugins.
+ Key combination in #Change drive# menu: #Ctrl+7#.
+
+ #Sort plugins by hotkey#
+ If this option is turned #off#, plugin list is sorted by name;
+otherwise by hotkey.
+
+ #Show CD drive parameters#
+ If this option is turned on, the program will attempt to detect CD drive
+type.
+ Key combination in #Change drive# menu: #Ctrl+8#.
+
+ #Detect virtual disks#
+ Detect virtual disks (VHD, VHDX). This could wake up sleeping hard drives.
+
+
+@DisconnectDrive
+$ #Disconnect network drive#
+ You can disconnect a network drive by pressing #Del# in the
+~Change Drive menu~@DriveDlg@.
+
+ The option #[x] Reconnect at logon# is enabled only for permanently
+connected network drives.
+
+ The confirmation can be disabled in the ~confirmations~@ConfirmDlg@ dialog.
+
+
+@FindFile
+$ #Find file#
+ This command (#Alt+F7#) allows to locate in the folder tree one or more
+files and folders matching one or more ~wildcards~@FileMasks@ (delimited with
+commas). It can also be used with file systems emulated by plugins.
+
+ Optional text string can be specified to find only files containing this
+text. If the string is entered, the option #Case sensitive# selects case
+sensitive comparison.
+
+ The option #Whole words# will let to find only the text that is separated
+from other text with spaces, tab characters, line breaks or standard
+separators, which by default are: #!%^&*()+|{}:"<>?`-=\\[];',./#.
+
+ #Fuzzy search# is diacritical insensitive, treats ligatures equivalent
+to their corresponding multicharacter sequences and fancy numerals
+to corresponding number characters, and ignores some other minor
+differences.
+
+ By selecting #Hex# option you can search for the files containing hexadecimal
+sequence of the specified bytes. In this case, #Case sensitive#, #Whole words#,
+#Fuzzy search#, #Using code page# and #Search for folders# options are disabled
+and their values do not affect the search process.
+
+ #Not containing# allows to find files #not# containing the specified text or code.
+
+ Dropdown list #Using code page# allows to choose a specific code page
+to be used for the search. If the item #All standard code pages# is selected
+in the dropdown list, the program will use all standard code pages (ANSI, OEM,
+UTF-8, UTF-16, UTF-16 BE), as well as the favorite code pages. To search using a
+custom set of code pages, select required code pages in the dropdown list with
+the #Ins# or #Space# keys, then choose #Selected code pages# menu item.
+
+ If the option #Search in archives# is set, the program also performs the
+search in archives with known formats. However, using this option significantly
+decreases the performance of the search. Nested archives are not searched.
+
+ The #Search for folders# option includes in search list those folders, that
+match the wildcards. Also the counter of found files takes account of found
+folders.
+
+ The #Search in symbolic links# option allows searching files in
+~symbolic links~@HardSymLink@ along with normal sub-folders.
+
+ #Search in alternate streams# - besides the primary data stream (which is
+the content of the file itself), allows to search alternate named data streams
+supported by some file systems (for example, #NTFS#).
+
+ Search can be performed:
+ - ^<wrap>in all non-removable drives;
+ - in all local drives, except removable and network;
+ - in all folders specified in the %PATH% environment variable (not including subfolders).
+ - in all folders from the drive root, in the find dialog one can change disk drive of the search;
+ - from the current folder;
+ - in the current folder only
+ - in selected folders.
+
+ The search parameters are saved in the configuration.
+
+ Check the #Use filter# checkbox to search for files according to user
+defined conditions. Press the #Filter# button to open the ~filters menu~@FiltersMenu@.
+
+ The #Advanced# button invokes the ~find file advanced options~@FindFileAdvanced@
+dialog that can be used to specify extended set of search properties.
+
+
+@FindFileAdvanced
+$ #Find file advanced options#
+ #Search only in the first# - The string entered in the #Containing text#
+(or #Containing hex#) field can be searched for not only in the whole
+file, but also within the specified range at the beginning of the file.
+If the specified value is less than the file size, the rest of the file
+is ignored even if the searched for sequence exists there.
+
+ The following file size suffixes can be used:
+ - #B# for bytes (no suffix also means bytes);
+ - #K# for kilobytes;
+ - #M# for megabytes;
+ - #G# for gigabytes;
+ - #T# for terabytes;
+ - #P# for petabytes;
+ - #E# for exabytes.
+
+ These units are binary rather than decimal, e.g. 1K is 1024 bytes, not 1000.
+ To specify decimal units, use lowercase letters, e.g. 1k.
+
+ #Column types# - Allows to specify search results output format.
+Column types are encoded with one or more characters delimited with commas;
+they are the ones of the ~file panel modes~@PanelViewModes@ (S, P, D, T, DM, DC,
+DA, DE, A).
+
+ #Column widths# - allows to change column widths in the search results
+output. If the width equals 0, the default value is used.
+
+ Unlike the panel modes, the search results can have only one column.
+File name is always displayed and added automatically as the last column.
+
+ To display only file names without additional attributes in the search
+results, leave the “Column types” field empty.
+
+ Default field values are:
+ “Column types”  - D,S,A
+ “Column widths” - 14,13,0
+
+
+@FindFileResult
+$ #Find file: control keys#
+ While ~search~@FindFile@ is in progress or when it is finished, you can use
+the cursor keys to scroll the files list and the buttons to perform required
+actions.
+
+ During or after search the following buttons are available:
+
+@-
+ #New search#      Start new search session.
+
+ #Go to#           Breaks current search, changes panel folder
+                 and moves cursor to the selected file.
+
+ #View#            View selected file. If search is not completed,
+                 it will continue in the background while the file
+                 is viewed.
+
+ #Panel#           Create a temporary panel and fill it with the
+                 results of the last file search.
+
+ #Background#      The search goes on in the background; the
+                 screens list (#F12#) brings its results back.
+
+ #Stop#            Break current search. Available while search
+                 is in progress.
+
+ #Cancel#          Close the search dialog.
+@+
+
+ During or after search you can view or edit found files.
+
+ View                                     #F3, Alt+F3, Ctrl+Shift+F3#
+
+ #F3# or #Alt+F3# invokes internal, external or associated viewer,
+depending on file type and ~Viewer settings~@ViewerSettings@.
+#Ctrl+Shift+F3# always invokes internal viewer regardless of file associations.
+
+ Edit                                     #F4, Alt+F4, Ctrl+Shift+F4#
+
+ #F4# or #Alt+F4# invokes internal, external or associated editor,
+depending on file type and ~Editor settings~@EditorSettings@.
+#Ctrl+Shift+F4# always invokes internal editor regardless of file associations.
+
+
+@FindFolder
+$ #Find folder#
+ This command (#Alt+F10#) allows a quick look for the required folder in the
+folders tree.
+
+ To select a folder you can use the cursor keys or type first characters of
+the folder.
+
+ Press #Enter# to switch to the selected folder.
+
+ #Ctrl+R# and #F2# force the rescan of the folders tree.
+
+ #Gray +# and #Gray -# should move up and down the tree to the next branch
+on the same level.
+
+ #F5# allows to maximize the window, pressing #F5# again will restore the
+window to the previous size.
+
+ By pressing #Ctrl+Enter#, you can cycle through the folders matching the
+part of the filename that you have already entered. #Ctrl+Shift+Enter# allows
+to cycle backwards.
+
+
+@Filter
+$ #Filter#
+ Operations filter is used to process certain file groups according to
+rules specified by the user, if those rules are met by some file it
+will be processed by a corresponding operation. A filter can have several
+rule sets.
+
+ The filter dialog consists of the following elements:
+
+ #Filter name#
+ A title that will be shown in the ~filters menu~@FiltersMenu@. This field can be empty.
+
+ #Mask#
+ One or several ~file masks~@FileMasks@.
+ Filter conditions are met if file mask analysis is on and its name matches any of the given file
+masks. If mask analysis is off, file name is ignored.
+
+ #Size#
+ Minimum and maximum files size. The following file size suffixes can be used:
+ - #B# for bytes (no suffix also means bytes);
+ - #K# for kilobytes;
+ - #M# for megabytes;
+ - #G# for gigabytes;
+ - #T# for terabytes;
+ - #P# for petabytes;
+ - #E# for exabytes.
+
+ These units are binary rather than decimal, e.g. 1K is 1024 bytes, not 1000.
+ To specify decimal units, use lowercase letters, e.g. 1k.
+
+ Filter conditions are met if file size analysis is on, and it is inside the given range.
+If nothing is specified (empty line) for one or both range boundaries then file size for that
+boundary is not limited.
+
+ Example:
+ >= 1K - select files greater than or equal to 1 kilobyte
+ <= 1M - to less than or equal to 1 megabyte
+
+ #Date/time#
+ Starting and ending file date/time.
+You can specify the date/time of last file #write#, file #creation#, last #access# and #change#.
+ #Current# allows to fill the date/time fields with the current date/time after which you
+can change only the needed part of the date/time fields, for example only the month or minutes.
+ #Blank# will clear the date/time fields. #UTC# shows the dates in UTC and back.
+ Filter conditions are met if file date/time analysis is on and its date/time is in the
+given range and corresponds to the given type. If one or both of the date/time limit
+fields are empty then the date/time for that type is not limited.
+
+ Example:
+ <= 31.01.2010 - select files up to 31 numbers
+ >= 01.01.2010 - but after Jan. 1, 2010
+
+ Option #Relative# allows you to switch to work with the date in relative time.
+The logic at work this option is similar to arithmetic with negative numbers.
+
+ Example:
+ <= 0  - select files in the period from the "Today"
+ >= 30 - and 30-days ago, including
+
+ #Attributes#
+ Inclusion and exclusion attributes.
+
+ Filter conditions are met if file attributes
+analysis is on and it has all of the inclusion
+attributes and none of the exclusion attributes:
+
+ #[x]# - ^<wrap>inclusion attribute - the file must have this attribute.
+ #[ ]# - ^<wrap>exclusion attribute - the file must not have this attribute.
+ #[?]# - ^<wrap>ignore this attribute.
+
+ #Has more than one hardlink#
+ Condition evaluates to true, if piece of data, which current file is
+pointing, is also pointed at least by one another file.
+ #Warning#: Enabling of this option can cause a significant slowdown.
+
+ To quickly disable one or several conditions, uncheck the corresponding
+checkboxes. The #Reset# button will clear all of the filter conditions.
+
+
+@FiltersMenu
+$ #Filters menu#
+ Using the #Filters menu# (#Ctrl+I#) you can define a set of file types with
+user defined rules according to which files will be processed in the area of
+operation this menu was called from.
+
+ The filters menu consists of two parts. In the upper part custom #User#
+#filters# are shown, the lower part contains file masks of all the files that
+exist in the current panel (including file masks that are selected in the
+current area of operation the menu was called from even if there are no files
+that match those mask in the current panel).
+
+ For the #User filters# the following commands are available:
+
+ #Ins#        Create a new filter, an empty ~filter~@Filter@ settings
+            dialog will open for you to set.
+
+ #F4#         Edit an existing ~filter~@Filter@.
+
+ #F5#         Duplicate an existing ~filter~@Filter@.
+
+ #Del#        Remove a filter.
+
+ #Ctrl+Up#    Move a filter one position up.
+
+ #Ctrl+Down#  Move a filter one position down.
+
+ To control the #User filters# and also the auto-generated filters (file
+masks) the following commands are available:
+
+@-
+ #Space#,              Items selected using #Space# or ‘#+#’ are
+ #Plus#                marked by ‘+’. If such items are present
+                     then only files that match them will be
+                     processed.
+
+ #Minus#               Items selected using ‘#-#’ are marked by ‘-’,
+                     and files that match then will not be
+                     processed.
+
+ #I# and #X#             Similar to #Plus# and #Minus# respectively,
+                     but have higher priority when matching.
+
+ #Backspace#           Clear selection from the current item.
+
+ #Shift+Backspace#     Clear selection from all items.
+@+
+
+ Filters selection is stored in the configuration.
+
+ When a filter is used in a panel, it is indicated by ‘*’ after the sort
+mode letter in the upper left corner of the panel.
+
+ Filters menu is used in the following areas:
+ - ~File panel~@FilePanel@;
+ - ~Copying, moving, renaming and creating links~@CopyFiles@;
+ - ~Find file~@FindFile@;
+ - ~Selecting files~@SelectFiles@.
+
+ See also: common ~menu~@MenuCmd@ keyboard commands.
+
+
+@History
+$ #History#
+ The commands history (#Alt+F8#) shows the list of previously executed
+commands. Besides the cursor control keys, the following keyboard shortcuts
+are available:
+
+ Re-execute a command                                         #Enter#
+
+ Re-execute a command in a new window                   #Shift+Enter#
+
+ Re-execute a command as administrator               #Ctrl+Alt+Enter#
+
+ Copy a command to the command line                      #Ctrl+Enter#
+
+ Clear the commands history                                     #Del#
+
+ Lock/unlock the current history item                           #Ins#
+
+ Delete the current history item                          #Shift+Del#
+
+ Copy the text of the current command to the clipboard       #Ctrl+C#
+ without closing the list or                               #Ctrl+Ins#
+
+ Show the folder the command was given in                        #F3#
+
+ To go to the previous or next command directly from the command line, you
+can press #Ctrl+E# or #Ctrl+X# respectively.
+
+ If you want to save the commands history after exiting the program, use the
+respective option in the ~System settings~@SystemSettings@ dialog.
+
+ Locked items will not be deleted when clearing the history.
+
+ See also: common ~menu~@MenuCmd@ keyboard commands.
+
+
+@HistoryViews
+$ #History: file view and edit#
+ The file view history (#Alt+F11#) shows the list of files that have been
+recently viewed or edited. Besides the cursor control keys, the following
+keyboard shortcuts are available:
+
+ Reopen a file for viewing or editing                         #Enter#
+
+ Copy the file name to the command line                  #Ctrl+Enter#
+
+ Clear the history list                                         #Del#
+
+ Delete the current history item                          #Shift+Del#
+
+ Lock/unlock the current history item                           #Ins#
+
+ Refresh list and remove non-existing entries                #Ctrl+R#
+
+ Copy the text of the current history item to the            #Ctrl+C#
+ clipboard without closing the list or                     #Ctrl+Ins#
+
+ Open a file in the editor                                       #F4#
+
+ Open a file in the viewer                                       #F3#
+
+ Items of the view and edit history are moved to the end of the list after
+they are selected. You can use #Shift+Enter# to select an item without changing
+its position.
+
+ If you want to save the view and edit history after exiting the program, use
+the respective option in the ~System settings~@SystemSettings@ dialog.
+
+ Remarks:
+
+ 1. ^<wrap>List refresh operation (Ctrl+R) can take a considerable amount
+of time if a file was located on a currently unavailable remote resource.
+ 2. ^<wrap>Locked items will not be deleted when clearing or refreshing the history.
+
+ See also: common ~menu~@MenuCmd@ keyboard commands.
+
+
+@HistoryFolders
+$ #History: folders#
+ The folders history (#Alt+F12#) shows the list of folders that have been
+recently visited. Besides the cursor control keys, the following keyboard
+shortcuts are available:
+
+ Go to the current folder in the list                         #Enter#
+
+ Open the selected folder in the passive panel     #Ctrl+Shift+Enter#
+
+ Copy the folder name to the command line                #Ctrl+Enter#
+
+ Clear the history list                                         #Del#
+
+ Delete the current history item                          #Shift+Del#
+
+ Lock/unlock the current history item                           #Ins#
+
+ Refresh list and remove non-existing entries                #Ctrl+R#
+
+ Copy the text of the current history item to the            #Ctrl+C#
+ clipboard without closing the list or                     #Ctrl+Ins#
+
+ Items of the folders history are moved to the end of the list after they
+are selected. You can use #Shift+Enter# to select an item without changing its position.
+
+ If you want to save the folders history after exiting the program, use the
+respective option in the ~System settings~@SystemSettings@ dialog.
+
+ Remarks:
+
+ 1. ^<wrap>List refresh operation (Ctrl+R) can take a considerable amount
+of time if a folder was located on a currently unavailable remote resource.
+ 2. ^<wrap>Locked items will not be deleted when clearing or refreshing the history.
+
+ See also: common ~menu~@MenuCmd@ keyboard commands.
+
+
+@TaskList
+$ #Task list#
+ The task list (#Ctrl+W#) displays the windows of the running programs.
+Every line contains PID and window caption or path to executable.
+
+ From the task list you can switch to the task window (#Enter#), or kill the
+task with the #Del# key. Be careful when killing a task. It stops the task
+immediately, and any unsaved information will be lost, so it should be used
+only when really necessary, for example to interrupt a program which does not
+respond.
+
+ #Ctrl+R# allows to refresh the task list.
+
+ #F2# Switch between displaying of window caption and path to executable.
+
+ On Linux it is far2l's list of processes: time, PID, user, name, processor
+load and memory of each, read again every second (#Ctrl+R# stops and starts
+that); #t#, #n#, #i#, #c#, #m# sort by time, name, PID, load and memory (in
+capitals the other way); #Del# ends the process (SIGTERM), #Shift+Del# kills
+it (SIGKILL), #Enter# takes the panel to its /proc folder.
+
+ See also: common ~menu~@MenuCmd@ keyboard commands.
+
+
+@ScrSwitch
+$ #Screens switching#
+ Nova Commander allows to open several instances of the internal viewer and
+editor at the same time. Use #Ctrl+Tab#, #Ctrl+Shift+Tab# or #F12# to switch
+between panels and screens with these instances. #Ctrl+Tab# switches to the
+next screen, #Ctrl+Shift+Tab# to the previous, #F12# shows a list of all
+available screens.
+
+ The screens list also holds the work going on in the background: copies,
+moves and deletions, searches and commands. #Enter# brings one to the front
+(a task's progress, a search's results, a command's output), #Del# removes one
+that has ended.
+
+ While a command runs on the user screen, #Ctrl+Shift+Tab# (or
+#Ctrl+Shift+F12#) sends it to the background and the panels come back.
+
+ See also: common ~menu~@MenuCmd@ keyboard commands.
+
+
+@UserMenu
+$ #User menu#
+ The user menu (#F2#) exists to facilitate calls of frequently used
+operations. It contains a number of user defined commands and command
+sequences, executed when invoking the user menu. The menu can contain
+submenus. ~Special symbols~@MetaSymbols@ are supported both in the commands
+and in the command titles. Note that !?<title>?<init>! symbol can be used to
+enter additional parameters directly before executing commands.
+
+ With the #Edit user menu# command from the ~Commands menu~@CmdMenu@, you
+can edit or create main or local user menu. There can only be one main user
+menu. The main user menu is called if no local menu for the current folder is
+available. The local menu can be placed in any folder. You can switch between
+the main menu and the user menu by pressing #Shift+F2#. Also you can call the
+user menu of the parent folder by pressing #BS#.
+
+ You can add command separators to the user menu. To do this, you should add
+a new menu command and define "#--#" as "hot key". To delete a menu separator,you
+must switch to file mode with #Alt+F4# key.
+
+ User menu items can be moved with #Ctrl+Up# or #Ctrl+Down# key combinations.
+
+ To execute a user menu command, select it with cursor keys and press #Enter#.
+You can also press the hot key assigned to the required menu item.
+
+ You can delete a submenu or menu item with the #Del# key, insert new
+submenu or menu item with the #Ins# key or edit an existing submenu or menu
+item with the #F4# key. Press #Alt+F4# to edit the menu in text file form.
+
+ It is possible to use digits, letters and function keys (#F1#…#F24#) as
+hot keys in user menu. If #F1# or #F4# is used, its original function in user
+menu is overridden. However, you still can use #Shift+F4# to edit the menu.
+
+ When you edit or create a menu item, you should enter the hot key for fast
+item access, the item title which will be displayed in the menu and the command
+sequence to execute when this item will be selected.
+
+ When you edit or create a submenu, you should enter the hot key and the
+item title only.
+
+ User menus are stored in text files named #UserMenu.ini#:
+ - ^<wrap>the main menu is in the #settings# folder beside the program;
+ - the local user menu is located in the current folder.
+
+ The commands of an item run one after another, as the command line runs
+them, each once the one before has ended.
+
+ To close the menu even if submenus are open use #Shift+F10#.
+
+ See also: common ~menu~@MenuCmd@ keyboard commands.
+
+
+@FileAssoc
+$ #File associations#
+ Nova Commander supports file associations, that allow to associate various
+actions to running, viewing and editing files with a specified
+~mask~@FileMasks@.
+
+ You can add new associations with the #File associations# command in the
+~Commands menu~@CmdMenu@.
+
+ You can define several associations for one file type and select the
+desired association from the menu.
+
+ The following actions are available in the associations list:
+
+ #Ins#        - ~add~@FileAssocModify@ a new association
+
+ #F4#         - ~edit~@FileAssocModify@ the current association
+
+ #Del#        - delete the current association
+
+ #Ctrl+Up#    - move association up
+
+ #Ctrl+Down#  - move association down
+
+ See also: common ~menu~@MenuCmd@ keyboard commands.
+
+
+@FileAssocModify
+$ #File associations: editing#
+ It is possible to specify six commands associated with each file type
+specified as a ~mask~@FileMasks@:
+
+@-
+ #Execute command#               Performed if #Enter# is pressed
+ #(used for Enter)#
+
+ #Execute command#               Performed if #Ctrl+PgDn# is pressed
+ #(used for Ctrl+PgDn)#
+
+ #View command#                  Performed if #F3# is pressed
+ #(used for F3)#
+
+ #View command#                  Performed if #Alt+F3# is pressed
+ #(used for Alt+F3)#
+
+ #Edit command#                  Performed if #F4# is pressed
+ #(used for F4)#
+
+ #Edit command#                  Performed if #Alt+F4# is pressed
+ #(used for Alt+F4)#
+@+
+
+ The association can be described in the #Description of the association# field.
+
+ ~Special symbols~@MetaSymbols@ can be used in the associated command.
+
+ A command whose check box is off is not used. With no association for a
+key, the key does what it does without them.
+
+
+@MetaSymbols
+$ #Special symbols#
+ The following special symbols can be used in ~associated commands~@FileAssoc@,
+~user menu~@UserMenu@ and the command ~"Apply command"~@ApplyCmd@:
+
+ #!!#       ^<wrap>The ‘!’ character
+ #!#        File name without extension
+ #!~~#       Short file name without extension (the long one here)
+ #!`#       Extension without file name (ext)
+ #!`~~#      Short extension without file name (the long one here)
+ #!.!#      File name with extension
+ #!-!#      Short file name with extension (the long one here)
+ #!+!#      Similar to !-!
+ #!@@!#      Name of a file with a list of selected file names
+ #!$!#      Name of a file with a list of selected short file names
+ #!&#       List of selected files
+ #!&~~#      List of selected short file names
+ #!:#       Current drive in the format "C:". For remote folders - "\\\\server\\share"
+ #!\\#       Current path
+ #!/#       Short name of the current path
+ #!=\\#      Current path considering ~symbolic links~@HardSymLink@.
+ #!=/#      Short name of the current path considering ~symbolic links~@HardSymLink@.
+ #!?!#      Description of the current file (empty: there are no descriptions yet)
+
+ #!?<title>?<init>!#
+ This symbol is replaced by user input, when
+executing command. <title> and <init> - title and initial text of edit control.
+ Several such symbols are allowed in the same line, for example:
+ grep !?Search for:?! !?In:?*.*!
+
+ All the questions of a command are asked in one dialog titled with the
+item's label.
+
+ In <title> and <init> the usage of other meta-symbols is allowed by enclosing them in brackets, e.g.
+grep !?Find in (!.!):?!.
+
+ #!###
+ "!##" prefix forces all subsequent special symbols
+to refer to the passive panel (see note 3).
+For example, !##!.! denotes the name of the current
+file on the passive panel.
+
+ #!^#
+ "!^" prefix forces all subsequent special symbols
+to refer to the active panel (see note 3).
+For example, !^!.! denotes a current file name on
+the active panel, !##!\\!^!.! - a file on the passive
+panel with the same name as the name of the current
+file on the active panel.
+
+ #![#
+ "![" prefix forces all subsequent special symbols
+to refer to the left panel (see note 3).
+
+ #!]#
+ "!]" prefix forces all subsequent special symbols
+to refer to the right panel (see note 3).
+
+ Notes:
+
+ 1. ^<wrap>When handling special characters, the program substitutes only the string
+corresponding to the special character. No additional characters (for example,
+quotes) are added, and you should add them yourself if it is needed. For
+example, if a program used in the associations requires a file name to be
+enclosed in quotes, you should specify #program.exe "!.!"# and not
+#program.exe !.!#.
+
+ 2. ^<wrap>The following modifiers can be used with the special symbols #!@@!# and #!$!#:
+    #Q# - enclose names in quotes;
+    #S# - use ‘/’ instead of ‘\\’ in pathnames;
+    #F# - use full pathnames;
+    #W# - use UTF-16 (Little endian) code page (UTF-8 otherwise).
+
+    ^<wrap>The following modifiers can be used with the special symbols #!&# and #!&~~#:
+    #Q# - enclose each name in quotes. This is the default, if no modifier is specified.
+    #q# - do not enclose names in quotes.
+
+ 3. ^<wrap>The prefixes "!##", "!^", "![" and "!]" work as toggles. The effect
+of these prefixes continues up to the next similar prefix.
+
+ 4. ^<wrap>If it is needed to pass to a program a name with an ending
+backslash, use quotes, e.g. #"!"\\#.
+
+
+@FolderShortcuts
+$ #Folder shortcuts#
+ Folder shortcuts are designed to provide fast access to frequently used
+folders. Press #Ctrl+Shift+0…9# (or #Alt+Shift+0…9#) to add the current folder
+to a shortcut. To change to the folder recorded in the shortcut, press
+#RightCtrl+0…9#. If #RightCtrl+0…9# pressed in edit line, it inserts the
+shortcut path into the line.
+
+ A shortcut can hold several folders: #RightCtrl+0…9# then shows them in a
+list. There #Enter# goes to the folder, #Ins# adds the panel's folder, #Del#
+removes the line, #F4# changes its title and path, #Ctrl+Up# and #Ctrl+Down#
+move it.
+
+ The #Folder shortcuts# item in the ~Commands menu~@CmdMenu@ can be
+used to view, set, edit and delete folder shortcuts.
+
+ See also: common ~menu~@MenuCmd@ keyboard commands.
+
+
+@OSCommands
+$ #Operating system commands#
+ Nova Commander executes the following operating system commands
+itself, without invoking operating system command processor:
+
+ #disk:#
+ Changes the current drive on the active panel to the specified “disk”.
+
+ #CD [disk:]path# or #CHDIR [disk:]path#
+ Changes the current path on the active panel to the specified
+“path”. If the drive letter is specified, the current drive is also
+changed.
+
+ #CHCP nnn#
+ Sets the active code page number.
+
+ #SET variable=[string]#
+ Sets environment “variable” to the value “string”. If “string”
+is not specified, the environment “variable” is removed. Later commands
+get it.
+
+ #PUSHD [path]#
+ Stores the current path for use by the “POPD” command.
+If “path” is specified, changes the current path on the active panel to it.
+The stack is shown in the FARDIRSTACK variable.
+
+ #POPD#
+ Changes the current path on the active panel to that stored by the “PUSHD” command.
+
+ #CLRD#
+ Clears the stack of paths stored by the “PUSHD” command.
+
+ #TITLE [string]#
+ Sets the “string” as the title of the console window.
+
+ #EXIT [code]#
+ Exits Nova Commander, with the exit code given.
+
+ Notes:
+
+ 1. ^<wrap>If the command syntax does not match one of the listed
+above, the program will invoke the operating system command processor to execute the command.
+ 2. ^<wrap>The program executes the commands listed above in the following contexts:
+ - ~Command line~@CmdLineCmd@
+ - ~Apply command~@ApplyCmd@
+ - ~User menu~@UserMenu@
+ - ~File associations~@FileAssoc@
+
+
+@Viewer
+$ #Viewer: control keys#
+ Navigation keys
+
+ The behavior of navigation keys depends on the ~view mode~@ViewerMode@.
+
+ The following keys work in all modes:
+
+@-
+ #Up#                 Line up
+ #Down#               Line down
+ #PgUp#               Screenful up
+ #PgDn#               Screenful down
+ #Home, Ctrl+Home#    Beginning of the file
+ #End, Ctrl+End#      End of the file
+@+
+
+ The following additional keys work in #text mode without line wrap#:
+
+@-
+ #Left#               One column left
+ #Right#              One column right
+ #Ctrl+Left#          20 columns left
+ #Ctrl+Right#         20 columns right
+ #Ctrl+Shift+Left#    Show the leftmost column
+@+
+
+ The following additional keys work in #dump# and #hex# modes:
+
+ #Ctrl+Left#          ^<wrap>Shift all characters (#dump# mode) or bytes (#hex# mode) to the right
+moving the last character (byte) of a row to the first position of the next row
+ #Ctrl+Right#         ^<wrap>Shift all characters (#dump# mode) or bytes (#hex# mode) to the left
+moving the first character (byte) of a row to the last position of the previous row
+
+ The following additional keys work in #hex mode#:
+
+@-
+ #Alt+Left#           Decrement the number of bytes per row
+ #Alt+Right#          Increment the number of bytes per row
+ #Ctrl+Alt+Left#      Decrease the number of bytes per row to a multiple of 16
+ #Ctrl+Alt+Right#     Increase the number of bytes per row to a multiple of 16
+ #F2#                 Turn byte editing on: hex digits or characters
+                    overwrite the bytes, #F2# again writes them
+                    into the file
+@+
+
+ Viewer commands
+
+ #F1#                 ^<wrap>Help
+ #F2#                 ^<wrap>Toggle line wrap/unwrap in #text# mode, or change ~view mode~@ViewerMode@
+ #Shift+F2#           ^<wrap>Toggle wrap type (characters or words) in #text# ~view mode~@ViewerMode@
+ #F4#                 ^<wrap>Toggle ~view mode~@ViewerMode@ to #hex# and back
+ #Shift+F4#           ^<wrap>Select ~view mode~@ViewerMode@: #text#, #hex#, or #dump#
+ #F6#                 ^<wrap>Switch to ~editor~@Editor@
+ #F7#                 ^<wrap>~Search~@ViewerSearch@
+ #Shift+F7, Space#    ^<wrap>Continue searching forward
+ #Alt+F7#             ^<wrap>Continue searching backwards
+ #F8#                 ^<wrap>Switch between OEM and ANSI code pages
+ #Shift+F8#           ^<wrap>Select code page using the ~Code pages~@CodePagesMenu@ menu
+ #Alt+F8#             ^<wrap>~Change current position~@ViewerGotoPos@
+ #Alt+Shift+F9#       ^<wrap>Open ~Viewer settings~@ViewerSettings@ dialog
+ #Numpad5,F3,F10,Esc# ^<wrap>Quit viewer
+ #Ctrl+F10#           ^<wrap>Jump to the current file on the active file panel
+ #F11#                ^<wrap>Open plugin commands menu
+ #Alt+F11#            ^<wrap>Display ~file view and edit history~@HistoryViews@
+ #Gray +#             ^<wrap>View the next file on the active file panel
+ #Gray -#             ^<wrap>View the previous file on the active file panel
+ #Ctrl+O#             ^<wrap>Show user screen
+ #Ctrl+B#             ^<wrap>Toggle functional key bar at the bottom of the screen
+ #Ctrl+Shift+B#       ^<wrap>Toggle status line
+ #Alt+BS, Ctrl+Z#     ^<wrap>Undo position change
+ #RightCtrl+0…9#      ^<wrap>Set bookmark 0…9 at the current position
+ #Ctrl+Shift+0…9#     ^<wrap>Set bookmark 0…9 at the current position (#Alt+Shift+0…9# too)
+ #LeftCtrl+0…9#       ^<wrap>Go to bookmark 0…9
+ #Ctrl+Ins, Ctrl+C#   ^<wrap>Copy the text found by the ~search~@ViewerSearch@ to the clipboard.
+ #Ctrl+U#             ^<wrap>Unselect the text
+
+ Notes:
+
+ 1. ^<wrap>A file of any size opens at once: the viewer reads only the part
+on the screen. Text files are coloured by their ~syntax~@SyntaxHighlighting@ (see
+~Viewer settings~@ViewerSettings@).
+
+ 2. ^<wrap>The search (#F7#) starts from the beginning of the currently
+visible area and runs in the background; #Esc# stops it.
+
+
+@ViewerMode
+$ #Viewer: view modes#
+ The viewer can render the content of the file in three modes:
+#text#, #hex#, and #dump#. Current mode is indicated with a character
+on the first (status) line of the window, to the left of the current
+code page number:
+ - #t#: text,
+ - #h#: hex,
+ - #d#: dump.
+
+ When a file is opened, if #Save view mode# option in the
+~Viewer settings~@ViewerSettings@ dialog is on and the file exists
+in ~File view and edit history~@HistoryViews@, the last used view mode
+is selected. Otherwise, if #Detect dump view mode# option in the
+~Viewer settings~@ViewerSettings@ dialog is on and the file is
+considered binary, the #dump# mode is selected. Otherwise, the #text# mode
+is selected.
+
+ The view mode can be changed manually with the following keys:
+
+ #Shift+F4#
+ Opens the #View mode# menu. If #text# or #dump#
+mode is selected, it becomes the #base# mode; selecting #hex# mode
+switches the current mode but does not change the base mode.
+
+ #F4#
+ Switches #text# or #dump# mode to #hex#, and
+#hex# mode to the base (#text# or #dump#) mode most recently selected
+in the #View mode# menu.
+
+ #F2#
+ In the #text# mode toggles line wrap/unwrap and switches #dump# mode to
+#text#. In the #hex# mode it turns byte editing on.
+
+ #Text# mode
+
+ In the #text# mode viewer renders file content interpreting byte
+sequences as character strings using the encoding defined by the current
+code page. Text lines are broken at any conventional line delimiter
+(CR LF, LF or CR).
+
+ Long text lines which do not fit into the window can be either
+truncated or wrapped over multiple screen rows. The #F2# key switches
+between #wrap# and #truncate# modes. In #wrap# mode, #Shift+F2# key
+combination controls whether the lines can be broken inside a word.
+
+ In #truncate# mode, the text can be scrolled horizontally within the
+window. If #Show scrolling arrows# in the ~Viewer settings~@ViewerSettings@
+dialog is on, the truncated lines are indicated with the #«# and #»#
+characters at the corresponding edge of the window.
+
+ #Dump# mode
+
+ In the #dump# mode there is no notion of a text line. The viewer renders
+file content character by character without regard of line breaks or
+control codes which are treated as ordinary characters, a screen's width a
+row.
+
+ #Hex# mode (hexadecimal codes)
+
+ In the #hex# mode viewer renders hexadecimal representation of the
+bytes in the file. Each row starts with the hexadecimal offset of the
+first byte and ends with the character representation of the bytes
+of the row. A character whose bytes go on past its position shows #›# for
+them.
+
+
+@ViewerGotoPos
+$ #Viewer: go to specified position#
+ This dialog (#Alt+F8#) allows to change the position in the internal viewer.
+
+ You can enter an absolute or relative value or percentage, in decimal or hexadecimal.
+ For relative add #+# or #-# before the value.
+ For percentage add #%# after the value.
+ For decimal either add #m# after the value or uncheck the #Hex value#.
+ For hexadecimal either add #0x# or #$# before the value, #h# after the value, or check the #Hex value#.
+ For a line add #l# after the value (#1500l#); the lines are counted the
+first time, #Esc# stops the counting.
+
+ The value will be interpreted as an offset from the beginning of the file.
+If the current view mode is #unwrapped text# it is possible to enter an additional value
+which will be interpreted as a first visible column.
+Values must be delimited by space or one of the following characters: #,.;:#.
+If a value is omitted the corresponding parameter will not be changed.
+
+
+@ViewerSearch
+$ #Viewer: search#
+ For searching in the ~viewer~@Viewer@ (#F7#), the following modes and options are
+available:
+
+ #Search for text#
+ Search for any text entered in the #Search for# edit line.
+
+ #Search for hex#
+ Search for a string corresponding to hexadecimal codes entered in the #Search for# string.
+
+ #Case sensitive#
+ The case of the characters entered will be taken into account
+while searching (so, for example, #Text# will not be found when searching for #text#).
+
+ #Whole words#
+ The given text will be found only if it occurs in the text as a whole word.
+
+ #Fuzzy search#
+ The search will be diacritical insensitive (for example, #deja# will be found in #déjà vu#),
+ligatures will be equivalent to corresponding multicharacter sequences,
+fancy numbers to corresponding numbers, and so on.
+
+ #Regular expressions#
+ Enable the use of ~regular expressions~@RegExp@ in the search string.
+The multiline search is not supported.
+
+ The #Find next# button starts searching forward.
+
+ The #Find previous# button starts searching backwards.
+
+ At the end of the file the search asks whether to continue from the other
+end.
+
+
+@Editor
+$ #Editor#
+ To edit the file currently under the cursor you should press #F4#. This
+can be used to open the internal editor or any of the user defined external
+editors which are defined in the ~Editor settings~@EditorSettings@ dialog.
+A file of any size opens at once, and is edited in place.
+
+ #Creating files using the editor#
+
+ If a nonexistent file name is entered after pressing the #Shift+F4# hotkey
+then a ~new file~@FileOpenCreate@ will be created.
+
+ Remarks:
+
+ 1. ^<wrap>If a name of a nonexistent folder is entered when creating a new file
+then a "~Path to the file to edit does not exist~@WarnEditorPath@" warning will be shown.
+ 2. ^<wrap>When trying to reload a file already opened in the editor the
+"~reloading a file~@EditorReload@" warning message will be shown.
+
+ #Control keys#
+
+ Cursor movement
+
+@-
+ #Left#                    Character left
+ #Ctrl+S#                  Character left, not past the line's start
+ #Right#                   Character right
+ #Up#                      Line up
+ #Down#                    Line down
+ #Ctrl+Left#               Word left
+ #Ctrl+Right#              Word right
+ #Ctrl+Up#                 Scroll screen up
+ #Ctrl+Down#               Scroll screen down
+ #PgUp#                    Page up
+ #PgDn#                    Page down
+ #Home#                    Start of line
+ #End#                     End of line
+ #Ctrl+Home, Ctrl+PgUp#    Start of file
+ #Ctrl+End, Ctrl+PgDn#     End of file
+ #Ctrl+N#                  Start of screen
+ #Ctrl+E#                  End of screen
+@+
+
+ Delete operations
+
+@-
+ #Del#                     Delete char (or the block, see Editor settings)
+ #BS#                      Delete char left
+ #Ctrl+Y#                  Delete line
+ #Ctrl+K#                  Delete to end of line
+ #Ctrl+BS#                 Delete word left
+ #Ctrl+T, Ctrl+Del#        Delete word right
+@+
+
+ Block operations
+
+@-
+ #Shift+Cursor keys#       Select block
+ #Ctrl+Shift+Cursor keys#  Select block
+ #Alt+Shift+Cursor keys#   Select vertical block
+ #Ctrl+A#                  Select all text
+ #Ctrl+U#                  Deselect block
+ #Shift+Ins, Ctrl+V#       Paste block from clipboard
+ #Shift+Del, Ctrl+X#       Cut block
+ #Ctrl+Ins, Ctrl+C#        Copy block to clipboard
+ #Ctrl+<Gray +>#           Append block to clipboard
+ #Ctrl+D#                  Delete block
+ #Ctrl+P#                  Copy block to current cursor position
+ #Ctrl+M#                  Move block to current cursor position
+ #Alt+U#                   Shift block left
+ #Alt+I#                   Shift block right
+@+
+
+ Other operations
+
+@-
+ #F1#                      Help
+ #F2#                      Save file
+ #Shift+F2#                ~Save file as…~@FileSaveAs@
+ #Shift+F4#                Edit ~new file~@FileOpenCreate@
+ #Ctrl+F4#                 Show the document as hex bytes and back
+ #F6#                      Switch to ~viewer~@Viewer@
+ #F7#                      ~Search~@EditorSearch@
+ #Ctrl+F7#                 ~Replace~@EditorSearch@
+ #Shift+F7#                Continue searching or replacing forward
+ #Alt+F7#                  Continue searching or replacing backwards
+ #F8#                      Toggle OEM/ANSI code page
+ #Shift+F8#                Select ~code page~@CodePagesMenu@
+ #Alt+F8#                  ~Go to~@EditorGotoPos@ specified line and column
+ #Alt+Shift+F9#            Call ~Editor settings~@EditorSettings@ dialog
+ #F10, F4, Esc#            Quit
+ #Shift+F10#               Save and quit
+ #Ctrl+F10#                Position to the current file
+ #F11#                     Call the plugin commands menu
+ #Alt+F11#                 Display ~file view and edit history~@HistoryViews@
+ #Alt+BS, Ctrl+Z#          Undo
+ #Ctrl+Shift+Z#            Redo
+ #Ctrl+L#                  Disable edited text modification
+ #Ctrl+O#                  Show user screen
+ #Ctrl+Q#                  Treat the next key combination as a character code
+ #RightCtrl+0…9#           Set a bookmark 0…9 at the current position
+ #Ctrl+Shift+0…9#          Set a bookmark 0…9 (#Alt+Shift+0…9# too)
+ #LeftCtrl+0…9#            Go to bookmark 0…9
+ #Shift+Enter#             Insert the name of the current file on the
+                         active panel at the cursor position
+ #Ctrl+Shift+Enter#        Insert the name of the current file on the
+                         passive panel at the cursor position
+ #Ctrl+F#                  Insert the full name of the file being edited
+ #Ctrl+B#                  Show/Hide functional key bar
+ #Ctrl+Shift+B#            Show/Hide status line
+@+
+
+ Notes:
+
+ 1. ^<wrap>#Alt+U#/#Alt+I# indent the current line if no block is selected.
+ 2. ^<wrap>If no block is selected, #Ctrl+Ins#/#Ctrl+C# marks the current
+line as a block and copies it to the clipboard.
+ 3. ^<wrap>Files are coloured by their ~syntax~@SyntaxHighlighting@ (Colorer's grammars, see
+~Editor settings~@EditorSettings@).
+
+ #Hex editing#
+
+ #Ctrl+F4# shows the document as rows of sixteen bytes with their offset
+and characters. A hex digit overwrites the byte under the cursor (the high
+half, then the low one), a character its bytes; #Tab# goes between the hex
+and the text column. Nothing is put in or taken out; #F2# saves.
+
+ #Code editing mode#
+
+ With "Code editing mode" on in the ~Editor settings~@EditorSettings@:
+#Tab# and #Shift+Tab# indent and outdent a block's lines, #Enter# keeps the
+indent, brackets and quotes close themselves, #Ctrl+/# comments the lines in
+or out by the file's language, #Alt+Up# and #Alt+Down# move the lines,
+#Ctrl+Shift+D# duplicates them, #Ctrl+Space# completes the word from the
+words around. Off, every key is Far Manager's.
+
+
+@EditorSearch
+$ #Editor: search/replace#
+ The following options are available for search (#F7#) and replace (#Ctrl+F7#)
+in the ~editor~@Editor@:
+
+ #Case sensitive#
+ The case of the characters entered will be taken into account while searching (so, for example,
+#Text# will not be found when searching for #text#).
+
+ #Whole words#
+ The given text will be found only if it occurs in the text as a whole word.
+
+ #Fuzzy search#
+ The search will be diacritical insensitive (for example, #deja# will be found in #déjà vu#),
+ligatures will be equivalent to corresponding multicharacter sequences,
+fancy numbers to corresponding numbers, and so on.
+
+ #Regular expressions#
+ Treat input as a ~regular expression~@RegExp@.
+Each line is processed individually, so multi-line expressions and line break characters will not be found.
+
+ The #Word# and #Selection# buttons put the word under the cursor or the
+selected text into the search line.
+
+ The #Find next# / #Replace next# buttons start searching / replacing forward.
+
+ The #Find previous# / #Replace previous# buttons start searching / replacing backwards.
+
+ The #All# button will show All matching entries ~menu~@FindAllMenu@.
+
+ Each replacement is asked: #Replace#, #All# (the rest without asking),
+#Skip# or #Cancel#.
+
+
+@FindAllMenu
+$ #Editor: All matching entries menu#
+ The menu lists every match: its line, its first character and the line's
+text with the match marked. The following key combinations are available in
+this menu:
+
+ #Enter#
+ Go to the position of the found text and close the menu.
+
+ #Ctrl+Enter#
+ Go to the position of the found text, the menu staying.
+
+ #F5#
+ Toggle menu size.
+
+ #Shift+F5#
+ Hide or show the line and column numbers.
+
+ See also: common ~menu~@MenuCmd@ keyboard commands.
+
+
+@FileOpenCreate
+$ #Editor: Open/Create file#
+ The #Shift+F4# key combination opens an existing file or creates
+a new file.
+
+ If the specified file does not exist, a new file will be created.
+The code page for the new file is specified in the #Code page# list.
+If #default# is selected in the list, the code page specified in the
+~Editor settings~@EditorSettings@ dialog is used. An empty name makes a file
+named by the time.
+
+ The code page for an existing file is defined according to the
+#Code page# list selection.
+
+ #Default#
+ If the file has already been opened and its
+code page was saved (depends on the #Save file position# option of the
+~Editor settings~@EditorSettings@ dialog), the saved code page is used.
+Otherwise, if the file has the Byte Order Mark, the corresponding
+Unicode code page -- UTF-8, UTF-16 (Little endian), or UTF-16 (Big
+endian) -- is used. Otherwise, the code page is ~autodetected~@CodePageAuto@.
+
+ #Automatic detection#
+ An attempt is made to ~autodetect~@CodePageAuto@ code page based on the file contents.
+
+ #Specific code page#
+ The selected code page is used.
+
+
+@FileSaveAs
+$ #Editor: save file as…#
+ To save edited file with another name press #Shift+F2# and specify
+new name, code page and End of Line characters format.
+
+ If file has been edited in one of the following code pages: UTF-8,
+UTF-16 (Little endian) or UTF-16 (Big endian), then if the option #Add signature (BOM)# is on,
+the appropriate marker is inserted into the beginning of the file, which
+helps applications to identify the code page of this file.
+
+ You can also specify the format of the line break characters:
+
+ #Do not change#
+ Do not change the line break characters.
+
+ #Dos/Windows format (CR LF)#
+ Line breaks will be represented as a two-character sequence -
+Carriage Return and Line Feed (CR LF), as used in Dos/Windows.
+
+ #Unix format (LF)#
+ Line breaks will be represented as a single character - Line
+Feed (LF), as used in Unix.
+
+ #Mac format (CR)#
+ Line breaks will be represented as a single character - Carriage
+Return (CR), as used in Mac OS.
+
+
+@EditorGotoPos
+$ #Editor: go to specified line and character#
+ This dialog (#Alt+F8#) allows to change the position in the internal editor.
+
+ You can enter an absolute or relative value or percentage, in decimal or hexadecimal.
+ For relative add #+# or #-# before the value.
+ For percentage add #%# after the value.
+ For decimal either add #m# after the value or uncheck the #Hex value#.
+ For hexadecimal either add #0x# or #$# before the value, #h# after the value, or check the #Hex value#.
+
+ The first value will be interpreted as a row number, the second as a character number.
+Values must be delimited by space or one of the following characters: #,.;:#.
+If a value is omitted the corresponding parameter will not be changed.
+
+
+@EditorReload
+$ #Editor: reloading a file#
+ The program tracks all attempts to repeatedly open for editing a file that
+is already being edited. The rules for reloading files are as follows:
+
+ 1. ^<wrap>If the file was not changed and the option "Reload edited file" in the
+~confirmations~@ConfirmDlg@ dialog is not enabled, the program switches to the open
+editor instance without further prompts.
+
+ 2. ^<wrap>If the file was changed or the option "Reload edited file" is enabled,
+there are three possible options:
+
+ #Current#
+ Continue editing the same file
+
+ #New instance#
+ The file will be opened for editing in a new
+editor instance. In this case, be attentive: the
+contents of the file on the disk will correspond
+to the contents of the editor instance where the
+file was last saved.
+
+ #Reload#
+ The current changes are not saved and the
+contents of the file on the disk is reloaded into the editor.
+
+
+@WarnEditorPath
+$ #Warning: Path to the file to edit does not exist#
+ When opening a new file for ~editing~@Editor@, you have entered the name of
+a folder that does not exist. Before saving the file, the program will create
+the folder, provided that the path is correct and that you have enough rights
+to create the folder.
+
+
+@CodePagesMenu
+$ #Code pages menu#
+ This menu (#Shift+F8#) allows to select code page in the editor and viewer.
+
+ The menu is divided into several sections:
+
+ #Automatic detection#
+ The program will try to ~autodetect~@CodePageAuto@ the code page of the text.
+
+ #System#
+ Main single-byte system code pages - ANSI and OEM.
+
+ #Unicode#
+ Unicode code pages.
+
+ #Favorites#
+ Code pages selected by the user.
+
+ #Other#
+ The rest of code pages installed in the system.
+
+ The following key combinations are available in this menu:
+
+ #Ctrl+H#
+ Shows or hides the #Other# menu section.
+
+ #Ins#
+ Moves the code page from the #Other# section to the #Favorites# section.
+
+ #Del#
+ Moves the code page from the #Favorites# section back to the #Other# section.
+
+ #F4#
+ Opens the ~Rename the code page~@EditCodePageNameDlg@ dialog. Only #Favorites# and
+#Other# code pages can be renamed. The renamed code pages are indicated
+with the #*# character.
+
+ See also common ~menu keyboard commands~@MenuCmd@.
+
+
+@EditCodePageNameDlg
+$ #Rename code page#
+ This dialog allows to rename the #Favorites# and #Other# code pages.
+The new code page names are shown in the ~Code pages~@CodePagesMenu@ menu.
+
+ The #Reset# button sets the code page name to the default system
+name. Another way to reset the name is to leave it empty and press #OK#.
+
+
+@CodePageAuto
+$ #Autodetect code pages#
+ The program will try to choose the correct code page for viewing/editing a
+file. Note that correct detection is not guaranteed, especially for small or
+non-typical text files.
+
+ See also the ~Code pages~@CodePagesMenu@ menu.
+
+
+@ViewerSettings
+$ #Settings dialog: viewer#
+ This dialog allows to change the settings of the internal and external ~viewer~@Viewer@.
+
+ #Use external viewer for F3 instead of Alt+F3#
+ Start external viewer on #F3# key and internal viewer on #Alt+F3# key combination.
+
+ #Viewer command#
+ Command to launch the external viewer.
+Use ~special symbols~@MetaSymbols@ to specify the name of the file to view.
+
+ #Persistent selection#
+ Do not remove block selection after moving the cursor.
+
+ #Tab size#
+ Number of spaces per single tab position.
+
+ #Show scrolling arrows#
+ Show scrolling arrows at the edges of the viewer window if the text does not fit horizontally.
+
+ #Visible '\\0'#
+ Show a printable character instead of space for the character '\\0'.
+
+ #Show scrollbar#
+ Show a scrollbar in the internal viewer.
+
+ #Save file position#
+ Save and restore positions in the recently viewed files. This option also saves and restores
+the code page (if it was selected manually) and ~view mode~@ViewerMode@.
+
+ #Save file code page#
+ Save and restore the code page selected for a file.
+
+ #Save bookmarks#
+ Save and restore bookmarks in the recently viewed files.
+
+ #Maximum line width#
+ Maximum number of columns for text mode viewer.
+
+ #Save view mode#
+ Save and restore ~view modes~@ViewerMode@ of recently viewed files.
+
+ #Save wrap mode#
+ Save and restore #wrap# and #word wrap# ~modes~@ViewerMode@ of recently viewed files.
+
+ #Detect dump view mode#
+ If this option is on and the file is considered binary, the #dump#
+~mode~@ViewerMode@ is selected automatically at the first view.
+
+ #Autodetect code page#
+ ~Autodetect~@CodePageAuto@ the code page of the file being viewed.
+
+ #Default code page#
+ Allows to select the default code page.
+
+ #Syntax highlighting#
+ Colour text files by their ~syntax~@SyntaxHighlighting@, as the editor does.
+
+ If the external viewer is assigned to #F3# key, it will be launched only if
+the ~associated~@FileAssoc@ viewer for the current file type is not defined.
+
+ The settings dialog can also be invoked from the ~internal viewer~@Viewer@
+by pressing #Alt+Shift+F9#. The changes will come into effect immediately but
+will affect only the current viewer.
+
+
+@EditorSettings
+$ #Settings dialog: editor#
+ This dialog allows to change the default external and ~internal editor~@Editor@ settings.
+
+ #Use for F4#
+ Run external editor using #F4# instead of #Alt+F4#.
+
+ #Editor command#
+ Command to execute the external editor.
+Use ~special symbols~@MetaSymbols@ to specify the name of the file to edit.
+
+ #Expand tabs#
+ #Do not expand tabs#, #Expand newly entered tabs to spaces# or #Expand
+all tabs to spaces# (upon opening the document).
+
+ #Persistent blocks#
+ Do not remove block selection after moving the cursor.
+
+ #Del removes blocks#
+ If a block is selected, pressing #Del# will not remove the character under cursor, but this block.
+
+ #Auto indent#
+ Enables auto indent mode when entering text.
+
+ #Tab size#
+ Number of spaces in a tab character.
+
+ #Show white space#
+ Make white space characters (spaces, tabulations, line breaks) visible.
+
+ #Code editing mode#
+ The ~editor~@Editor@'s keys for program code (indents, brackets, comments,
+moving lines, word completion). Off, every key is Far Manager's.
+
+ #Clean line ends on save#
+ Take the blanks at the lines' ends out and give the last line its line
+break when saving.
+
+ #Ruler column#
+ Mark a column down the screen (0: none).
+
+ #Cursor beyond end of line#
+ Allow moving cursor beyond the end of line.
+
+ #Select found#
+ Found text is selected.
+
+ #Cursor at the end#
+ Place the cursor at the end of the found block.
+
+ #Show scrollbar#
+ Show a scrollbar.
+
+ #Show line numbers#
+ Show line numbers to the left of editor text.
+
+ #Syntax highlighting#
+ Colour the text by its ~syntax~@SyntaxHighlighting@ (Colorer's grammars).
+
+ #Save file position#
+ Save and restore positions in the recently edited files. This option also forces
+restoring of code page, if the page was manually selected by user.
+
+ #Save bookmarks#
+ Save and restore bookmarks (current positions) in recently edited files.
+
+ #Lock editing of read-only files#
+ When a file with the Read-only attribute is opened for editing, the editor also
+disables the modification of the edited text, just as if #Ctrl+L# was pressed.
+
+ #Warn when opening read-only files#
+ When a file with the Read-only attribute is opened for editing, a warning message will be shown.
+
+ #Autodetect code page#
+ ~Autodetect~@CodePageAuto@ the code page of the file being edited.
+
+ #Default code page#
+ Select the default code page.
+
+ If the external editor is assigned to #F4# key, it will be executed only if
+~associated~@FileAssoc@ editor for the current file type is not defined.
+
+ The settings dialog can also be invoked from the ~internal editor~@Editor@
+by pressing #Alt+Shift+F9#. The changes will come into force immediately but
+will affect only the current editor.
+
+
+@RegExp
+$ #Regular expressions#
+ Regular expressions are used in the ~file masks~@FileMasks@ (between
+slashes: #/body/options#) and in the search of the viewer, the editor and
+Find file. They are searched for anywhere in the text.
+
+@-
+ #.#        any character (but a line break without #s#)
+ #[abc]#    one of the characters; #[a-z]# a range; #[^abc]# none of them
+ #\\d \\w \\s# a digit, a word character, a blank (#\\D \\W \\S# the others)
+ #\\b#       a word boundary
+ #^ $#      the start and the end of the text (of a line with #m#)
+ #x* x+ x?# none or more, one or more, none or one
+ #x{n,m}#   from n to m times (#{n}#, #{n,}# too)
+ #x*? x+?#  as few as possible
+ #a|b#      a or b
+ #(x)#      a group; #(?:x)# one that is not captured
+ #\\.#       the character itself (any of #\\.+*?()[]{}|^$#)
+@+
+
+ The options after the closing slash of a mask: #i# - case insensitive,
+#s# - #.# takes a line break too, #m# - #^# and #$# at each line, #x# -
+blanks and comments (from a number sign to the line's end) in the expression
+are ignored.
+
+ The expressions are matched in linear time, so none can hold the program;
+back references and look-around are not supported (an expression with them is
+told as one with errors).
+
+
+@UserScreen
+$ #Commands and the user screen#
+ A command typed in the ~command line~@CmdLineCmd@ runs, when #Enter# is
+pressed, as a program of its own in the active panel's folder, on the
+#user screen#: its output fills the console and every key goes to it, as in a
+terminal window, full-screen programs and colours included. When it ends the
+panels come back and are read again.
+
+ The ~operating system commands~@OSCommands@ (#cd#, a drive, #set#, #pushd#,
+#popd#, #title#, #exit#) are carried out by Nova Commander itself and only
+shown. A line that is not one of them is started directly when it names a
+program, else by the command interpreter, so its syntax works.
+
+ #Ctrl+C# stops the running command. #Ctrl+O# (or #Esc# on an empty command
+line) hides the panels and shows the user screen with the output of the
+commands before.
+
+ #Shift+Enter# runs the command in a separate window, #Ctrl+Alt+Enter# with
+the administrator's rights.
+
+ #Ctrl+Shift+Tab# (or #Ctrl+Shift+F12#) while a command runs sends it to the
+background: the panels come back, and the command becomes a line of the
+~screens list~@ScrSwitch@ (#F12#), where #Enter# shows it again; when it has
+ended its output can be read there once.
+
+ For a shell that keeps its state between commands (its variables, its
+history, its own commands) use the ~guest shell~@GuestShell@.
+
+
+@GuestShell
+$ #Guest shell#
+ The guest shell (#Alt+Shift+T#) is a real shell running beside the panels:
+cmd, Windows PowerShell, pwsh, WSL, Git Bash or one of your own (on Linux the
+system's shells). It is started on first use and kept until the program quits,
+so its variables, its history and what it runs stay.
+
+ It fills the screen but for the top row (the clock) and the bottom row (the
+shell, its PID, whether it waits for a command, the keys back to the panels).
+Every key goes to it, except #Alt+Shift+T# and #Esc# at its empty prompt,
+which bring the panels back.
+
+ The guest shell and the panels share one folder: on entry a shell waiting at
+its prompt moves to the active panel's folder, and the command line typed goes
+to its prompt; on leaving, what is typed at its prompt comes back to the
+command line and a #cd# done in it moves the panel. A busy shell is not moved.
+
+ The shell is chosen in #Commands > Choose shell# and in the
+~Command line settings~@CmdlineSettings@, where your own shells are made.
+
+
+@Themes
+$ #Themes#
+ #Options > Themes# chooses the colours of the program. The list shows the
+built-in themes (#far#, #dn#, #nc5#, #mono#) and your own; the theme under the
+cursor is shown at once, #Enter# keeps it, #Esc# goes back to the one chosen
+before.
+
+ Your own themes are #<name>.json# files in the #themes# folder beside the
+settings. A theme can take another one's colours and change only some of them
+("inherits").
+
+
+@Languages
+$ #Languages#
+ #Options > Languages# chooses the language of the interface, then the
+language of the help. Each line is a language whose files are found beside the
+program: #NovaEng.lng#, #NovaRus.lng#... for the interface (the plugins'
+texts follow it), #NovaEng.hlf#, #NovaRus.hlf#... for the help. The interface
+changes at once; #Esc# in a menu leaves its language as it was.
+
+ Another language is a file of its own: a copy of #NovaEng.lng# (or of
+#NovaEng.hlf#) with its texts translated and its #.Language# line naming the
+language.
+
+
+@LocationMenu
+$ #Location menu (Linux)#
+ On Linux, which has no drives, #Alt+F1# and #Alt+F2# open far2l's location
+menu in the place of the ~drive menu~@DriveDlg@:
+
+ - ^<wrap>#-# the other panel's folder, #~~# the home folder, #/# the root;
+ - the mount points of the system, with their size and free space;
+ - your favorites (the #favorites# file's lines);
+ - the ~folder shortcuts~@FolderShortcuts@ as bookmarks (#Ctrl+8# shows or hides them);
+ - the plugins.
+
+ #Enter# or the item's hotkey goes there. On a bookmark #Del# clears it,
+#F4# changes it, #Ins# opens the folder shortcuts. #Ctrl+6# shows or hides the
+mount points.
+
+ #F9# opens the #Location Menu Options#: the mount points shown, the ones left
+out (#Exceptions#), what their second and third columns show, the bookmarks
+and the plugins shown.
+
+ See also: common ~menu~@MenuCmd@ keyboard commands.
+
+
+@SyntaxHighlighting
+$ #Syntax highlighting#
+ The editor and the viewer colour text files by their syntax with Colorer's
+grammars, for hundreds of languages. It is turned on and off in the
+~Editor settings~@EditorSettings@ and the ~Viewer settings~@ViewerSettings@.
+
+ In the editor, #F11# > #Colorer# opens its menu:
+
+ #List types#
+ Choose the file's syntax: #Automatic detection#, #Disable#, the favorites and
+each group's types. #Ins# makes a type a favorite, #Del# takes it back, #F4#
+gives it a hotkey.
+
+ #Pairs and regions#
+ The items of the pairs and the regions go to a bracket's or a region's
+pair and select what is between them.
+
+ #Outliner list#, #Errors list#
+ The document's outline (or errors) as a menu: typed letters narrow it, #Tab#
+completes, #Ctrl+Left# and #Ctrl+Right# show fewer or more levels, #Enter# goes
+to the item, #Ctrl+Enter# types its text at the cursor.
+
+ #Find function#
+ Go to the outline's item with the word at the cursor.
+
+ #Reload schema library#
+ Read the grammars again.
 
 
 @Index

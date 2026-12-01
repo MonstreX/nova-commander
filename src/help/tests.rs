@@ -13,6 +13,23 @@ fn page(body: &str, topic: &str, width: usize) -> Page {
 }
 
 #[test]
+fn a_highlight_ending_a_line_and_one_starting_the_next_join_with_one_blank() {
+    for (body, joined) in [
+        ("Use the #fast#\n#find# here.", " Use the fast find here."),
+        (
+            "использовать операцию #быстрого#\n#поиска#. Для этого",
+            " использовать операцию быстрого поиска. Для этого",
+        ),
+    ] {
+        let shown = page(&format!("@T\n$ #T#\n {body}\n"), "T", 60);
+        let rows: Vec<String> = (shown.rows().iter())
+            .map(|row| row.spans.iter().map(|span| span.text.as_str()).collect())
+            .collect();
+        assert_eq!(rows.last().map(String::as_str), Some(joined));
+    }
+}
+
+#[test]
 fn the_header_gives_the_language_and_its_options() {
     let text = "\u{feff}.Language=Russian,Russian (Русский)\n.Options TabSize=4\n\
                 .Options CtrlColorChar=\\\n.PluginContents=Align\n@Contents\n";

@@ -22,9 +22,9 @@ use questions::{BYTE_FORMS, FILE_FORMS, FOLDER_FORMS, bin_name, question_dialog}
 mod disks;
 #[cfg(test)]
 use disks::all_can_trash;
-use disks::{Asked, recyclable};
 #[cfg(test)]
-use disks::{first_recyclable, recyclable_by};
+use disks::first_recyclable;
+use disks::{Asked, recyclable};
 
 /// The narrowest question dialog.
 const MIN_WIDTH: u16 = 40;

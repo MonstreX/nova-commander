@@ -84,6 +84,7 @@ fn write_to_terminal(bytes: &[u8]) -> io::Result<()> {
 
 pub fn survive_ctrl_break() {}
 
+#[cfg(not(target_os = "linux"))]
 pub fn reopen_in_plain_console() -> bool {
     false
 }

@@ -24,6 +24,7 @@ mod pinned;
 mod process;
 mod processes;
 mod properties;
+mod terminal_start;
 mod text;
 mod trash;
 mod variables;
@@ -69,6 +70,7 @@ pub use properties::{
     accounts, file_description, file_properties, set_append, set_file_times, set_group,
     set_immutable, set_mode, set_owner,
 };
+pub use terminal_start::reopen_in_plain_console;
 pub use text::{from_local_time, local_time};
 pub use trash::{can_recycle, has_recycle_bin, move_to_trash, recycle_bin_capacity};
 pub use variables::expand_variables;

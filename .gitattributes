@@ -1,2 +1,4 @@
 # Test keys are read byte for byte (their MACs and armour): never converted to CRLF on checkout.
 plugins/netway/testdata/** -text
+# Linux's shell scripts go into the package as they are: a carriage return breaks their `#!` line.
+*.sh text eol=lf

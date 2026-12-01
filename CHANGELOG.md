@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.0-alpha.4 - 2026-12-01
+
+- **Help (F1)** for the whole program, in English and Russian, as FAR's: the panels and their modes,
+  the menus and every settings dialog, file operations, find, the histories, tasks and screens, the user
+  menu, associations, shortcuts and filters, the viewer and the editor with their dialogs, regular
+  expressions, themes, languages, the guest shell and the user screen. F1 opens the topic of the panel,
+  dialog, menu or question in front.
+- **Linux**: started from the desktop (a launcher, a file manager's double click) with no terminal, the
+  program opens itself in your terminal emulator (`$TERMINAL`, `x-terminal-emulator`, `gnome-terminal`,
+  `konsole`, `xfce4-terminal`, `xterm`...) instead of ending with nothing shown, and says so when none is
+  found. The package has `install-desktop-entry.sh`, which adds the program to the application menu.
+- A test fix for Linux builds.
+
 ## 0.1.0-alpha.3 - 2026-11-30
 
 - **Linux**, following far2l where Linux differs from Windows: the panels with permissions, owners and

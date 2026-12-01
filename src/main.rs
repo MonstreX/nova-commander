@@ -54,6 +54,8 @@ fn main() -> io::Result<()> {
         let prompt = std::env::args().nth(1).unwrap_or_default();
         std::process::exit(platform::elevation::run_askpass(&socket, &prompt));
     }
+    // Windows: from Explorer, again in the classic console; Linux: from a desktop with no terminal,
+    // again in a terminal emulator.
     if platform::process::reopen_in_plain_console() {
         return Ok(());
     }
