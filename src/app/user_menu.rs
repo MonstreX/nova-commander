@@ -48,6 +48,8 @@ pub struct UserMenu {
     /// The first line shown (FAR's `TopPos`) and the lines shown, kept by the renderer.
     pub top: Cell<usize>,
     pub rows: Cell<usize>,
+    /// How far the long lines are shifted (FAR's Alt+Left / Alt+Right), the level shown's.
+    pub shift: Cell<usize>,
     /// Where each open submenu's cursor was, to come back to.
     pub cursors: Vec<usize>,
     /// The levels above the one shown as they were when it opened: FAR draws a submenu over them.
@@ -271,6 +273,7 @@ impl App {
             title: String::new(),
             top: Cell::new(0),
             rows: Cell::new(1),
+            shift: Cell::new(0),
             cursors: Vec::new(),
             under: Vec::new(),
         };
@@ -322,6 +325,10 @@ impl App {
         let alt = key.modifiers.contains(KeyModifiers::ALT);
         let shift = key.modifiers.contains(KeyModifiers::SHIFT);
         let skip = separators(&menu);
+        if vmenu_keys::shift_key(key, &menu.shift) {
+            self.overlay = Some(Overlay::UserMenu(menu));
+            return;
+        }
         // FAR's `FuncPos` first: an item's F-key hotkey wins over F4 and F10.
         if let KeyCode::F(number) = key.code
             && key.modifiers.is_empty()
@@ -395,6 +402,7 @@ impl App {
         menu.cursors.push(menu.selected);
         menu.selected = 0;
         menu.top.set(0);
+        menu.shift.set(0);
         self.fill_user_menu(menu);
         menu.selected = vmenu_keys::first_from(&separators(menu), 0);
     }
@@ -407,6 +415,7 @@ impl App {
         menu.under.pop();
         menu.selected = menu.cursors.pop().unwrap_or(0);
         menu.top.set(0);
+        menu.shift.set(0);
         self.fill_user_menu(menu);
         true
     }

@@ -1365,6 +1365,12 @@ $ #Settings dialog: dialogs#
                          history, for example due to security reasons,
                          switch this option off.
 
+ #AutoComplete#            Allows to use the AutoComplete function
+ #in edit controls#        in edit controls that have a history list:
+                         typing lists the strings of the history
+                         starting with the text, and in path edit
+                         controls also the files and folders.
+
  #Mouse click outside#     #Mouse click# outside a dialog closes the
  #a dialog closes it#      dialog (see ~Common controls~@MiscCmd@).
                          This option allows to switch off this
@@ -3649,6 +3655,13 @@ $ #Error: plugin not loaded#
  3. ^<wrap>The plugin's library (#.dll# on Windows, #.so# on Linux) is corrupt, or made for another version of the program's plugin interface.
 
  See also: ~Plugins support~@Plugins@.
+
+@ErrCopyItSelf
+$ #Error: copy/move onto itself#
+ You cannot copy or move a file or folder onto itself, or a folder into itself.
+
+ This error can also happen if there are two folders, one of which is a ~symbolic link~@HardSymLink@
+to another. The other items of the operation are copied or moved as usual.
 
 
 @Index

@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.0-alpha.6 - 2026-12-02
+
+- **Autocomplete in dialogs**, as FAR's: typing in an edit line with a history lists its lines
+  starting with the text; the path lines (the copy's target, F7, Shift+F4, "Save as", folder
+  shortcuts, the plugins' path lines) list the files and folders too. Dialog settings > "AutoComplete
+  in edit controls" turns it off.
+- **Long menu lines shift** as in FAR (Alt+Left / Alt+Right, Ctrl+Alt by twenty, Alt+Home / Alt+End)
+  in the histories, the plugins' menus, the user menu, the filters, the folder shortcuts and the edited
+  lists.
+- **F12 over a task's progress or Find's results** opens the Screens list, as FAR's.
+- F5's "With symlinks" choice is remembered (far2l's); a copy onto or into itself is reported with
+  FAR's help topic on F1.
+- **Safer deletion and settings**: a folder bigger than the Recycle Bin is asked about instead of being
+  deleted for good; two copies of the program no longer overwrite each other's history; settings files
+  carry a version, so a changed default reaches older files (the deletion's total bar is on again).
+- **Linux**: only the system's `sudo` (owned by root, setuid) gets the password; the guest shell's
+  script folders of a program that crashed are removed at the next start; Shift+F9 and Alt+Shift+F9 in
+  the Location menu reach the plugins.
+
 ## 0.1.0-alpha.5 - 2026-12-01
 
 - **The plugins' help** in English and Russian, as FAR's plugins': F1 on a plugin's panel, menu or

@@ -85,7 +85,7 @@ fn form(settings: &CodePageSettings, name: &str, page: Option<u32>, bom: bool) -
             2,
             Control::Text(msg!(EditSaveAs, "Save file &as").to_string()),
         ),
-        edit.with_history(EditHistory::new("NewEdit")),
+        edit.with_history(EditHistory::new("NewEdit").edit_path()),
         Item::new(0, 4, Control::Separator),
         Item::new(
             5,

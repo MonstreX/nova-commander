@@ -158,15 +158,25 @@ fn typed_paths_resolve_inside_the_provider_or_leave_it_for_the_os() {
         home.resolve("../x/./y").to_string(),
         "sftp://user@host/home/x/y"
     );
-    assert_eq!(home.resolve("/etc").to_string(), "sftp://user@host/etc");
+    // far2l's rule (review R1v E12): on Unix an absolute path that is a local folder leaves the
+    // provider; one that is not stays the provider's.
+    let etc = if cfg!(unix) {
+        "/etc"
+    } else {
+        "sftp://user@host/etc"
+    };
+    assert_eq!(home.resolve("/etc").to_string(), etc);
+    assert_eq!(
+        home.resolve("/no-such-folder-of-the-tests").to_string(),
+        "sftp://user@host/no-such-folder-of-the-tests"
+    );
     assert_eq!(
         home.resolve("a\\b").to_string(),
         "sftp://user@host/home/user/a/b"
     );
     let root = VfsPath::parse("sftp://user@host/");
     assert_eq!(root.resolve("..").to_string(), "sftp://user@host/");
-    // Windows' own paths leave the provider (a drive, a share); `/` is the provider's own
-    // everywhere (the `[S7]` tech-debt item: nothing leaves it on Linux yet).
+    // Windows' own paths leave the provider (a drive, a share).
     if cfg!(windows) {
         assert_eq!(home.resolve("C:\\data"), local("C:\\data"));
         assert_eq!(

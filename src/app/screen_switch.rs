@@ -28,6 +28,9 @@ fn direction(key: KeyEvent) -> Option<bool> {
 impl App {
     /// Ctrl+Tab / Ctrl+Shift+Tab while a screen is in front; whether the key was taken.
     pub(super) fn switch_screen_key(&mut self, key: KeyEvent) -> bool {
+        if self.screens_over_work_key(key) {
+            return true;
+        }
         let Some(forward) = direction(key) else {
             return false;
         };
@@ -48,6 +51,22 @@ impl App {
             (at + count - 1) % count
         };
         self.enter_screen(screens[next]);
+        true
+    }
+
+    /// F12 over a task's progress or a search's results (FAR's `Manager` key from any window that can
+    /// lose the focus): it goes behind as Ctrl+Tab sends it, the Screens list on its line (Enter brings
+    /// it back).
+    fn screens_over_work_key(&mut self, key: KeyEvent) -> bool {
+        let over_work =
+            self.shown_task.is_some() || matches!(self.overlay, Some(Overlay::FindResults(_)));
+        let f12 = key.code == KeyCode::F(12) && key.modifiers == KeyModifiers::NONE;
+        if !f12 || !over_work || !self.front_is_screen() {
+            return false;
+        }
+        let left = self.leave_screen();
+        let at = (self.screen_list().0.iter()).position(|entry| *entry == left);
+        self.show_screens_at(at.unwrap_or(0));
         true
     }
 

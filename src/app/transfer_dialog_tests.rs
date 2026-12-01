@@ -105,6 +105,15 @@ fn the_links_choice_is_far2l_s_list_on_unix() {
     }
     let keep = TransferAnswers::from_form(&form, Operation::Copy).keep();
     assert!(!keep.smart_links && !keep.link_contents, "always a link");
+    // far2l's `HowCopySymlink`: the line as last left opens the next dialog.
+    super::links::choose_link_line(&mut form, 2);
+    assert_eq!(super::links::link_line(&form), Some(2));
+    super::links::choose_link_line(&mut form, 9);
+    assert_eq!(
+        super::links::link_line(&form),
+        Some(2),
+        "a line past the list"
+    );
 }
 
 #[test]

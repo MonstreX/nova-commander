@@ -28,6 +28,8 @@ pub struct HistoryMenu {
     pub top: Cell<usize>,
     /// The lines the renderer shows, for PgUp and PgDn.
     pub rows: Cell<usize>,
+    /// The lines shifted left by Alt+Left / Alt+Right, kept within the longest by the renderer.
+    pub shift: Cell<usize>,
     /// Ctrl+Alt+F's filter, while it is on.
     pub filter: Option<MenuFilter>,
 }
@@ -190,6 +192,7 @@ impl App {
             selected: 0,
             top: Cell::new(0),
             rows: Cell::new(1),
+            shift: Cell::new(0),
             filter: None,
         };
         self.fill_history_menu(&mut menu);
@@ -271,6 +274,9 @@ impl App {
         // FAR's `VMenu`: with no line left another key closes the menu.
         if shown == 0 && menu.filter.is_some() {
             return;
+        }
+        if super::vmenu_keys::shift_key(key, &menu.shift) {
+            return self.overlay = Some(Overlay::History(menu));
         }
         if let Some(choice) = choice_of(key) {
             return self.choose_history(menu, choice);

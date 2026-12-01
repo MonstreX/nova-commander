@@ -12,7 +12,7 @@ fn copy_line(target: &str) -> Item {
     let mut input = LineInput::with_text(target);
     input.select_all();
     (Item::new(5, 3, Control::Edit(input)).wide(66))
-        .with_history(EditHistory::new("Copy").use_last())
+        .with_history(EditHistory::new("Copy").use_last().edit_path())
 }
 
 fn text(label: &str) -> Control {

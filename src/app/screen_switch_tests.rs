@@ -116,6 +116,29 @@ fn a_search_brought_to_the_front_goes_back_to_its_place() {
     end(app);
 }
 
+/// FAR's F12 from any window that can lose the focus: over a task's progress and a search's results the
+/// Screens list comes on their line, Enter brings them back.
+#[test]
+fn f12_over_a_tasks_progress_or_a_searchs_results_lists_the_screens_on_it() {
+    let (_temp, mut app, id) = paused_task();
+    search_behind(&mut app, "*.one");
+    press(&mut app, KeyCode::F(12), KeyModifiers::NONE);
+    assert_eq!(shown(&app), None, "the task went behind");
+    let (items, cursor) = screens_list(&app);
+    assert!(items[cursor].contains("Copy"), "on the task: {items:?}");
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(shown(&app), Some(id), "back in front");
+
+    ctrl_tab(&mut app);
+    assert_eq!(search_in_front(&app), Some("*.one"));
+    press(&mut app, KeyCode::F(12), KeyModifiers::NONE);
+    let (items, cursor) = screens_list(&app);
+    assert!(items[cursor].contains("*.one"), "on the search: {items:?}");
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(search_in_front(&app), Some("*.one"));
+    end(app);
+}
+
 #[test]
 fn a_dialog_in_front_keeps_ctrl_tab() {
     let temp = tempfile::tempdir().unwrap();

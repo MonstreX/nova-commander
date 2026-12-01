@@ -101,7 +101,8 @@ pub(in crate::app) fn input_form(input: &InputRequest) -> Form {
         line = line.password();
     } else if let Some(name) = &input.history {
         // FAR's `GetString`: `DIF_HISTORY`, and `DIF_USELASTHISTORY` but with `FIB_NOUSELASTHISTORY`.
-        let history = EditHistory::new(name);
+        let mut history = EditHistory::new(name);
+        history.edit_path = input.edit_path;
         line = line.with_history(match input.no_last_history {
             true => history,
             false => history.use_last(),

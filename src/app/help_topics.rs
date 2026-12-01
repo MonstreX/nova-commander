@@ -113,6 +113,7 @@ topics!(
     PluginCommands,
     PluginsConfig,
     ErrLoadPlugin,
+    ErrCopyItSelf,
 );
 
 impl App {

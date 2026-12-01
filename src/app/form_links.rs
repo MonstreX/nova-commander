@@ -16,8 +16,14 @@ impl Item {
 
 impl Form {
     pub fn handle_key(&mut self, key: KeyEvent, clipboard: &mut dyn Clipboard) -> FormOutcome {
+        let (focus, before) = (self.focus, self.edit_text(self.focus).to_string());
+        // A line chosen in the whole history list is no typing.
+        let listing = (self.open_history()).is_some_and(|history| history.completing.is_none());
         let outcome = self.key(key, clipboard);
         self.apply_links();
+        if !listing {
+            self.complete_from_history((focus, &before));
+        }
         outcome
     }
 

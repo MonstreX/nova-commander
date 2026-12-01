@@ -402,6 +402,7 @@ fn a_case_only_rename_is_done_and_copy_onto_itself_or_into_itself_is_refused() {
         &mut Script::default(),
     );
     assert_eq!(report.failures.len(), 1);
+    assert!(report.onto_itself, "FAR's ErrCopyItSelf on F1");
     assert_eq!(read(&file), "a-new");
 
     let report = run(

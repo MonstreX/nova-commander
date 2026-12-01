@@ -33,7 +33,7 @@ pub(super) fn form(multiple: bool) -> Form {
     let edit = |x: u16, y: u16, width: u16, history: &str| {
         let mut item = Item::new(x, y, Control::Edit(LineInput::default()));
         item.width = width;
-        item.with_history(EditHistory::new(history).use_last())
+        item.with_history(EditHistory::new(history).use_last().edit_path())
     };
     let lines = [
         msg!(MakeFolderLinkNone, "&none").text(),

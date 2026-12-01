@@ -189,3 +189,99 @@ fn a_read_only_line_or_one_without_histories_opens_nothing() {
     press(&mut off, KeyCode::Down, KeyModifiers::CONTROL);
     assert!(off.open_history().is_none());
 }
+
+/// FAR's `Dialogs.AutoComplete`: typing opens the history's lines starting with the text (no dates), the
+/// line keeping the keys; Down puts a line into the edit and Enter closes the list on it; Enter with
+/// none moved to is the dialog's; Esc closes the list only; Ctrl+Down shows the whole history.
+#[test]
+fn typing_lists_the_history_lines_starting_with_it() {
+    let mut form = form("");
+    let shown = |form: &Form| -> Vec<String> {
+        let Some(history) = form.open_history() else {
+            return Vec::new();
+        };
+        (history.lines().lines.iter())
+            .map(|line| format!("{line:?}"))
+            .collect()
+    };
+    press(&mut form, KeyCode::Char('*'), KeyModifiers::NONE);
+    assert_eq!(shown(&form).len(), 3, "every line starts with *");
+    press(&mut form, KeyCode::Char('.'), KeyModifiers::NONE);
+    press(&mut form, KeyCode::Char('R'), KeyModifiers::NONE);
+    assert_eq!(
+        shown(&form),
+        [format!("{:?}", ListLine::Choice("*.rs".into()))]
+    );
+    assert_eq!(form.edit_text(0), "*.R", "the typing is the line's");
+    press(&mut form, KeyCode::Down, KeyModifiers::NONE);
+    assert_eq!(form.edit_text(0), "*.rs");
+    assert_eq!(
+        press(&mut form, KeyCode::Enter, KeyModifiers::NONE),
+        FormOutcome::Stay
+    );
+    assert!(form.open_history().is_none());
+
+    press(&mut form, KeyCode::Backspace, KeyModifiers::NONE);
+    assert_eq!(shown(&form).len(), 1, "*.r again");
+    press(&mut form, KeyCode::Esc, KeyModifiers::NONE);
+    assert!(form.open_history().is_none(), "Esc closed the list only");
+    press(&mut form, KeyCode::Char('x'), KeyModifiers::NONE);
+    assert!(form.open_history().is_none(), "nothing starts with *.rx");
+    press(&mut form, KeyCode::Backspace, KeyModifiers::NONE);
+    press(&mut form, KeyCode::Down, KeyModifiers::CONTROL);
+    assert_eq!(shown(&form).len(), 5, "the whole history, its dates too");
+    press(&mut form, KeyCode::Esc, KeyModifiers::NONE);
+    press(&mut form, KeyCode::Char('m'), KeyModifiers::NONE);
+    assert_eq!(shown(&form).len(), 0, "no *.rm");
+    press(&mut form, KeyCode::Backspace, KeyModifiers::NONE);
+    assert!(form.open_history().is_some());
+    assert_eq!(
+        press(&mut form, KeyCode::Enter, KeyModifiers::NONE),
+        FormOutcome::Button(1),
+        "none moved to: the dialog's Enter"
+    );
+}
+
+/// FAR's `DIF_EDITPATH`: a path line's typing list shows the files beginning as the line does after
+/// its history's lines; one line that is what is typed opens none; the option off, typing opens none.
+#[test]
+fn typing_in_a_path_line_lists_the_files_too() {
+    let temp = tempfile::tempdir().unwrap();
+    for name in ["alpha.txt", "alps.txt", "beta.txt"] {
+        std::fs::write(temp.path().join(name), "").unwrap();
+    }
+    let mut form = form("");
+    let history = form.history_mut(0).unwrap();
+    history.entries = Some(vec![line("alpine", "", false)]);
+    history.edit_path = true;
+    history.folder = Some(temp.path().to_path_buf());
+    press(&mut form, KeyCode::Char('a'), KeyModifiers::NONE);
+    press(&mut form, KeyCode::Char('l'), KeyModifiers::NONE);
+    let lines = form.open_history().unwrap().lines().lines;
+    let files = crate::app::completion::FILES.text().to_string();
+    assert_eq!(
+        lines,
+        [
+            ListLine::Choice("alpine".into()),
+            ListLine::Section(files),
+            ListLine::Choice("alpha.txt".into()),
+            ListLine::Choice("alps.txt".into()),
+        ]
+    );
+    press(&mut form, KeyCode::Down, KeyModifiers::NONE);
+    assert_eq!(form.edit_text(0), "alpha.txt", "the separator passed over");
+    press(&mut form, KeyCode::Esc, KeyModifiers::NONE);
+    for _ in 0..12 {
+        press(&mut form, KeyCode::Backspace, KeyModifiers::NONE);
+    }
+    for ch in "beta.txt".chars() {
+        press(&mut form, KeyCode::Char(ch), KeyModifiers::NONE);
+    }
+    assert!(form.open_history().is_none(), "only what is typed");
+    press(&mut form, KeyCode::Backspace, KeyModifiers::NONE);
+    assert!(form.open_history().is_some(), "beta.tx lists beta.txt");
+    press(&mut form, KeyCode::Esc, KeyModifiers::NONE);
+    form.history_mut(0).unwrap().auto_complete = false;
+    press(&mut form, KeyCode::Backspace, KeyModifiers::NONE);
+    assert!(form.open_history().is_none(), "the option off");
+}

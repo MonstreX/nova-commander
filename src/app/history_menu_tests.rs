@@ -550,3 +550,33 @@ fn with_no_line_left_a_character_is_not_added_and_another_key_closes_the_menu() 
     press(&mut app, KeyCode::Enter);
     assert!(app.overlay.is_none());
 }
+
+/// FAR's `VMenu` keys for long lines: Alt+Left / Alt+Right by one, with Ctrl by twenty, Alt+Home / Alt+End
+/// to the start or the end (the drawing keeps it within the longest line); the menu stays open.
+#[test]
+fn alt_arrows_shift_the_long_lines_and_alt_home_brings_them_back() {
+    let (_temp, mut app) = app();
+    commands(&mut app, &["a long command line of the history"]);
+    key(&mut app, KeyCode::F(8), KeyModifiers::ALT);
+    let shift = |app: &App| menu(app).shift.get();
+    key(&mut app, KeyCode::Right, KeyModifiers::ALT);
+    key(&mut app, KeyCode::Right, KeyModifiers::ALT);
+    assert_eq!(shift(&app), 2);
+    key(&mut app, KeyCode::Left, KeyModifiers::ALT);
+    assert_eq!(shift(&app), 1);
+    key(
+        &mut app,
+        KeyCode::Right,
+        KeyModifiers::ALT | KeyModifiers::CONTROL,
+    );
+    assert_eq!(shift(&app), 21);
+    key(&mut app, KeyCode::Home, KeyModifiers::ALT);
+    assert_eq!(shift(&app), 0);
+    key(&mut app, KeyCode::End, KeyModifiers::ALT);
+    assert_eq!(
+        shift(&app),
+        usize::MAX,
+        "kept within the line by the drawing"
+    );
+    assert_eq!(selected_text(&app), "a long command line of the history");
+}

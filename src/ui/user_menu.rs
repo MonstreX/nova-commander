@@ -35,6 +35,7 @@ pub fn draw(frame: &mut Frame, area: Rect, menu: &UserMenu) -> Option<MenuArea> 
             selected: menu.selected,
             top: &menu.top,
             rows: &menu.rows,
+            shift: &menu.shift,
             title: &menu.title,
             bottom_title: USER_MENU_KEYS,
             rows_left: ROWS_LEFT,
@@ -53,6 +54,7 @@ fn draw_under(frame: &mut Frame, area: Rect, level: &UserMenuLevel) {
             selected: level.selected,
             top: &level.top,
             rows: &level.rows,
+            shift: &std::cell::Cell::new(0),
             title: &level.title,
             bottom_title: USER_MENU_KEYS,
             rows_left: ROWS_LEFT,
@@ -105,6 +107,7 @@ mod tests {
             title: "Main menu".to_string(),
             top: std::cell::Cell::new(0),
             rows: std::cell::Cell::new(1),
+            shift: std::cell::Cell::new(0),
             cursors: Vec::new(),
             under: Vec::new(),
         };
@@ -145,6 +148,7 @@ mod tests {
             title: "Main menu \u{bb} Tools".to_string(),
             top: std::cell::Cell::new(0),
             rows: std::cell::Cell::new(1),
+            shift: std::cell::Cell::new(0),
             cursors: vec![3],
             under: vec![parent],
         };

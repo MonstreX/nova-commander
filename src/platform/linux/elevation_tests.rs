@@ -174,3 +174,18 @@ fn a_sudo_that_does_not_end_is_left_to_a_reaper() {
     drop(process);
     assert!(started.elapsed() < SUDO_END_WAIT);
 }
+
+/// A `sudo` of the user's first on `PATH` gets no password (review S7.6h-k): only a root-owned setuid
+/// one is the system's.
+#[test]
+fn only_a_root_owned_setuid_sudo_is_the_systems() {
+    let temp = tempfile::tempdir().unwrap();
+    let own = temp.path().join("sudo");
+    std::fs::write(&own, "#!/bin/sh\n").unwrap();
+    assert!(!is_setuid_root(&own), "the user's own");
+    assert!(!is_setuid_root(Path::new("/bin/sh")), "root's, not setuid");
+    let system = Path::new("/usr/bin/sudo");
+    if system.exists() {
+        assert!(is_setuid_root(system));
+    }
+}

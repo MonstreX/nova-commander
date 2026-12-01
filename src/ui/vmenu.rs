@@ -53,6 +53,9 @@ pub struct Menu<'a> {
     /// A menu showing part of its lines: the first one shown and how many there are, for its scroll
     /// bar (FAR's `TopPos` and `GetShowItemCount`).
     pub scroll: Option<(usize, usize)>,
+    /// The lines' characters scrolled off on the left (FAR's `ShiftAllItemsHPos`), with `«` / `»`
+    /// where a line goes on past the box.
+    pub shift: usize,
 }
 
 impl Menu<'_> {
@@ -100,6 +103,28 @@ impl Menu<'_> {
     pub fn height(&self) -> usize {
         self.lines.len() + 2
     }
+
+    /// The most the lines may be shifted in a box `width` wide: the longest past the text's room.
+    pub fn most_shift(&self, width: usize) -> usize {
+        let longest = (self.texts().iter()).map(|text| visible_length(text)).max();
+        longest
+            .unwrap_or(0)
+            .saturating_sub(width.saturating_sub(SERVICE_COLUMNS))
+    }
+}
+
+/// `text` (its `&` hotkey kept) less its first `count` shown characters.
+fn shifted(text: &str, count: usize) -> String {
+    if count == 0 {
+        return text.to_string();
+    }
+    (shown_chars(text).into_iter().skip(count))
+        .map(|(ch, marked)| match (ch, marked) {
+            (ch, true) => format!("&{ch}"),
+            ('&', false) => "&&".to_string(),
+            (ch, false) => ch.to_string(),
+        })
+        .collect()
 }
 
 /// Draws `menu` in `rect` and its shadow (clipped to `area`).
@@ -138,13 +163,23 @@ fn draw_menu(buffer: &mut Buffer, rect: Rect, menu: &Menu) {
             // A separator with a title (FAR's history dates).
             draw_title(buffer, rect, y, line.label);
         } else {
+            let text = shifted(&texts[index], menu.shift);
+            let selected = index == menu.selected;
             draw_item(
                 buffer,
                 rect,
                 y,
-                &texts[index],
+                &text,
                 line.check,
-                (index == menu.selected, line.disabled),
+                (selected, line.disabled),
+            );
+            draw_shift_marks(
+                buffer,
+                rect,
+                y,
+                (&texts[index], &text),
+                menu.shift,
+                selected,
             );
         }
     }
@@ -165,6 +200,30 @@ fn draw_menu(buffer: &mut Buffer, rect: Rect, menu: &Menu) {
                 theme::menu_frame(),
             );
         }
+    }
+}
+
+/// FAR's `«` and `»` in the scroll-marker columns: a line shifted with characters off on the left, or
+/// going on past the box on the right.
+fn draw_shift_marks(
+    buffer: &mut Buffer,
+    rect: Rect,
+    y: u16,
+    (whole, shown): (&str, &str),
+    shift: usize,
+    selected: bool,
+) {
+    let style = if selected {
+        theme::menu_highlight()
+    } else {
+        theme::menu_text()
+    };
+    let room = usize::from(rect.width).saturating_sub(SERVICE_COLUMNS);
+    if shift > 0 && visible_length(whole) > 0 {
+        set_text(buffer, rect.x + 2, y, "«", style);
+    }
+    if visible_length(shown) > room {
+        set_text(buffer, rect.right().saturating_sub(2), y, "»", style);
     }
 }
 
@@ -328,6 +387,7 @@ mod tests {
             title: "",
             bottom_title: "",
             scroll: None,
+            shift: 0,
         };
         assert_eq!(menu.natural_width(), "Name Ctrl+F3".len() + SERVICE_COLUMNS);
         let titled = Menu {
@@ -346,6 +406,7 @@ mod tests {
             title: "Sort by",
             bottom_title: "+ - *",
             scroll: None,
+            shift: 0,
         };
         let rect = Rect::new(0, 0, 20, 4);
         let mut buffer = Buffer::empty(Rect::new(0, 0, 30, 8));
@@ -374,6 +435,7 @@ mod tests {
             title: "",
             bottom_title: "",
             scroll: None,
+            shift: 0,
         };
         let mut buffer = Buffer::empty(Rect::new(0, 0, 30, 8));
         let area = buffer.area;
@@ -427,5 +489,33 @@ mod tests {
             "a lone `&` after the hotkey dropped"
         );
         assert_eq!(escape_ampersands("a&b"), "a&&b");
+    }
+
+    /// FAR's Alt+Left / Alt+Right over long lines: the text from the shift on, `«` where characters
+    /// went off on the left, `»` where the line goes on past the box.
+    #[test]
+    fn shifted_lines_show_their_rest_with_marks_at_the_ends() {
+        let lines = [line("&abcdefghijklmnop", ""), line("short", "")];
+        let menu = |shift| Menu {
+            lines: &lines,
+            selected: 1,
+            title: "",
+            bottom_title: "",
+            scroll: None,
+            shift,
+        };
+        assert_eq!(menu(0).most_shift(12), 16 - 7);
+        let row = |shift: usize, y: u16| -> String {
+            let mut buffer = Buffer::empty(Rect::new(0, 0, 30, 8));
+            let area = buffer.area;
+            draw(&mut buffer, Rect::new(0, 0, 12, 4), &menu(shift), area);
+            (0..12).map(|x| buffer[(x, y)].symbol()).collect()
+        };
+        assert_eq!(row(0, 1), "║  abcdefg»║", "the rest past the box");
+        assert_eq!(row(3, 1), "║ «defghij»║");
+        assert_eq!(row(9, 1), "║ «jklmnop ║", "the end");
+        assert_eq!(row(3, 2), "║ «rt      ║", "a short line shifted too");
+        assert_eq!(shifted("a&bc&&d", 1), "&bc&&d", "the hotkey kept");
+        assert_eq!(shifted("a&bc&&d", 3), "&&d");
     }
 }

@@ -109,7 +109,8 @@ impl App {
         match key.code {
             KeyCode::Char('6') if ctrl => shown.show_mounts = !shown.show_mounts,
             KeyCode::Char('8') if ctrl => shown.show_bookmarks = !shown.show_bookmarks,
-            KeyCode::F(9) => {
+            // far2l's `KEY_F9` alone: Shift+F9 and Alt+Shift+F9 are the plugins' (R1v D3).
+            KeyCode::F(9) if key.modifiers == KeyModifiers::NONE => {
                 self.ask_location_options(place);
                 return true;
             }

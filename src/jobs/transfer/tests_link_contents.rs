@@ -195,6 +195,7 @@ fn a_link_to_the_folder_written_into_is_refused() {
 
     assert_eq!(report.failures.len(), 1, "{report:?}");
     assert!(report.failures[0].contains("into itself"), "{report:?}");
+    assert!(report.onto_itself, "FAR's ErrCopyItSelf on F1");
     assert_eq!(names(&into), ["b.txt"], "nothing was written");
 }
 

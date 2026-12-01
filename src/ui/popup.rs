@@ -24,6 +24,7 @@ pub fn draw(frame: &mut Frame, area: Rect, popup: &Popup) -> Option<crate::app::
         title: &popup.title,
         bottom_title: &popup.bottom_title,
         scroll: None,
+        shift: 0,
     };
     // FAR's `VMenu2`: the box two columns and a row inside a margin of the menu's colour.
     let outer = place(

@@ -22,6 +22,8 @@ pub struct Centred<'a> {
     /// The first line shown and the lines shown, kept for the app.
     pub top: &'a Cell<usize>,
     pub rows: &'a Cell<usize>,
+    /// The lines shifted left (Alt+Left / Alt+Right), kept within the longest line for the app.
+    pub shift: &'a Cell<usize>,
     pub title: &'a str,
     pub bottom_title: &'a str,
     /// The screen's rows the menu leaves free (FAR's `ScrY - n` is `n + 1` here).
@@ -62,14 +64,20 @@ pub fn draw_at(
         crate::app::keep_in_view(menu.top, menu.selected, all.len(), rows)
     };
     let shown = &all[top.min(all.len())..(top + rows).min(all.len())];
-    let vmenu = vmenu::Menu {
+    let mut vmenu = vmenu::Menu {
         lines: shown,
         selected: menu.selected.saturating_sub(top),
         title: menu.title,
         bottom_title: menu.bottom_title,
         scroll: Some((top, all.len())),
+        shift: 0,
     };
     let width = (vmenu.natural_width() + MARGIN_COLUMNS).min(usize::from(area.width));
+    // FAR's shift is of all the lines, those not shown too.
+    vmenu.lines = all;
+    let most = vmenu.most_shift(width - MARGIN_COLUMNS);
+    menu.shift.set(menu.shift.get().min(most));
+    (vmenu.lines, vmenu.shift) = (shown, menu.shift.get());
     let height = (rows + MARGIN_ROWS).min(usize::from(area.height));
     let along = |at: Option<u16>, room: usize, size: usize| match at {
         Some(at) => usize::from(at).min(room - size),

@@ -52,11 +52,22 @@ pub fn can_elevate() -> bool {
     !cfg!(test) && !rustix::process::geteuid().is_root() && sudo_program().is_some()
 }
 
+/// `sudo` from `PATH`, only a root-owned setuid one: a program of the user's first on `PATH` would
+/// otherwise get the password typed in the program's dialog. A debug build takes any (the stand's
+/// stand-in, `tmp/e2e/linux_sudo.sh`).
 fn sudo_program() -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
     (std::env::split_paths(&path))
         .map(|folder| folder.join("sudo"))
-        .find(|candidate| candidate.is_file())
+        .find(|candidate| {
+            candidate.is_file() && (cfg!(debug_assertions) || is_setuid_root(candidate))
+        })
+}
+
+/// Owned by root with the setuid bit, as the system's `sudo` is.
+fn is_setuid_root(file: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::metadata(file).is_ok_and(|meta| meta.uid() == 0 && meta.mode() & 0o4000 != 0)
 }
 
 /// Permission denied (`EACCES`) or not permitted (`EPERM`: another's owner, an immutable file): what root

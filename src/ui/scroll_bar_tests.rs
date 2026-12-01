@@ -89,6 +89,7 @@ fn a_menu_longer_than_its_box_has_the_bar_on_its_right_side_unless_turned_off() 
         title: "",
         bottom_title: "",
         scroll: Some((5, 30)),
+        shift: 0,
     };
     let rect = ratatui::layout::Rect::new(0, 0, 20, 10);
     let side = |buffer: &ratatui::buffer::Buffer| -> String {

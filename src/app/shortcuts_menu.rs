@@ -48,6 +48,8 @@ pub struct ShortcutMenu {
     pub selected: usize,
     pub top: Cell<usize>,
     pub rows: Cell<usize>,
+    /// How far the long lines are shifted (FAR's Alt+Left / Alt+Right).
+    pub shift: Cell<usize>,
 }
 
 impl ShortcutMenu {
@@ -61,6 +63,7 @@ impl ShortcutMenu {
             selected: 0,
             top: Cell::new(0),
             rows: Cell::new(1),
+            shift: Cell::new(0),
         }
     }
 
@@ -120,6 +123,9 @@ fn act_of(menu: &mut ShortcutMenu, key: KeyEvent) -> Act {
             return Act::Stay;
         }
         return Act::OtherList(digit);
+    }
+    if vmenu_keys::shift_key(key, &menu.shift) {
+        return Act::Stay;
     }
     let plain = key.modifiers.is_empty();
     let ctrl = key.modifiers == KeyModifiers::CONTROL;

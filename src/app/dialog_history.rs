@@ -15,11 +15,15 @@ impl App {
     /// Each history of `form` as it is now.
     pub(super) fn give_histories(&self, form: &mut Form) {
         let on = self.prefs.dialogs.edit_history;
+        let folder = self.active_folder();
         for item in &mut form.items {
             let Some(history) = item.history.as_deref_mut() else {
                 continue;
             };
             history.confirm_clear = self.prefs.confirm_history_clear;
+            history.auto_complete = self.prefs.dialogs.auto_complete;
+            // A path line completes names relative to where commands run (FAR's current folder).
+            history.folder = history.edit_path.then(|| folder.clone());
             history.entries = Some(self.dialog_lines(&history.name));
         }
         form.fill_last_history();

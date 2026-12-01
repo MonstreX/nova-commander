@@ -326,7 +326,8 @@ impl App {
         let lines = report_lines(report);
         if !lines.is_empty() {
             let failed = !report.failures.is_empty();
-            self.show_dialog(report_dialog(title, lines, failed, retry));
+            let topic = report_topic(Some(report));
+            self.show_dialog(report_dialog(title, lines, failed, retry, topic));
         }
     }
 
@@ -367,7 +368,12 @@ pub(super) fn report_dialog(
     lines: Vec<String>,
     failed: bool,
     retry: Option<Request>,
+    topic: Option<super::help::topics::Topic>,
 ) -> Dialog {
+    let with_topic = |dialog: Dialog| match topic {
+        Some(topic) => dialog.with_topic(topic),
+        None => dialog,
+    };
     match retry {
         Some(request) => Dialog::Confirm {
             title: title.to_string(),
@@ -380,9 +386,15 @@ pub(super) fn report_dialog(
             danger: true,
             action: ConfirmAction::RetrySkipped(Box::new(request)),
         },
-        None if failed => Dialog::error(title, lines),
-        None => Dialog::message(title, lines),
+        None if failed => with_topic(Dialog::error(title, lines)),
+        None => with_topic(Dialog::message(title, lines)),
     }
+}
+
+/// F1's topic of a report: FAR's `ErrCopyItSelf` after a copy or move onto or into itself.
+pub(super) fn report_topic(report: Option<&Report>) -> Option<super::help::topics::Topic> {
+    (report.is_some_and(|report| report.onto_itself))
+        .then_some(super::help::topics::Topic::ErrCopyItSelf)
 }
 
 /// A report as lines to show: what failed, then what the target could not keep; a long list is cut.

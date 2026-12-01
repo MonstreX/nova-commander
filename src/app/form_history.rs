@@ -32,6 +32,23 @@ pub struct EditHistory {
     pub question: Option<Box<Form>>,
     /// What the list did to the history, in order.
     pub changes: Vec<HistoryChange>,
+    /// FAR's `Dialogs.AutoComplete`: the list opened by typing, of the lines starting with it.
+    pub completing: Option<Completing>,
+    /// The option itself, as the app gave it: off, typing opens no list.
+    pub auto_complete: bool,
+    /// FAR's `DIF_EDITPATH`: the typing list shows the files and folders beginning as the line does
+    /// too, read relative to this folder (the app gives it: where the panel is).
+    pub edit_path: bool,
+    pub folder: Option<std::path::PathBuf>,
+}
+
+/// What the typing list shows: the lines starting with `typed`, then the `files` beginning so;
+/// `picked` the line moved to, put into the edit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Completing {
+    pub typed: String,
+    pub picked: Option<String>,
+    pub files: Vec<String>,
 }
 
 /// A line of the history and the date of its day as the list shows it (empty: not known).
@@ -62,12 +79,22 @@ impl EditHistory {
             confirm_clear: true,
             question: None,
             changes: Vec::new(),
+            completing: None,
+            auto_complete: true,
+            edit_path: false,
+            folder: None,
         }
     }
 
     /// FAR's `DIF_USELASTHISTORY`.
     pub fn use_last(mut self) -> Self {
         self.use_last = true;
+        self
+    }
+
+    /// FAR's `DIF_EDITPATH`.
+    pub fn edit_path(mut self) -> Self {
+        self.edit_path = true;
         self
     }
 
@@ -80,6 +107,9 @@ impl EditHistory {
     /// The list's lines: a date before each day's first line, the locked ones marked; and the entry of
     /// each line.
     pub fn lines(&self) -> Shown {
+        if let Some(completing) = &self.completing {
+            return self.typing_lines(completing);
+        }
         let mut shown = Shown::default();
         let mut before = "";
         for (index, line) in self.entries.iter().flatten().enumerate() {
@@ -93,6 +123,30 @@ impl EditHistory {
                 checked: line.entry.locked,
             });
             shown.entries.push(Some(index));
+        }
+        shown
+    }
+
+    /// The typing list: the lines starting with what is typed, no dates (FAR's `AutoComplete`), then
+    /// the files beginning so (FAR's `EnumFiles`), a separator between them (`AddSeparatorOrSetTitle`).
+    fn typing_lines(&self, completing: &Completing) -> Shown {
+        let mut shown = Shown::default();
+        // Case aside on every system, as the command line's (far2l's `History`'s `StrCmpNI` too).
+        let typed = completing.typed.to_lowercase();
+        for (index, line) in self.entries.iter().flatten().enumerate() {
+            if line.entry.text.to_lowercase().starts_with(&typed) {
+                shown.lines.push(ListLine::Choice(line.entry.text.clone()));
+                shown.entries.push(Some(index));
+            }
+        }
+        if !shown.lines.is_empty() && !completing.files.is_empty() {
+            let title = crate::app::completion::FILES.text().to_string();
+            shown.lines.push(ListLine::Section(title));
+            shown.entries.push(None);
+        }
+        for file in &completing.files {
+            shown.lines.push(ListLine::Choice(file.clone()));
+            shown.entries.push(None);
         }
         shown
     }
@@ -141,6 +195,8 @@ impl Form {
             Some(history)
                 if !read_only && history.entries.as_ref().is_some_and(|e| !e.is_empty()) =>
             {
+                // The whole history, the typing list's filter gone.
+                history.completing = None;
                 let lines = history.lines().lines;
                 let first = (0..lines.len()).find(|&at| !lines[at].is_separator());
                 history.open = Some(OpenList::at(first.unwrap_or(0)));
@@ -160,6 +216,9 @@ impl Form {
         let history = self
             .history_mut(focus)
             .filter(|history| history.open.is_some())?;
+        if history.completing.is_some() {
+            return self.completion_key(key);
+        }
         if let Some(question) = &mut history.question {
             match question.handle_key(key, clipboard) {
                 FormOutcome::Stay => {}
@@ -208,6 +267,88 @@ impl Form {
             _ => move_cursor(&shown.lines, open, key),
         }
         Some(FormOutcome::Stay)
+    }
+
+    /// A key while the typing list is open: Up, Down, PgUp and PgDn move in it and put its line into the
+    /// edit; Esc closes it; Enter after a move closes it on that line, else it goes to the dialog, as Tab
+    /// does; every other key is the line's, the list following what it types (`complete_from_history`).
+    fn completion_key(&mut self, key: KeyEvent) -> Option<FormOutcome> {
+        let focus = self.focus;
+        let history = self.history_mut(focus)?;
+        let moves = matches!(
+            key.code,
+            KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown
+        );
+        if moves && key.modifiers.is_empty() {
+            let shown = history.lines();
+            let open = history.open.as_mut()?;
+            move_cursor(&shown.lines, open, key);
+            let text = match shown.lines.get(open.cursor) {
+                Some(ListLine::Choice(text)) => Some(text.clone()),
+                _ => None,
+            };
+            if let (Some(completing), Some(text)) = (history.completing.as_mut(), &text) {
+                completing.picked = Some(text.clone());
+            }
+            if let Some(text) = text {
+                self.set_edit_text(focus, &text);
+            }
+            return Some(FormOutcome::Stay);
+        }
+        let picked =
+            (history.completing.as_ref()).is_some_and(|completing| completing.picked.is_some());
+        let close = matches!(key.code, KeyCode::Esc | KeyCode::Enter | KeyCode::Tab);
+        if close {
+            (history.open, history.completing) = (None, None);
+        }
+        match key.code {
+            KeyCode::Esc => Some(FormOutcome::Stay),
+            KeyCode::Enter if picked => Some(FormOutcome::Stay),
+            _ => None,
+        }
+    }
+
+    /// FAR's `Dialogs.AutoComplete` after a key: when it changed the focused line's text, the lines of
+    /// its history starting with it come under it (none, or nothing typed: the list goes); a list of a
+    /// line the focus left goes.
+    pub(super) fn complete_from_history(&mut self, was: (usize, &str)) {
+        let (focus, before) = was;
+        if focus != self.focus {
+            if let Some(history) = self.history_mut(focus) {
+                (history.open, history.completing) = (None, None);
+            }
+            return;
+        }
+        let text = self.edit_text(focus).to_string();
+        let Some(history) = self.history_mut(focus) else {
+            return;
+        };
+        let typing = history.completing.is_some() || history.open.is_none();
+        // The line the list put in is no typing.
+        let put = (history.completing.as_ref()).and_then(|completing| completing.picked.as_deref());
+        let folder = (history.edit_path)
+            .then(|| history.folder.clone())
+            .flatten();
+        let off = !history.auto_complete || (history.entries.is_none() && folder.is_none());
+        if text == before || put == Some(text.as_str()) || !typing || off {
+            return;
+        }
+        history.completing = (!text.is_empty()).then(|| Completing {
+            files: (folder.as_deref())
+                .map(|folder| crate::app::completion::dialog_files(&text, folder))
+                .unwrap_or_default(),
+            typed: text.clone(),
+            picked: None,
+        });
+        // FAR's condition: more than one line, or one that is not what is typed already.
+        let lines = history.lines().lines;
+        let only_typed = matches!(lines.as_slice(),
+            [ListLine::Choice(only)] if only.to_lowercase() == text.to_lowercase());
+        let any = history.completing.is_some() && !lines.is_empty() && !only_typed;
+        history.open = any.then(|| OpenList::at(0));
+        if !any {
+            history.completing = None;
+        }
     }
 }
 

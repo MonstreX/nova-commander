@@ -39,6 +39,7 @@ pub fn draw(frame: &mut Frame, area: Rect, menu: &PluginMenu) -> Option<MenuArea
             selected: menu.selected,
             top: &menu.top,
             rows: &menu.rows,
+            shift: &menu.shift,
             title: &menu.title,
             bottom_title: &menu.bottom,
             rows_left: match kind {
@@ -62,7 +63,10 @@ fn draw_marks(frame: &mut Frame, drawn: MenuArea, menu: &PluginMenu) {
         let Some(Some((from, to))) = menu.marks.get(index) else {
             continue;
         };
-        let (from, to) = ((*from).min(room), (*to).min(room));
+        // The lines shifted left move their marks with them.
+        let shift = menu.shift.get();
+        let (from, to) = (from.saturating_sub(shift), to.saturating_sub(shift));
+        let (from, to) = (from.min(room), to.min(room));
         if from >= to {
             continue;
         }

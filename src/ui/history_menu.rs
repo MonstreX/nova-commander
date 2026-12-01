@@ -38,6 +38,7 @@ pub fn draw(frame: &mut Frame, area: Rect, menu: &HistoryMenu) -> Option<MenuAre
             selected: menu.selected,
             top: &menu.top,
             rows: &menu.rows,
+            shift: &menu.shift,
             title: &title,
             bottom_title: "",
             rows_left: ROWS_LEFT,
@@ -82,6 +83,7 @@ mod tests {
             selected,
             top: Cell::new(0),
             rows: Cell::new(1),
+            shift: Cell::new(0),
             filter: None,
         }
     }

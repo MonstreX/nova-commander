@@ -10,7 +10,7 @@ use crate::platform::files::AsText as _;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::dialog::{ConfirmAction, Dialog, ListAction};
-use super::fileops::{report_dialog, report_lines};
+use super::fileops::{report_dialog, report_lines, report_topic};
 use super::find::search_label;
 use super::{App, Overlay};
 use crate::jobs::tasks::{Kind, Status, Task, TaskId};
@@ -179,7 +179,7 @@ impl App {
     }
 
     /// The Screens list with the cursor on the line `cursor` (or the last one).
-    fn show_screens_at(&mut self, cursor: usize) {
+    pub(super) fn show_screens_at(&mut self, cursor: usize) {
         let (ids, items) = self.screen_list();
         self.show_dialog(Dialog::List {
             title: msg!(ScreensTitle, "Screens").to_string(),
@@ -227,7 +227,7 @@ impl App {
     }
 
     /// The Screens list's lines and what each stands for.
-    fn screen_list(&self) -> (Vec<ScreenEntry>, Vec<String>) {
+    pub(super) fn screen_list(&self) -> (Vec<ScreenEntry>, Vec<String>) {
         let width = list_width(self.width);
         let mut ids = vec![ScreenEntry::Panels];
         let mut items = vec![screen_line(
@@ -291,10 +291,10 @@ impl App {
         if let Some(report) = task.report() {
             lines.extend(report_lines(report));
         }
-        let failed = task.status() == Status::Failed;
+        let (failed, topic) = (task.status() == Status::Failed, report_topic(task.report()));
         let retry = task.retry_request();
         self.tasks.remove(id);
-        self.show_dialog(report_dialog(&title, lines, failed, retry));
+        self.show_dialog(report_dialog(&title, lines, failed, retry, topic));
     }
 
     /// Del in the Screens list: an ended task leaves; the list stays open.

@@ -47,6 +47,8 @@ pub struct PluginMenu {
     pub completion: Option<usize>,
     /// Each line's characters drawn marked (FAR's item annotations), none: plain.
     pub marks: Vec<Option<(usize, usize)>>,
+    /// The lines shifted left by Alt+Left / Alt+Right, kept within the longest by the renderer.
+    pub shift: Cell<usize>,
     /// Each line's index among the plugin's items (hidden ones left out).
     items: Vec<usize>,
     /// FAR's `FMENU_WRAPMODE`: Up and Down go round the ends.
@@ -173,6 +175,7 @@ impl PluginMenu {
             found_all: None,
             completion: None,
             marks: Vec::new(),
+            shift: Cell::new(0),
             items,
             wrap: request.wrap,
             x: request.x,
@@ -212,6 +215,9 @@ impl PluginMenu {
                     .and_then(|line| self.items.get(line).copied()),
                 key: Some(pressed),
             };
+        }
+        if vmenu_keys::shift_key(key, &self.shift) {
+            return MenuOutcome::Stay;
         }
         let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         match key.code {

@@ -344,7 +344,8 @@ fn edit(item: &DialogItem, (x, y): (u16, u16), width: u16) -> Item {
     };
     match &item.history {
         Some(name) if item.kind == ItemKind::Edit => {
-            let history = EditHistory::new(name);
+            let mut history = EditHistory::new(name);
+            history.edit_path = item.edit_path;
             line.with_history(match item.use_last_history {
                 true => history.use_last(),
                 false => history,

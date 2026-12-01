@@ -35,7 +35,7 @@ impl Run<'_> {
             // Inside a merged folder a junction or a hard link can lead back to the source: replacing
             // or appending would destroy what it reads.
             Ok(_) if sides::is_same(source, destination) => {
-                self.fail(source, &super::texts::ONTO_ITSELF);
+                self.fail_itself(source, &super::texts::ONTO_ITSELF);
                 return Ok(());
             }
             Ok(existing) => {

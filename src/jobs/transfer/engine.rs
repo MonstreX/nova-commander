@@ -160,12 +160,12 @@ impl Run<'_> {
                 self.attempt(source, |run| run.rename(source, destination, false))?;
                 return Ok(());
             }
-            self.fail(source, &texts::ONTO_ITSELF);
+            self.fail_itself(source, &texts::ONTO_ITSELF);
             return Ok(());
         }
         // A junction or a symbolic link may stand inside what it leads to; a walk may not.
         if self.request.walks() && sides::is_inside(source, destination) {
-            self.fail(source, &texts::INTO_ITSELF);
+            self.fail_itself(source, &texts::INTO_ITSELF);
             return Ok(());
         }
         self.item(source, destination)
@@ -472,7 +472,7 @@ impl Run<'_> {
                 Ok(Action::Skip)
             }
             Ok(_) if sides::is_same(source, name) => {
-                self.fail(source, &texts::ONTO_ITSELF);
+                self.fail_itself(source, &texts::ONTO_ITSELF);
                 Ok(Action::Skip)
             }
             Ok(existing) => self.decide(source, name, existing.attributes.is_read_only()),
@@ -581,6 +581,12 @@ impl Run<'_> {
     pub(super) fn fail(&mut self, path: &VfsPath, message: &str) {
         self.incomplete = true;
         self.report.failures.push(format!("{path}: {message}"));
+    }
+
+    /// [`Self::fail`] for an item onto or into itself, whose report opens FAR's `ErrCopyItSelf` on F1.
+    pub(super) fn fail_itself(&mut self, path: &VfsPath, message: &str) {
+        self.fail(path, message);
+        self.report.onto_itself = true;
     }
 }
 

@@ -2,7 +2,33 @@
 //! separators, Home and End to the first and last item, PgUp and PgDn by the lines shown. Hotkeys are
 //! marked with `&`; with `VMENU_AUTOHIGHLIGHT` FAR gives the items without one a hotkey of their own.
 
-use ratatui::crossterm::event::KeyCode;
+use std::cell::Cell;
+
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+
+/// FAR's `VMenu` keys for long lines, all of them at once (`ShiftAllItemsHPos`, `SetAllItemsSmartHPos`):
+/// Alt+Left / Alt+Right one column, with Ctrl twenty, Alt+Home / Alt+End to the lines' start or end.
+/// The renderer keeps `shift` within the longest line. Whether the key was one of them.
+pub fn shift_key(key: KeyEvent, shift: &Cell<usize>) -> bool {
+    let alt = key.modifiers.contains(KeyModifiers::ALT);
+    if !alt || key.modifiers.contains(KeyModifiers::SHIFT) {
+        return false;
+    }
+    let step = if key.modifiers.contains(KeyModifiers::CONTROL) {
+        20
+    } else {
+        1
+    };
+    let now = shift.get();
+    shift.set(match key.code {
+        KeyCode::Left => now.saturating_sub(step),
+        KeyCode::Right => now.saturating_add(step),
+        KeyCode::Home => 0,
+        KeyCode::End => usize::MAX,
+        _ => return false,
+    });
+    true
+}
 
 /// `&` written so that the menu shows it as itself (FAR's `escape_ampersands`).
 pub fn escape(text: &str) -> String {

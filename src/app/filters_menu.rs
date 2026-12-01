@@ -59,6 +59,8 @@ pub struct FiltersMenu {
     pub selected: usize,
     pub top: Cell<usize>,
     pub rows: Cell<usize>,
+    /// How far the long lines are shifted (FAR's Alt+Left / Alt+Right).
+    pub shift: Cell<usize>,
     /// A mark or a filter changed: kept when the menu closes.
     pub(super) changed: bool,
 }
@@ -196,6 +198,7 @@ impl App {
             selected: 0,
             top: Cell::new(0),
             rows: Cell::new(1),
+            shift: Cell::new(0),
             changed: false,
         };
         self.fill_filters_menu(&mut menu, None);
@@ -286,6 +289,9 @@ impl App {
 
     pub(super) fn handle_filters_menu_key(&mut self, mut menu: FiltersMenu, key: KeyEvent) {
         let typed = typed(key);
+        if super::vmenu_keys::shift_key(key, &menu.shift) {
+            return self.overlay = Some(Overlay::Filters(menu));
+        }
         if let Some(check) = mark_key(key) {
             self.mark_filter_line(&mut menu, check);
             return self.overlay = Some(Overlay::Filters(menu));

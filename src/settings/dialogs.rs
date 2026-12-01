@@ -9,6 +9,9 @@ pub struct DialogSwitches {
     /// FAR's `Dialogs.EditHistory`: "History in dialog edit controls" (Dialog settings).
     #[serde(rename = "dialogs.editHistory")]
     pub edit_history: bool,
+    /// FAR's `Dialogs.AutoComplete`: "Autocomplete in edit controls" (Dialog settings).
+    #[serde(rename = "dialogs.autoComplete")]
+    pub auto_complete: bool,
     /// FAR's `ShowMenuScrollbar` (no dialog): a menu longer than its box shows a scroll bar.
     #[serde(rename = "menus.scrollbar")]
     pub menu_scrollbar: bool,
@@ -21,6 +24,7 @@ impl Default for DialogSwitches {
     fn default() -> Self {
         Self {
             edit_history: true,
+            auto_complete: true,
             menu_scrollbar: true,
             help_full_screen: false,
         }
@@ -35,6 +39,7 @@ mod tests {
     fn the_switches_are_flat_keys_on_by_default() {
         let read: Settings = serde_json::from_str(r#"{"dialogs.editHistory": false}"#).unwrap();
         assert!(!read.dialog_switches.edit_history && read.dialog_switches.menu_scrollbar);
+        assert!(read.dialog_switches.auto_complete);
         assert!(!read.other.contains_key("dialogs.editHistory"));
         let written = serde_json::to_value(&read).unwrap();
         assert_eq!(written["menus.scrollbar"], true);

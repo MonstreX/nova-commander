@@ -229,6 +229,9 @@ impl App {
             return;
         }
         let mut answers = TransferAnswers::from_form(form, operation);
+        if let Some(line) = links::link_line(form).filter(|_| operation != Operation::Link) {
+            self.prefs.how_copy_symlink = line;
+        }
         let moving = operation == Operation::Move;
         match to_plugin.filter(|target| answers.targets == [target.text.clone()]) {
             Some(target) if target.takes_paths => {
@@ -375,7 +378,9 @@ impl App {
             // FAR: a hard link when files are among the items, a junction for folders alone.
             link_form(&prompt, target, has_files)
         } else {
-            transfer_form(&prompt, target, move_)
+            let mut form = transfer_form(&prompt, target, move_);
+            links::choose_link_line(&mut form, self.prefs.how_copy_symlink);
+            form
         };
         // FAR: no filter for a single file.
         let single_file = sources.len() == 1 && has_files;

@@ -11,6 +11,10 @@ use crate::vfs::local::elevated::Request as Elevated;
 use crate::vfs::local::elevated_session::is_not_started;
 use crate::vfs::{self, Entry, Provider, Removal, VfsPath};
 
+/// Why a folder is not sent to the Recycle Bin: the shell would delete it for good.
+const TOO_BIG_FOR_BIN: crate::lang::Msg =
+    crate::lang::msg!(JobTooBigForBin, "the folder is bigger than the Recycle Bin");
+
 /// The user cancelled: the rest is left as it is.
 struct Cancelled;
 
@@ -247,9 +251,15 @@ impl Deletion<'_> {
         }
     }
 
-    /// FAR's `RemoveToRecycleBin` with its question.
+    /// FAR's `RemoveToRecycleBin` with its question; a folder bigger than the bin is asked about first
+    /// (the shell would delete it for good with no question).
     fn trash(&mut self, provider: &dyn Provider, path: &VfsPath, folder: bool) -> Step<Trashed> {
-        let error = match self.removal(provider, path, Removal::Trash)? {
+        let result = if folder && !vfs::local::bin_takes_folder(path) {
+            Err(io::Error::other(TOO_BIG_FOR_BIN.to_string()))
+        } else {
+            self.removal(provider, path, Removal::Trash)?
+        };
+        let error = match result {
             Ok(()) => {
                 self.count_done();
                 return Ok(Trashed::Done);

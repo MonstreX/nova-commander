@@ -37,6 +37,7 @@ pub fn draw(frame: &mut Frame, area: Rect, list: &EditList) -> Option<MenuArea> 
             selected: list.selected,
             top: &list.top,
             rows: &list.rows,
+            shift: &list.shift,
             title: &list.title,
             bottom_title: &list.bottom,
             rows_left: ROWS_LEFT,
@@ -76,6 +77,7 @@ mod tests {
             selected: 0,
             top: Cell::new(0),
             rows: Cell::new(1),
+            shift: Cell::new(0),
             separators: Vec::new(),
             hotkeys: false,
         }

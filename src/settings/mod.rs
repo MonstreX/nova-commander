@@ -20,6 +20,7 @@ pub mod history;
 mod info_panel;
 mod language;
 mod location_menu;
+mod migrate;
 mod panel_modes;
 mod panels;
 mod plugins;
@@ -318,6 +319,9 @@ pub struct Settings {
     /// takes the keys no field before it took.
     #[serde(flatten)]
     pub location_menu: LocationMenuSettings,
+    /// The file's version: the steps `settings::migrate` took on it (none: 0, read before the fields).
+    #[serde(rename = "settings.version")]
+    pub version: u64,
     /// Keys this program does not name itself: the plugins' (`plugins.<name>.enabled`), and any other the
     /// file has, kept as they are when it is written again.
     #[serde(flatten)]
@@ -344,6 +348,9 @@ pub struct Settings {
     /// FAR's `System.MultiMakeDir`: F7's "Process multiple names" as last left.
     #[serde(rename = "system.multiMakeDir")]
     pub multi_make_dir: bool,
+    /// far2l's `System.HowCopySymlink`: F5's "With symlinks" line as last left (0 link, 1 smartly, 2 target).
+    #[serde(rename = "system.howCopySymlink")]
+    pub how_copy_symlink: usize,
     /// far2l's `OwnerGroupShowId`: Ctrl+A's "Show Uid / Gid" on Unix as last left.
     #[serde(rename = "system.ownerGroupShowId")]
     pub owner_group_show_id: bool,
@@ -459,7 +466,7 @@ pub fn load(path: &Path) -> io::Result<Settings> {
     };
     // Notepad and PowerShell 5 may save UTF-8 with a BOM, which JSON parsers reject.
     let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
-    serde_json::from_str(text).map_err(|error| {
+    migrate::read(text).map_err(|error| {
         io::Error::new(
             io::ErrorKind::InvalidData,
             format!("{}: {error}", path.display()),

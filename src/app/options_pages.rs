@@ -283,6 +283,11 @@ fn dialog() -> Vec<Field> {
             |app, on| app.prefs.dialogs.edit_history = on,
         ),
         check(
+            msg!(ConfigDialogsAutoComplete, "&AutoComplete in edit controls").text(),
+            |app| app.prefs.dialogs.auto_complete,
+            |app, on| app.prefs.dialogs.auto_complete = on,
+        ),
+        check(
             msg!(
                 ConfigDialogsMouseButton,
                 "Mouse click &outside a dialog closes it"

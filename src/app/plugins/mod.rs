@@ -545,6 +545,10 @@ impl App {
 
     /// The keys of a plugin's menu.
     pub(super) fn handle_plugin_menu_key(&mut self, mut menu: Box<PluginMenu>, key: KeyEvent) {
+        // The program's own menus take the long lines' keys first; a plugin's after its break keys.
+        if menu.kind() != MenuKind::Plugin && super::vmenu_keys::shift_key(key, &menu.shift) {
+            return self.overlay = Some(Overlay::PluginMenu(menu));
+        }
         match menu.kind() {
             MenuKind::Commands | MenuKind::Config => return self.plugin_commands_key(menu, key),
             MenuKind::Tasks => return self.task_list_menu_key(menu, key),

@@ -20,7 +20,7 @@ pub use link_kind::LinkKind;
 pub use os_names::{AsText, name_text, os_bytes, os_name, os_path, path_of_bytes, path_text};
 #[cfg(unix)]
 pub use private_folder::is_own;
-pub use private_folder::{new_private_folder, runtime_folder};
+pub use private_folder::{new_private_folder, remove_dead_private_folders, runtime_folder};
 #[cfg(any(not(windows), test))]
 pub use properties::FsFlags;
 pub use properties::{Accounts, FileProperties, LinkFacts, UnixFacts};

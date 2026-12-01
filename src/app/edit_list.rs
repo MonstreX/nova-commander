@@ -41,6 +41,8 @@ pub struct EditList {
     pub selected: usize,
     pub top: Cell<usize>,
     pub rows: Cell<usize>,
+    /// How far the long lines are shifted (FAR's Alt+Left / Alt+Right).
+    pub shift: Cell<usize>,
     /// The lines that are separators.
     pub separators: Vec<usize>,
     /// The lines' `&` mark their hotkeys (else they are shown as they are).
@@ -93,6 +95,7 @@ impl App {
             selected,
             top: Cell::new(0),
             rows: Cell::new(1),
+            shift: Cell::new(0),
             separators: Vec::new(),
             hotkeys: kind == EditListKind::PanelModes,
         };
@@ -139,6 +142,10 @@ impl App {
         let any = !list.lines.is_empty();
         let groups = list.kind == EditListKind::MaskGroups;
         let modes = list.kind == EditListKind::PanelModes;
+        if super::vmenu_keys::shift_key(key, &list.shift) {
+            self.overlay = Some(Overlay::EditList(list));
+            return;
+        }
         match key.code {
             // FAR: these keys first show all the groups again.
             KeyCode::Esc | KeyCode::F(10) | KeyCode::Enter if !list.found.is_empty() => {

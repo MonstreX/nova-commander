@@ -52,7 +52,7 @@ pub struct Completion {
 }
 
 const HISTORY: Msg = msg!(HistoryTitle, "History");
-const FILES: Msg = msg!(CompletionFilesTitle, "Files");
+pub(super) const FILES: Msg = msg!(CompletionFilesTitle, "Files");
 const ENVIRONMENT: Msg = msg!(CompletionEnvironmentTitle, "Environment");
 /// A folder of tens of thousands of files is no list to choose from.
 const MOST_FILES: usize = 1000;
@@ -228,6 +228,29 @@ fn files_for(word: &str, dir: &Path, environment: &Environment) -> Vec<String> {
         .into_iter()
         .map(|name| format!("{typed_folder}{name}"))
         .collect()
+}
+
+/// How long a dialog's path line waits for its folder: a disk that does not answer by then lists no
+/// files (FAR waits for it, the dialog stuck meanwhile).
+const DIALOG_WAIT: std::time::Duration = std::time::Duration::from_millis(250);
+
+/// FAR's `EnumFiles` for a dialog's path line (`DIF_EDITPATH`): the files and folders beginning as the
+/// line does, its whole text the path (relative to `dir`), read on a thread of its own given
+/// [`DIALOG_WAIT`]. The line is not split into words nor quoted as FAR's is: a dialog's path line is
+/// one path.
+pub(super) fn dialog_files(text: &str, dir: &Path) -> Vec<String> {
+    let (send, found) = mpsc::channel();
+    let (text, dir) = (text.to_string(), dir.to_path_buf());
+    let started = std::thread::Builder::new()
+        .name("completion".to_string())
+        .spawn(move || {
+            // Nobody left to tell: the dialog stopped waiting.
+            let _ = send.send(files_for(&text, &dir, &Environment::default()));
+        });
+    match started {
+        Ok(_) => found.recv_timeout(DIALOG_WAIT).unwrap_or_default(),
+        Err(_) => Vec::new(),
+    }
 }
 
 /// The sources that need the disk.

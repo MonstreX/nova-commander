@@ -49,7 +49,7 @@ fn shortcut_form(shortcut: &FolderShortcut) -> Form {
             4,
             Control::Text(msg!(FSShortcutPath, "Path:").to_string()),
         ),
-        edit(5, &shortcut.folder).with_history(EditHistory::new("FS_Path")),
+        edit(5, &shortcut.folder).with_history(EditHistory::new("FS_Path").edit_path()),
         Item::new(0, 6, Control::Separator),
         button(msg!(Ok, "OK").text(), true),
         button(msg!(Cancel, "Cancel").text(), false),

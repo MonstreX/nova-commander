@@ -40,6 +40,7 @@ pub fn draw(
         selected: cursor,
         top,
         rows: &shown,
+        shift: &std::cell::Cell::new(0),
         title,
         bottom_title: PLUGINS_KEYS.text(),
         rows_left: PLUGIN_MENU_ROWS_LEFT,

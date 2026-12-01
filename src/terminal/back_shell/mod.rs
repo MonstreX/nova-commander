@@ -372,6 +372,8 @@ impl BackShell {
             return Ok(scripts.clone());
         }
         let base = crate::platform::files::runtime_folder();
+        // Those of a program that crashed or was killed go first.
+        crate::platform::files::remove_dead_private_folders(&base, "nova-commander-shell");
         let made = crate::platform::files::new_private_folder(&base, "nova-commander-shell")?;
         self.scripts = Some(made.clone());
         Ok(made)

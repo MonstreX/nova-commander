@@ -79,7 +79,7 @@ fn form(settings: &CodePageSettings) -> Form {
             2,
             Control::Text(msg!(EditOpenCreateLabel, "&Open/create file:").to_string()),
         ),
-        name.with_history(EditHistory::new("NewEdit").use_last()),
+        name.with_history(EditHistory::new("NewEdit").use_last().edit_path()),
         Item::new(0, 4, Control::Separator),
         Item::new(
             5,

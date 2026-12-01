@@ -206,3 +206,24 @@ fn entries_carry_their_owner_and_group() {
         (listed[0].owner(), listed[0].group())
     );
 }
+
+/// A folder bigger than the Recycle Bin is told before the shell deletes it for good (review R1's folder
+/// case): its files' sizes, its subfolders' too, against the bin's capacity.
+#[test]
+fn a_folder_fits_the_bin_by_all_its_files_sizes() {
+    let temp = tempfile::tempdir().unwrap();
+    let folder = temp.path().join("folder");
+    fs::create_dir_all(folder.join("inner")).unwrap();
+    fs::write(folder.join("a"), [0u8; 600]).unwrap();
+    fs::write(folder.join("inner").join("b"), [0u8; 500]).unwrap();
+    assert!(folder_fits(&folder, 1100));
+    assert!(
+        !folder_fits(&folder, 1099),
+        "the inner folder's file counts"
+    );
+    assert!(
+        folder_fits(&folder.join("a"), 0),
+        "not a folder: the bin decides"
+    );
+    assert!(bin_takes_folder(&VfsPath::parse("sftp://user@host/x")));
+}

@@ -68,6 +68,22 @@ pub(super) fn link_choice(form: &Form) -> (bool, bool) {
     }
 }
 
+/// far2l's "With symlinks" list put at `line`, its `HowCopySymlink` as last left (review R7L); nothing
+/// with FAR's check box.
+pub(super) fn choose_link_line(form: &mut Form, line: usize) {
+    if let Some(Control::DropDown { chosen, .. }) = form.control_mut(LINK_CONTENTS) {
+        *chosen = line.min(SYMLINK_LINES.len() - 1);
+    }
+}
+
+/// The "With symlinks" line chosen, to be kept; none with FAR's check box.
+pub(super) fn link_line(form: &Form) -> Option<usize> {
+    match form.control(LINK_CONTENTS) {
+        Some(Control::DropDown { chosen, .. }) => Some(*chosen),
+        _ => None,
+    }
+}
+
 /// FAR's "Copy contents of symbolic links", or far2l's "With symlinks" list (its title after the
 /// dialog's other items, so FAR's places of theirs stay).
 pub(super) fn link_item() -> (Item, Option<Item>) {

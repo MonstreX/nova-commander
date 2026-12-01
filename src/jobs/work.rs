@@ -41,6 +41,8 @@ pub struct Report {
     /// FAR's `strRenamedName`: the one item copied or moved to a new name in its own folder (a bare
     /// name typed), where the panel's cursor goes after it (R7 review D3).
     pub renamed: Option<VfsPath>,
+    /// An item copied or moved onto or into itself: its report opens FAR's `ErrCopyItSelf` on F1.
+    pub onto_itself: bool,
 }
 
 /// What the UI and the worker share.

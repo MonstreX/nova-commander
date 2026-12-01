@@ -262,3 +262,25 @@ fn a_plugins_entry_of_a_real_file_names_that_file() {
     assert_eq!(facts.current, r"C:\data\real.txt");
     assert_eq!(facts.selected, [r"C:\data\real.txt"]);
 }
+
+/// FAR's VMenu: Alt+Left / Alt+Right shift the long lines (Alt+Left no submenu's Left), Alt+Home back;
+/// a submenu opens unshifted.
+#[test]
+fn alt_arrows_shift_the_menus_lines_and_a_submenu_opens_unshifted() {
+    let (_temp, mut app) = app(LOCAL);
+    press(&mut app, KeyCode::F(2));
+    press(&mut app, KeyCode::Down);
+    press(&mut app, KeyCode::Right);
+    assert_eq!(texts(&app), ["&1   One"], "in the submenu");
+    key(&mut app, KeyCode::Right, KeyModifiers::ALT);
+    key(&mut app, KeyCode::Right, KeyModifiers::ALT);
+    assert_eq!(menu(&app).shift.get(), 2);
+    key(&mut app, KeyCode::Left, KeyModifiers::ALT);
+    assert_eq!(texts(&app), ["&1   One"], "Alt+Left is no Left");
+    assert_eq!(menu(&app).shift.get(), 1);
+    press(&mut app, KeyCode::Left);
+    assert_eq!(menu(&app).shift.get(), 0, "the level above unshifted");
+    key(&mut app, KeyCode::Right, KeyModifiers::ALT);
+    key(&mut app, KeyCode::Home, KeyModifiers::ALT);
+    assert_eq!(menu(&app).shift.get(), 0);
+}

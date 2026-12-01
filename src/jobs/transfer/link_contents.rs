@@ -123,7 +123,7 @@ impl Run<'_> {
             return false;
         }
         if sides::leads_inside(source, destination) {
-            self.fail(source, &super::texts::INTO_ITSELF);
+            self.fail_itself(source, &super::texts::INTO_ITSELF);
             return false;
         }
         true

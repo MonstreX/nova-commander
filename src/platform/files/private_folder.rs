@@ -39,6 +39,46 @@ pub fn new_private_folder(base: &Path, stem: &str) -> io::Result<PathBuf> {
     ))
 }
 
+/// The folders [`new_private_folder`] made in `base` as `stem` for a process that ended without removing
+/// them (a crash, a kill), removed: the user's own folders only, never a link. Linux only, where a
+/// process is asked by `kill(pid, 0)`; elsewhere nothing.
+pub fn remove_dead_private_folders(base: &Path, stem: &str) {
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let me = rustix::process::geteuid().as_raw();
+        let Ok(entries) = std::fs::read_dir(base) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            let Some(pid) = name.to_str().and_then(|name| maker_of(name, stem)) else {
+                continue;
+            };
+            // `DirEntry::metadata` does not follow a link.
+            let ours = entry
+                .metadata()
+                .is_ok_and(|meta| meta.is_dir() && meta.uid() == me);
+            if ours && pid != std::process::id() && !crate::platform::process::process_alive(pid) {
+                let _ = std::fs::remove_dir_all(entry.path());
+            }
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = (base, stem);
+}
+
+/// The process of a folder named `<stem>-<process>-<number>`.
+#[cfg(any(target_os = "linux", test))]
+fn maker_of(name: &str, stem: &str) -> Option<u32> {
+    let (pid, number) = name
+        .strip_prefix(stem)?
+        .strip_prefix('-')?
+        .split_once('-')?;
+    number.parse::<u64>().ok()?;
+    pid.parse().ok()
+}
+
 /// `folder` made, its user's only; an error when it is there already.
 fn make_private(folder: &Path) -> io::Result<()> {
     #[cfg(unix)]
@@ -107,6 +147,34 @@ mod tests {
             assert_eq!(mode & 0o777, 0o700);
         }
         assert!(runtime_folder().is_dir());
+    }
+
+    #[test]
+    fn a_folders_process_is_read_from_its_name() {
+        assert_eq!(maker_of("nc-shell-42-7", "nc-shell"), Some(42));
+        assert_eq!(maker_of("nc-shell-x-7", "nc-shell"), None);
+        assert_eq!(maker_of("nc-shell-42", "nc-shell"), None);
+        assert_eq!(maker_of("nc-other-42-7", "nc-shell"), None);
+    }
+
+    /// A folder left by a process that ended goes; the running program's stays (Linux only).
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_dead_processs_folders_go_and_a_live_ones_stay() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut ended = std::process::Command::new("true").spawn().unwrap();
+        ended.wait().unwrap();
+        let dead = temp.path().join(format!("nc-shell-{}-1", ended.id()));
+        let live = temp
+            .path()
+            .join(format!("nc-shell-{}-2", std::process::id()));
+        for folder in [&dead, &live] {
+            std::fs::create_dir(folder).unwrap();
+            std::fs::write(folder.join("script"), "").unwrap();
+        }
+        remove_dead_private_folders(temp.path(), "nc-shell");
+        assert!(!dead.exists());
+        assert!(live.exists());
     }
 
     #[cfg(unix)]
