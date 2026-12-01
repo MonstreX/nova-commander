@@ -15,7 +15,7 @@ use crate::plugin_host::tests::{install_probe, load as load_plugins};
 fn probe_app(name: &str) -> (tempfile::TempDir, App) {
     let temp = tempfile::tempdir().unwrap();
     let manifest =
-        format!(r#"{{"name": "{name}", "version": "1", "api": 12, "library": "probe"}}"#);
+        format!(r#"{{"name": "{name}", "version": "1", "api": 14, "library": "probe"}}"#);
     let place = install_probe(temp.path(), name, &manifest);
     std::fs::write(place.join("disks.txt"), "Temp").unwrap();
     let mut app = app_in(temp.path());
@@ -172,4 +172,66 @@ fn f11s_items_are_ordered_as_fars_without_their_hotkey_marks() {
         Less,
         "a sign before letters"
     );
+}
+
+/// The shown help's folder's name and topic.
+fn help_shown(app: &App) -> Option<(String, String)> {
+    let Some(Overlay::Help(window)) = &app.overlay else {
+        return None;
+    };
+    let folder = window
+        .place
+        .folder
+        .file_name()?
+        .to_string_lossy()
+        .into_owned();
+    Some((folder, window.place.topic.clone()))
+}
+
+/// FAR's Shift+F1 in its plugins' menus (`CommandsMenu`, `Configure`, `diskmenu.cpp`): the item's
+/// plugin's help over the menu - "Plugins configuration" its `Config` topic, the others its contents
+/// -, Esc the menu back; none without a help file.
+#[test]
+fn shift_f1_in_the_plugins_menus_shows_the_items_plugins_help() {
+    // The probe with its drive menu item and a configuration item, both there as it loads.
+    let temp = tempfile::tempdir().unwrap();
+    let manifest = r#"{"name": "hothelp", "version": "1", "api": 14, "library": "probe"}"#;
+    let place = install_probe(temp.path(), "hothelp", manifest);
+    std::fs::write(place.join("disks.txt"), "Temp").unwrap();
+    std::fs::write(place.join("configs.txt"), "Probe settings").unwrap();
+    let mut app = app_in(temp.path());
+    app.set_plugins(load_plugins(temp.path(), &|_| true));
+    let shift_f1 = KeyEvent::new(KeyCode::F(1), KeyModifiers::SHIFT);
+
+    press(&mut app, KeyCode::F(11));
+    app.handle_key(shift_f1);
+    assert_eq!(help_shown(&app), None, "no help file: none");
+    assert!(matches!(&app.overlay, Some(Overlay::PluginMenu(_))));
+
+    let text = ".Language=English,English\n@Contents\n$ #Probe#\n here\n\n@Config\n$ #Set#\n it\n";
+    std::fs::write(place.join("ProbeEng.hlf"), text).unwrap();
+    app.handle_key(shift_f1);
+    let contents = Some(("hothelp".to_string(), "Contents".to_string()));
+    assert_eq!(help_shown(&app), contents);
+    press(&mut app, KeyCode::Esc);
+    let Some(Overlay::PluginMenu(menu)) = &app.overlay else {
+        panic!("F11's menu back");
+    };
+    assert!(menu.commands.is_some() && !menu.config);
+    press(&mut app, KeyCode::Esc);
+
+    app.open_program_plugin_menu(HotkeyMenu::Config, 0);
+    app.handle_key(shift_f1);
+    let config = Some(("hothelp".to_string(), "Config".to_string()));
+    assert_eq!(help_shown(&app), config);
+    press(&mut app, KeyCode::Esc);
+    press(&mut app, KeyCode::Esc);
+
+    app.open_drive_menu(Side::Left);
+    crate::app::waiting::finish_waiting(&mut app);
+    press(&mut app, KeyCode::End);
+    app.handle_key(shift_f1);
+    assert_eq!(help_shown(&app), contents, "the drive menu's plugin item");
+    press(&mut app, KeyCode::Esc);
+    assert!(matches!(&app.overlay, Some(Overlay::DriveMenu(_))));
 }

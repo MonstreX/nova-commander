@@ -194,6 +194,8 @@ pub fn make_folder(
         created: now,
         accessed: now,
         attributes: DIRECTORY,
+        mode: 0,
+        link: None,
     };
     let plan = Plan {
         added: vec![added],

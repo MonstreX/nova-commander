@@ -62,8 +62,9 @@ pub unsafe extern "C" fn transfer(
     disk: NcStr,
     flags: u32,
 ) -> i32 {
-    // R7 review A5: no names with a count is refused, not read from address zero.
-    if names.is_null() && count > 0 {
+    // R7 review A5: no names with a count is refused, not read from address zero; more than the most
+    // read at once too (review R1v A3: read as none, an empty task was "started").
+    if count > MOST_VALUES || (names.is_null() && count > 0) {
         return -1;
     }
     // SAFETY: the plugin promises `count` texts at `names`, alive through the call.
@@ -86,9 +87,17 @@ pub unsafe extern "C" fn clipboard(context: *mut c_void, value: NcStr) -> i32 {
     done(context, PanelRequest::Clipboard(text(value)))
 }
 
-/// `NcHost::show_help` (FAR's `ShowHelp`).
-pub unsafe extern "C" fn show_help(context: *mut c_void, topic: NcStr) -> i32 {
-    done(context, PanelRequest::Help(text(topic)))
+/// `NcHost::show_help` (FAR's `ShowHelp`): the topic as a link into the plugin's file (none: its
+/// contents, as FAR's `apiShowHelp`).
+pub unsafe extern "C" fn show_help(raw: *mut c_void, topic: NcStr) -> i32 {
+    // SAFETY: the host's own context, handed back by the plugin.
+    let Some(folder) = (unsafe { context(raw) }).map(|context| context.folder.clone()) else {
+        return -1;
+    };
+    let topic = Some(text(topic)).filter(|topic| !topic.is_empty());
+    let topic = topic.unwrap_or_else(|| "Contents".to_string());
+    let link = crate::plugin_host::windows::help_link(&folder, &topic).unwrap_or(topic);
+    done(raw, PanelRequest::Help(link))
 }
 
 /// `NcHost::plugins_control` (FAR's `PluginsControl`); an action this build does not know: -1.

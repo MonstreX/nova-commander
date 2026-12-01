@@ -67,13 +67,19 @@ pub fn set_attributes(path: &Path, attributes: u32) -> io::Result<()> {
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))
 }
 
-/// `path`'s Unix permissions as an archive keeps them (arclite's `extract_access_rights`: `chmod` of the
-/// mode's low twelve bits). Windows keeps no mode: nothing is done there.
+/// `path`'s Unix permissions as an archive keeps them (arclite's `extract_access_rights`), the way tar
+/// extracts for a user (review R1v C3): the permission bits less the `umask`, never set-user-ID,
+/// set-group-ID or sticky (an archive's `04755` tool would be the user's own set-user-ID program); root
+/// gets the mode's low twelve bits as they are. Windows keeps no mode: nothing is done there.
 pub fn set_unix_mode(path: &Path, mode: u32) -> io::Result<()> {
     #[cfg(not(windows))]
     {
         use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode & 0o7777))
+        let mode = match effective_uid() {
+            Some(0) => mode & 0o7777,
+            _ => mode & 0o777 & !umask(),
+        };
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))
     }
     #[cfg(windows)]
     {
@@ -126,6 +132,15 @@ fn umask() -> u32 {
         .find_map(|line| line.strip_prefix("Umask:"))
         .and_then(|value| u32::from_str_radix(value.trim(), 8).ok())
         .unwrap_or(0o022)
+}
+
+/// The process's effective user as Linux's `/proc` tells it (`Uid:` real, effective, ...); none where it
+/// cannot be read.
+#[cfg(not(windows))]
+fn effective_uid() -> Option<u32> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    let ids = status.lines().find_map(|line| line.strip_prefix("Uid:"))?;
+    ids.split_whitespace().nth(1)?.parse().ok()
 }
 
 /// Windows' "Archive" attribute taken off `path`, its others kept (WinSCP's `ClearArchive` of an upload's
@@ -325,7 +340,14 @@ mod tests {
             "a folder: no group or others' write"
         );
         set_unix_mode(&file, 0o755).unwrap();
-        assert_eq!(mode(&file), 0o755);
+        assert_eq!(mode(&file), 0o755 & !umask());
+        // Review R1v C3: an archive's set-user-ID bit and a mode wider than the umask lets (tar's way).
+        set_unix_mode(&file, 0o4777).unwrap();
+        let expected = match effective_uid() {
+            Some(0) => 0o4777,
+            _ => 0o777 & !umask(),
+        };
+        assert_eq!(mode(&file), expected);
     }
 
     /// Review of the Linux implementation A3: an archive written anew is private while it is written,

@@ -149,7 +149,8 @@ fn the_question_shows_the_new_file_against_the_archives() {
     assert!(plan.added.is_empty() && plan.skipped, "Skip: nothing taken");
 }
 
-/// A file whose name differs only in case takes the archive's file's place, under its own name.
+/// A file whose name differs only in case takes the archive's file's place, under its own name, on
+/// Windows (arclite's); where names differ by case it is another item (far2l's, review R1v C11).
 #[test]
 fn a_name_in_another_case_is_the_same_file() {
     let temp = tempfile::tempdir().unwrap();
@@ -168,7 +169,8 @@ fn a_name_in_another_case_is_the_same_file() {
     )
     .unwrap();
     assert_eq!(paths(&plan), ["TOP.TXT"]);
-    assert_eq!(plan.replaced.get(&1), Some(&0));
+    let replaced = plan.replaced.get(&1).copied();
+    assert_eq!(replaced, cfg!(windows).then_some(0));
 }
 
 /// A disk's folder named as a file of the archive takes no file's place: written with what is in it.

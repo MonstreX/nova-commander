@@ -86,10 +86,10 @@ pub fn handle_key(popup: &mut Popup, key: KeyEvent) -> PopupOutcome {
         return PopupOutcome::Close;
     }
     match key.code {
-        KeyCode::Up => popup.selected = step(&popup.items, popup.selected, count - 1),
-        KeyCode::Down => popup.selected = step(&popup.items, popup.selected, 1),
-        KeyCode::Home => popup.selected = step(&popup.items, count - 1, 1),
-        KeyCode::End => popup.selected = step(&popup.items, 0, count - 1),
+        KeyCode::Up | KeyCode::Down | KeyCode::Home | KeyCode::End => {
+            let skip: Vec<bool> = popup.items.iter().map(|item| item.separator).collect();
+            popup.selected = super::vmenu_keys::step(&skip, popup.selected, key.code, 1);
+        }
         KeyCode::Enter => return PopupOutcome::Choose(popup.selected, ChooseKey::Enter),
         KeyCode::Esc | KeyCode::F(10) => return PopupOutcome::Close,
         KeyCode::Char('+') => return PopupOutcome::Choose(popup.selected, ChooseKey::Plus),
@@ -104,18 +104,6 @@ pub fn handle_key(popup: &mut Popup, key: KeyEvent) -> PopupOutcome {
         _ => {}
     }
     PopupOutcome::Stay
-}
-
-/// The next item `offset` positions away (wrapping), skipping separators.
-fn step(items: &[PopupItem], from: usize, offset: usize) -> usize {
-    let mut index = from;
-    for _ in 0..items.len() {
-        index = (index + offset) % items.len();
-        if !items[index].separator {
-            return index;
-        }
-    }
-    from
 }
 
 #[cfg(test)]

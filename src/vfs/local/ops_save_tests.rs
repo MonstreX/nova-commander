@@ -216,6 +216,38 @@ fn a_unix_save_keeps_the_file_and_its_extended_attributes() {
     assert_eq!(fs::read_to_string(&inside).unwrap(), "new text");
 }
 
+/// Review R1v C1: in a folder the user may not write, the editor's save reads the bytes it did not change
+/// from the very file it replaces, and lets it go when `written` runs (`editor_save_file::save_to`):
+/// the file was cut first and saved empty. Now the content is whole before the file is written over.
+#[cfg(unix)]
+#[test]
+fn a_save_in_a_shut_folder_reading_the_old_file_keeps_its_text() {
+    use std::io::Read;
+    use std::os::unix::fs::PermissionsExt;
+    let temp = tempfile::tempdir().unwrap();
+    let shut = temp.path().join("shut");
+    fs::create_dir(&shut).unwrap();
+    let inside = shut.join("index.html");
+    fs::write(&inside, "old text").unwrap();
+    fs::set_permissions(&shut, fs::Permissions::from_mode(0o555)).unwrap();
+    let original = std::cell::RefCell::new(Some(fs::File::open(&inside).unwrap()));
+    let saved = save_streamed(
+        &inside,
+        &mut |out| {
+            let mut text = String::new();
+            if let Some(file) = original.borrow_mut().as_mut() {
+                file.read_to_string(&mut text)?;
+            }
+            out.write_all(text.to_uppercase().as_bytes())
+        },
+        &mut || drop(original.borrow_mut().take()),
+    );
+    fs::set_permissions(&shut, fs::Permissions::from_mode(0o755)).unwrap();
+    saved.unwrap();
+    assert_eq!(fs::read_to_string(&inside).unwrap(), "OLD TEXT");
+    assert_eq!(names_beside(&shut), ["index.html"], "no temporary file");
+}
+
 #[cfg(unix)]
 fn names_beside(folder: &Path) -> Vec<String> {
     let mut names: Vec<String> = (fs::read_dir(folder).unwrap())

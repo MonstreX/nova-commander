@@ -11,7 +11,8 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::super::super::fileops::tests::app_in;
 use super::super::super::menu::{MENUS, MenuItem};
-use super::super::super::{App, Command, Dialog, Overlay};
+use super::super::super::waiting::finish_waiting;
+use super::super::super::{App, Command, Dialog, Overlay, Side};
 use super::HotkeyMenu;
 use crate::plugin_host::tests::{install_probe, load as load_plugins};
 
@@ -19,7 +20,7 @@ use crate::plugin_host::tests::{install_probe, load as load_plugins};
 fn app_with(name: &str, markers: &[(&str, &str)]) -> (tempfile::TempDir, App) {
     let temp = tempfile::tempdir().unwrap();
     let manifest =
-        format!(r#"{{"name": "{name}", "version": "1", "api": 12, "library": "probe"}}"#);
+        format!(r#"{{"name": "{name}", "version": "1", "api": 14, "library": "probe"}}"#);
     let place = install_probe(temp.path(), name, &manifest);
     for (marker, text) in markers {
         std::fs::write(place.join(marker), text).unwrap();
@@ -222,7 +223,8 @@ fn a_configuration_ended_under_another_window_leaves_it() {
 #[test]
 fn another_plugins_configuration_ending_leaves_the_one_waited_for() {
     let (_temp, mut app) = app_with("cfgseven", &[("configs.txt", "Options\n")]);
-    app.plugins.configuring = Some(("cfgseven".to_string(), HotkeyMenu::Config, 0));
+    let back = Some((HotkeyMenu::Config, 0, Side::Left));
+    app.plugins.configuring = Some(("cfgseven".to_string(), back));
     app.plugins
         .host
         .send_event(crate::plugin_host::Event::Configured {
@@ -254,7 +256,8 @@ fn a_failure_of_another_call_leaves_the_configuration_waited_for() {
 ",
         )],
     );
-    app.plugins.configuring = Some(("cfgeight".to_string(), HotkeyMenu::Config, 0));
+    let back = Some((HotkeyMenu::Config, 0, Side::Left));
+    app.plugins.configuring = Some(("cfgeight".to_string(), back));
     // A panel key's failure, say, queued before the configuration ended.
     app.plugins
         .host
@@ -361,4 +364,84 @@ fn f11s_alt_shift_f9_opens_the_configurations_and_f11_comes_back_after() {
     app.execute(Command::PluginsConfig);
     press(&mut app, KeyCode::Esc, KeyModifiers::NONE);
     assert!(app.overlay.is_none());
+}
+
+/// The probe's configuration ran once more: its items say so.
+fn configured(app: &App, times: u32) -> bool {
+    let last = app.plugins.host.plugins[0].commands.last();
+    last.is_some_and(|label| *label == format!("Configured {times}"))
+}
+
+/// Review R1v D2: Alt+Shift+F9 on the panels (FAR's `FileList::ProcessKey`) configures a plugin's
+/// panel's plugin with no menu after it (`ConfigureCurrent`); beside a disk it opens Plugins
+/// configuration.
+#[test]
+fn alt_shift_f9_on_the_panels_configures_the_panels_plugin_or_opens_the_list() {
+    let markers = [("configs.txt", "Options\n"), ("disks.txt", "Panel one")];
+    let (_temp, mut app) = app_with("cfgtwelve", &markers);
+    let alt_shift = KeyModifiers::ALT | KeyModifiers::SHIFT;
+    press(&mut app, KeyCode::F(9), alt_shift);
+    let (config, lines, _) = program_menu(&app).expect("Plugins configuration beside a disk");
+    assert!(config);
+    assert_eq!(lines, ["&Options"]);
+    press(&mut app, KeyCode::Esc, KeyModifiers::NONE);
+    assert!(app.overlay.is_none(), "no menu after it");
+    let side = app.active.index();
+    app.open_disk_for_test(0, 0, side);
+    tick_until(&mut app, |app| {
+        app.panels[side].path.provider().is_some() && !app.panels[side].is_reading()
+    });
+    press(&mut app, KeyCode::F(9), alt_shift);
+    let waited = app.plugins.configuring.clone();
+    assert_eq!(
+        waited,
+        Some(("cfgtwelve".to_string(), None)),
+        "no menu back"
+    );
+    tick_until(&mut app, |app| configured(app, 1));
+    for _ in 0..20 {
+        app.tick();
+    }
+    assert!(program_menu(&app).is_none(), "no menu after it");
+}
+
+/// Review R1v D3: the drive menu's Shift+F9 configures its plugin's item and Alt+Shift+F9 opens Plugins
+/// configuration, the drive menu back at its line after either (FAR's `ChangeDisk`); F9 alone is the
+/// columns' dialog.
+#[test]
+fn the_drive_menus_shift_f9_and_alt_shift_f9_configure_with_the_menu_back() {
+    let markers = [("configs.txt", "Options\n"), ("disks.txt", "Panel one")];
+    let (_temp, mut app) = app_with("cfgthirteen", &markers);
+    let drive_menu = |app: &App| match &app.overlay {
+        Some(Overlay::DriveMenu(menu)) => Some(menu.selected),
+        _ => None,
+    };
+    app.open_drive_menu(Side::Left);
+    finish_waiting(&mut app);
+    press(&mut app, KeyCode::End, KeyModifiers::NONE);
+    let item = drive_menu(&app).expect("the drive menu");
+    press(&mut app, KeyCode::F(9), KeyModifiers::SHIFT);
+    let back = Some((HotkeyMenu::Disks, item, Side::Left));
+    assert_eq!(
+        app.plugins.configuring,
+        Some(("cfgthirteen".to_string(), back))
+    );
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while drive_menu(&app).is_none() {
+        assert!(Instant::now() < deadline, "the drive menu back");
+        app.tick();
+        finish_waiting(&mut app);
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert!(configured(&app, 1));
+    assert_eq!(drive_menu(&app), Some(item), "back at its line");
+    press(
+        &mut app,
+        KeyCode::F(9),
+        KeyModifiers::ALT | KeyModifiers::SHIFT,
+    );
+    assert!(program_menu(&app).is_some_and(|(config, ..)| config));
+    press(&mut app, KeyCode::Esc, KeyModifiers::NONE);
+    finish_waiting(&mut app);
+    assert_eq!(drive_menu(&app), Some(item), "the drive menu back");
 }

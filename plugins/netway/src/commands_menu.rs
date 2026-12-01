@@ -154,7 +154,8 @@ impl NetWay {
         let dialog = Dialog::new(
             msg!(ApplyCommand, "Apply command").text(),
             apply_items(&command, params),
-        );
+        )
+        .help("ApplyCommand");
         let closed = self.host.dialog(&dialog);
         if closed.button != Some(OK) {
             return false;
@@ -233,10 +234,16 @@ impl NetWay {
         if params & SHOW_RESULTS == 0 {
             return;
         }
-        let file = std::env::temp_dir().join(format!("netway-{}.txt", std::process::id()));
+        // A new file only its owner's (review R1v C6: a fixed name, written through a link planted
+        // there); the viewer deletes it as it closes.
+        let Ok((path, mut file)) = nc_plugin_sdk::system::temp_file("nc-netway", ".txt") else {
+            return;
+        };
         let text = format!("$ {command}\n{output}");
-        if std::fs::write(&file, text).is_ok() {
-            self.host.view(&file, true);
+        let written = std::io::Write::write_all(&mut file, text.as_bytes());
+        drop(file);
+        if written.is_err() || !self.host.view(&path, true) {
+            let _ = std::fs::remove_file(&path);
         }
     }
 

@@ -201,5 +201,49 @@ fn the_sources_folder_is_found() {
     assert_eq!(relative(given, given), None, "never itself");
 }
 
+/// Review R1v C10 (far2l's `process_file`): a symbolic link goes in as the link - its target its data,
+/// its size the target's length, its mode a link's - and a FIFO is left out (reading it would wait).
+#[cfg(unix)]
+#[test]
+fn a_link_goes_in_as_a_link_and_a_fifo_is_left_out() {
+    let temp = tempfile::tempdir().unwrap();
+    let opened = archive(temp.path());
+    let src = sources(temp.path());
+    std::os::unix::fs::symlink("top.txt", src.join("link")).unwrap();
+    let made = std::process::Command::new("mkfifo")
+        .arg(src.join("pipe"))
+        .status();
+    assert!(made.is_ok_and(|status| status.success()), "mkfifo");
+    let names = [PathBuf::from("link"), PathBuf::from("pipe")];
+    let mut told = Told::default();
+    let mut faults = Faults {
+        asks: &mut told,
+        ignore_errors: false,
+        log: Vec::new(),
+    };
+    let plan = prepare(
+        &opened,
+        "/",
+        (&src, &names),
+        Overwrite::Overwrite,
+        &mut faults,
+    )
+    .unwrap();
+    assert_eq!(paths(&plan), ["link"], "the FIFO left out");
+    let link = &plan.added[0];
+    assert_eq!(link.link.as_deref(), Some(&b"top.txt"[..]));
+    assert_eq!(link.size, 7, "the target's length");
+    assert_eq!(link.mode & 0o170_000, 0o120_000, "a link's mode");
+    assert_eq!(link.attributes >> 16, link.mode, "p7zip's high word");
+}
+
+/// Review R1v C11: a disk's name is an archive item's by case where names differ by it (far2l's
+/// `StrCmp`), whatever the case on Windows (arclite's).
+#[test]
+fn names_match_by_case_where_names_differ_by_it() {
+    assert!(same_name("README", "README"));
+    assert_eq!(same_name("README", "Readme"), cfg!(windows));
+}
+
 #[path = "update_walk_tests.rs"]
 mod walk;

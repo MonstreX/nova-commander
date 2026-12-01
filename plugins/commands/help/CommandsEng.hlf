@@ -1,0 +1,377 @@
+.Language=English,English
+.PluginContents=Command prefixes
+.Options CtrlStartPosChar=^<wrap>
+
+
+@Contents
+$ #Command prefixes#
+   The Command prefixes plugin (FAR's FARCmds) provides a number of
+additional commands available in command line via prefixes.
+
+   In addition, the commands can be used in ~User Menu~@:UserMenu@,
+in ~file associations~@:FileAssoc@, and in dialog ~Apply Command~@:ApplyCmd@ (#Ctrl+G#)
+
+  #Command Line Syntax#
+
+   #command:#[#options#] #object#
+
+   #command# - one of the following:
+             ~view~@View@     - viewer
+             ~edit~@Edit@     - editor
+             ~goto~@Goto@     - jump to a file or folder
+             ~clip~@Clip@     - put data in the clipboard
+             ~whereis~@WhereIs@  - locate and jump to an object
+             ~link~@Link@     - create links
+             ~run~@Run@      - execute commands
+             ~load~@Load@     - load plugin
+             ~unload~@Unload@   - unload plugin
+
+   #options# - ^<wrap>optional parameters, see corresponding commands descriptions.
+
+   #object#  - ^<wrap>one of the following:
+             #filename# - ^<wrap>name of the file to be viewed, edited or jumped to.
+             #path#     - ^<wrap>file or directory path to jump to.
+             #<command# - ^<wrap>~intercept output~@Direction@ of operation system command. Symbol #<# is obligatory.
+
+   See also: ~Configuring Command prefixes~@Config@ | ~Notes~@Remark@
+
+
+@Load
+$ #The Load command#
+   The #load# command allows to load plugins manually.
+
+   - The plugin can be given as a command argument: its name, or the path of
+its folder, its #plugin.json# or its library:
+
+      #load:plugin#
+
+   - or picked from provided "#filename#":
+
+      #load: <filename#
+
+   See also: ~unload~@Unload@ | ~Notes~@Remark@ | ~Contents~@Contents@
+
+
+@Unload
+$ #The Unload command#
+   The #unload# command allows to unload plugins manually.
+
+   - The plugin can be given as a command argument, as for ~load~@Load@:
+
+      #unload:plugin#
+
+   - or picked from provided "#filename#":
+
+      #unload: <filename#
+
+   See also: ~load~@Load@ | ~Notes~@Remark@ | ~Contents~@Contents@
+
+
+@Clip
+$ #The Clip command#
+   The #clip# command puts data into the clipboard. The data can be the
+contents of a file or the output of a program. The clipboard will contain all
+the data up to the character with the code #0x00#. The size of the data put
+there is set in the plugin's ~configuration~@Config@; 1 MB by default.
+
+   #clip:filename#
+
+   Data of zero size given to the command clears the clipboard.
+
+   See also: ~Output Redirection~@Direction@ | ~Notes~@Remark@ | ~Contents~@Contents@
+
+
+@Run
+$ #The Run command#
+   The #run# command executes an operating system #command# redirecting
+its output to the specified file #"filename"#. Output can also be displayed
+on the screen or hidden from the user using ~Output Redirection~@Direction@ modifiers.
+
+   #run:filename<command#
+
+   See also: ~Output Redirection~@Direction@ | ~Notes~@Remark@ | ~Contents~@Contents@
+
+
+@View
+$ #The View command#
+   The #view# command opens the file "#filename#" in the internal
+~viewer~@:Viewer@:
+
+   #view:filename#
+
+   See also: ~edit~@Edit@ | ~Output Redirection~@Direction@ | ~Notes~@Remark@ | ~Contents~@Contents@
+
+
+@Edit
+$ #The Edit command#
+   The #edit# command opens the file "#filename#" for editing
+in the internal ~editor~@:Editor@.
+
+      #edit:filename#
+
+   If the file "#filename#" does not exist, it will be created.
+   If the newly created file is not changed before leaving the editor, it will
+be deleted (same behaviour as #Shift+F4#).
+
+   The file can be opened at a position: the line and the column are given
+in square brackets (either can be left out, it is 1 then). The square
+brackets are obligatory:
+
+      #edit:[line] filename#
+
+      #edit:[line,column] filename#
+
+      #edit:[,column] filename#
+
+   The line and the column can be environment variables holding numbers. For
+example, with the variable Line equal to 10 the cursor goes to the line 10
+(column 1) of the file "File.txt":
+
+   edit:[%Line%,] File.txt
+
+   If the filename contains square brackets (for example: "[1].txt"), then for
+the correct opening of the file in the editor you must provide at least one delimiter
+(e.g. a space) before the filename, or enclose it in quotation marks:
+
+   edit: [1].txt
+   edit:"[1].txt"
+
+   See also: ~view~@View@ | ~Output Redirection~@Direction@ | ~Notes~@Remark@ | ~Contents~@Contents@
+
+
+@Goto
+$ #The Goto command#
+   The #goto# command jumps to a file or a folder. The path can be
+specified in two ways:
+
+   1. Directly as a parameter of the command
+
+      #goto:path#
+
+   2. The path is taken from the file "#filename#"
+
+      #goto: <filename#
+
+   If the parameter "#path#" specifies a folder and is terminated with
+a path separator ('#\#' or '#/#'), the plugin jumps to the specified folder.
+If the path to the folder is not terminated with it, the cursor on the panels
+is positioned to the specified folder.
+
+   If the file "#filename#" is a Windows shortcut, the plugin jumps to the
+object the .lnk file points to.
+
+   When panels are turned off, the cursor is not positioned on the requested object,
+only the switching to the required folder occurs.
+
+   The plugin jumps as the path is given, without looking for the object.
+
+   See also: ~whereis~@WhereIs@ | ~Notes~@Remark@ | ~Contents~@Contents@
+
+
+@Link
+$ #The Link command#
+   The #link# command creates ~links~@:HardSymLink@ to
+files and folders. On Windows it also allows to mount local disks
+on file system.
+
+   #link:#[#/msg#] [#/n#] [#/s#] #source destination#
+
+   Depending on the type of source are those types of links:
+
+     #file#   : #hard link# is created
+     #folder# : #junction# is created (Windows)
+     #drive#  : ^<wrap>drive is mounted (#volume mount point# is created; Windows)
+"drive" should be a sequence "#drive_letter:\#", e.g. "#C:\#"
+
+   Switch #/msg# turns on the output of error messages
+
+   Switch #/n# disables automatic update of panels after creation of link
+
+   Switch #/s# allows to make symbolic links (#symlinks#).
+   It's possible to create a file symlink (instead of a hardlink)
+or a folder symlink (instead of folder junction; on Linux a folder's link
+is always a symlink). Ignored when mounting drives.
+
+   A destination ending in a path separator takes the source's name. Nothing
+is replaced.
+
+   Mounted drives (or volume mount points) is a feature
+that allows to display specified disks as folders. Example:
+
+   #link: E:\ C:\cdrom#
+
+    After this command the folder C:\cdrom will display the contents of drive E:
+
+   See also: ~Notes~@Remark@ | ~Contents~@Contents@
+
+
+@WhereIs
+$ #The WhereIs command#
+   The #whereis# command locates the given object and jumps to it if the search was
+successful.
+
+   #whereis:object#
+
+   The name of the object can also be taken from the file "#filename#":
+
+      #whereis: <filename#
+
+   The search is performed in the following order:
+
+   1. Current folder
+   2. The program's folder
+   3. Folders in the system environment variable #PATH#
+   4. Windows: the system's folders and the Windows folder
+   5. Windows: contents of the registry key:
+      #HKCU\Software\Microsoft\Windows\CurrentVersion\App Paths#
+   6. Windows: contents of the registry key:
+      #HKLM\Software\Microsoft\Windows\CurrentVersion\App Paths#
+
+   The plugin looks for the object first as it is given, then on Windows with
+the extensions of the PATHEXT environment variable.
+
+   When panels are turned off, the cursor is not positioned on the requested object,
+only the switching to the required folder occurs.
+
+   See also: ~goto~@Goto@ | ~Notes~@Remark@ | ~Contents~@Contents@
+
+
+@Direction
+$ #Output Redirection#
+   The plugin can redirect the output of the specified #"<command"#.
+
+    #command# - #[#stream#][#mode#][#|path|#]#command#.
+
+    #stream# - controls which output stream(s) to redirect.
+             #1# - redirect only standard output stream #stdout#.
+             #2# - redirect only standard error stream #stderr#.
+             #*# - redirect #stderr# and #stdout# as one stream.
+             #?# - redirect #stderr# and #stdout# as different streams.
+                 ^<wrap>For commands ~view~@View@ and ~edit~@Edit@ the streams will be opened
+in separate windows. For other commands same behavior as #*#.
+
+             ^<wrap>Default value of this parameter can be defined in ~config~@Config@.
+
+    #mode#   - ^<wrap>controls direct console output (not via standard streams)
+             #># - ^<wrap>ignore the console output of the program
+and display only message about its execution.
+             #<# - ^<wrap>save console output and make it available
+for viewing with #Ctrl+O#.
+             #+# - ^<wrap>same as #<#, but displays on the screen redirected output
+of the program along with console output.
+
+             ^<wrap>Default value of this parameter can be defined in ~config~@Config@.
+             ^<wrap>The #mode# can be given only after the #stream#.
+
+    #|path|# - ^<wrap>command can be executed in the folder different from the
+current one. To do this specify the path (enclosed in pipes '#|#')
+             For example: #edit:<|%TEMP%|dir#
+
+   Program output can be opened in viewer: #~view~@View@:<command#
+     or in editor:                         #~edit~@Edit@:<command#
+     or can be placed into clipboard:      #~clip~@Clip@:<command#
+     or saved to a user-defined file:      #~run~@Run@:filename<command#
+
+  #Notes:#
+
+   1. ^<wrap>The entire string after the symbol '#<#' and optional modifiers
+is sent to the command interpreter.
+
+   2. ^<wrap>Program output is placed in a temporary file, which is deleted
+automatically when the program doesn't need it.
+
+   3. ^<wrap>Some programs do not use standard output stream(s), but
+print directly to the console. To store console output
+and make it available for viewing with #Ctrl+O#
+use modifiers '#<#' and '#+#'. To ignore it - use '#>#'
+      ^<wrap>You can change default behavior in the ~configuration~@Config@.
+
+   4. ^<wrap>If the #stream# parameter equals #1# or #2# then the start of the
+command text must be separated from it by some symbol.
+
+   5. ^<wrap>If the #command# is given without a path, the plugin looks for the
+program as the ~whereis~@WhereIs@ command does.
+
+   6. ^<wrap>#Esc# stops a command that runs too long, with all it started.
+
+  #Examples:#
+
+   Execute the command "#command#" and redirect its output to the editor:
+     #edit:<command#
+
+   Possible cases with the parameter #stream#=#1#:
+     #edit:<1 command#
+     #edit:<1"command"#
+     #edit:<1+command#
+     #edit:<1|%TEMP%|command#
+
+   See also: ~Notes~@Remark@ | ~Contents~@Contents@
+
+
+@Remark
+$ #Notes#
+   1. ^<wrap>It is possible to enclose parameters #filename#, #path# and #command# in quotes.
+
+   2. You can use environment variables.
+
+   3. If you make a syntax error, the help of the command will pop up.
+
+   See also: ~Contents~@Contents@
+
+
+@Config
+$ #Configuring Command prefixes#
+ #External commands screen output# Control program screen ~output~@Direction@:
+
+   #Hide external command#       Hides program output. Only a message
+   #output#                      with the size of intercepted output
+                               will be displayed. Same as using #<>#
+                               instead of #<#.
+
+   #Keep external command#       Saves the text output by programs
+   #output#                      directly to the console for viewing
+                               by #Ctrl+O#.
+                               Same as using #<<# instead of #<#.
+
+   #Duplicate intercepted#       Saves for viewing by #Ctrl+O# both the
+   #output to screen#            direct console output and intercepted
+                               output.
+                               Same as using #<+# instead of #<#.
+
+ #Intercepting output#           Controlling of program ~output~@Direction@
+                               interception:
+
+   #Intercept both#              Intercept standard output stream
+   #stdout and stderr#           #stdout# and standard error stream
+                               #stderr# as one stream.
+                               Same as using #<*# instead of #<#.
+
+   #Intercept stdout only#       ^<wrap>Intercept only #stdout# (standard output stream).
+                               Same as using #<1# instead of #<#.
+
+   #Intercept stderr only#       ^<wrap>Intercept only #stderr# (standard errors stream).
+                               Same as using #<2# instead of #<#.
+
+   #Intercept stdout and #       Intercept stdout and #stderr#
+   #stderr separately#           separately. It has sense only in
+                               commands #view:<# and #edit:<#.
+                               In other cases same as #<*#.
+                               Can't be used with #<+#.
+                               Same as using  #<?# instead of #<#.
+
+   #View/edit empty files#       With this options off, zero sized
+                               files will not be opened for viewing
+                               or editing.
+
+ #Other#
+
+   #Edit new files#              Allows to open the editor with non
+                               existing files.
+
+   #The size of read data#       ^<wrap>The most data read from a file by the
+commands ~clip~@Clip@, ~goto~@Goto@ and ~whereis~@WhereIs@.
+                               1048576 (1 MB) by default.
+                               The most is 4294967295 (4 GB-1).
+                               An empty value or 0 is 1048576 (1 MB).
+
+   See also: ~Contents~@Contents@

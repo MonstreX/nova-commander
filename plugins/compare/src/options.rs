@@ -182,7 +182,9 @@ impl Options {
             line(18),
         ];
         items.extend(buttons());
-        let mut dialog = Dialog::new(TITLE.text(), items).size(66, 22).fit_texts();
+        // FAR's `DialogInit` with "Contents".
+        let dialog = Dialog::new(TITLE.text(), items).size(66, 22);
+        let mut dialog = dialog.help("Contents").fit_texts();
         // FAR's focus: the first check box not disabled.
         if let Some(first) = (dialog.items.iter_mut())
             .find(|item| item.kind == nc_plugin_sdk::ItemKind::Check && !item.disabled)

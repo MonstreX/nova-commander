@@ -240,7 +240,8 @@ impl Host {
         unsafe { (table.resume)(table.context) }
     }
 
-    /// The plugin's help at `topic` (FAR's `ShowHelp`): false while the program shows none.
+    /// The plugin's help at `topic` (FAR's modal `ShowHelp`), returning once the user closes it: false
+    /// when there is no help file or no such topic (the user is told).
     pub fn show_help(&self, topic: &str) -> bool {
         let table = self.table();
         // SAFETY: as every call; the text lives through it.

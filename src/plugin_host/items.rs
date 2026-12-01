@@ -27,8 +27,17 @@ pub struct PluginItems {
     pub find_list: bool,
     /// In the editor's plugin commands menu (F11 in the editor, API 10).
     pub editor: Vec<String>,
-    /// It takes the editor's keys (FAR's `ProcessEditorInputW`, API 10).
-    pub editor_keys: bool,
+    /// The editor's keys it takes (FAR's `ProcessEditorInputW`).
+    pub editor_keys: EditorKeys,
+}
+
+/// The editor's keys a plugin takes (FAR's `ProcessEditorInputW`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct EditorKeys {
+    /// Each key once the editor has done it (API 10).
+    pub after: bool,
+    /// The keys, by name, it takes before the editor does them (API 14).
+    pub first: Vec<String>,
 }
 
 impl PluginHost {
@@ -132,7 +141,7 @@ impl Plugin {
             file_masks: self.file_masks.clone(),
             find_list: self.find_list,
             editor: self.editor.clone(),
-            editor_keys: self.editor_keys,
+            editor_keys: self.editor_keys.clone(),
         }
     }
 }

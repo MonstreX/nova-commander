@@ -334,3 +334,25 @@ fn the_probes_dialog_gone_is_esc_for_it() {
     drop(talk);
     assert_eq!(told(&host), "None name= upper=0 code= radio=0 list=");
 }
+
+/// FAR's `help::make_topic`: a plugin's topic in its own file, `:Topic` the program's and
+/// `<folder\>Topic` as written, an empty one no help.
+#[test]
+fn a_plugins_help_topic_is_a_link_into_its_file() {
+    use super::windows::help_link;
+    let separator = std::path::MAIN_SEPARATOR;
+    let folder = format!("plugins{separator}probe");
+    let own = format!("<{folder}{separator}>");
+    assert_eq!(help_link(&folder, "Keys"), Some(format!("{own}Keys")));
+    assert_eq!(
+        help_link(&format!("{folder}{separator}"), "Keys"),
+        Some(format!("{own}Keys")),
+        "one separator"
+    );
+    assert_eq!(help_link(&folder, ""), None);
+    assert_eq!(help_link(&folder, ":Viewer").as_deref(), Some(":Viewer"));
+    assert_eq!(
+        help_link(&folder, "<other/>Topic").as_deref(),
+        Some("<other/>Topic")
+    );
+}

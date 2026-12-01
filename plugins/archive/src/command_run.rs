@@ -230,8 +230,12 @@ pub(crate) fn bad_format(host: &Host) -> Error {
     stopped()
 }
 
-/// arclite's help topic "Prefix" in short: the commands' syntax.
+/// arclite's `Far::open_help(L"Prefix")`: the help's topic of the commands; their syntax in short when
+/// no help can be shown.
 pub fn show_usage(host: &Host, _: BadFormat) {
+    if host.show_help("Prefix") {
+        return;
+    }
     let message = nc_plugin_sdk::Message::new(crate::options::TITLE, &crate::command_line::USAGE)
         .buttons(&[msg!(Ok, "OK").text()])
         .left_align();

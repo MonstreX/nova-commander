@@ -139,13 +139,20 @@ fn the_hosts_texts_are_shown_a_key_missing_in_english_and_a_change_at_once() {
     read_from(&english);
     assert_eq!(TITLE.text(), "Align block", "English: the code's");
 
+    // A text handed out stays valid whatever is read after it.
+    read_from(&russian);
+    let handed = TITLE.text();
+    let same = Fake::new("russian", vec![pair("AlignTitle", "Выровнять блок")], false);
+    read_from(&same);
+    assert!(
+        std::ptr::eq(TITLE.text(), handed),
+        "the same texts: the same table"
+    );
+    // Review R1v A8: texts changed since (a `.lng.custom` edited) are shown, not the first ones.
     let changed = Fake::new("russian", vec![pair("AlignTitle", "Other")], false);
     read_from(&changed);
-    assert_eq!(
-        TITLE.text(),
-        "Выровнять блок",
-        "a language read before keeps its table: a text handed out stays valid"
-    );
+    assert_eq!(TITLE.text(), "Other");
+    assert_eq!(handed, "Выровнять блок");
 }
 
 #[test]

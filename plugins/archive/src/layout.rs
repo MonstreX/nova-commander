@@ -33,6 +33,8 @@ pub struct Layout {
     width: i32,
     /// The buttons of each row centred, by their indexes.
     groups: Vec<Vec<usize>>,
+    /// F1's topic (arclite's `Far::Dialog` help); empty: none.
+    help: String,
 }
 
 impl Layout {
@@ -44,7 +46,13 @@ impl Layout {
             y: Y_FRAME,
             width: width.max(label_len(title)),
             groups: Vec::new(),
+            help: String::new(),
         }
+    }
+
+    /// F1 shows the plugin's help at `topic` (arclite's dialogs': `Extract`, `Update`, `Config`...).
+    pub fn set_help(&mut self, topic: &str) {
+        self.help = topic.to_string();
     }
 
     /// The column inside the frame the next item starts at.
@@ -164,7 +172,9 @@ impl Layout {
         }
         let width = u32::try_from(self.width + 2 * X_FRAME).unwrap_or(0);
         let height = u32::try_from(rows + 2 * Y_FRAME).unwrap_or(0);
-        Dialog::new(&self.title, self.items).size(width, height)
+        Dialog::new(&self.title, self.items)
+            .size(width, height)
+            .help(&self.help)
     }
 }
 

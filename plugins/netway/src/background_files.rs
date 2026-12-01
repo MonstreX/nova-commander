@@ -8,7 +8,6 @@
 
 use std::io::{Read as _, Seek as _, SeekFrom, Write as _};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use nc_plugin_sdk::{Error, ErrorKind, WriteMode, msg};
 
@@ -83,13 +82,6 @@ fn on_path(error: &FsError) -> Error {
         false => ErrorKind::Other,
     };
     Error::new(kind, error.to_string())
-}
-
-/// A spool's place in the disk's temporary folder, one of its own each time.
-fn spool_place() -> PathBuf {
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    let number = NEXT.fetch_add(1, Ordering::Relaxed);
-    std::env::temp_dir().join(format!("netway-{}-{number}.spool", std::process::id()))
 }
 
 /// Whether the protocol must know a file's size before its first byte.
@@ -215,13 +207,10 @@ impl Files {
 
     async fn started(fs: &Fs, path: &str) -> Result<Writing, Error> {
         if needs_size(fs) {
-            let place = spool_place();
-            let file = (std::fs::OpenOptions::new())
-                .read(true)
-                .write(true)
-                .create_new(true)
-                .open(&place)
-                .map_err(failed)?;
+            // The upload's copy only its owner's, under a name nobody foresees (review R1v C6: a
+            // private key uploaded was readable by everyone in /tmp meanwhile).
+            let (place, file) =
+                nc_plugin_sdk::system::temp_file("nc-netway", ".spool").map_err(failed)?;
             return Ok(Writing::Spooled {
                 path: path.to_string(),
                 spool: Spool { file, place },

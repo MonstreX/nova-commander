@@ -84,7 +84,6 @@ impl HelpFile {
     }
 
     /// The topics' names, as the file has them (aliases not among them).
-    #[cfg(test)]
     pub fn topics(&self) -> Vec<&str> {
         (self.lines.iter())
             .filter_map(|line| topic_name(line))
@@ -92,9 +91,8 @@ impl HelpFile {
             .collect()
     }
 
-    /// Whether the file has `topic`, through an alias too (any case, as FAR's; the tests of the
-    /// topics the code names).
-    #[cfg(test)]
+    /// Whether the file has `topic`, through an alias too (any case, as FAR's): the plugins' menus'
+    /// Shift+F1 picks its topic by it, the tests check the topics the code names.
     pub fn has_topic(&self, topic: &str) -> bool {
         let wanted = self.resolve(topic);
         self.topics()

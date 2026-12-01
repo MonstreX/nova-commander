@@ -362,6 +362,8 @@ fn entries_keep_replace_delete_and_add() {
         created: None,
         accessed: None,
         attributes: 0x20,
+        mode: 0,
+        link: None,
     };
     let mut plan = Plan {
         added: vec![added("a"), added("b"), added("c")],

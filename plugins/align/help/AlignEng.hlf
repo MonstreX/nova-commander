@@ -1,0 +1,26 @@
+.Language=English,English
+.PluginContents=Align block
+
+
+@Contents
+$ #Align block#
+ This plugin formats the selected block of the internal editor's text by a
+right margin. It is started by #F11# > #Align block# in the editor with a block
+selected, which asks:
+
+ #Right margin#      The column the lines are formatted to.
+
+ #Reformat block#    The block's lines are joined and broken again at the
+                     right margin, under the least indent of its lines.
+                     Turned off, the lines stay as they are and are only
+                     spread to the margin.
+
+ #Do not leave short words at line ends#
+                     A short word (one or two characters) at a line's end
+                     goes to the next line.
+
+ #Justify right border#
+                     Each line but the last is spread with blanks between
+                     its words to end at the right margin.
+
+ The whole formatting is one step of the editor's undo (#Ctrl+Z#).

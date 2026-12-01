@@ -32,8 +32,8 @@ mod volumes;
 mod watch;
 
 pub use clipboard::{
-    clipboard_is_column, clipboard_text, set_clipboard_column_text, set_clipboard_files,
-    set_clipboard_text,
+    choose_clipboard_ahead, clipboard_is_column, clipboard_text, set_clipboard_column_text,
+    set_clipboard_files, set_clipboard_text,
 };
 pub use code_pages::{
     ansi_code_page, decode_page, encode_page, installed_code_pages, oem_code_page,

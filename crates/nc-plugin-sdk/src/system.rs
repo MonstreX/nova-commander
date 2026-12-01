@@ -110,6 +110,11 @@ pub use files::{
     set_unix_mode,
 };
 
+#[path = "system_temp.rs"]
+mod temp;
+
+pub use temp::{temp_file, temp_file_in, temp_folder};
+
 #[path = "system_paths.rs"]
 mod paths;
 

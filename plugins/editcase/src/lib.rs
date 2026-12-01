@@ -48,10 +48,12 @@ impl Plugin for EditCase {
     }
 
     fn run_editor_item(&mut self, _index: usize) -> Result<(), String> {
+        // FAR's menu's `HelpTopic`: its contents.
         let mut menu = Menu::new(
             ITEM.text(),
             CASES.iter().map(|text| MenuItem::new(text)).collect(),
-        );
+        )
+        .help("Contents");
         menu.auto_hotkeys = true;
         menu.wrap = true;
         let Some(item) = self.host.menu(&menu).and_then(|chosen| chosen.item) else {

@@ -63,6 +63,8 @@ struct Receiving<'a> {
     target: &'a Path,
     /// The temporary name it is written under first (WinSCP's resumable transfer).
     partial: Option<&'a Path>,
+    /// The temporary file is kept when it stops, to be resumed; else it goes.
+    resumable: bool,
     write: &'a Write,
     modified: Option<u64>,
     text: bool,
@@ -327,13 +329,18 @@ impl Job<'_> {
             }
             other => other,
         };
-        // WinSCP's resumable transfer: written under the temporary name, then put in place.
-        let partial = (resumable && (resumed.is_some() || write == Write::Overwrite))
+        // WinSCP's resumable transfer: written under the temporary name, then put in place. A file there
+        // overwritten goes the same way, so that it stays whole until the new one is (review R1v C13:
+        // WinSCP truncates it first, as the program's F5 does not).
+        let there = std::fs::symlink_metadata(&target).is_ok();
+        let overwrite = write == Write::Overwrite;
+        let partial = ((resumable && (resumed.is_some() || overwrite)) || (overwrite && there))
             .then(|| partial_of(&target));
         let receiving = Receiving {
             source,
             target: &target,
             partial: partial.as_deref(),
+            resumable,
             write: &write,
             modified: new.modified,
             text,
@@ -413,9 +420,13 @@ impl Job<'_> {
         let text = (receiving.text && !self.fs.crlf()).then(TextMode::download);
         let copied = self.pieces_down(&mut remote, &mut local, text).await;
         let partial = receiving.partial.is_some();
-        if copied == Err(Fault::Stopped) && *write == Write::Overwrite && !partial {
+        // A file written anew that will not be resumed goes when it stops: the target itself, or the
+        // temporary file of one there (any failure: the old file is still whole).
+        let stopped = copied == Err(Fault::Stopped) && !partial;
+        let given_up = copied.is_err() && partial && !receiving.resumable;
+        if *write == Write::Overwrite && (stopped || given_up) {
             drop(local);
-            let _ = std::fs::remove_file(target);
+            let _ = std::fs::remove_file(written);
             return copied;
         }
         copied?;

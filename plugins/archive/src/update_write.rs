@@ -3,6 +3,7 @@
 //! one's place (`MoveFileEx`), a source opened as arclite opens it, the sources moved deleted
 //! (`DeleteSrcFiles`).
 
+use std::collections::BTreeSet;
 use std::fs::{File, OpenOptions};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -43,7 +44,19 @@ pub fn temp_name(archive: &Path) -> PathBuf {
         (more >> 48) & 0xFFFF,
         more & 0xFFFF_FFFF_FFFF
     );
+    let archive = real_archive(archive);
     archive.parent().unwrap_or(Path::new("")).join(name)
+}
+
+/// The archive file itself, a symbolic link to it followed (review R1v C12: an update through
+/// `backup.7z -> /mnt/data/backup.7z` replaced the link with a new file beside it, the archive left as it
+/// was); `archive` itself when it is no link or cannot be followed.
+fn real_archive(archive: &Path) -> PathBuf {
+    let link = std::fs::symlink_metadata(archive).is_ok_and(|metadata| metadata.is_symlink());
+    match link {
+        true => std::fs::canonicalize(archive).unwrap_or_else(|_| archive.to_path_buf()),
+        false => archive.to_path_buf(),
+    }
 }
 
 /// The update written into a new file beside the archive through 7-Zip's library: its path; nothing of
@@ -76,6 +89,7 @@ pub(crate) fn open_source(path: &Path, shared: bool) -> io::Result<File> {
 /// The new archive put in the old one's place (arclite's `MoveFileEx` with `MOVEFILE_REPLACE_EXISTING`),
 /// keeping the old one's creation time (its `copy_ctime_from`).
 pub fn replace(temp: &Path, archive: &Path) -> io::Result<()> {
+    let archive = &real_archive(archive);
     let created = std::fs::metadata(archive)
         .and_then(|meta| meta.created())
         .ok();
@@ -94,17 +108,31 @@ pub fn replace(temp: &Path, archive: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// The sources deleted after they went in (arclite's `DeleteSrcFiles`): a folder with what is in it,
-/// a read-only one made writable first; each failure asked about.
-pub fn delete_sources(sources: &[PathBuf], faults: &mut Faults<'_>) -> Result<(), Abort> {
+/// The sources deleted after they went in (arclite's `DeleteSrcFiles`): a file only when it went into
+/// the archive (`archived`, [`Plan::archived`]), a folder with what is in it once nothing else is left
+/// there, a read-only one made writable first; each failure asked about. Review R1v C9: a file made
+/// meanwhile stays, and a mount point inside a folder is not entered (arclite deletes all it finds).
+pub fn delete_sources(
+    sources: &[PathBuf],
+    archived: &BTreeSet<PathBuf>,
+    faults: &mut Faults<'_>,
+) -> Result<(), Abort> {
     for source in sources {
-        delete_source(source, faults)?;
+        delete_source(source, archived, faults)?;
     }
     Ok(())
 }
 
-fn delete_source(path: &Path, faults: &mut Faults<'_>) -> Result<(), Abort> {
-    let is_dir = std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir());
+/// Whether `path` is gone.
+fn delete_source(
+    path: &Path,
+    archived: &BTreeSet<PathBuf>,
+    faults: &mut Faults<'_>,
+) -> Result<bool, Abort> {
+    let Ok(meta) = std::fs::symlink_metadata(path) else {
+        return Ok(true);
+    };
+    let is_dir = meta.is_dir();
     if is_dir {
         let listed = std::fs::read_dir(path).map(|entries| {
             entries
@@ -112,11 +140,17 @@ fn delete_source(path: &Path, faults: &mut Faults<'_>) -> Result<(), Abort> {
                 .map(|entry| entry.path())
                 .collect::<Vec<_>>()
         });
+        let mut all = true;
         for child in listed.unwrap_or_default() {
-            delete_source(&child, faults)?;
+            all &= !mount_point(&meta, &child) && delete_source(&child, archived, faults)?;
         }
+        if !all {
+            return Ok(false);
+        }
+    } else if !archived.contains(path) {
+        return Ok(false);
     }
-    faults.attempt(|| {
+    let gone = faults.attempt(|| {
         let remove = || {
             if is_dir {
                 std::fs::remove_dir(path)
@@ -134,7 +168,21 @@ fn delete_source(path: &Path, faults: &mut Faults<'_>) -> Result<(), Abort> {
             })
             .map_err(|error| Fault::system(&error, path))
     })?;
-    Ok(())
+    Ok(gone.is_some())
+}
+
+/// Whether `child` is a folder of another file system than its folder's (`folder`): a mount point.
+#[cfg(unix)]
+fn mount_point(folder: &std::fs::Metadata, child: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let child = std::fs::symlink_metadata(child);
+    child.is_ok_and(|child| child.is_dir() && child.dev() != folder.dev())
+}
+
+/// Windows' mounted volumes are reparse points, not folders the walk enters.
+#[cfg(not(unix))]
+fn mount_point(_folder: &std::fs::Metadata, _child: &Path) -> bool {
+    false
 }
 
 #[cfg(test)]

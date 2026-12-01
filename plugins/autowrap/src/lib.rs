@@ -91,7 +91,8 @@ impl AutoWrap {
                 .at(36, 10, 45, 10)
                 .center_group(),
         ];
-        let closed = host.dialog(&Dialog::new(ITEM.text(), items).size(76, 13).fit_texts());
+        let dialog = Dialog::new(ITEM.text(), items).size(76, 13);
+        let closed = host.dialog(&dialog.help("Contents").fit_texts());
         if closed.button != Some(OK) {
             return;
         }

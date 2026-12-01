@@ -62,7 +62,7 @@ fn a_busy_plugin_takes_none_of_the_others_wait() {
     let temp = tempfile::tempdir().unwrap();
     for (folder, name, commands) in [("a", "one", "Stubborn"), ("b", "two", "Old")] {
         let manifest =
-            format!(r#"{{"name": "{name}", "version": "1", "api": 12, "library": "probe"}}"#);
+            format!(r#"{{"name": "{name}", "version": "1", "api": 14, "library": "probe"}}"#);
         let place = super::super::tests::install_probe(temp.path(), folder, &manifest);
         std::fs::write(place.join("commands.txt"), commands).unwrap();
     }

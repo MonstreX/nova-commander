@@ -99,6 +99,7 @@ topics!(
     EditorGotoPos,
     EditorReload,
     WarnEditorPath,
+    WarnEditorSavedEx,
     CodePagesMenu,
     EditCodePageNameDlg,
     ViewerSettings,
@@ -108,6 +109,10 @@ topics!(
     Languages,
     LocationMenu,
     SyntaxHighlighting,
+    Plugins,
+    PluginCommands,
+    PluginsConfig,
+    ErrLoadPlugin,
 );
 
 impl App {
@@ -121,8 +126,27 @@ impl App {
         self.open_help(topic.name());
     }
 
-    /// F1 on the panels: the active panel's topic, else the contents (FAR's `FilePanels::ProcessKey`;
-    /// a plugin's panel its plugin's contents comes with the plugins' help).
+    /// F1 on the panels as a link: a plugin's panel its plugin's contents when it has a help file in
+    /// the help's language (FAR's `FileList::PluginPanelHelp`), else [`Self::panels_topic`].
+    pub(in crate::app) fn panels_help(&self) -> String {
+        let topic = self.panels_topic();
+        let place = (topic == Topic::Contents)
+            .then(|| self.active_panel().path.provider())
+            .flatten()
+            .and_then(|plugin| self.plugin_place(plugin))
+            .filter(|place| crate::help::open(place, &crate::lang::chosen().help).is_some());
+        match place {
+            Some(place) => format!(
+                "<{}{}>{}",
+                place.display(),
+                std::path::MAIN_SEPARATOR,
+                crate::help::CONTENTS
+            ),
+            None => topic.name().to_string(),
+        }
+    }
+
+    /// F1 on the panels: the active panel's topic, else the contents (FAR's `FilePanels::ProcessKey`).
     pub(in crate::app) fn panels_topic(&self) -> Topic {
         if self.tree_is_active() {
             Topic::TreePanel
@@ -139,13 +163,30 @@ impl App {
     /// for its own keys.
     pub(in crate::app) fn help_over(&mut self, overlay: Overlay, key: KeyEvent) -> Option<Overlay> {
         let help_key = key.code == KeyCode::F(1) && key.modifiers == KeyModifiers::NONE;
-        match overlay_topic(&overlay) {
-            Some(topic) if help_key => {
+        if !help_key {
+            return Some(overlay);
+        }
+        let link = (self.plugin_help_link(&overlay))
+            .or_else(|| overlay_topic(&overlay).map(|topic| topic.name().to_string()));
+        match link {
+            Some(link) => {
                 self.overlay = Some(overlay);
-                self.open_help(topic.name());
+                self.open_help(&link);
                 None
             }
-            _ => Some(overlay),
+            None => Some(overlay),
+        }
+    }
+
+    /// A plugin's menu's or dialog's own topic (API 13, FAR's `HelpTopic`), a link into its file.
+    fn plugin_help_link(&self, overlay: &Overlay) -> Option<String> {
+        match overlay {
+            Overlay::PluginMenu(menu) => menu.help.clone(),
+            Overlay::Dialog(Dialog::Form {
+                action: FormAction::Plugin(crate::app::plugins::PluginForm::Dialog),
+                ..
+            }) => self.plugin_dialog_help(),
+            _ => None,
         }
     }
 }
@@ -198,22 +239,22 @@ fn overlay_topic(overlay: &Overlay) -> Option<Topic> {
     }
 }
 
-/// The program's own menus shown as a plugin's menu is: Ctrl+W's list (Windows' windows, Linux's
-/// processes), the viewer's modes and code pages, the editor's "All"; a plugin's own menu has none
-/// (the plugins' help comes with them).
+/// The program's own menus shown as a plugin's menu is: F11's and "Plugins configuration", Ctrl+W's
+/// list (Windows' windows, Linux's processes), the viewer's modes and code pages, the editor's "All";
+/// a plugin's own menu has its own topic, if any (`App::plugin_help_link`).
 fn program_menu_topic(menu: &crate::app::PluginMenu) -> Option<Topic> {
-    if menu.tasks.is_some() || menu.processes.is_some() {
-        Some(Topic::TaskList)
-    } else if menu.viewer_mode {
-        Some(Topic::ViewerMode)
-    } else if menu.code_pages {
-        Some(Topic::CodePagesMenu)
-    } else if menu.found_all.is_some() {
-        Some(Topic::FindAllMenu)
-    } else if menu.colorer.is_some() {
-        Some(Topic::SyntaxHighlighting)
-    } else {
-        None
+    use crate::app::plugins::MenuKind;
+    match menu.kind() {
+        // F11's "Plugin commands" and Options' "Plugins configuration" (FAR's `SetHelp`).
+        MenuKind::Config => Some(Topic::PluginsConfig),
+        MenuKind::Commands => Some(Topic::PluginCommands),
+        MenuKind::Tasks | MenuKind::Processes => Some(Topic::TaskList),
+        MenuKind::ViewerMode => Some(Topic::ViewerMode),
+        MenuKind::CodePages => Some(Topic::CodePagesMenu),
+        MenuKind::FoundAll => Some(Topic::FindAllMenu),
+        MenuKind::Colorer => Some(Topic::SyntaxHighlighting),
+        // The editor's word list has none; a plugin's menu its own, if any.
+        MenuKind::Completion | MenuKind::Plugin => None,
     }
 }
 
@@ -234,6 +275,15 @@ fn confirm_topic(action: &ConfirmAction) -> Option<Topic> {
         ConfirmAction::MakeDirElevated { .. } => Some(Topic::ElevationDlg),
         ConfirmAction::EditNewPath(..) => Some(Topic::WarnEditorPath),
         ConfirmAction::Reedit { .. } => Some(Topic::EditorReload),
+        // FAR's `FileEditor::SaveFile`: the question on a file changed by another program (R1v D4).
+        ConfirmAction::EditorSave(pending)
+            if matches!(
+                pending.question,
+                crate::app::editor_save::SaveQuestion::Changed
+            ) =>
+        {
+            Some(Topic::WarnEditorSavedEx)
+        }
         ConfirmAction::Quit
         | ConfirmAction::SaveSetup
         | ConfirmAction::KillTask(_)
@@ -274,15 +324,18 @@ fn input_topic(action: &InputAction) -> Option<Topic> {
     }
 }
 
-/// A running copy's question: about an existing file (FAR's `CopyAskOverwrite`) or the
-/// administrator's rights (`ElevationDlg`); the others have none.
+/// A running copy's question: about an existing file (FAR's `CopyAskOverwrite`, the one offering
+/// Rename), a read-only one (`CopyFiles`, copy.cpp's `CopyReadOnlyId`) or the administrator's rights
+/// (`ElevationDlg`); the others have none.
 fn answer_topic(replies: &[crate::jobs::transfer::Reply]) -> Option<Topic> {
     use crate::jobs::transfer::Answer;
     let has = |answer: Answer| replies.iter().any(|reply| reply.answer == answer);
     if has(Answer::Elevate) {
         Some(Topic::ElevationDlg)
-    } else if has(Answer::Overwrite) {
+    } else if has(Answer::Rename) {
         Some(Topic::CopyAskOverwrite)
+    } else if has(Answer::Overwrite) {
+        Some(Topic::CopyFiles)
     } else {
         None
     }
@@ -314,7 +367,7 @@ fn list_topic(action: &ListAction) -> Option<Topic> {
         ListAction::Shell(_) => Some(Topic::GuestShell),
         ListAction::Theme => Some(Topic::Themes),
         ListAction::Language(_) | ListAction::HelpLanguage(_) => Some(Topic::Languages),
-        ListAction::Plugins(_) => None,
+        ListAction::Plugins(_) => Some(Topic::Plugins),
     }
 }
 

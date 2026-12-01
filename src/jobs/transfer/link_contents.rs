@@ -115,11 +115,15 @@ impl Run<'_> {
     /// to would copy the copy.
     fn may_walk(&mut self, source: &VfsPath, destination: &VfsPath) -> bool {
         if sides::identity(source).is_some_and(|place| self.walking.contains(&place)) {
-            self.fail(source, "leads back to a folder being copied; left out");
+            let text = crate::lang::msg!(
+                JobLeadsBack,
+                "leads back to a folder being copied; left out"
+            );
+            self.fail(source, &text);
             return false;
         }
         if sides::leads_inside(source, destination) {
-            self.fail(source, "a folder cannot be copied or moved into itself");
+            self.fail(source, &super::texts::INTO_ITSELF);
             return false;
         }
         true

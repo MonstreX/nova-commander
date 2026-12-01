@@ -1,6 +1,6 @@
 //! A plugin's requests beyond the panels as the program answers them (the plugin's thread played by the
 //! test): keys posted and done as typed after the events, the screen, a panel's filter, the clipboard,
-//! no help yet, a command run as the command line runs it, a synchro sent back to the plugin's thread.
+//! the plugin's help, a command run as the command line runs it, a synchro sent back to the plugin's thread.
 
 use std::sync::mpsc::{Receiver, channel};
 
@@ -45,7 +45,7 @@ fn keys_posted_are_done_as_typed_after_the_events_and_a_name_unknown_posts_none(
 }
 
 #[test]
-fn the_screen_the_filter_the_clipboard_and_help_are_answered() {
+fn the_screen_the_filter_and_the_clipboard_are_answered() {
     let (_temp, mut app) = app();
     let screen = PanelAnswer::Screen {
         columns: 100,
@@ -68,12 +68,66 @@ fn the_screen_the_filter_the_clipboard_and_help_are_answered() {
     let put = PanelRequest::Clipboard("copied".to_string());
     assert_eq!(answer(&mut app, put), PanelAnswer::Done(true));
     assert_eq!(app.clipboard.text().unwrap().as_deref(), Some("copied"));
-    let help = PanelRequest::Help("Contents".to_string());
-    assert_eq!(
-        answer(&mut app, help),
-        PanelAnswer::Done(false),
-        "no help yet"
+}
+
+/// FAR's modal `ShowHelp`: the plugin's file at the topic (the host made it a link) over what is in
+/// front, its call answered once the help closes; a plugin with no help file is told so, its call
+/// answered false once the message is closed.
+#[test]
+fn a_plugins_help_is_its_files_and_its_call_waits_until_it_closes() {
+    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    let (temp, mut app) = app();
+    let place = temp.path().join("plugins").join("probe");
+    std::fs::create_dir_all(&place).unwrap();
+    let file = place.join("ProbeEng.hlf");
+    let text = ".Language=English,English\n@Contents\n$ #Probe#\n here\n\n@Keys\n$ #Keys#\n keys\n";
+    std::fs::write(&file, text).unwrap();
+    let link = |topic: &str| format!("<{}{}>{topic}", place.display(), std::path::MAIN_SEPARATOR);
+    let esc = KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE);
+
+    let waits = asked(&mut app, PanelRequest::Help(link("Keys")));
+    let Some(Overlay::Help(window)) = &app.overlay else {
+        panic!("the plugin's help");
+    };
+    assert!(
+        window.place.folder.ends_with("probe"),
+        "{:?}",
+        window.place.folder
     );
+    assert_eq!(window.place.topic, "Keys");
+    assert!(waits.try_recv().is_err(), "the call waits");
+    app.pump_plugins();
+    assert!(waits.try_recv().is_err(), "still, while the help is open");
+    app.handle_key(esc);
+    app.pump_plugins();
+    assert_eq!(waits.try_recv(), Ok(PanelAnswer::Done(true)));
+    assert!(app.overlay.is_none());
+
+    std::fs::remove_file(&file).unwrap();
+    let waits = asked(&mut app, PanelRequest::Help(link("Contents")));
+    let Some(Overlay::Help(window)) = &app.overlay else {
+        panic!("the message");
+    };
+    assert!(window.message.is_some(), "Cannot open the file");
+    app.handle_key(esc);
+    app.pump_plugins();
+    assert_eq!(waits.try_recv(), Ok(PanelAnswer::Done(false)));
+
+    // Review R1v B3: a second plugin's help over the first's: each call waits for its own window.
+    std::fs::write(&file, text).unwrap();
+    let first = asked(&mut app, PanelRequest::Help(link("Keys")));
+    let second = asked(&mut app, PanelRequest::Help(link("Contents")));
+    app.handle_key(esc);
+    app.pump_plugins();
+    assert_eq!(
+        second.try_recv(),
+        Ok(PanelAnswer::Done(true)),
+        "its own closed"
+    );
+    assert!(first.try_recv().is_err(), "the first's still up");
+    app.handle_key(esc);
+    app.pump_plugins();
+    assert_eq!(first.try_recv(), Ok(PanelAnswer::Done(true)));
 }
 
 /// FAR's names of the confirmations, any case, answered by the user's Confirmations; another name by
@@ -148,7 +202,7 @@ fn a_command_runs_as_the_command_line_runs_it_leaving_the_line_typed() {
 #[cfg(any(windows, target_os = "linux"))]
 fn a_synchro_asked_by_a_plugins_own_thread_comes_back_on_the_plugins_thread() {
     let temp = tempfile::tempdir().unwrap();
-    let manifest = r#"{"name": "synchroone", "version": "1", "api": 12, "library": "probe"}"#;
+    let manifest = r#"{"name": "synchroone", "version": "1", "api": 14, "library": "probe"}"#;
     let place = crate::plugin_host::tests::install_probe(temp.path(), "synchroone", manifest);
     std::fs::write(place.join("synchro"), "").unwrap();
     let mut app = crate::app::fileops::tests::app_in(temp.path());

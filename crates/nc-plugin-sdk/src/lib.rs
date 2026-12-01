@@ -165,8 +165,15 @@ pub trait Plugin: 'static {
         false
     }
 
-    /// The key `key` (its name: "a", "Enter", "Ctrl+Z") the editor has just done; the plugin may change
-    /// the editor through [`Host`]'s `editor_*` calls.
+    /// The names of the editor's keys it takes before the editor does them (FAR's `ProcessEditorInputW`
+    /// returning TRUE, API 14): such a key comes to [`Plugin::editor_key`] instead of the editor.
+    fn editor_first_keys(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// The key `key` (its name: "a", "Enter", "Ctrl+Z") the editor has just done, or one of its
+    /// [`Plugin::editor_first_keys`] not done yet (the editor does it when the plugin hands it back with
+    /// [`Host::editor_process_input`]); the plugin may change the editor through `editor_*` calls.
     fn editor_key(&mut self, _key: &str) {}
 
     /// Whether it takes Alt+F7's found files (FAR's plugin with `SetFindListW`): the results' "Panel"
@@ -428,7 +435,7 @@ struct State<P> {
     plugin: P,
     kept: Kept,
     /// The items of each place as the last `item_count` of that place told them.
-    labels: [Vec<String>; 8],
+    labels: [Vec<String>; 9],
     /// The entries the last `list` handed out (their texts in `kept`).
     entries: Vec<api::NcEntry>,
     /// The modes the last `panel_info` handed out (their texts in `kept`).
@@ -473,13 +480,6 @@ unsafe extern "C" fn last_error<P: Plugin>(raw: *mut c_void) -> NcStr {
     // SAFETY: the host passes back the state of this table.
     let state = unsafe { state::<P>(raw) };
     NcStr::new(&state.error)
-}
-
-unsafe extern "C" fn language<P: Plugin>(raw: *mut c_void) {
-    // SAFETY: the host passes back the state of this table.
-    let state = unsafe { state::<P>(raw) };
-    // SAFETY: the host's table lives while the plugin is loaded; called on the plugin's thread.
-    unsafe { lang::read(state.host) };
 }
 
 unsafe extern "C" fn release<P: Plugin>(raw: *mut c_void) {
@@ -551,7 +551,7 @@ pub unsafe fn entry<P: Plugin>(host: *const NcHost) -> *const NcPlugin {
         synchro: program::synchro::<P>,
         get: get::get::<P>,
         editor_key: editor::editor_key::<P>,
-        language: language::<P>,
+        language: lang::language::<P>,
     }));
     let state = Box::into_raw(Box::new(State {
         table,

@@ -22,7 +22,7 @@ struct Probe {
 fn probe(name: &str) -> Probe {
     let temp = tempfile::tempdir().unwrap();
     let manifest =
-        format!(r#"{{"name": "{name}", "version": "1", "api": 12, "library": "probe"}}"#);
+        format!(r#"{{"name": "{name}", "version": "1", "api": 14, "library": "probe"}}"#);
     let place = install_probe(temp.path(), name, &manifest);
     std::fs::write(place.join("commands.txt"), "Run script").unwrap();
     std::fs::write(place.join("disks.txt"), "Panel one").unwrap();

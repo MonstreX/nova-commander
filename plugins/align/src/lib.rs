@@ -72,7 +72,8 @@ impl Align {
                 .center_group(),
         ];
         // FAR's `DialogBuilder`: as wide as its labels want in the language shown.
-        let closed = host.dialog(&Dialog::new(ITEM.text(), items).size(54, 10).fit_texts());
+        let dialog = Dialog::new(ITEM.text(), items).size(54, 10);
+        let closed = host.dialog(&dialog.help("Contents").fit_texts());
         if closed.button != Some(OK) {
             return None;
         }

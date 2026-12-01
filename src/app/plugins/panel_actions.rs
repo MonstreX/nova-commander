@@ -124,14 +124,20 @@ impl App {
             PanelAction::RunCommand(line) if free => done(self.run_command_for_plugin(&line)),
             PanelAction::View {
                 path,
+                title,
                 delete_on_close,
-                ..
             } if free => {
                 let path = std::path::PathBuf::from(path);
                 self.plugins
                     .delete_on_close
                     .extend(delete_on_close.then(|| path.clone()));
                 self.view_file(&path, false);
+                // The plugin's title in place of the file's name (review R1v E13); none: the name.
+                let title = title.filter(|title| !title.is_empty());
+                if let (Some(title), crate::app::Screen::Viewer(viewer)) = (title, &mut self.screen)
+                {
+                    viewer.title = Some(title);
+                }
                 done(true)
             }
             PanelAction::Edit {

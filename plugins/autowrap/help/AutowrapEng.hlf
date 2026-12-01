@@ -1,0 +1,23 @@
+.Language=English,English
+.PluginContents=Auto wrap
+
+
+@Contents
+$ #Auto wrap#
+ With auto wrap on, a line typed in the internal editor past the right
+margin is broken at its last blank before the margin: the rest goes on the
+next line (with the editor's auto indent) and the cursor stays at its end.
+It goes on while the line is still too long.
+
+ #F11# > #Auto wrap# in the editor shows its settings:
+
+ #Enable auto wrap#     Turns the wrapping on and off.
+
+ #Right margin#         The column a line may not go past.
+
+ #File masks ... where wrap should be enabled#
+                        The ~masks~@:FileMasks@ of the files it works in,
+                        delimited with commas.
+
+ #File masks ... where wrap should be disabled#
+                        The masks of the files it never works in.

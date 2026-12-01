@@ -213,33 +213,57 @@ fn local_command(host: &str, port: u16, link: &Link) -> Result<Stream, String> {
     let (mut from_child, mut to_child) = tokio::io::split(theirs);
     let mut output = child.stdout.take().ok_or(msg!(NoOutput, "no output"))?;
     let mut input = child.stdin.take().ok_or(msg!(NoInput, "no input"))?;
-    let child = std::sync::Arc::new(std::sync::Mutex::new(child));
+    let child = std::sync::Arc::new(std::sync::Mutex::new((child, false)));
     let killed = std::sync::Arc::clone(&child);
     let runtime = tokio::runtime::Handle::current();
     let reading = runtime.clone();
-    let reader = std::thread::spawn(move || {
-        use std::io::Read;
-        let mut buffer = vec![0u8; 32 * 1024];
-        while let Ok(read @ 1..) = output.read(&mut buffer) {
-            if reading
-                .block_on(to_child.write_all(&buffer[..read]))
-                .is_err()
-            {
-                break;
+    // Named threads, a refusal told (review R1v B6: `thread::spawn` panics when none can be had).
+    let no_thread = |error: std::io::Error| {
+        msg!(CannotExecute, "Cannot execute '{0}'.\n{1}").fill(&[&link.local_command, &error])
+    };
+    let reader = std::thread::Builder::new()
+        .name("nc-netway-reader".to_string())
+        .spawn(move || {
+            use std::io::Read;
+            let mut buffer = vec![0u8; 32 * 1024];
+            while let Ok(read @ 1..) = output.read(&mut buffer) {
+                if reading
+                    .block_on(to_child.write_all(&buffer[..read]))
+                    .is_err()
+                {
+                    break;
+                }
             }
+            let _ = reading.block_on(to_child.shutdown());
+        });
+    let reader = match reader {
+        Ok(reader) => reader,
+        Err(error) => {
+            kill(&child);
+            return Err(no_thread(error));
         }
-        let _ = reading.block_on(to_child.shutdown());
-    });
-    let writer = std::thread::spawn(move || {
-        use std::io::Write;
-        let mut buffer = vec![0u8; 32 * 1024];
-        while let Ok(read @ 1..) = runtime.block_on(from_child.read(&mut buffer)) {
-            if input.write_all(&buffer[..read]).is_err() {
-                break;
+    };
+    let writer = std::thread::Builder::new()
+        .name("nc-netway-writer".to_string())
+        .spawn(move || {
+            use std::io::Write;
+            let mut buffer = vec![0u8; 32 * 1024];
+            while let Ok(read @ 1..) = runtime.block_on(from_child.read(&mut buffer)) {
+                if input.write_all(&buffer[..read]).is_err() {
+                    break;
+                }
             }
+            kill(&killed);
+        });
+    let writer = match writer {
+        Ok(writer) => writer,
+        Err(error) => {
+            // The reader's pipe ends with the command.
+            kill(&child);
+            let _ = reader.join();
+            return Err(no_thread(error));
         }
-        kill(&killed);
-    });
+    };
     Ok(Box::new(Pumped {
         wire: Some(ours),
         child,
@@ -247,22 +271,32 @@ fn local_command(host: &str, port: u16, link: &Link) -> Result<Stream, String> {
     }))
 }
 
-/// The local command killed with what it started (it may have ended already).
-fn kill(child: &std::sync::Mutex<std::process::Child>) {
-    let mut child = child
+/// The local command, and whether it was waited for (its process ID let go).
+type Local = std::sync::Mutex<(std::process::Child, bool)>;
+
+/// The local command killed with what it started (it may have ended already), once: its process group
+/// is signalled only while the command is not waited for - unreaped, its ID still names that group
+/// (review R1v A1: the second call signalled `-pid` after the wait, a group the ID may name now).
+fn kill(local: &Local) {
+    let mut local = local
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let (child, waited) = &mut *local;
+    if *waited {
+        return;
+    }
     #[cfg(unix)]
     nc_plugin_sdk::system::end_group(child.id());
     let _ = child.kill();
     let _ = child.wait();
+    *waited = true;
 }
 
 /// The local command's way: its bytes, the command and the threads pumping them - killed and waited for
 /// as it goes (R7 review A1: left running, the threads could outlive the plugin's library).
 struct Pumped {
     wire: Option<tokio::io::DuplexStream>,
-    child: std::sync::Arc<std::sync::Mutex<std::process::Child>>,
+    child: std::sync::Arc<Local>,
     pumps: Vec<std::thread::JoinHandle<()>>,
 }
 

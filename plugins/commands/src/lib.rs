@@ -1,7 +1,7 @@
 //! Command prefixes (FAR's farcmds, `far-source/plugins/farcmds`): `view:`, `edit:`, `goto:`,
 //! `whereis:`, `clip:`, `link:`, `run:`, `load:` and `unload:` on the command line, in the user menu and the
-//! file associations as every prefix is. A command wrong in its form shows its syntax (FAR shows the
-//! command's help, which the program has not yet). Its configuration is FAR's dialog at its places
+//! file associations as every prefix is. A command wrong in its form shows the command's help topic as
+//! FAR's does (its syntax when no help can be shown). Its configuration is FAR's dialog at its places
 //! (`ConfigureW`, the labels of `FARCmdsEng.lng`). A command's output (`<command`): `output`.
 
 use nc_plugin_sdk::{Msg, msg};
@@ -151,7 +151,10 @@ pub fn dialog(options: &Options) -> Dialog {
             .at(25, 16, 34, 16)
             .center_group(),
     ];
-    Dialog::new(TITLE.text(), items).size(53, 19).fit_texts()
+    Dialog::new(TITLE.text(), items)
+        .size(53, 19)
+        .help("Config")
+        .fit_texts()
 }
 
 /// The options the dialog's OK left (`values` one per item); the separator as it was.
@@ -174,7 +177,23 @@ pub fn from_dialog(values: &[Value], separator: &str) -> Options {
     }
 }
 
-/// A command's syntax, shown when it is wrong (FAR shows its help topic).
+/// A command's help topic (FAR's `Pref[...].HelpName`), shown when it is wrong.
+pub fn help_topic(prefix: &str) -> &'static str {
+    match prefix {
+        "view" => "View",
+        "edit" => "Edit",
+        "goto" => "Goto",
+        "clip" => "Clip",
+        "whereis" => "WhereIs",
+        "link" => "Link",
+        "run" => "Run",
+        "load" => "Load",
+        "unload" => "Unload",
+        _ => "Contents",
+    }
+}
+
+/// A command's syntax, shown when it is wrong and its help cannot be.
 pub fn syntax(prefix: &str) -> Vec<&'static str> {
     match prefix {
         "view" => vec!["view:filename", "view:<command"],
@@ -348,8 +367,14 @@ impl Commands {
                 .and_then(|value| usize::try_from(value).ok())
                 .unwrap_or(0)
         };
+        // farcmds' `MakeVETitle`: the stream's name and the command, in place of the file's name.
+        let stream = match files.out.as_ref() == Some(&path) {
+            true => msg!(StdOutTitle, "<stdout>:"),
+            false => msg!(StdErrTitle, "<stderr>:"),
+        };
+        let title = format!("{stream}{}", command.object);
         let opened = match command.prefix.as_str() {
-            "view" => self.host.view(&path, true),
+            "view" => self.host.view_titled(&path, &title, true),
             _ => (self.host).edit(&path, place(command.line), place(command.column), true),
         };
         opened.then_some(path)
@@ -416,9 +441,17 @@ impl Commands {
         };
     }
 
+    /// A command wrong in its form (FAR's `showhelp`): its help topic, or its syntax when the help
+    /// cannot be shown.
+    fn wrong(&self, prefix: &str) {
+        if !self.host.show_help(help_topic(prefix)) {
+            let _ = self.host.message(TITLE.text(), &syntax(prefix));
+        }
+    }
+
     fn link(&self, command: &Command, folder: &Path) {
         let Some(asked) = link::parse(&command.object) else {
-            let _ = self.host.message(TITLE.text(), &syntax("link"));
+            self.wrong("link");
             return;
         };
         let source = text::full_path(&text::expand(&asked.source), folder);
@@ -494,10 +527,7 @@ impl Plugin for Commands {
         let defaults = (self.options.catch, self.options.screen);
         match parse::parse(prefix, command, &self.options.separator, defaults) {
             Some(command) => self.run(&command, &folder),
-            None => {
-                self.host
-                    .message(TITLE.text(), &syntax(&prefix.to_ascii_lowercase()));
-            }
+            None => self.wrong(&prefix.to_ascii_lowercase()),
         }
         Ok(KeyAnswer::default())
     }

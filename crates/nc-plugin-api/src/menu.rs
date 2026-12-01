@@ -55,4 +55,7 @@ pub struct NcMenu {
     pub y: i32,
     /// FAR's `MaxHeight`: the most lines shown at once; 0: as many as the screen takes.
     pub max_height: u32,
+    /// F1's topic (FAR's `HelpTopic`, API 13): one of the plugin's help file, `:Topic` the program's,
+    /// `<folder\>Topic` another file's; empty: F1 shows no help.
+    pub help: NcStr,
 }

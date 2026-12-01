@@ -14,6 +14,7 @@ use ratatui::crossterm::event::KeyEvent;
 
 use super::super::dialog::{Dialog, FormAction};
 use super::super::form::{Control, Form, Item};
+use super::super::help::topics::Topic;
 use super::super::masked_input::MaskedInput;
 use super::super::vmenu_keys::with_hotkey;
 use super::super::{App, Overlay, Side};
@@ -91,12 +92,13 @@ const F3: &str = "F3";
 const F4: &str = "F4";
 const SHIFT_F9: &str = "Shift+F9";
 const ALT_SHIFT_F9: &str = "Alt+Shift+F9";
+const SHIFT_F1: &str = "Shift+F1";
 
 /// F11's break keys, or (`config`) "Plugins configuration"'s, in their order.
 fn break_keys(config: bool) -> Vec<&'static str> {
     match config {
-        true => vec![F4, F3],
-        false => vec![F4, SHIFT_F9, ALT_SHIFT_F9, F3],
+        true => vec![F4, F3, SHIFT_F1],
+        false => vec![F4, SHIFT_F9, ALT_SHIFT_F9, F3, SHIFT_F1],
     }
 }
 const OK: usize = 4;
@@ -169,6 +171,29 @@ impl App {
                 .and_then(|rest| rest.split_once('.'))
                 .is_some_and(|(_, rest)| rest.starts_with(&part))
         })
+    }
+
+    /// Shift+F1's link in F11's menu or "Plugins configuration" into the file of the loaded plugin
+    /// `plugin` (FAR's `CommandsMenu` and `Configure`): its `Config` or else `Configure` topic in the
+    /// configuration, its `Editor` one in the editor's commands, else its contents; none without a help
+    /// file (`FHELP_NOSHOWERROR`).
+    pub(in crate::app) fn plugin_menu_help(
+        &self,
+        plugin: usize,
+        config: bool,
+        editor: bool,
+    ) -> Option<String> {
+        let place = &self.plugins.host.plugins.get(plugin)?.place;
+        let file = crate::help::open(place, &crate::lang::chosen().help)?;
+        let wanted: &[&str] = match (config, editor) {
+            (true, _) => &["Config", "Configure"],
+            (false, true) => &["Editor"],
+            (false, false) => &[],
+        };
+        let topic = (wanted.iter().copied())
+            .find(|topic| file.has_topic(topic))
+            .unwrap_or(crate::help::CONTENTS);
+        crate::plugin_host::windows::help_link(&place.to_string_lossy(), topic)
     }
 
     /// F11: FAR's "Plugin commands".
@@ -282,14 +307,25 @@ impl App {
         let selected = menu.selected;
         let name = key.and_then(|key| break_keys(menu.config).get(key).copied());
         if plugin == crate::app::colorer_menu::COLORER {
-            // No plugin's: its keys but Enter do nothing.
+            // No plugin's: its keys but Enter do nothing, Shift+F1 its topic of the program's help.
             match name {
                 None => self.open_colorer_menu(),
+                Some(SHIFT_F1) => {
+                    self.open_plugin_menu_of(kind, selected, true);
+                    self.open_help(Topic::SyntaxHighlighting.name());
+                }
                 Some(_) => self.open_plugin_menu_of(kind, selected, true),
             }
             return;
         }
         match name {
+            // FAR's Shift+F1: the item's plugin's help over the menu, none without a help file.
+            Some(SHIFT_F1) => {
+                self.open_plugin_menu_of(kind, selected, menu.editor);
+                if let Some(link) = self.plugin_menu_help(plugin, menu.config, menu.editor) {
+                    self.open_help(&link);
+                }
+            }
             Some(F3) => self.show_plugin_info((plugin, label), (kind, selected, self.active)),
             Some(F4) => self.ask_plugin_hotkey(HotkeyEdit {
                 plugin,
@@ -298,9 +334,14 @@ impl App {
                 selected,
                 side: self.active,
             }),
-            Some(SHIFT_F9) => self.configure_plugin(plugin, 0, (HotkeyMenu::Commands, selected)),
-            Some(_) => self.open_plugin_configs_from_commands(selected),
-            None if menu.config => self.configure_plugin(plugin, index, (kind, selected)),
+            Some(SHIFT_F9) => {
+                let back = (HotkeyMenu::Commands, selected, self.active);
+                self.configure_plugin(plugin, 0, Some(back));
+            }
+            Some(_) => self.open_plugin_configs_from((HotkeyMenu::Commands, selected, self.active)),
+            None if menu.config => {
+                self.configure_plugin(plugin, index, Some((kind, selected, self.active)));
+            }
             None if menu.editor => self.run_editor_plugin_command(plugin, index),
             None => {
                 let at: Vec<(usize, usize)> = commands.iter().map(|(at, _)| *at).collect();

@@ -4,10 +4,10 @@
 //! speaking of the file; more: FAR's "Select association" menu, each line the association's description
 //! (or its command). The command runs as the user menu's lines do; Enter's goes into the command history.
 
-use super::App;
 use super::dialog::{Dialog, ListAction};
 use super::metasymbols::expand_label;
 use super::user_menu::without_marks;
+use super::{App, Command};
 use crate::lang::msg;
 use crate::platform::files::AsText as _;
 use crate::settings::{Association, AssociationCommand};
@@ -101,6 +101,79 @@ pub fn matching(
 }
 
 impl App {
+    /// F3 and F4 with their Alt and Ctrl+Shift forms (FAR's `FileList::ProcessKey`): Ctrl+Shift's the
+    /// program's viewer and editor past the associations and the external ones (review R1v D1).
+    pub(super) fn open_by_key(&mut self, command: Command) {
+        match command {
+            Command::View => self.open_viewer_by(AssocMode::View),
+            Command::ViewAlt => self.open_viewer_by(AssocMode::AltView),
+            Command::Edit => self.open_editor_by(AssocMode::Edit),
+            Command::EditAlt => self.open_editor_by(AssocMode::AltEdit),
+            Command::ViewInternal => self.open_viewer(),
+            Command::EditInternal if !self.folder_attributes() => self.open_editor(),
+            _ => {}
+        }
+    }
+
+    /// FAR's F3 / Alt+F3 (`FileList::ProcessKey`): the file's association, else the external viewer
+    /// when the key is its (F3 with "Use external viewer", Alt+F3 without) and it has a command, else
+    /// the program's viewer.
+    fn open_viewer_by(&mut self, mode: AssocMode) {
+        if self.open_by_association(mode) {
+            return;
+        }
+        let settings = &self.viewer_settings;
+        let external = (mode == AssocMode::AltView) != settings.use_external;
+        let command = settings.external_command.clone();
+        if !(external && self.run_external(&command, AssocMode::View)) {
+            self.open_viewer();
+        }
+    }
+
+    /// FAR's `ProcessExternal`: the external viewer's or editor's command for the current file, its
+    /// metasymbols the file's; false without a command or a file.
+    fn run_external(&mut self, command: &str, mode: AssocMode) -> bool {
+        let command = command.trim();
+        let Some(path) = self.current_file().filter(|_| !command.is_empty()) else {
+            return false;
+        };
+        let name = path.file_name().map(|name| name.text().into_owned());
+        let target = AssocTarget {
+            name: name.unwrap_or_default(),
+            current: self.menu_facts().active.current,
+            dir: None,
+        };
+        self.run_association(command, mode, target);
+        true
+    }
+
+    /// FAR's F4 / Alt+F4: the file's association, else the external editor when the key is its (F4
+    /// with "Use external editor", Alt+F4 without) and it has a command, else the program's editor.
+    /// On a folder: its attributes, as Ctrl+A (FAR's `FileList::ProcessKey`, R7 review D8).
+    fn open_editor_by(&mut self, mode: AssocMode) {
+        if self.folder_attributes() {
+            return;
+        }
+        if self.open_by_association(mode) {
+            return;
+        }
+        let settings = &self.editor_settings;
+        let external = (mode == AssocMode::AltEdit) != settings.use_external;
+        let command = settings.external_command.clone();
+        if !(external && self.run_external(&command, AssocMode::Edit)) {
+            self.open_editor();
+        }
+    }
+
+    /// On a folder: its attributes, as Ctrl+A (true).
+    fn folder_attributes(&mut self) -> bool {
+        let folder = (self.active_panel().current()).is_some_and(|entry| entry.is_dir);
+        if folder {
+            self.execute(Command::Attributes);
+        }
+        folder
+    }
+
     /// The file under the cursor (on the quick view, the file it shows) opened with `mode` by its
     /// associations; false when it has none.
     pub(super) fn open_by_association(&mut self, mode: AssocMode) -> bool {

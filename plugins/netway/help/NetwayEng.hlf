@@ -1,0 +1,202 @@
+.Language=English,English
+.PluginContents=NetWay
+
+
+@Contents
+$ #NetWay#
+ NetWay shows remote file systems on a panel: #SFTP# and #SCP# over SSH,
+#FTP# and #FTPS#, #WebDAV# and #S3#. Its sessions, their dialogs and its
+commands follow FAR's NetBox plugin (WinSCP's), so a NetBox user finds
+them where they were.
+
+ It is opened from the ~drive menu~@:DriveDlg@ or #F11# > #NetWay#, which
+show the ~stored sessions~@Sessions@, or from the ~command line~@CommandLine@.
+On a connected session's panel the files are copied, viewed, edited and
+deleted with the program's keys, as on the disk's: see
+~Working on the server~@Connected@.
+
+   ~Stored sessions~@Sessions@
+   ~Session dialog~@SessionDialog@
+   ~Working on the server~@Connected@
+   ~NetBox commands~@Commands@
+   ~Command line~@CommandLine@
+   ~Configuration~@Config@
+
+ The sessions are kept in the plugin's data folder beside the program's
+settings (#settings\Plugins\netway#), a file each; their passwords are
+encrypted for the user on Windows.
+
+
+@Sessions
+$ #NetWay: Stored sessions#
+ The panel of the stored sessions shows their folders and sessions:
+
+ #Enter#        Connect to the session under the cursor; its files take the
+              panel, ".." at its root leads back to the sessions.
+ #F4#           ~Edit~@SessionDialog@ the session under the cursor (a new one
+              when none is stored).
+ #Shift+F4#     Create a new session, asking its name.
+ #Shift+F5#     Duplicate the session.
+ #Shift+F6#     Rename the session; a name with folders moves it there.
+ #F7#           Make a folder of sessions.
+ #F8#           Delete sessions, and folders with their sessions.
+ #Ctrl+F#       Put the session's name into the command line.
+ #F5#, #F6#       Export the selected sessions to files on the other panel,
+              or import them from there.
+
+ ~Contents~@Contents@
+
+
+@SessionDialog
+$ #NetWay: Session dialog#
+ The session dialog has NetBox's tabs, chosen on its top line:
+
+ #Session#      The file protocol (SFTP with SCP as its fallback, SCP, FTP,
+              WebDAV, S3) and its encryption, the host name and port, the
+              user name and the password (S3's access keys), the private
+              key file. Another protocol moves a default port to its own.
+ #Environment#, #Directories#, #SFTP#, #SCP/Shell#, #Connection#, #Proxy#,
+ #Tunnel#, #SSH#, #KEX#, #Authentication#, #FTP(S)#...
+              The settings of each protocol and of the connection, as
+              NetBox's.
+
+ #OK# keeps the session, #Connect# keeps it and connects, #Cancel# leaves it as
+it was.
+
+ ~Contents~@Contents@
+
+
+@Connected
+$ #NetWay: Working on the server#
+ A connected session's panel works as a folder of the disk: #F5# and #F6#
+copy and move both ways in NetBox's copy dialog (its #Transfer settings# with
+the transfer mode, file names, permissions and times), #F3# and #F4# view and
+edit a file (uploaded again when saved), #F7# makes a folder, #F8# deletes.
+A copy can go on in the background while the panel is free to browse. A
+connection the server dropped is opened again by itself.
+
+ Its own keys:
+
+ #Shift+F5#        Duplicate the files on the server.
+ #Shift+F6#        Move the files on the server.
+ #Alt+Shift+F6#    Rename the file.
+ #Ctrl+A#          View or change the files' attributes (rights, owner).
+ #Alt+F6#          Create or edit a link.
+ #Ctrl+G#          ~Apply command~@ApplyCommand@ to the files.
+ #Ctrl+Alt+F#      Put the file's address into the command line.
+ #Alt+Shift+Ins#   Put the selected files' addresses onto the clipboard.
+ #Alt+Shift+F11#   The history of the files edited.
+ #Alt+Shift+F12#   ~Open directory~@OpenDirectory@: the last folders and
+                 the bookmarks.
+ #Ctrl+Alt+B#      Synchronize browsing: the other panel follows.
+ #Alt+Shift+W#     The ~NetBox commands~@Commands@ menu.
+
+ ~Contents~@Contents@
+
+
+@Commands
+$ #NetWay: NetBox commands#
+ #Alt+Shift+W# on a connected panel shows NetBox's commands:
+
+ #View/change file attributes#     As #Ctrl+A#.
+ #Create/edit link#                As #Alt+F6#.
+ #Apply command#                   ~Apply command~@ApplyCommand@ (#Ctrl+G#).
+ #Synchronize#                     Synchronize the folder of the other
+                                 panel and the server's: both ways or one
+                                 way, as files, as a mirror or only
+                                 their times, with a preview of the
+                                 changes.
+ #Keep Remote Directory Up To Date# Watch the disk's folder and send its
+                                 changes to the server until #Esc#.
+ #Compare directories#             Select the files that differ on both
+                                 panels.
+ #Server and protocol information# The server, the protocol and the
+                                 connection.
+ #Display session log file#        The session's log in the viewer.
+ #Edit history#                    As #Alt+Shift+F11#.
+ #Add bookmark#                    Bookmark the current folder.
+ #Open directory#                  ~Open directory~@OpenDirectory@
+                                 (#Alt+Shift+F12#).
+ #Location Profiles#               Named pairs of a local and a remote
+                                 folder: Add, Remove, Rename, Open.
+ #Home directory#                  Go to the user's home folder.
+ #Synchronize browsing#            As #Ctrl+Alt+B#.
+ #Configure#                       The ~configuration~@Config@.
+ #Generate URL#                    The session's address, to copy.
+ #Cleanup Configuration#           Remove what the plugin keeps, each
+                                 part chosen: the configuration
+                                 (settings, bookmarks), the stored
+                                 sessions, the known host keys and
+                                 certificates.
+
+ ~Contents~@Contents@
+
+
+@ApplyCommand
+$ #NetWay: Apply command#
+ #Ctrl+G# runs a command for the selected files: on the server (#Remote
+command#) or on this computer (#Local command#), also for folders (#Apply to
+directories#) and in them (#Execute recursively#), its output in the viewer
+(#Show results in console#) or on the clipboard.
+
+ The command may hold WinSCP's patterns:
+
+ #!#               the file's name
+ #!&#              the selected files, quoted, separated by blanks (the
+                 command runs once, else once a file)
+ #!/#              the current remote folder
+ #!@#              the host
+ #!U#, #!P#          the user name, the password
+ #!?prompt?default!# a value asked for
+ #!!#              an exclamation mark
+
+ ~NetBox commands~@Commands@
+
+
+@OpenDirectory
+$ #NetWay: Open directory#
+ #Alt+Shift+F12# shows the session's last folders and, after a line, its
+bookmarks:
+
+ #Enter#              Go to the folder.
+ #Del#, #F8#            Remove the bookmark (on a last folder: clear them).
+ #Ctrl+Enter#         Put the folder into the command line.
+ #Ctrl+Ins#, #Ctrl+C#   Copy the folder to the clipboard.
+
+ ~Working on the server~@Connected@
+
+
+@CommandLine
+$ #NetWay: Command line#
+ #netway:#                  The stored sessions.
+ #netway:name#              Connect to the stored session #name# (its name
+                          with or without its folders).
+ #sftp://user@host/folder#  Connect to an address; #scp://#, #ftp://#,
+                          #ftps://#, #ftpes://#, #dav://# (#http://#),
+                          #davs://# (#https://#) and #s3://# the same, also
+                          after #netway:#; #sftp:#, #scp:#, #ftp:#, #ftps:#,
+                          #webdav:# and #s3:# are prefixes too. The
+                          user, a password after #:#, the port and the
+                          folder may be left out.
+
+ ~Contents~@Contents@
+
+
+@Config
+$ #NetWay: Configuration#
+ #Options# > #Plugins configuration# > #NetWay# (or #Configure# in the
+~NetBox commands~@Commands@) shows the plugin's settings, again after each
+until #Esc#:
+
+ #Transfer settings#        The default settings of a copy: the transfer
+                          mode and the text mode's masks, the file
+                          names' case, permissions, times, the speed.
+ #Endurance settings#       Resume of a broken copy through a temporary
+                          name (for all files, for files above a size,
+                          for none), the automatic reconnecting (after
+                          how long, how many times) and the timeout.
+ #Editor/viewer settings#   Whether every save of an edited file uploads
+                          it, and whether viewing and editing ask the
+                          copy dialog first.
+
+ ~Contents~@Contents@

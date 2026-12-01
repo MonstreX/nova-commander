@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use super::*;
 
 #[test]
@@ -84,6 +86,95 @@ fn check_folder(dir: &Path, failures: &mut Vec<String>) {
             }
         }
     }
+}
+
+/// The program's topics a file links to (`~text~@:Topic@`).
+fn program_links(text: &str) -> Vec<String> {
+    (text.match_indices("~@:"))
+        .filter_map(|(at, _)| text[at + 3..].split('@').next())
+        .map(str::to_string)
+        .collect()
+}
+
+/// The topics a plugin's code names as text (`.help("Topic")`, `show_help("Topic")`) in its
+/// sources under `dir`, its tests' left out.
+fn code_topics(dir: &Path, found: &mut Vec<(PathBuf, String)>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for path in entries.flatten().map(|entry| entry.path()) {
+        if path.is_dir() {
+            code_topics(&path, found);
+            continue;
+        }
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        if !name.ends_with(".rs") || name.ends_with("_tests.rs") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).unwrap();
+        for call in [".help(\"", "show_help(\""] {
+            for (at, _) in text.match_indices(call) {
+                let topic = text[at + call.len()..]
+                    .split('"')
+                    .next()
+                    .unwrap_or_default();
+                if !topic.is_empty() && !topic.starts_with([':', '<']) {
+                    found.push((path.clone(), topic.to_string()));
+                }
+            }
+        }
+    }
+}
+
+/// Review H1f: the topics each plugin's code names are in each of its help files, and the program's
+/// topics its files link to are in the program's.
+#[test]
+fn the_topics_the_plugins_name_are_there() {
+    assert_eq!(
+        program_links("a ~x~@:Editor@ b ~y~@Own@ ~z~@:Help@"),
+        ["Editor", "Help"]
+    );
+    let root = crate::workspace_root().unwrap();
+    let help = HELP_DIR
+        .iter()
+        .fold(root.clone(), |path, part| path.join(part));
+    let program = file_topics(&help.join("NovaEng.hlf"));
+    let mut failures = Vec::new();
+    let mut named = 0;
+    for entry in std::fs::read_dir(root.join("plugins")).unwrap().flatten() {
+        let Ok(files) = std::fs::read_dir(entry.path().join(PLUGIN_HELP_DIR)) else {
+            continue;
+        };
+        let files: Vec<PathBuf> = (files.flatten())
+            .map(|file| file.path())
+            .filter(|path| path.extension().is_some_and(|ext| ext == "hlf"))
+            .collect();
+        for file in &files {
+            let text = std::fs::read_to_string(file).unwrap();
+            for topic in program_links(&text) {
+                if !program.contains(&topic.to_lowercase()) {
+                    failures.push(format!("{}: :{topic}, no such topic", file.display()));
+                }
+            }
+        }
+        let mut topics = Vec::new();
+        code_topics(&entry.path().join("src"), &mut topics);
+        named += topics.len();
+        for file in &files {
+            let known = file_topics(file);
+            for (source, topic) in &topics {
+                if !known.contains(&topic.to_lowercase()) {
+                    failures.push(format!(
+                        "{}: {topic} not in {}",
+                        source.display(),
+                        file.display()
+                    ));
+                }
+            }
+        }
+    }
+    assert!(named > 10, "the plugins' code names topics: {named}");
+    assert!(failures.is_empty(), "{failures:#?}");
 }
 
 /// The program's help files and each plugin's (ADR-0034): the Russian one has every topic of the

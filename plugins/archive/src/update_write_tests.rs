@@ -122,7 +122,61 @@ fn moved_sources_are_deleted() {
         ignore_errors: false,
         log: Vec::new(),
     };
-    delete_sources(&[src.join("top.txt"), src.join("new")], &mut faults).unwrap();
+    let archived = [src.join("top.txt"), read_only.clone()]
+        .into_iter()
+        .collect();
+    delete_sources(
+        &[src.join("top.txt"), src.join("new")],
+        &archived,
+        &mut faults,
+    )
+    .unwrap();
     assert!(!src.join("top.txt").exists() && !src.join("new").exists());
     assert!(faults.log.is_empty());
+}
+
+/// Review R1v C9: a move deletes only the files written into the archive; a file made in a source
+/// folder meanwhile stays, with the folder it is in.
+#[test]
+fn a_moved_folder_keeps_a_file_that_did_not_go_in() {
+    let temp = tempfile::tempdir().unwrap();
+    let folder = temp.path().join("folder");
+    std::fs::create_dir(&folder).unwrap();
+    std::fs::write(folder.join("in.txt"), "in").unwrap();
+    std::fs::write(folder.join("later.txt"), "later").unwrap();
+    let mut asks = Quiet;
+    let mut faults = Faults {
+        asks: &mut asks,
+        ignore_errors: false,
+        log: Vec::new(),
+    };
+    let archived = [folder.join("in.txt")].into_iter().collect();
+    delete_sources(std::slice::from_ref(&folder), &archived, &mut faults).unwrap();
+    assert!(!folder.join("in.txt").exists(), "archived: gone");
+    assert!(folder.join("later.txt").exists(), "not archived: kept");
+    assert!(folder.is_dir(), "the folder with it");
+    assert!(faults.log.is_empty(), "no failure asked about");
+}
+
+/// Review R1v C12: an archive reached through a symbolic link is updated where it is: its temporary
+/// file beside it and the new one in its place, the link kept.
+#[cfg(unix)]
+#[test]
+fn an_archive_through_a_link_is_updated_where_it_is() {
+    let temp = tempfile::tempdir().unwrap();
+    let data = temp.path().join("data");
+    std::fs::create_dir(&data).unwrap();
+    let real = data.join("backup.7z");
+    std::fs::write(&real, "old").unwrap();
+    let link = temp.path().join("backup.7z");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let made = temp_name(&link);
+    assert_eq!(
+        made.parent().unwrap().canonicalize().unwrap(),
+        data.canonicalize().unwrap()
+    );
+    std::fs::write(&made, "new").unwrap();
+    replace(&made, &link).unwrap();
+    assert!(std::fs::symlink_metadata(&link).unwrap().is_symlink());
+    assert_eq!(std::fs::read_to_string(&real).unwrap(), "new");
 }

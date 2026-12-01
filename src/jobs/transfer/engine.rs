@@ -4,6 +4,7 @@
 use std::io;
 
 use super::sides::{self, disks};
+use super::texts;
 use super::{Answer, Existing, Host, Question, Report, Request};
 use crate::jobs::elevation::{Approval, Verb};
 use crate::platform::files::{Attributes, FileTimes};
@@ -111,10 +112,7 @@ pub fn run(request: &Request, host: &mut dyn Host) -> Report {
     }
     let into = sides::leads_to_folder(&request.target).unwrap_or(false);
     if request.sources.len() > 1 && !into {
-        run.fail(
-            &request.target,
-            "is not an existing folder; several items can only go into a folder",
-        );
+        run.fail(&request.target, &texts::SEVERAL_INTO_FOLDER);
         return run.report;
     }
     for source in &request.sources {
@@ -127,7 +125,7 @@ pub fn run(request: &Request, host: &mut dyn Host) -> Report {
             }
             Some(_) => request.target.clone(),
             None => {
-                run.fail(source, "has no name");
+                run.fail(source, &texts::NO_NAME);
                 continue;
             }
         };
@@ -162,12 +160,12 @@ impl Run<'_> {
                 self.attempt(source, |run| run.rename(source, destination, false))?;
                 return Ok(());
             }
-            self.fail(source, "cannot be copied or moved onto itself");
+            self.fail(source, &texts::ONTO_ITSELF);
             return Ok(());
         }
         // A junction or a symbolic link may stand inside what it leads to; a walk may not.
         if self.request.walks() && sides::is_inside(source, destination) {
-            self.fail(source, "a folder cannot be copied or moved into itself");
+            self.fail(source, &texts::INTO_ITSELF);
             return Ok(());
         }
         self.item(source, destination)
@@ -302,7 +300,7 @@ impl Run<'_> {
         match sides::leads_to_folder(destination) {
             Ok(true) => {}
             Ok(false) => {
-                self.fail(destination, "a file with this name exists");
+                self.fail(destination, &texts::FILE_EXISTS);
                 return Ok(());
             }
             Err(_) => {
@@ -346,7 +344,7 @@ impl Run<'_> {
     fn name_fits(&mut self, source: &VfsPath, name: &str, destination: &VfsPath) -> bool {
         let fits = source.as_local().is_some() || destination.accepts_name(name);
         if !fits {
-            self.fail(source, &format!("\"{name}\" cannot be a name there"));
+            self.fail(source, &texts::NOT_A_NAME.fill(&[&name]));
         }
         fits
     }
@@ -355,14 +353,14 @@ impl Run<'_> {
     /// holds links for now (3b step 5).
     pub(super) fn link(&mut self, source: &VfsPath, destination: &VfsPath) -> Flow {
         if disks(source, destination).is_none() {
-            self.fail(source, "a link cannot be copied between these places");
+            self.fail(source, &texts::LINK_NOT_BETWEEN);
             self.host.progress(&mut |progress| progress.files_done += 1);
             return Ok(());
         }
         let action = match sides::stat(destination) {
             Err(_) => Action::New(destination.clone()),
             Ok(existing) if sides::is_real_folder(&existing) => {
-                self.fail(destination, "a folder with this name exists");
+                self.fail(destination, &texts::FOLDER_EXISTS);
                 return Ok(());
             }
             Ok(existing) => {
@@ -373,7 +371,7 @@ impl Run<'_> {
         let done = match action {
             Action::Skip => false,
             Action::Append(_) => {
-                self.fail(source, "a link cannot be appended to a file");
+                self.fail(source, &texts::LINK_NOT_APPENDED);
                 false
             }
             Action::New(path) => self
@@ -470,11 +468,11 @@ impl Run<'_> {
         match sides::stat(name) {
             Err(_) => Ok(Action::New(name.clone())),
             Ok(existing) if sides::is_real_folder(&existing) => {
-                self.fail(name, "a folder with this name exists");
+                self.fail(name, &texts::FOLDER_EXISTS);
                 Ok(Action::Skip)
             }
             Ok(_) if sides::is_same(source, name) => {
-                self.fail(source, "cannot be copied or moved onto itself");
+                self.fail(source, &texts::ONTO_ITSELF);
                 Ok(Action::Skip)
             }
             Ok(existing) => self.decide(source, name, existing.attributes.is_read_only()),

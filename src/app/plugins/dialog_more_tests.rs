@@ -474,3 +474,99 @@ fn a_button_closing_the_dialog_adds_its_lines_to_their_histories() {
         })
     ));
 }
+
+/// Review H1f: F1 in a plugin's own menu shows its topic and the menu still waits under the help - its
+/// plugin hears no Esc on the next tick - and answers once the help is closed.
+#[test]
+fn a_plugins_menu_under_the_help_still_waits_for_its_answer() {
+    use crate::plugin_host::windows::{MenuLine, MenuRequest};
+    let (temp, mut app) = app();
+    let place = temp.path().join("probe");
+    std::fs::create_dir_all(&place).unwrap();
+    let text = ".Language=English,English\n@Contents\n$ #Probe#\n here\n\n@Menu\n$ #Menu#\n it\n";
+    std::fs::write(place.join("ProbeEng.hlf"), text).unwrap();
+    let (reply, answered) = channel();
+    app.plugins.host.send_event(Event::Ask {
+        plugin: "probe".to_string(),
+        request: Request::Menu(MenuRequest {
+            title: "Probe".to_string(),
+            lines: vec![MenuLine {
+                text: "One".to_string(),
+                ..MenuLine::default()
+            }],
+            help: Some(format!(
+                "<{}{}>Menu",
+                place.display(),
+                std::path::MAIN_SEPARATOR
+            )),
+            ..MenuRequest::default()
+        }),
+        reply,
+    });
+    app.pump_plugins();
+    key(&mut app, KeyCode::F(1));
+    assert!(matches!(app.overlay, Some(Overlay::Help(_))), "the help");
+    app.pump_plugins();
+    assert!(answered.try_recv().is_err(), "no Esc for the plugin");
+    key(&mut app, KeyCode::Esc);
+    assert!(matches!(app.overlay, Some(Overlay::PluginMenu(_))));
+    key(&mut app, KeyCode::Enter);
+    assert!(matches!(
+        answered.recv_timeout(Duration::from_secs(1)),
+        Ok(Answer::Chosen { item: Some(0), .. })
+    ));
+}
+
+/// API 13: F1 in a plugin's dialog with a topic shows the plugin's file there over it (FAR's
+/// `HelpTopic`), Esc gives the dialog back as it was; one without a topic keeps F1.
+#[test]
+fn f1_in_a_plugins_dialog_shows_its_topic() {
+    let (temp, mut app) = app();
+    let place = temp.path().join("probe");
+    std::fs::create_dir_all(&place).unwrap();
+    let text = ".Language=English,English\n@Contents\n$ #Probe#\n here\n\n@Setup\n$ #Setup#\n it\n";
+    std::fs::write(place.join("ProbeEng.hlf"), text).unwrap();
+    let (talk, heard) = channel();
+    app.plugins.host.send_event(Event::Dialog {
+        plugin: "probe".to_string(),
+        request: DialogRequest {
+            title: "Dialog".to_string(),
+            items: items(),
+            help: Some(format!(
+                "<{}{}>Setup",
+                place.display(),
+                std::path::MAIN_SEPARATOR
+            )),
+            ..DialogRequest::default()
+        },
+        talk,
+    });
+    assert!(app.pump_plugins());
+    key(&mut app, KeyCode::F(1));
+    let Some(Overlay::Help(window)) = &app.overlay else {
+        panic!("the plugin's help");
+    };
+    assert_eq!(
+        (window.place.folder.as_path(), window.place.topic.as_str()),
+        (place.as_path(), "Setup")
+    );
+    // Review H1f: the plugins pumped under the help (`key` does) keep the dialog's session.
+    app.pump_plugins();
+    assert!(
+        app.plugins.dialog.is_some(),
+        "its session kept under the help"
+    );
+    key(&mut app, KeyCode::Esc);
+    app.pump_plugins();
+    assert!(app.plugin_dialog_shown(), "the dialog back");
+    assert!(app.plugins.dialog.is_some(), "the same session");
+    let closed = heard
+        .try_iter()
+        .any(|told| matches!(told, DialogMessage::Closed { .. }));
+    assert!(!closed, "the handler heard no Esc");
+    key(&mut app, KeyCode::Esc);
+
+    let _heard = open(&mut app, items(), false);
+    key(&mut app, KeyCode::F(1));
+    assert!(app.plugin_dialog_shown(), "no topic: no help");
+}

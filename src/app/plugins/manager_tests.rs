@@ -14,7 +14,7 @@ use crate::vfs::VfsPath;
 fn app_with(name: &str, markers: &[(&str, &str)]) -> (tempfile::TempDir, App) {
     let temp = tempfile::tempdir().unwrap();
     let manifest =
-        format!(r#"{{"name": "{name}", "version": "1", "api": 12, "library": "probe"}}"#);
+        format!(r#"{{"name": "{name}", "version": "1", "api": 14, "library": "probe"}}"#);
     let place = install_probe(temp.path(), name, &manifest);
     for (marker, text) in markers {
         std::fs::write(place.join(marker), text).unwrap();
@@ -158,7 +158,7 @@ fn a_plugin_unloading_itself_is_let_go_as_its_call_ends() {
 #[test]
 fn a_plugin_unloads_another_whose_requests_are_dropped() {
     let (temp, mut app) = app_with("managerfive", &[("commands.txt", "Unload managersix")]);
-    let manifest = r#"{"name": "managersix", "version": "1", "api": 12, "library": "probe"}"#;
+    let manifest = r#"{"name": "managersix", "version": "1", "api": 14, "library": "probe"}"#;
     install_probe(temp.path(), "managersix", manifest);
     app.set_plugins(load(temp.path(), &|_| true));
     assert_eq!(app.plugins.host.plugins.len(), 2);
@@ -249,4 +249,28 @@ fn a_plugin_that_did_not_start_is_not_loaded_not_disabled() {
     app.overlay = None;
     app.open_plugin_manager(0);
     assert_eq!(list(&app), ["managerold   [not loaded]"]);
+}
+
+/// Review R1v B4, B5: a plugin let go leaves no request of the editor behind (its call hears nothing),
+/// and a help over its window stays up.
+#[test]
+fn a_plugin_forgotten_leaves_no_editor_request_and_keeps_the_help() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut app = app_in(temp.path());
+    let (reply, answer) = std::sync::mpsc::channel();
+    let reading = crate::plugin_host::editor_requests::EditorRequest::ReadInput;
+    (app.plugins.editor_asks).push_back((reading, reply, "Gone".to_string()));
+    let (kept, _kept_answer) = std::sync::mpsc::channel();
+    let info = crate::plugin_host::editor_requests::EditorRequest::Info;
+    (app.plugins.editor_asks).push_back((info, kept, "other".to_string()));
+    app.plugins.busy = Some("gone".to_string());
+    app.show_dialog(crate::app::Dialog::message(
+        "Busy",
+        vec!["working".to_string()],
+    ));
+    app.open_help(":Contents");
+    app.forget_plugin("gone");
+    assert_eq!(app.plugins.editor_asks.len(), 1, "the other plugin's kept");
+    assert!(answer.try_recv().is_err(), "dropped, not answered");
+    assert!(matches!(app.overlay, Some(crate::app::Overlay::Help(_))));
 }

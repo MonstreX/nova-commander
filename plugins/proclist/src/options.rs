@@ -190,6 +190,7 @@ impl Options {
             items,
         )
         .size(48, 16)
+        .help("Config")
         .fit_texts()
     }
 
@@ -218,6 +219,7 @@ impl Options {
         items.extend(ok_cancel(10));
         Dialog::new(msg!(ViewWithOptions, "View with Options...").text(), items)
             .size(48, 13)
+            .help("Config")
             .fit_texts()
     }
 

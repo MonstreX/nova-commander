@@ -504,3 +504,20 @@ fn a_keys_name_is_read_back_as_the_key() {
     );
     assert_eq!(named(KeyCode::Null, KeyModifiers::NONE), None);
 }
+
+/// Review R1v E2: a menu is told by the field that holds its data; one with none is a plugin's.
+#[test]
+fn a_menu_is_of_the_kind_its_data_says() {
+    let mut shown = menu(vec![line("one")], 0, &[]);
+    assert_eq!(shown.kind(), MenuKind::Plugin);
+    shown.commands = Some(Vec::new());
+    assert_eq!(shown.kind(), MenuKind::Commands);
+    shown.config = true;
+    assert_eq!(shown.kind(), MenuKind::Config);
+    let mut shown = menu(vec![line("one")], 0, &[]);
+    shown.code_pages = true;
+    assert_eq!(shown.kind(), MenuKind::CodePages);
+    let mut shown = menu(vec![line("one")], 0, &[]);
+    shown.completion = Some(2);
+    assert_eq!(shown.kind(), MenuKind::Completion);
+}

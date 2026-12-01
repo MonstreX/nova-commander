@@ -25,6 +25,12 @@ pub(in crate::app) struct PanelAsk {
     reply: Sender<PanelAnswer>,
     /// A folder set or read again: done, its reading waited for; with the folder it is to show.
     pub(super) started: Option<Option<VfsPath>>,
+    /// Its help shown (`show_help`): with the answer it gets once the help closes, and the number its
+    /// help window carries.
+    pub(super) help_shown: Option<(bool, u64)>,
+    /// Its help file's reading ahead started (`App::read_help_file`): none read after it ended means
+    /// Esc stopped it.
+    pub(super) help_read: bool,
 }
 
 #[cfg(all(test, any(windows, target_os = "linux")))]
@@ -41,6 +47,8 @@ impl PanelAsk {
             side: Side::Left,
             reply,
             started: None,
+            help_shown: None,
+            help_read: false,
         }
     }
 }
@@ -66,6 +74,8 @@ impl App {
             request,
             reply,
             started: None,
+            help_shown: None,
+            help_read: false,
         };
         self.plugins.panel_asks.push(ask);
         self.answer_panel_asks();
@@ -77,8 +87,9 @@ impl App {
         let mut kept = Vec::new();
         self.plugins.gone.clear();
         for mut ask in std::mem::take(&mut self.plugins.panel_asks) {
-            // One let go meanwhile (P6.0e) is not answered: dropped, its waiting call hears nothing.
-            if self.let_go_meanwhile(&ask.plugin) {
+            // One let go meanwhile (P6.0e), or asking from a call abandoned, is not answered: dropped,
+            // its waiting call hears nothing.
+            if self.let_go_meanwhile(&ask.plugin) || self.asks_abandoned(&ask.plugin) {
                 continue;
             }
             match self.answer_panel_ask(&mut ask) {
@@ -98,6 +109,23 @@ impl App {
         changed
     }
 
+    /// The call `plugin`'s thread is in now abandoned by the user (Esc, then "Abandon"): what it asks
+    /// until it ends is not done (review R1v F4: HlfViewer's late F2 saved the file unasked, its help
+    /// came up over whatever was in front).
+    pub(super) fn abandon_call(&mut self, plugin: &str) {
+        let call = self.plugins.host.running_call(plugin);
+        if call != 0 {
+            self.plugins.abandoned.push((plugin.to_string(), call));
+        }
+    }
+
+    /// Whether `plugin` asks from a call the user abandoned (those that ended are forgotten).
+    pub(super) fn asks_abandoned(&mut self, plugin: &str) -> bool {
+        let host = &self.plugins.host;
+        (self.plugins.abandoned).retain(|(name, call)| host.running_call(name) == *call);
+        (self.plugins.abandoned.iter()).any(|(name, _)| name.eq_ignore_ascii_case(plugin))
+    }
+
     /// Whether `plugin` was let go while the requests are answered.
     fn let_go_meanwhile(&self, plugin: &str) -> bool {
         (self.plugins.gone.iter()).any(|gone| gone.eq_ignore_ascii_case(plugin))
@@ -115,6 +143,10 @@ impl App {
             PanelRequest::Do(_, action) => {
                 let action = action.clone();
                 self.panel_do(ask, action)
+            }
+            PanelRequest::Help(topic) => {
+                let topic = topic.clone();
+                self.plugin_help(ask, &topic)
             }
             _ => self.program_answer(ask),
         }

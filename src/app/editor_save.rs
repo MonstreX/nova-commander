@@ -119,13 +119,11 @@ pub struct PendingSave {
     pub question: SaveQuestion,
 }
 
-/// Whether two names are one file's (FAR's `equal_icase` of the full names).
-fn same_file(one: &Path, other: &Path) -> bool {
-    let full = |path: &Path| {
-        let full = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
-        full.text().to_lowercase()
-    };
-    full(one) == full(other)
+/// Whether two names are one file's (FAR's `equal_icase` of the full names; on a system whose names
+/// differ by case, the very names: review R1v C4, `readme` was `README`'s file on Linux).
+pub(super) fn same_file(one: &Path, other: &Path) -> bool {
+    let full = |path: &Path| std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+    crate::platform::files::same_place(&full(one), &full(other))
 }
 
 /// What a save looks at on the disk before it starts, taken from the editor: off the screen's thread

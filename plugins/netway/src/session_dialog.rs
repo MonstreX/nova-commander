@@ -355,6 +355,7 @@ pub fn tab_asked(event: &DialogEvent, kind: Kind, tab: usize) -> Option<usize> {
 pub fn edit(host: &Host, session: &Session, action: Action) -> Option<Edited> {
     let dialog = Dialog::new(action.title(), items(session))
         .size(69, 25)
+        .help("SessionDialog")
         .fit_texts()
         .hear_keys();
     let mut tab = 0;

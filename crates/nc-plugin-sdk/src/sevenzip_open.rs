@@ -123,6 +123,8 @@ impl VolumeFile {
 struct State {
     /// The plugin's, during the open call only.
     asker: Option<NonNull<dyn Opening + 'static>>,
+    /// Whether a callback has the asker now (review R1v A5).
+    busy: bool,
     /// The folder of the archive's file (none: no volumes, the archive is inside another).
     folder: Option<PathBuf>,
     volume: VolumeFile,
@@ -153,6 +155,7 @@ impl Opener {
             refs: AtomicU32::new(1),
             state: Mutex::new(State {
                 asker: None,
+                busy: false,
                 folder: path.and_then(Path::parent).map(Path::to_path_buf),
                 volume,
                 volumes: Vec::new(),
@@ -327,20 +330,34 @@ unknown_of!(open, open_query, open_add_ref, open_release);
 unknown_of!(volume, volume_query, volume_add_ref, volume_release);
 unknown_of!(password, password_query, password_add_ref, password_release);
 
-/// `call` with the plugin's asker; `E_ABORT` when the open call is over, `E_FAIL` when it panics.
-fn ask(object: &OpenerObject, call: impl FnOnce(&mut dyn Opening) -> HResult) -> HResult {
-    let asker = object
-        .state
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .asker;
-    let Some(mut asker) = asker else {
-        return E_ABORT;
+/// `call` with the plugin's asker; `E_ABORT` when the open call is over, `E_FAIL` when it panics. The
+/// asker is reached by one callback at a time (review R1v A5: 7-Zip's handlers call from threads of
+/// their own too, and two at once would have had two `&mut` of it): a call meanwhile gets `elsewhere`.
+/// A call from such a thread that asks the host is refused there (R45). No `std::thread` here: a
+/// thread-local this library's `std` made on 7-Zip's threads would be destroyed after the library was
+/// unloaded (it crashed the Linux tests).
+fn ask(
+    object: &OpenerObject,
+    elsewhere: HResult,
+    call: impl FnOnce(&mut dyn Opening) -> HResult,
+) -> HResult {
+    let mut asker = {
+        let mut state = object.state.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some(asker) = state.asker else {
+            return E_ABORT;
+        };
+        if state.busy {
+            return elsewhere;
+        }
+        state.busy = true;
+        asker
     };
-    // SAFETY: set by `Opener::with` for its call, which this runs inside; the lock is not held, so the
-    // plugin's window may wait as long as it likes.
+    // SAFETY: set by `Opener::with` for its call, which this runs inside, alone (`busy`); the lock is
+    // not held, so the plugin's window may wait as long as it likes.
     let asker = unsafe { asker.as_mut() };
-    catch_unwind(AssertUnwindSafe(|| call(asker))).unwrap_or(E_FAIL)
+    let answered = catch_unwind(AssertUnwindSafe(|| call(asker))).unwrap_or(E_FAIL);
+    (object.state.lock().unwrap_or_else(PoisonError::into_inner)).busy = false;
+    answered
 }
 
 /// A count the library may leave out.
@@ -353,7 +370,7 @@ unsafe extern "system" fn set_total(this: Raw, files: *const u64, bytes: *const 
     // SAFETY: the library calls through the open callback's pointer into a live object.
     let object = unsafe { object(this, offset_of!(OpenerObject, open)) };
     let (files, bytes) = (count(files), count(bytes));
-    ask(object, |asker| answer(asker.set_total(files, bytes)))
+    ask(object, S_OK, |asker| answer(asker.set_total(files, bytes)))
 }
 
 unsafe extern "system" fn set_completed(
@@ -364,7 +381,9 @@ unsafe extern "system" fn set_completed(
     // SAFETY: as above.
     let object = unsafe { object(this, offset_of!(OpenerObject, open)) };
     let (files, bytes) = (count(files), count(bytes));
-    ask(object, |asker| answer(asker.set_completed(files, bytes)))
+    ask(object, S_OK, |asker| {
+        answer(asker.set_completed(files, bytes))
+    })
 }
 
 fn answer(go_on: bool) -> HResult {
@@ -377,7 +396,7 @@ unsafe extern "system" fn password(this: Raw, out: *mut Bstr) -> HResult {
     }
     // SAFETY: the library calls through the password's pointer into a live object.
     let object = unsafe { object(this, offset_of!(OpenerObject, password)) };
-    ask(object, |asker| match asker.password() {
+    ask(object, E_ABORT, |asker| match asker.password() {
         Some(text) => {
             // SAFETY: the library's place for the `BSTR` it frees.
             unsafe { *out = new_bstr(&text) };

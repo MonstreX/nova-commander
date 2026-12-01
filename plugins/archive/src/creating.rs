@@ -4,6 +4,7 @@
 //! folder made, the sources walked into it, the archive written with "{N%} Creating archive...", the
 //! sources moved deleted (nothing failed or was skipped) and the log of failures offered.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use nc_plugin_sdk::{ButtonSet, Error, ErrorKind, Host, Message, msg};
@@ -151,7 +152,8 @@ pub fn written(
     if options.move_files && faults.log.is_empty() && !plan.skipped {
         let moved: Vec<PathBuf> = names.iter().map(|name| src_dir.join(name)).collect();
         let made: Vec<Vec<String>> = files.iter().map(|file| key_of(file)).collect();
-        delete_moved(&moved, &made, faults).map_err(|Abort| stopped())?;
+        let done = (&made[..], &plan.archived());
+        delete_moved(&moved, done, faults).map_err(|Abort| stopped())?;
     }
     Ok(())
 }
@@ -173,10 +175,11 @@ fn key_of(path: &Path) -> Vec<String> {
 
 /// The sources moved deleted (arclite's `DeleteSrcFiles`), but not a file of the new archive (`made`:
 /// its one file or each of its volumes) when it is one of them, nor a folder one is in: what else is in
-/// such a folder goes, the folder stays (arclite would delete the archive it just made).
+/// such a folder goes, the folder stays (arclite would delete the archive it just made); of the rest
+/// only the files written into it (`archived`, review R1v C9).
 fn delete_moved(
     sources: &[PathBuf],
-    made: &[Vec<String>],
+    (made, archived): (&[Vec<String>], &BTreeSet<PathBuf>),
     faults: &mut Faults<'_>,
 ) -> Result<(), Abort> {
     for source in sources {
@@ -189,10 +192,10 @@ fn delete_moved(
                 .flatten()
                 .map(|entry| entry.path())
                 .collect();
-            delete_moved(&children, made, faults)?;
+            delete_moved(&children, (made, archived), faults)?;
             continue;
         }
-        delete_sources(std::slice::from_ref(source), faults)?;
+        delete_sources(std::slice::from_ref(source), archived, faults)?;
     }
     Ok(())
 }

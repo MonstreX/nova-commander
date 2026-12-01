@@ -158,6 +158,8 @@ impl App {
         let host = &self.plugins.host;
         wait.held.arm(|| host.stopper(&wait.plugin, wait.serial));
         if wait.held.press(key) == Press::Abandon {
+            let plugin = wait.plugin.clone();
+            self.abandon_call(&plugin);
             // A configuration let go brings no menu back over what the user does meanwhile.
             let stopped = self.plugins.key_wait.take();
             // A copy it was for goes: its late answer names no folder.

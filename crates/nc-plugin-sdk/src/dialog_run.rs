@@ -263,6 +263,7 @@ impl Host {
             y: dialog.y.map_or(-1, i32::from),
             width,
             height,
+            help: NcStr::new(&dialog.help),
         };
         // A state no item has: the values the host did not write stay so.
         let mut values = vec![

@@ -9,10 +9,8 @@ use super::PluginHost;
 #[test]
 fn a_plugins_data_folder_is_beside_the_logs() {
     let settings = Path::new("vc").join("settings");
-    let host = PluginHost {
-        logs: settings.join("Logs"),
-        ..PluginHost::default()
-    };
+    let mut host = PluginHost::default();
+    host.logs = settings.join("Logs");
     assert_eq!(
         host.data_folder("netway"),
         settings.join("Plugins").join("netway")

@@ -10,11 +10,14 @@
 mod file;
 mod layout;
 mod line;
+pub mod link;
+mod plugins;
 mod search;
 
 pub use file::{HelpFile, languages, open};
 pub use layout::Page;
 pub use line::{Link, Row, Style, links};
+pub use plugins::{PLUGIN_CONTENTS, plugins_contents};
 
 /// The topic F1 in the help and Shift+F1 open: the file's contents (FAR's `HelpContents`).
 pub const CONTENTS: &str = "Contents";

@@ -116,12 +116,17 @@ fn e_without_out_extracts_into_the_panels_folder() {
     assert_eq!(std::fs::read(readme).unwrap(), b"hello");
 }
 
-/// A profile not there is arclite's `E_BAD_FORMAT` (the syntax shown); a file that is no archive for
-/// `e` says so; `c` of another format than zip says why.
+/// A profile not there is arclite's `E_BAD_FORMAT`: its help topic `Prefix`, here with no help file the
+/// help's message and then the syntax; a file that is no archive for `e` says so; `c` of another format
+/// than zip says why.
 #[test]
 fn a_missing_profile_a_file_no_archive_and_another_format_are_told() {
     let (_plugins, files, _out, mut app) = app_with_archives("cmdtold");
     run_line(&mut app, "arc:c -pr:nosuch made.zip plain.txt");
+    tick_until(&mut app, |app| {
+        matches!(app.overlay, Some(Overlay::Help(_)))
+    });
+    key(&mut app, KeyCode::Enter);
     tick_until(&mut app, |app| message(app).is_some());
     let (_, lines) = message(&app).unwrap();
     assert!(
@@ -207,11 +212,33 @@ fn commands_write_7zips_formats() {
     assert_eq!(names(&app), ["b.docx"]);
 }
 
-/// A command not understood: arclite's syntax (its help topic "Prefix"), nothing done.
+/// A command not understood: arclite's help topic "Prefix" (H1dj), with no help file the syntax after
+/// the help's message; nothing done.
 #[test]
-fn a_command_not_understood_shows_the_syntax() {
-    let (_plugins, _files, _out, mut app) = app_with_archives("cmdbad");
+fn a_command_not_understood_shows_its_help_or_the_syntax() {
+    let (plugins, _files, _out, mut app) = app_with_archives("cmdbad");
+    let help = plugins.path().join("cmdbad").join("ArchiveEng.hlf");
+    let shipped = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("plugins/archive/help/ArchiveEng.hlf");
+    std::fs::copy(shipped, &help).unwrap();
     run_line(&mut app, "arc:x a.zip");
+    tick_until(&mut app, |app| {
+        matches!(app.overlay, Some(Overlay::Help(_)))
+    });
+    let Some(Overlay::Help(window)) = &app.overlay else {
+        panic!("the help");
+    };
+    assert_eq!(window.place.topic, "Prefix");
+    key(&mut app, KeyCode::Esc);
+    tick_until(&mut app, settled);
+    assert!(app.overlay.is_none(), "the help shown: no syntax after it");
+
+    std::fs::remove_file(&help).unwrap();
+    run_line(&mut app, "arc:x a.zip");
+    tick_until(&mut app, |app| {
+        matches!(app.overlay, Some(Overlay::Help(_)))
+    });
+    key(&mut app, KeyCode::Enter);
     tick_until(&mut app, |app| message(app).is_some());
     let (title, lines) = message(&app).unwrap();
     assert_eq!(title, "Archive");

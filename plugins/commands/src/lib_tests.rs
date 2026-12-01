@@ -50,3 +50,21 @@ fn each_prefix_has_its_syntax() {
         );
     }
 }
+
+/// FAR's `Pref[...].HelpName`: each prefix its own topic of the help file, which has them all.
+#[test]
+fn each_prefix_has_its_help_topic() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("help");
+    for file in ["CommandsEng.hlf", "CommandsRus.hlf"] {
+        let text = std::fs::read_to_string(root.join(file)).unwrap();
+        for prefix in parse::PREFIXES {
+            let topic = help_topic(prefix);
+            assert_ne!(topic, "Contents", "{prefix}");
+            let line = format!("\n@{topic}\n");
+            assert!(
+                text.replace("\r\n", "\n").contains(&line),
+                "{file}: {topic}"
+            );
+        }
+    }
+}

@@ -240,3 +240,26 @@ fn the_external_viewer_takes_alt_f3_or_f3_when_asked() {
         "no command: the program's"
     );
 }
+
+/// Review R1v D1: Ctrl+Shift+F3 and Ctrl+Shift+F4 open the program's viewer and editor past the
+/// associations and the external ones (FAR's `KEY_CTRLSHIFTF3`, `KEY_CTRLSHIFTF4`); the sort stays
+/// Ctrl+F3's and Ctrl+F4's alone.
+#[test]
+fn ctrl_shift_f3_and_f4_open_the_programs_viewer_and_editor_past_the_rest() {
+    let mut both = association("*.txt", "", "", "set NC_ASSOC=view");
+    both.edit = on("set NC_ASSOC=edit");
+    let (_temp, mut app) = app(vec![both]);
+    app.viewer_settings.external_command = "set NC_ASSOC=external".to_string();
+    app.viewer_settings.use_external = true;
+    app.editor_settings.external_command = "set NC_ASSOC=external".to_string();
+    app.editor_settings.use_external = true;
+    let sorted = app.panels[0].sort.mode;
+    let ctrl_shift = KeyModifiers::CONTROL | KeyModifiers::SHIFT;
+    press(&mut app, KeyCode::F(3), ctrl_shift);
+    assert!(matches!(app.screen, Screen::Viewer(_)), "the viewer");
+    app.screen = Screen::Panels;
+    press(&mut app, KeyCode::F(4), ctrl_shift);
+    assert!(matches!(app.screen, Screen::Editor(_)), "the editor");
+    assert_eq!(variable(&app), None, "no association, no external one");
+    assert_eq!(app.panels[0].sort.mode, sorted, "no sort");
+}

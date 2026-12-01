@@ -4,7 +4,8 @@
 //! attributes and times set once it is whole; the library's outcome of each in arclite's words
 //! (`SetOperationResult`), the password asked when the library asks it (a wrong one forgotten); an
 //! "anti" item deletes its file. A file whose making or writing failed is not left; one whose data
-//! failed is kept with what was written, as arclite keeps it.
+//! failed is kept with what was written, as arclite keeps it - but a file overwritten is written beside
+//! and takes the old one's place only once its data is whole (review R1v C14).
 
 use nc_plugin_sdk::msg;
 use std::collections::HashMap;
@@ -15,7 +16,10 @@ use std::rc::Rc;
 
 use nc_plugin_sdk::sevenzip::{AskMode, Extracting, Outcome, Prop, prop};
 
-use super::{Abort, Extraction, Fault, Overwrite, Tried, auto_rename, create, set_attributes};
+use super::{
+    Abort, Extraction, Fault, Overwrite, Tried, auto_rename, create, put_in_place, set_attributes,
+    temp_beside,
+};
 
 /// arclite's words for an item's outcome (`MSG_ERROR_EXTRACT_*`), told apart for an encrypted archive;
 /// none when it is good. A data or CRC error forgets the password (arclite's `m_password.clear()`).
@@ -52,6 +56,9 @@ struct Current {
     target: PathBuf,
     /// None once writing it failed (the file goes when it ends).
     file: Option<File>,
+    /// The temporary file beside an existing `target` the data goes into, and whether the old file goes
+    /// first (the archive's case of the name); it takes `target`'s place once the item's data is whole.
+    temp: Option<(PathBuf, bool)>,
 }
 
 /// The extraction answering the library.
@@ -95,13 +102,22 @@ impl Through<'_, '_> {
         ) {
             let _ = set_attributes(&target, 0);
         }
-        let Tried::Done(file) = ex.attempt(true, || create(&target, action))? else {
+        // A file there to overwrite stays whole until the item's data is (review R1v C14: a wrong
+        // password or a CRC error replaced a good file with what was decoded).
+        let aside = matches!(action, Overwrite::Overwrite | Overwrite::OverwriteCase)
+            && std::fs::symlink_metadata(&target).is_ok();
+        let made = ex.attempt(true, || match aside {
+            true => temp_beside(&target).map(|(temp, file)| (file, Some(temp))),
+            false => create(&target, action).map(|file| (file, None)),
+        })?;
+        let Tried::Done((file, temp)) = made else {
             return Ok(false);
         };
         self.current = Some(Current {
             item,
             target,
             file: Some(file),
+            temp: temp.map(|temp| (temp, action == Overwrite::OverwriteCase)),
         });
         Ok(true)
     }
@@ -144,7 +160,8 @@ impl Through<'_, '_> {
         let target = (self.current.as_ref())
             .map(|current| current.target.clone())
             .or_else(|| self.at.clone());
-        if let (Some(words), Some(target)) = (self.words(outcome), &target) {
+        let words = self.words(outcome);
+        if let (Some(words), Some(target)) = (words, &target) {
             let fault = Fault::message(vec![
                 words.to_string(),
                 target.display().to_string(),
@@ -153,18 +170,36 @@ impl Through<'_, '_> {
             self.extraction
                 .attempt(false, || Err::<(), _>(fault.clone()))?;
         }
-        let Some(Current { item, target, file }) = self.current.take() else {
+        let Some(Current {
+            item,
+            target,
+            file,
+            temp,
+        }) = self.current.take()
+        else {
             return Ok(());
         };
+        let written = (temp.as_ref()).map_or(&target, |(temp, _)| temp);
         let Some(file) = file else {
-            let _ = std::fs::remove_file(&target);
+            let _ = std::fs::remove_file(written);
             return Ok(());
         };
         drop(file);
-        if !self.extraction.finish(item, &target)? {
-            let _ = std::fs::remove_file(&target);
+        if let Some((temp, case)) = temp {
+            // The data failed: the old file stays as it was.
+            if words.is_some() {
+                let _ = std::fs::remove_file(&temp);
+                return Ok(());
+            }
+            let placed = self
+                .extraction
+                .attempt(true, || put_in_place(&temp, &target, case))?;
+            if !matches!(placed, Tried::Done(())) {
+                let _ = std::fs::remove_file(&temp);
+                return Ok(());
+            }
         }
-        Ok(())
+        self.extraction.finish(item, &target)
     }
 
     /// The outcome's words, the password forgotten after a data or CRC error.

@@ -50,6 +50,8 @@ pub struct MenuRequest {
     pub y: Option<u16>,
     /// FAR's `MaxHeight`: the most lines shown (none: as the screen takes).
     pub max_height: Option<usize>,
+    /// F1's help topic as a link (`<folder\>Topic`, `:Topic`; API 13, FAR's `HelpTopic`): none, no help.
+    pub help: Option<String>,
 }
 
 /// An input line under its prompt, starting with `text`.
@@ -172,6 +174,13 @@ pub struct DialogRequest {
     pub y: Option<u16>,
     /// Columns and rows: the items at their own places (none: laid out by the program).
     pub size: Option<(u16, u16)>,
+    /// F1's help topic as a link, as a menu's (API 13).
+    pub help: Option<String>,
+}
+
+/// A plugin's help topic as the help window's link: [`crate::help::link::compose`].
+pub fn help_link(folder: &str, topic: &str) -> Option<String> {
+    crate::help::link::compose(folder, topic)
 }
 
 /// An item's value: its state and its text.

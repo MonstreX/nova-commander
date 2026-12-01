@@ -1,5 +1,6 @@
 //! The command prefixes (FAR's farcmds, P6.2a) through the program's command line, the plugin's library
-//! as it is shipped: goto:, whereis:, clip:, link:, view:, and a command's syntax when it is wrong.
+//! as it is shipped: goto:, whereis:, clip:, link:, view:, and a command's help (or syntax) when it is
+//! wrong.
 #![cfg(any(windows, target_os = "linux"))]
 
 use std::time::{Duration, Instant};
@@ -117,16 +118,44 @@ fn link_makes_a_hard_link_and_the_panel_shows_it() {
     );
 }
 
+/// FAR's farcmds: a command wrong in its form shows its topic of the plugin's help (H1dg); with no help
+/// file, after the help's own message, its syntax.
 #[test]
-fn view_opens_the_viewer_and_a_wrong_command_shows_its_syntax() {
-    let (_plugins, _folder, mut app) = app_with("cmdfive", &["a.txt"]);
+fn view_opens_the_viewer_and_a_wrong_command_shows_its_help_or_syntax() {
+    let (plugins, _folder, mut app) = app_with("cmdfive", &["a.txt"]);
     run_line(&mut app, "view:a.txt");
     tick_until(&mut app, |app| {
         matches!(app.screen, crate::app::Screen::Viewer(_))
     });
     app.screen = crate::app::Screen::Panels;
+    let help = plugins.path().join("cmdfive").join("CommandsEng.hlf");
+    let shipped = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("plugins/commands/help/CommandsEng.hlf");
+    std::fs::copy(shipped, &help).unwrap();
     run_line(&mut app, "link:only-one");
-    tick_until(&mut app, |app| app.overlay.is_some());
+    tick_until(&mut app, |app| {
+        matches!(app.overlay, Some(Overlay::Help(_)))
+    });
+    let Some(Overlay::Help(window)) = &app.overlay else {
+        panic!("the help");
+    };
+    assert_eq!(window.place.topic, "Link");
+    app.handle_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+    let calm = Instant::now() + Duration::from_millis(300);
+    while Instant::now() < calm {
+        app.tick();
+    }
+    assert!(app.overlay.is_none(), "the help shown: no syntax after it");
+
+    std::fs::remove_file(&help).unwrap();
+    run_line(&mut app, "link:only-one");
+    tick_until(&mut app, |app| {
+        matches!(app.overlay, Some(Overlay::Help(_)))
+    });
+    app.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+    tick_until(&mut app, |app| {
+        matches!(app.overlay, Some(Overlay::Dialog(_)))
+    });
     let Some(Overlay::Dialog(crate::app::dialog::Dialog::Form { form, .. })) = &app.overlay else {
         panic!("no message");
     };
@@ -151,6 +180,12 @@ fn a_commands_output_goes_to_the_viewer_the_clipboard_and_a_file() {
         "the output's file goes as the viewer closes"
     );
     assert!(std::fs::read_to_string(&shown[0]).unwrap().contains("seen"));
+    // farcmds' title, the plugin's, in place of the file's name (review R1v E13).
+    let crate::app::Screen::Viewer(viewer) = &app.screen else {
+        panic!("the viewer");
+    };
+    assert_eq!(viewer.title.as_deref(), Some("<stdout>:echo seen"));
+    assert!(viewer.status(80, 0).starts_with("<stdout>:echo seen"));
     app.screen = crate::app::Screen::Panels;
     run_line(&mut app, "run:out.txt<echo kept");
     tick_until(&mut app, |app| !app.plugins.host.in_call("cmdsix"));

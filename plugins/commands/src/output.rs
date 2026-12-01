@@ -92,7 +92,7 @@ pub fn temporary(which: &str) -> PathBuf {
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |time| time.as_nanos());
     std::env::temp_dir().join(format!(
-        "vc-output-{}-{stamp}-{which}.txt",
+        "nc-output-{}-{stamp}-{which}.txt",
         std::process::id()
     ))
 }

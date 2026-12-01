@@ -154,7 +154,7 @@ fn f1_in_the_file_operations_dialogs_and_the_drive_menu_shows_their_topics() {
         (Command::Link, "HardSymLink"),
         (Command::Attributes, "FileAttrDlg"),
         (Command::Apply, "ApplyCmd"),
-        (Command::ChangeDrive(Side::Left), "DriveDlg"),
+        (Command::ChangeDrive(Side::Left), drive_topics().0),
     ] {
         app.execute(command);
         f1_shows(&mut app, topic, &format!("{command:?}"));
@@ -162,7 +162,16 @@ fn f1_in_the_file_operations_dialogs_and_the_drive_menu_shows_their_topics() {
     }
     app.execute(Command::ChangeDrive(Side::Left));
     press(&mut app, KeyCode::F(9), KeyModifiers::NONE);
-    f1_shows(&mut app, "ChangeDriveMode", "the drive menu's options");
+    f1_shows(&mut app, drive_topics().1, "the drive menu's options");
+}
+
+/// The drive menu's topic and its options' (F9): Linux's location menu has its own for both
+/// (far2l's, H1cg).
+fn drive_topics() -> (&'static str, &'static str) {
+    match crate::platform::volumes::LOCATION_MENU {
+        true => ("LocationMenu", "LocationMenu"),
+        false => ("DriveDlg", "ChangeDriveMode"),
+    }
 }
 
 #[test]
@@ -239,6 +248,59 @@ fn f1_in_the_viewer_the_editor_and_their_dialogs_shows_their_topics() {
     }
 }
 
+/// FAR's `SetHelp` of its plugins' menus: F11's `PluginCommands`, Options' "Plugins configuration"
+/// `PluginsConfig`; the program's own Options > Plugins `Plugins`.
+#[test]
+fn f1_in_the_plugins_menus_shows_their_topics() {
+    let (_temp, mut app) = app();
+    for (command, topic) in [
+        (Command::PluginCommands, "PluginCommands"),
+        (Command::PluginsConfig, "PluginsConfig"),
+        (Command::Plugins, "Plugins"),
+    ] {
+        app.execute(command);
+        press(&mut app, KeyCode::F(1), KeyModifiers::NONE);
+        assert_eq!(shown_topic(&app).as_deref(), Some(topic));
+        press(&mut app, KeyCode::Esc, KeyModifiers::NONE);
+        press(&mut app, KeyCode::Esc, KeyModifiers::NONE);
+    }
+}
+
+/// API 13: F1 in a plugin's menu with a topic shows the plugin's file there (FAR's `HelpTopic`), Esc
+/// gives the menu back; one without a topic keeps F1.
+#[test]
+fn f1_in_a_plugins_menu_shows_its_topic() {
+    use crate::plugin_host::windows::{MenuLine, MenuRequest};
+    let (temp, mut app) = app();
+    let place = temp.path().join("probe");
+    std::fs::create_dir_all(&place).unwrap();
+    let text = ".Language=English,English\n@Contents\n$ #Probe#\n here\n\n@Menu\n$ #Menu#\n it\n";
+    std::fs::write(place.join("ProbeEng.hlf"), text).unwrap();
+    let menu = |help: Option<String>| {
+        crate::app::PluginMenu::new(MenuRequest {
+            title: "Probe".to_string(),
+            lines: vec![MenuLine {
+                text: "One".to_string(),
+                ..MenuLine::default()
+            }],
+            help,
+            ..MenuRequest::default()
+        })
+    };
+    let link = format!("<{}{}>Menu", place.display(), std::path::MAIN_SEPARATOR);
+    app.overlay = Some(Overlay::PluginMenu(Box::new(menu(Some(link)))));
+    press(&mut app, KeyCode::F(1), KeyModifiers::NONE);
+    assert_eq!(shown_topic(&app).as_deref(), Some("Menu"));
+    press(&mut app, KeyCode::Esc, KeyModifiers::NONE);
+    assert!(
+        matches!(&app.overlay, Some(Overlay::PluginMenu(_))),
+        "the menu back"
+    );
+    app.overlay = Some(Overlay::PluginMenu(Box::new(menu(None))));
+    press(&mut app, KeyCode::F(1), KeyModifiers::NONE);
+    assert!(shown_topic(&app).is_none(), "no topic: no help");
+}
+
 #[test]
 fn f1_on_the_panels_shows_the_contents_and_one_with_no_topic_keeps_its_key() {
     let (_temp, mut app) = app();
@@ -251,4 +313,52 @@ fn f1_on_the_panels_shows_the_contents_and_one_with_no_topic_keeps_its_key() {
         matches!(&app.overlay, Some(Overlay::Dialog(Dialog::Message { title, .. })) if title == "Plain"),
         "the message stays, no help"
     );
+}
+
+/// Review H1f: a copy's question about an existing file (it offers Rename) is FAR's
+/// `CopyAskOverwrite`, the read-only one (Overwrite without Rename) copy.cpp's `CopyFiles`.
+#[test]
+fn a_copys_questions_have_far_s_topics() {
+    use crate::jobs::transfer::{Answer, Reply};
+    let replies = |answers: &[Answer]| -> Vec<Reply> {
+        answers.iter().map(|answer| Reply::once(*answer)).collect()
+    };
+    let existing = replies(&[
+        Answer::Overwrite,
+        Answer::Skip,
+        Answer::Rename,
+        Answer::Cancel,
+    ]);
+    assert_eq!(answer_topic(&existing), Some(Topic::CopyAskOverwrite));
+    let read_only = replies(&[Answer::Overwrite, Answer::Skip, Answer::Cancel]);
+    assert_eq!(answer_topic(&read_only), Some(Topic::CopyFiles));
+    let rights = replies(&[Answer::Elevate, Answer::Skip]);
+    assert_eq!(answer_topic(&rights), Some(Topic::ElevationDlg));
+    assert_eq!(answer_topic(&replies(&[Answer::Retry, Answer::Skip])), None);
+}
+
+/// Review R1v D4, D5: the editor's question on a file changed by another program is FAR's
+/// `WarnEditorSavedEx` (its other questions have none); "Error loading plugin" is `ErrLoadPlugin`.
+#[test]
+fn the_changed_files_question_and_a_plugins_load_failure_have_far_s_topics() {
+    use crate::app::editor_save::{AfterSave, PendingSave, SaveQuestion};
+    let question = |question| {
+        ConfirmAction::EditorSave(Box::new(PendingSave {
+            source: None,
+            target: None,
+            then: AfterSave::Stay,
+            asked: Default::default(),
+            question,
+        }))
+    };
+    let changed = confirm_topic(&question(SaveQuestion::Changed));
+    assert_eq!(changed, Some(Topic::WarnEditorSavedEx));
+    assert_eq!(confirm_topic(&question(SaveQuestion::Overwrite)), None);
+    assert_eq!(confirm_topic(&question(SaveQuestion::ReadOnly)), None);
+    let (_temp, mut app) = app();
+    app.show_load_failure(crate::plugin_host::LoadFailure {
+        path: "plugins/broken".into(),
+        reason: "no library".to_string(),
+    });
+    f1_shows(&mut app, "ErrLoadPlugin", "the load failure");
 }

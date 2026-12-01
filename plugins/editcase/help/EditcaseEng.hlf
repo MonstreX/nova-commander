@@ -1,0 +1,24 @@
+.Language=English,English
+.PluginContents=Text case conversion
+
+
+@Contents
+$ #Text case conversion#
+ This command allows to change the case of selected text or current word in
+the internal editor. It is started by #F11# > #Change Case# in the editor, which
+shows the menu of the conversions:
+
+ #lower case#        all the letters small;
+
+ #Title Case#        each word's first letter a capital, the others small;
+
+ #UPPER CASE#        all the letters capitals;
+
+ #tOGGLE cASE#       each letter's case the other one;
+
+ #Cyclic change#     the next of lower case, UPPER CASE and Title Case, by the
+                     case of the first word: UPPER after lower, Title after
+                     UPPER, lower after Title.
+
+ With a block selected, the selected part of each of its lines is converted;
+else the word at the cursor.

@@ -1,7 +1,6 @@
 //! One file: a new copy, a safe overwrite through a temporary sibling (in place only after the
 //! low-space warning), append that undoes itself on failure, and the source removed after a move.
 
-use std::fs::OpenOptions;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 
 use super::engine::{Action, Flow, Run, Stopped};
@@ -30,13 +29,13 @@ impl Run<'_> {
         let action = match sides::stat(destination) {
             Err(_) => Action::New(destination.clone()),
             Ok(existing) if sides::is_real_folder(&existing) => {
-                self.fail(destination, "a folder with this name exists");
+                self.fail(destination, &super::texts::FOLDER_EXISTS);
                 return Ok(());
             }
             // Inside a merged folder a junction or a hard link can lead back to the source: replacing
             // or appending would destroy what it reads.
             Ok(_) if sides::is_same(source, destination) => {
-                self.fail(source, "cannot be copied or moved onto itself");
+                self.fail(source, &super::texts::ONTO_ITSELF);
                 return Ok(());
             }
             Ok(existing) => {
@@ -236,10 +235,12 @@ impl Run<'_> {
                 self.in_place(source, target, size, old_size, free)
             }
             Some(free) if free < size => {
-                let message = format!(
-                    "not enough free space: {size} bytes needed, {free} free and {old_size} in the \
-                     file it would replace"
-                );
+                let message = crate::lang::msg!(
+                    JobNoFreeSpaceReplaced,
+                    "not enough free space: {0} bytes needed, {1} free and {2} in the file it would \
+                     replace"
+                )
+                .fill(&[&size, &free, &old_size]);
                 self.ask_after_error(target, &message, false)?;
                 Ok(Done::Skipped)
             }
@@ -281,7 +282,11 @@ impl Run<'_> {
                 if matches!(done, Ok(Done::Copied)) || sides::stat(target).is_ok() {
                     self.discard(&temp, false);
                 } else {
-                    self.fail(&temp, "the old file is gone: the whole copy stays here");
+                    let text = crate::lang::msg!(
+                        JobOldFileGone,
+                        "the old file is gone: the whole copy stays here"
+                    );
+                    self.fail(&temp, &text);
                 }
                 done
             }
@@ -388,8 +393,9 @@ impl Run<'_> {
         target: &VfsPath,
         on_disk: &std::path::Path,
     ) -> io::Result<()> {
-        // Write access (not append only): a failure must be able to cut the file back.
-        let mut output = OpenOptions::new().write(true).open(on_disk)?;
+        // Write access (not append only): a failure must be able to cut the file back. As root never
+        // through another user's link (review R1v C7).
+        let mut output = crate::platform::files::open_to_write(on_disk)?;
         let old_length = output.seek(SeekFrom::End(0))?;
         let result = self.pump_and_check(input, &mut output, source, target, old_length);
         if let Err(error) = &result
@@ -436,7 +442,10 @@ impl Run<'_> {
             return Err(self.left_behind(
                 target,
                 error,
-                "the part appended so far stays in the file",
+                &crate::lang::msg!(
+                    JobAppendedStays,
+                    "the part appended so far stays in the file"
+                ),
             ));
         }
         result
@@ -471,7 +480,9 @@ pub(super) fn copy_stream(
         output.write_all(&buffer[..read])?;
         done += read as u64;
         if !report(done) {
-            return Err(io::Error::other("copy cancelled"));
+            return Err(io::Error::other(
+                crate::lang::msg!(JobCopyCancelled, "copy cancelled").text(),
+            ));
         }
     }
 }

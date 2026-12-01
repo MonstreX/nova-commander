@@ -73,8 +73,7 @@ pub struct ProcList {
     opened: usize,
     /// The processes' texts the viewer reads, by entry, with when each was made.
     texts: HashMap<String, (std::time::Instant, Vec<u8>)>,
-    /// Shift+F3's views so far, and the temporary folders they left (removed once empty).
-    viewed: usize,
+    /// The temporary folders Shift+F3's views left (removed once empty).
     viewed_folders: Vec<std::path::PathBuf>,
     /// The services by process and when they were read.
     services: (
@@ -259,7 +258,6 @@ impl nc_plugin_sdk::Plugin for ProcList {
             instances: HashMap::new(),
             opened: 0,
             texts: HashMap::new(),
-            viewed: 0,
             viewed_folders: Vec::new(),
             services: (None, HashMap::new()),
         };

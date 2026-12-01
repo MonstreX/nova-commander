@@ -139,6 +139,7 @@ impl RawDialog {
             y: -1,
             width: 0,
             height: 0,
+            help: NcStr::new(":Viewer"),
         }
     }
 }
@@ -206,6 +207,11 @@ fn a_dialog_is_read_as_the_plugin_built_it_and_its_last_values_handed_back() {
     let shown = program(events, |request, talk| {
         assert_eq!(request.title, "Title");
         assert!(request.warning && !request.handled);
+        assert_eq!(
+            request.help.as_deref(),
+            Some(":Viewer"),
+            "the program's topic"
+        );
         let kinds: Vec<ItemKind> = request.items.iter().map(|item| item.kind).collect();
         let kind = [
             ItemKind::Text,

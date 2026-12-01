@@ -124,10 +124,14 @@ pub(super) fn same_place(one: &VfsPath, other: &VfsPath) -> bool {
 }
 
 /// Whether the file on a disk at `path` has other names (hard links): an overwrite then writes into it,
-/// so every name sees the new contents (a rename over one name would part it from the others).
+/// so every name sees the new contents (a rename over one name would part it from the others). A
+/// symbolic link at `path` has one name whatever its target has: it is replaced, never written through
+/// (review R1v C8: whether the copy went into the link's target hung on that target's names).
 pub(super) fn has_other_names(path: &VfsPath) -> bool {
-    disk(path)
-        .is_some_and(|path| crate::platform::files::name_count(&path).is_ok_and(|count| count > 1))
+    disk(path).is_some_and(|path| {
+        let link = std::fs::symlink_metadata(&path).is_ok_and(|metadata| metadata.is_symlink());
+        !link && crate::platform::files::name_count(&path).is_ok_and(|count| count > 1)
+    })
 }
 
 /// The replacement `temp` of an overwritten file given its owner and group where the system lets it

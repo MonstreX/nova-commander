@@ -47,6 +47,11 @@ impl InStream {
         }))
     }
 
+    /// `data` read from its start (a symbolic link's target going into an archive).
+    pub fn of_bytes(data: Vec<u8>) -> Self {
+        Self::of(Backing::Bytes { data, position: 0 })
+    }
+
     /// This stream from `offset` on: its start is there (arclite's `ArchiveSubStream`).
     pub fn from_offset(&self, offset: u64) -> io::Result<Self> {
         self.seek(SeekFrom::Start(offset))?;
@@ -119,6 +124,10 @@ enum Backing {
         base: InStream,
         offset: u64,
     },
+    Bytes {
+        data: Vec<u8>,
+        position: u64,
+    },
 }
 
 impl Backing {
@@ -137,23 +146,34 @@ impl Backing {
                 Ok(read)
             }
             Self::Sub { base, .. } => base.read(buffer),
+            Self::Bytes { data, position } => {
+                let at = usize::try_from(*position)
+                    .unwrap_or(usize::MAX)
+                    .min(data.len());
+                let read = buffer.len().min(data.len() - at);
+                buffer[..read].copy_from_slice(&data[at..at + read]);
+                *position += read as u64;
+                Ok(read)
+            }
         }
     }
 
     /// arclite's `Seek`: a sub-stream's place from its start is its base's less its offset.
     fn seek(&mut self, offset: i64, origin: u32) -> Result<u64, HResult> {
+        let place = |size: u64, position: &mut u64| {
+            let from = match origin {
+                SEEK_SET => 0,
+                SEEK_CUR => *position,
+                SEEK_END => size,
+                _ => return Err(E_FAIL),
+            };
+            let target = from.checked_add_signed(offset).ok_or(NEGATIVE_SEEK)?;
+            *position = target;
+            Ok(target)
+        };
         match self {
-            Self::File { size, position, .. } => {
-                let from = match origin {
-                    SEEK_SET => 0,
-                    SEEK_CUR => *position,
-                    SEEK_END => *size,
-                    _ => return Err(E_FAIL),
-                };
-                let target = from.checked_add_signed(offset).ok_or(NEGATIVE_SEEK)?;
-                *position = target;
-                Ok(target)
-            }
+            Self::File { size, position, .. } => place(*size, position),
+            Self::Bytes { data, position } => place(data.len() as u64, position),
             Self::Sub {
                 base,
                 offset: start,

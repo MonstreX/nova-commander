@@ -137,6 +137,7 @@ impl Engine<'_> {
                     continue;
                 }
             };
+            let device = identity(&folder).map(|(device, _)| device);
             for entry in entries {
                 // Review of the Linux implementation C4: on Unix a change would reach what a link
                 // inside leads to (`keys -> ~/.ssh` made readable by all with `o+r`): links inside
@@ -148,13 +149,24 @@ impl Engine<'_> {
                 let Some(local) = path.as_local() else {
                     continue;
                 };
+                // Review R1v C15: one swapped for a link since it was listed is left as the links are
+                // (as root `pinned` follows no stranger's link either).
+                let now_link = std::fs::symlink_metadata(local).is_ok_and(|meta| meta.is_symlink());
+                if files::CHANGES_GO_THROUGH_LINKS && now_link {
+                    continue;
+                }
                 self.object(local, &properties_of(&entry), false)?;
                 // Each place once: a link may lead to a folder walked anyway.
-                let new_place = match identity(&path) {
+                let place = identity(&path);
+                let new_place = match place {
                     Some(place) => places.insert(place),
                     None => !entry.points_elsewhere(),
                 };
-                if entry.is_dir && new_place {
+                // On Unix a mount point is changed but not entered (review R1v C15): another file
+                // system is no part of the folder's tree.
+                let mounted = files::CHANGES_GO_THROUGH_LINKS
+                    && (place.zip(device)).is_some_and(|((own, _), device)| own != device);
+                if entry.is_dir && new_place && !mounted {
                     pending.push(path);
                 }
             }

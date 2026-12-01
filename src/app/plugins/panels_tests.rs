@@ -18,7 +18,7 @@ use crate::vfs::VfsPath;
 fn app_with(name: &str, markers: &[(&str, &str)]) -> (tempfile::TempDir, App) {
     let temp = tempfile::tempdir().unwrap();
     let manifest =
-        format!(r#"{{"name": "{name}", "version": "1", "api": 12, "library": "probe"}}"#);
+        format!(r#"{{"name": "{name}", "version": "1", "api": 14, "library": "probe"}}"#);
     let place = install_probe(temp.path(), name, &manifest);
     for (marker, text) in markers {
         std::fs::write(place.join(marker), text).unwrap();
@@ -137,6 +137,29 @@ fn an_f11_command_opens_the_panel_in_the_active_panel() {
     let root = VfsPath::in_session("panelstwo", "two", "/");
     tick_until(&mut app, |app| shows(app, side, &root));
     assert!(app.panels[side.other().index()].path.as_local().is_some());
+}
+
+/// FAR's `FileList::PluginPanelHelp`: F1 on a plugin's panel shows its plugin's contents when it has a
+/// help file, else the program's.
+#[test]
+fn f1_on_a_plugins_panel_shows_its_plugins_contents() {
+    let (temp, mut app) = app_with("panelshelp", &[("commands.txt", "Panel help")]);
+    let side = app.command_side();
+    app.run_plugin_command(&[(0, 0)], 0);
+    let root = VfsPath::in_session("panelshelp", "help", "/");
+    tick_until(&mut app, |app| shows(app, side, &root));
+    let topic = |app: &App| match &app.overlay {
+        Some(Overlay::Help(window)) => (window.place.folder.clone(), window.place.topic.clone()),
+        _ => panic!("no help"),
+    };
+    assert_eq!(app.panels_help(), "Contents", "no help file: the program's");
+    let place = temp.path().join("panelshelp");
+    let text = ".Language=English,English\n@Contents\n$ #Panel help#\n here\n";
+    std::fs::write(place.join("PanelsHelpEng.hlf"), text).unwrap();
+    app.handle_key(KeyEvent::new(KeyCode::F(1), KeyModifiers::NONE));
+    let (folder, shown) = topic(&app);
+    assert!(folder.ends_with("panelshelp"), "{folder:?}");
+    assert_eq!(shown, "Contents");
 }
 
 #[test]

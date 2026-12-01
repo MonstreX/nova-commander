@@ -191,7 +191,7 @@ pub use overlay::Overlay;
 use panel::Polled;
 pub use panel::{NON_LIST_ROWS, Panel, remove_copies_now};
 pub use panel_modes::{ColumnDef, ColumnFlags, ColumnKind, ModeSpec, PanelModes};
-pub use plugins::{PLUGIN_MENU_ROWS_LEFT, PLUGINS_KEYS, PluginMenu};
+pub use plugins::{MenuKind, PLUGIN_MENU_ROWS_LEFT, PLUGINS_KEYS, PluginMenu};
 pub use popup::{Popup, PopupAnchor};
 pub use quick_search::QuickSearch;
 pub use quick_view::{QuickView, Showing, Shown};
@@ -520,7 +520,7 @@ impl App {
             self.handle_transfer_key(key);
             return;
         }
-        if !matches!(self.screen, Screen::Panels) && self.text_screen_key(key) {
+        if !matches!(self.screen, Screen::Panels) && self.screen_key(key) {
             return;
         }
         match &mut self.screen {

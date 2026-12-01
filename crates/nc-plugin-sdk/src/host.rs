@@ -197,6 +197,8 @@ pub struct Menu {
     pub y: Option<u16>,
     /// FAR's `MaxHeight`: the most lines shown at once (none: as the screen takes).
     pub max_height: Option<u32>,
+    /// F1's topic in the plugin's help file (FAR's `HelpTopic`; empty: no help).
+    pub help: String,
 }
 
 impl Menu {
@@ -262,6 +264,13 @@ impl Menu {
     #[must_use]
     pub fn max_height(mut self, lines: u32) -> Self {
         self.max_height = Some(lines);
+        self
+    }
+
+    /// F1 shows the plugin's help at `topic` (FAR's `HelpTopic`: `:Topic` the program's).
+    #[must_use]
+    pub fn help(mut self, topic: &str) -> Self {
+        self.help = topic.to_string();
         self
     }
 }
@@ -345,6 +354,7 @@ impl Host {
             x: menu.x.map_or(-1, i32::from),
             y: menu.y.map_or(-1, i32::from),
             max_height: menu.max_height.unwrap_or(0),
+            help: NcStr::new(&menu.help),
         };
         let mut key = -1;
         let table = self.table();

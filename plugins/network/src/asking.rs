@@ -97,6 +97,7 @@ pub fn disconnect_dialog(local: &str, remote: &str, remembered: bool, reconnect:
         items,
     )
     .size(width, 10)
+    .help("DisconnectDrive")
     .fit_texts()
 }
 

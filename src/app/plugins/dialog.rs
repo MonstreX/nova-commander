@@ -51,6 +51,8 @@ pub struct DialogSession {
     drawn: Option<(u16, u16)>,
     /// FAR's `X1`, `Y1` the plugin asked for (none: centred).
     at: (Option<u16>, Option<u16>),
+    /// F1's help as a link into the plugin's file (API 13); none: none.
+    pub help: Option<String>,
     /// A key or click the handler has not answered yet, the keys after it held.
     wait: Option<input::InputWait>,
     /// A key or click the handler let go, done as the dialog's own.
@@ -277,6 +279,7 @@ impl App {
             focus: 0,
             drawn: None,
             at: (request.x, request.y),
+            help: request.help.clone(),
             wait: None,
             passing: false,
         };
@@ -299,6 +302,11 @@ impl App {
         self.place_plugin_dialog();
     }
 
+    /// F1's help of the plugin's dialog (API 13), a link into its file.
+    pub(in crate::app) fn plugin_dialog_help(&self) -> Option<String> {
+        (self.plugins.dialog.as_ref()).and_then(|session| session.help.clone())
+    }
+
     /// The plugin's dialog up in front.
     fn plugin_dialog_shown(&self) -> bool {
         matches!(
@@ -308,6 +316,20 @@ impl App {
                 ..
             }))
         )
+    }
+
+    /// The plugin's dialog in front set aside, its session kept (the help opens over it): it comes
+    /// back once nothing is in front (`restore_plugin_dialog`), its handler's answers kept meanwhile.
+    pub(in crate::app) fn plugin_dialog_aside(&mut self) {
+        let waits = (self.plugins.dialog.as_ref()).is_some_and(|session| session.hidden.is_none());
+        if !waits || !self.plugin_dialog_shown() {
+            return;
+        }
+        if let (Some(session), Some(Overlay::Dialog(dialog))) =
+            (self.plugins.dialog.as_mut(), self.overlay.take())
+        {
+            session.hidden = Some(Box::new(dialog));
+        }
     }
 
     /// The dialog's form taken out to work on, and whether it was aside (else in front).

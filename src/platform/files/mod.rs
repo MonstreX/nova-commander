@@ -48,13 +48,23 @@ pub const COPY_INHERITS_RIGHTS: bool = cfg!(windows);
 /// of another user (stage review R7L.14, finding 2: a copy over a file with several names wrote into
 /// whatever a stranger's link led to).
 pub fn open_to_overwrite(path: &std::path::Path) -> std::io::Result<std::fs::File> {
+    open_held(path, true)
+}
+
+/// `path` opened to be written into where it is (F5's Append, the viewer's typed bytes): as root on Linux
+/// never through a link of another user, as [`open_to_overwrite`] (review R1v C7).
+pub fn open_to_write(path: &std::path::Path) -> std::io::Result<std::fs::File> {
+    open_held(path, false)
+}
+
+fn open_held(path: &std::path::Path, truncate: bool) -> std::io::Result<std::fs::File> {
     #[cfg(target_os = "linux")]
     let held = super::os::held(path)?;
     #[cfg(target_os = "linux")]
     let path = held.path.as_path();
     std::fs::OpenOptions::new()
         .write(true)
-        .truncate(true)
+        .truncate(truncate)
         .open(path)
 }
 

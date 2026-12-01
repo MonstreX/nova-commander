@@ -5,8 +5,8 @@ use std::ffi::c_void;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use crate::api::{
-    NcStr, PLACE_COMMANDS, PLACE_CONFIG, PLACE_DISKS, PLACE_EDITOR, PLACE_EDITOR_KEYS,
-    PLACE_FILE_MASKS, PLACE_FIND_LIST, PLACE_PREFIXES,
+    NcStr, PLACE_COMMANDS, PLACE_CONFIG, PLACE_DISKS, PLACE_EDITOR, PLACE_EDITOR_FIRST_KEYS,
+    PLACE_EDITOR_KEYS, PLACE_FILE_MASKS, PLACE_FIND_LIST, PLACE_PREFIXES,
 };
 use crate::{CHANGED, Plugin, State, panic_text, state};
 
@@ -28,6 +28,7 @@ pub(crate) unsafe extern "C" fn item_count<P: Plugin>(raw: *mut c_void, place: u
         PLACE_FIND_LIST if plugin.takes_find_list() => vec![String::new()],
         PLACE_EDITOR => plugin.editor_items(),
         PLACE_EDITOR_KEYS if plugin.takes_editor_keys() => vec![String::new()],
+        PLACE_EDITOR_FIRST_KEYS => plugin.editor_first_keys(),
         _ => Vec::new(),
     }))
     .unwrap_or_default();

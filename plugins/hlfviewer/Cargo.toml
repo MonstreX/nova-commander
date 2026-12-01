@@ -1,0 +1,16 @@
+[package]
+name = "hlfviewer"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "HlfViewer: help files shown as the help shows them, from the editor and the command line"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+nc-plugin-sdk = { path = "../../crates/nc-plugin-sdk" }
+
+[dev-dependencies]
+tempfile = "3.27.0"

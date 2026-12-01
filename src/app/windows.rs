@@ -209,15 +209,11 @@ impl App {
         true
     }
 
-    /// The editor window on `path` (FAR's `FindWindowByFile`: the full names, case not counted).
+    /// The editor window on `path` (FAR's `FindWindowByFile`: the full names, case not counted where
+    /// the system's names do not differ by it).
     fn editor_window_on(&self, path: &std::path::Path) -> Option<u64> {
-        let key = |path: &std::path::Path| {
-            let full = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
-            full.text().to_lowercase()
-        };
-        let wanted = key(path);
         (self.all_windows()).find_map(|(id, screen)| match screen {
-            Screen::Editor(editor) if key(&editor.path) == wanted => Some(id),
+            Screen::Editor(editor) if super::editor_save::same_file(&editor.path, path) => Some(id),
             _ => None,
         })
     }

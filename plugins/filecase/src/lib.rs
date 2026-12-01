@@ -144,7 +144,10 @@ pub fn dialog(options: &Options) -> Dialog {
             .at(25, 18, 34, 18)
             .center_group(),
     ]);
-    Dialog::new(ITEM.text(), items).size(53, 21).fit_texts()
+    Dialog::new(ITEM.text(), items)
+        .size(53, 21)
+        .help("Contents")
+        .fit_texts()
 }
 
 /// The options the dialog's OK left (`values` one per item) and whether they are for this run only.

@@ -299,6 +299,28 @@ impl Worker {
     }
 }
 
+impl Drop for super::PluginHost {
+    /// The program's end: every plugin told to end at once, then all waited for together up to
+    /// [`END`] (review R1v B7 = A6: one after another, 2 s each - three hung plugins held the end 6 s).
+    /// The line of their questions goes first, so one waiting for the program's answer hears no more.
+    fn drop(&mut self) {
+        let (_, none) = channel();
+        drop(std::mem::replace(&mut self.events, none));
+        for plugin in &self.plugins {
+            plugin.worker.jobs.close();
+        }
+        let deadline = std::time::Instant::now() + END;
+        for plugin in &mut self.plugins {
+            let worker = &mut plugin.worker;
+            if worker.wait_end {
+                let left = deadline.saturating_duration_since(std::time::Instant::now());
+                let _ = worker.ended.recv_timeout(left);
+                worker.wait_end = false;
+            }
+        }
+    }
+}
+
 impl Drop for Worker {
     /// The thread is told to end (its channel closes: the provider's line goes too) and given a moment;
     /// one that does not end is left to the program's end.

@@ -54,6 +54,7 @@ fn dialog_of(items: &[NcDialogItem], flags: u32) -> NcDialog {
         y: -1,
         width: 0,
         height: 0,
+        help: NcStr::EMPTY,
     }
 }
 

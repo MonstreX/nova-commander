@@ -8,7 +8,7 @@ use std::time::SystemTime;
 use ratatui::crossterm::event::KeyEvent;
 
 use super::panel_control::PanelAsk;
-use crate::app::App;
+use crate::app::{App, Overlay};
 use crate::plugin_host::panel_requests::{PanelAnswer, PanelRequest};
 
 impl App {
@@ -30,8 +30,6 @@ impl App {
                 Some(PanelAnswer::Matches(matches))
             }
             PanelRequest::Clipboard(text) => done(self.clipboard.set_text(text).is_ok()),
-            // The program has no help yet (the owner: after the main features).
-            PanelRequest::Help(_) => done(false),
             PanelRequest::Plugins(action, text) => {
                 let (action, text) = (*action, text.clone());
                 done(self.plugins_control(&ask.plugin, action, &text))
@@ -46,8 +44,52 @@ impl App {
             // then (R7 review B2: a second wait took the first one's place, a debug build panicked).
             PanelRequest::Transfer(_) if self.waiting.is_some() => None,
             PanelRequest::Transfer(transfer) => done(self.plugin_transfer(&ask.plugin, transfer)),
-            PanelRequest::State(_) | PanelRequest::Items { .. } | PanelRequest::Do(..) => None,
+            PanelRequest::State(_)
+            | PanelRequest::Items { .. }
+            | PanelRequest::Do(..)
+            | PanelRequest::Help(_) => None,
         }
+    }
+
+    /// FAR's `ShowHelp` with `FHELP_SELFHELP`: the help at `link` (the host made the plugin's topic a
+    /// link into its file) over what is in front, the plugin's call waiting until it closes, as FAR's
+    /// modal help window: answered then, true when the topic was shown.
+    pub(super) fn plugin_help(&mut self, ask: &mut PanelAsk, link: &str) -> Option<PanelAnswer> {
+        if let Some((shown, asked)) = ask.help_shown {
+            return (!self.plugin_help_up(asked)).then_some(PanelAnswer::Done(shown));
+        }
+        // A help file of the user's (HlfViewer's) read first off the screen's thread, under a waiting
+        // window (review R1v B2); Esc there answers that nothing was shown.
+        if self.is_waiting() {
+            return None;
+        }
+        if let Some(place) = self.help_to_read(link) {
+            if ask.help_read {
+                return Some(PanelAnswer::Done(false));
+            }
+            ask.help_read = true;
+            self.read_help_file(place, None);
+            return None;
+        }
+        static ASKED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        let asked = ASKED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.open_help(link);
+        let shown = match &mut self.overlay {
+            Some(Overlay::Help(window)) => {
+                window.for_plugin = Some(asked);
+                window.message.is_none()
+            }
+            _ => false,
+        };
+        ask.help_shown = Some((shown, asked));
+        None
+    }
+
+    /// The folder of the loaded plugin `name` (any case).
+    pub(in crate::app) fn plugin_place(&self, name: &str) -> Option<std::path::PathBuf> {
+        (self.plugins.host.plugins.iter())
+            .find(|plugin| plugin.name.eq_ignore_ascii_case(name))
+            .map(|plugin| plugin.place.clone())
     }
 
     /// FAR's `FSSF_CONFIRMATIONS` by its names (any case): whether the program asks before the work;

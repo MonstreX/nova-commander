@@ -1,0 +1,100 @@
+.Language=English,English
+.PluginContents=HlfViewer
+.Options CtrlStartPosChar=^<wrap>
+
+
+@Contents
+$ #HlfViewer#
+   The HlfViewer plugin helps those who write or edit help files (#.hlf#)
+and those who just want to read one: it shows a file the way the
+~help~@:Help@ shows it.
+
+   ~Using HlfViewer in the editor~@editor@
+   ~Invoking HlfViewer from the command line~@cmd@
+   ~Settings~@Config@
+
+
+@editor
+$ #HlfViewer: work in the editor#
+   In a help file open in the ~editor~@:Editor@, #F1# (or the key chosen in
+the ~settings~@Config@) shows the topic being edited: the one whose
+#@@Topic# line is nearest above the cursor (the first one when there is
+none above). Links between its topics work as in any help.
+
+   In other files the key is the editor's own: #F1# shows the editor's help.
+
+   Note 1:
+
+     ^<wrap>A file is taken for a help file when:
+     - ^<wrap>one of its first three lines starts with #.Language=#;
+     - ^<wrap>after that line a topic follows: a line of #@@# and a name,
+without #=# on it.
+
+     ^<wrap>With #Check by file mask# on (the default) only files of its
+~mask~@:FileMasks@ are looked at, and in those the key always shows a topic.
+
+   Note 2:
+
+     ^<wrap>With #Process editor hotkey# off, the topic is shown by
+#HlfViewer: show current help topic# in the editor's
+~plugin commands~@:PluginCommands@ menu (#F11#) instead; the item is there
+only then.
+
+   ~Contents~@Contents@
+
+
+@cmd
+$ #HlfViewer: command line syntax#
+   #hlf:filename# [#topic#]
+   #hlf:topic#
+   #hlf:{plugin}# [#topic#]
+   #hlf:#
+
+   #filename# - ^<wrap>the help file's name. In quotes when it has
+blanks (#hlf:"my help.hlf" Topic#). A name with a folder may name
+environment variables as #%NAME%#; a relative one is taken from the
+current folder. A name without a folder is looked for:
+              - in the current folder;
+              - in the program's folder;
+              - in the plugins' folders and their subfolders.
+
+   #topic#    - ^<wrap>the topic to show; without it, #Contents#. A
+#@@# before it is allowed (#hlf:Brackets.hlf @@Config#).
+
+   #hlf:topic# - ^<wrap>a name alone that is no file is a topic of the
+program's own help: #hlf:Editor# or #hlf:@@Editor#.
+
+   #plugin#   - ^<wrap>a plugin's folder's name in braces: its own help
+(#hlf:{brackets} Config#). Empty braces are the program's help.
+
+   #hlf:# alone shows this topic.
+
+   ~Contents~@Contents@
+
+
+@Config
+$ #HlfViewer: Settings#
+   If you enable the "#Process editor hotkey#" option, then pressing the
+assigned key combination in the editor shows the current topic of the
+help file being edited. The key is named as the program names keys:
+#F1# (the default), #Ctrl+F1#, #Alt+Shift+H#. With this option on, the
+HlfViewer item is not added to the editor's plugin commands menu (#F11#),
+because it is no longer needed.
+
+   The "#Check by file mask#" option limits the plugin to the files of the
+~mask~@:FileMasks@ beside it (#*.hlf# by default). It is on by default.
+
+   "#Show the HLF-file opened in the editor:#" tells whether the file is
+saved before its topic is shown:
+
+   #Show last saved#   - the topic as the file was last saved.
+   #file#
+
+   #Show modified#     - with the changes not saved yet: the text is
+   #file#                shown from a copy in a temporary file, removed
+                       when the help is closed.
+
+   #Save and show#     - the file is saved first (as with #F2#).
+   #modified file#
+
+   ~Contents~@Contents@

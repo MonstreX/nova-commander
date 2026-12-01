@@ -5,14 +5,16 @@ use ratatui::Frame;
 use ratatui::layout::Rect;
 
 use super::vmenu::Line;
-use crate::app::{MenuArea, PLUGIN_MENU_ROWS_LEFT, PluginMenu};
+use crate::app::{MenuArea, MenuKind, PLUGIN_MENU_ROWS_LEFT, PluginMenu};
 
 pub fn draw(frame: &mut Frame, area: Rect, menu: &PluginMenu) -> Option<MenuArea> {
+    let kind = menu.kind();
+    // The program's code page menu titles its separators (FAR's "System", "Unicode", ...), the syntax
+    // type menu its groups (FarColorer's).
+    let titled = matches!(kind, MenuKind::CodePages | MenuKind::Colorer);
     let all: Vec<Line> = (menu.lines.iter())
         .map(|line| Line {
-            // The program's code page menu titles its separators (FAR's "System", "Unicode", ...), the
-            // syntax type menu its groups (FarColorer's).
-            label: if line.separator && !menu.code_pages && menu.colorer.is_none() {
+            label: if line.separator && !titled {
                 ""
             } else {
                 &line.text
@@ -39,9 +41,9 @@ pub fn draw(frame: &mut Frame, area: Rect, menu: &PluginMenu) -> Option<MenuArea
             rows: &menu.rows,
             title: &menu.title,
             bottom_title: &menu.bottom,
-            rows_left: match menu.tasks.is_some() || menu.processes.is_some() {
-                true => crate::app::TASK_LIST_ROWS_LEFT,
-                false => PLUGIN_MENU_ROWS_LEFT,
+            rows_left: match kind {
+                MenuKind::Tasks | MenuKind::Processes => crate::app::TASK_LIST_ROWS_LEFT,
+                _ => PLUGIN_MENU_ROWS_LEFT,
             },
         },
         place,

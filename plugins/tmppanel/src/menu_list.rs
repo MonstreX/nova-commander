@@ -72,6 +72,7 @@ impl TmpPanel {
         let (items, commands): (Vec<MenuItem>, Vec<String>) = entries(lines).into_iter().unzip();
         let menu = Menu::new(&title(name), items)
             .break_keys(&["Shift+Enter"])
+            .help("Contents")
             .wrap();
         let Some(chosen) = self.host.menu(&menu) else {
             return KeyAnswer::default();

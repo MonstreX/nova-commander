@@ -15,7 +15,7 @@ use crate::plugin_host::tests::{install_probe, load as load_plugins};
 fn editing(name: &str, text: &str) -> (tempfile::TempDir, App, std::path::PathBuf) {
     let temp = tempfile::tempdir().unwrap();
     let manifest =
-        format!(r#"{{"name": "{name}", "version": "1", "api": 12, "library": "probe"}}"#);
+        format!(r#"{{"name": "{name}", "version": "1", "api": 14, "library": "probe"}}"#);
     install_probe(temp.path(), name, &manifest);
     let path = temp.path().join("e.txt");
     std::fs::write(&path, text).unwrap();
@@ -449,6 +449,7 @@ fn a_request_of_another_editors_call_fails() {
     let asked = |app: &mut App| {
         let (reply, answer) = std::sync::mpsc::channel();
         app.plugin_editor_ask(
+            "test",
             crate::plugin_host::editor_requests::EditorRequest::Info,
             reply,
         );
@@ -468,11 +469,19 @@ fn a_request_of_another_editors_call_fails() {
     let (reply, answer) = std::sync::mpsc::channel();
     let title = Some("the other call's".to_string());
     let request = crate::plugin_host::editor_requests::EditorRequest::SetTitle(title);
-    app.plugin_editor_ask(request, reply);
+    app.plugin_editor_ask("test", request, reply);
     assert!(matches!(
         answer.recv_timeout(Duration::from_secs(5)).unwrap(),
         crate::plugin_host::editor_requests::EditorAnswer::Done(false)
     ));
+    // Review R1v F4: asked from a call the user abandoned (still running: here no plugin's call, 0),
+    // nothing is done and the call hears nothing.
+    app.plugins.editor_window = Some(app.front_window());
+    app.plugins.abandoned.push(("gone".to_string(), 0));
+    let (reply, answer) = std::sync::mpsc::channel();
+    let saving = crate::plugin_host::editor_requests::EditorRequest::Info;
+    app.plugin_editor_ask("gone", saving, reply);
+    assert!(answer.recv_timeout(Duration::from_secs(5)).is_err());
     assert_eq!(plugin_bars(&app).title, None);
 }
 

@@ -65,6 +65,7 @@ fn with_slash(folder: &str) -> String {
 /// arclite's `ExtractDialog::show`.
 pub fn dialog(options: &ExtractOptions) -> Dialog {
     let mut layout = Layout::new(TITLE.text(), 60);
+    layout.set_help("Extract");
     layout.label(msg!(ExtractFilesTo, "&Extract files to:").text());
     layout.new_line();
     let folder = with_slash(&options.dst_dir.to_string_lossy());

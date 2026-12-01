@@ -59,9 +59,13 @@ impl Job {
         }
     }
 
-    /// The program ended with all it started.
+    /// The program ended with all it started. Its group is signalled only while it is known to be there:
+    /// the program not reaped yet, or a process of the group still running - a group gone may have its
+    /// number taken by another (review R1v A1, A2).
     pub fn end(&mut self) {
-        end_group(self.group.unsigned_abs());
+        if matches!(self.child.try_wait(), Ok(None)) || self.running() > 0 {
+            end_group(self.group.unsigned_abs());
+        }
         let _ = self.child.wait();
         self.ended = true;
     }
@@ -96,8 +100,10 @@ impl Job {
 }
 
 impl Drop for Job {
+    /// What the program started still running when the job goes ends with it, the program waited for
+    /// or not, as Windows' job object closes (review R1v A2: `sh -c "prog &"` left `prog` running).
     fn drop(&mut self) {
-        if !self.ended && matches!(self.child.try_wait(), Ok(None)) {
+        if !self.ended {
             self.end();
         }
     }
@@ -137,5 +143,31 @@ mod tests {
             job.wait_for(Duration::from_secs(5)).unwrap().is_some(),
             "ended"
         );
+    }
+
+    /// Review R1v A2: a program that ended and was waited for, what it started in the background still
+    /// running, has that ended with the job (as Windows' job object closes).
+    #[test]
+    fn a_job_dropped_after_its_program_ended_ends_what_it_left() {
+        let mut leaving = Command::new("/bin/sh");
+        leaving.args(["-c", "sleep 30 & exit 0"]);
+        let mut job = Job::start(&mut leaving).unwrap();
+        assert!(job.wait_for(Duration::from_secs(10)).unwrap().is_some());
+        let group = job.group;
+        let left = || {
+            let probe = Job {
+                child: Command::new("/bin/true").spawn().unwrap(),
+                group,
+                ended: true,
+            };
+            probe.running()
+        };
+        assert!(left() >= 1, "the sleep runs on");
+        drop(job);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while left() > 0 {
+            assert!(Instant::now() < deadline, "ended with the job");
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
 }

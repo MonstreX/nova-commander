@@ -69,6 +69,7 @@ pub fn added_property(added: &Added, id: u32) -> Prop {
         prop::IS_DIR => Prop::Bool(added.is_dir),
         prop::SIZE => Prop::U64(added.size),
         prop::ATTRIBUTES => Prop::U32(added.attributes | if added.is_dir { 0x10 } else { 0 }),
+        prop::POSIX_ATTRIBUTES if added.mode != 0 => Prop::U32(added.mode),
         prop::CREATED => time(added.created),
         prop::ACCESSED => time(added.accessed),
         prop::MODIFIED => time(added.modified),
@@ -169,6 +170,10 @@ impl Updating for Through<'_, '_> {
         self.file_start = self.done;
         if !self.shown() {
             return Feed::Stop;
+        }
+        // A symbolic link: its target is its data (far2l's `FileReadStream` of a link not followed).
+        if let Some(link) = added.link {
+            return Feed::Bytes(link);
         }
         let shared = self.options.open_shared;
         let opened = self.faults.attempt(|| {

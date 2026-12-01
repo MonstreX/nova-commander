@@ -9,9 +9,9 @@ use super::calls::Call;
 
 use super::ffi::{
     HostContext, KeyAnswer, Loaded, PLACE_COMMANDS, PLACE_CONFIG, PLACE_DISKS, PLACE_EDITOR,
-    PLACE_EDITOR_KEYS, PLACE_FILE_MASKS, PLACE_FIND_LIST, PLACE_PREFIXES,
+    PLACE_EDITOR_FIRST_KEYS, PLACE_EDITOR_KEYS, PLACE_FILE_MASKS, PLACE_FIND_LIST, PLACE_PREFIXES,
 };
-use super::{Event, Job, PluginInfo, PluginItems};
+use super::{EditorKeys, Event, Job, PluginInfo, PluginItems};
 use crate::vfs::VfsPath;
 
 /// What a plugin tells as it starts.
@@ -33,7 +33,10 @@ fn items(loaded: &Loaded) -> PluginItems {
         file_masks: loaded.quiet_items(PLACE_FILE_MASKS),
         find_list: !loaded.quiet_items(PLACE_FIND_LIST).is_empty(),
         editor: loaded.quiet_items(PLACE_EDITOR),
-        editor_keys: !loaded.quiet_items(PLACE_EDITOR_KEYS).is_empty(),
+        editor_keys: EditorKeys {
+            after: !loaded.quiet_items(PLACE_EDITOR_KEYS).is_empty(),
+            first: loaded.quiet_items(PLACE_EDITOR_FIRST_KEYS),
+        },
     }
 }
 

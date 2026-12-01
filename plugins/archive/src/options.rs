@@ -206,6 +206,7 @@ impl Options {
             .max()
             .unwrap_or(CLIENT);
         let mut layout = Layout::new(TITLE, width);
+        layout.set_help("Config");
         let checked = [
             self.handle_create,
             self.handle_commands,

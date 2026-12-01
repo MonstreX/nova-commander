@@ -9,6 +9,20 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use super::*;
 use crate::app::Overlay;
 
+/// Review R1v C4: one file's names by the system's rule - case counts where names differ by it (Linux:
+/// Shift+F2 onto `readme` from `README` asks about overwriting another file).
+#[test]
+fn names_are_one_file_by_the_systems_case() {
+    let temp = tempfile::tempdir().unwrap();
+    let upper = temp.path().join("README");
+    let lower = temp.path().join("readme");
+    assert!(same_file(&upper, &temp.path().join(".").join("README")));
+    assert_eq!(
+        same_file(&upper, &lower),
+        !crate::platform::files::NAMES_DIFFER_BY_CASE
+    );
+}
+
 fn press(app: &mut App, code: KeyCode) {
     app.handle_key(KeyEvent::new(code, KeyModifiers::NONE));
 }

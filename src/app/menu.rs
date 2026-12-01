@@ -150,10 +150,9 @@ pub fn handle_key(state: &mut MenuState, key: KeyEvent) -> MenuOutcome {
     match key.code {
         KeyCode::Left => switch_menu(state, MENUS.len() - 1),
         KeyCode::Right => switch_menu(state, 1),
-        KeyCode::Up => state.item = step(items, state.item, items.len() - 1),
-        KeyCode::Down => state.item = step(items, state.item, 1),
-        KeyCode::Home => state.item = step(items, items.len() - 1, 1),
-        KeyCode::End => state.item = step(items, 0, items.len() - 1),
+        KeyCode::Up | KeyCode::Down | KeyCode::Home | KeyCode::End => {
+            state.item = super::vmenu_keys::step(&separators(items), state.item, key.code, 1);
+        }
         KeyCode::Enter => {
             if let Some(command) = items.get(state.item).and_then(MenuItem::command) {
                 return MenuOutcome::Run(command);
@@ -178,19 +177,14 @@ pub fn handle_key(state: &mut MenuState, key: KeyEvent) -> MenuOutcome {
 fn switch_menu(state: &mut MenuState, offset: usize) {
     state.menu = (state.menu + offset) % MENUS.len();
     let items = state.items();
-    state.item = step(&items, items.len() - 1, 1);
+    state.item = super::vmenu_keys::first_from(&separators(&items), 0);
 }
 
-/// The next item `offset` positions away (wrapping), skipping separators.
-fn step(items: &[MenuItem], from: usize, offset: usize) -> usize {
-    let mut index = from;
-    for _ in 0..items.len() {
-        index = (index + offset) % items.len();
-        if items[index] != MenuItem::Separator {
-            return index;
-        }
-    }
-    from
+/// Which items are separators, the lines the cursor passes (`vmenu_keys::step`, review R1v E6).
+fn separators(items: &[MenuItem]) -> Vec<bool> {
+    (items.iter())
+        .map(|item| *item == MenuItem::Separator)
+        .collect()
 }
 
 #[cfg(test)]

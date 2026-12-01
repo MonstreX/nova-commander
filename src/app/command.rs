@@ -74,6 +74,8 @@ pub enum Command {
     ContextMenu,
     /// Options > Plugins configuration (FAR's `PluginManager::Configure`).
     PluginsConfig,
+    /// Alt+Shift+F9 on the panels: a plugin's panel's plugin configured, else Plugins configuration.
+    ConfigureCurrent,
     /// Options > Plugins: loaded and unloaded while the program runs (P6.0e, the owner's).
     Plugins,
     /// F2: FAR's user menu.
@@ -99,6 +101,10 @@ pub enum Command {
     /// Alt+F3, Alt+F4: the file's association for them, else F3's and F4's way.
     ViewAlt,
     EditAlt,
+    /// Ctrl+Shift+F3, Ctrl+Shift+F4: the program's viewer and editor, past the associations and the
+    /// external ones (FAR's `KEY_CTRLSHIFTF3`, `KEY_CTRLSHIFTF4`).
+    ViewInternal,
+    EditInternal,
     /// Shift+F4: FAR's "Editor" dialog for a file to open or make.
     EditNew,
     /// Alt+F8, Alt+F12, Alt+F11.

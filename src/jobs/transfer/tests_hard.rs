@@ -353,6 +353,30 @@ fn an_overwritten_file_with_a_hard_link_is_written_into() {
     assert_eq!(names(&target), ["a.txt"], "no temporary file");
 }
 
+/// Review R1v C8: a symbolic link at the name overwritten is replaced, never written through - whether
+/// its target has other names (hard links) or not.
+#[cfg(unix)]
+#[test]
+fn an_overwritten_link_is_replaced_whatever_its_target_has() {
+    let temp = tempfile::tempdir().unwrap();
+    let (tree, target) = setup(temp.path());
+    let outside = temp.path().join("outside.txt");
+    fs::write(&outside, "outside").unwrap();
+    fs::hard_link(&outside, temp.path().join("outside twin.txt")).unwrap();
+    std::os::unix::fs::symlink(&outside, target.join("a.txt")).unwrap();
+    let mut host = Script::default();
+
+    run(
+        &request(&[tree.join("a.txt")], &target, false, Existing::Overwrite),
+        &mut host,
+    );
+
+    assert_eq!(read(&outside), "outside", "the link's target untouched");
+    let copied = target.join("a.txt");
+    assert!(!fs::symlink_metadata(&copied).unwrap().is_symlink());
+    assert_eq!(read(&copied), "a-new");
+}
+
 /// Review of the Linux implementation C7: "Copy" rights of a folder its owner may not write (0555)
 /// are given at the end, so what is inside is copied first.
 #[cfg(unix)]

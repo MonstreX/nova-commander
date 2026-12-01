@@ -172,11 +172,16 @@ impl ProcList {
         // file; the viewer deletes the file, the empty folders go as the next view starts.
         self.viewed_folders
             .retain(|folder| std::fs::remove_dir(folder).is_err());
-        self.viewed += 1;
-        let name = format!("vc-proclist-{}-{}", std::process::id(), self.viewed);
-        let folder = std::env::temp_dir().join(name);
+        // A new folder only its owner's (review R1v E4: `create_dir_all` took one made there first).
+        let folder = match nc_plugin_sdk::system::temp_folder("nc-proclist") {
+            Ok(folder) => folder,
+            Err(error) => {
+                self.cannot_write(&std::env::temp_dir(), &error);
+                return KeyAnswer::default();
+            }
+        };
         let path = folder.join(file_name(&key));
-        let written = std::fs::create_dir_all(&folder).and_then(|()| std::fs::write(&path, made));
+        let written = std::fs::write(&path, made);
         self.viewed_folders.push(folder.clone());
         match written {
             Ok(()) if self.host.view(&path, true) => {}

@@ -102,6 +102,7 @@ impl SfxDialog {
     /// arclite's `SfxOptionsDialog::show`.
     pub fn dialog(&self, options: &SfxOptions) -> Dialog {
         let mut layout = Layout::new(TITLE.text(), 69);
+        layout.set_help("SfxOptions");
         layout.label(msg!(ApplyProfile, "Apply &profile:").text());
         let mut names: Vec<&str> = self
             .profiles

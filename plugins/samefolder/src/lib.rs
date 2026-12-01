@@ -51,6 +51,7 @@ pub fn config_dialog(plugins_menu: bool, disks_menu: bool) -> Dialog {
             DialogItem::button(msg!(Cancel, "Cancel").text()),
         ],
     )
+    .help("Config")
 }
 
 impl SameFolder {

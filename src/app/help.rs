@@ -9,7 +9,7 @@ use super::dialog::Dialog;
 use super::form::Form;
 use super::viewer::search::SearchParams;
 use super::{App, Overlay};
-use crate::help::{CONTENTS, HELP_ON_HELP, HelpFile, Link, Page};
+use crate::help::{CONTENTS, HELP_ON_HELP, HelpFile, Link, PLUGIN_CONTENTS, Page};
 use crate::lang::msg;
 
 /// Where the help stands: a file's folder and a topic, or a search's results there.
@@ -60,6 +60,16 @@ pub struct HelpWindow {
     pub pressed_link: Option<usize>,
     /// Whether a topic is shown at all (one that could not be opened leaves only the message).
     pub shown: bool,
+    /// Opened by a plugin's `show_help`, whose call waits until it closes (FAR's modal `ShowHelp`).
+    /// The `show_help` it answers, by its number (review R1v B3: another plugin's help over it was taken
+    /// for it).
+    pub for_plugin: Option<u64>,
+    /// Shift+F2's plugins: the folders of those loaded as the help opened (FAR's `HIDX_PLUGINS` goes
+    /// through the plugins loaded, review R1v D9).
+    plugin_folders: Vec<PathBuf>,
+    /// A link into another help file of the user's, followed once that file is read ahead
+    /// (`help_read`).
+    read_first: Option<String>,
 }
 
 /// The program's name in the help's title (FAR's `Help - Far`).
@@ -211,9 +221,13 @@ impl HelpWindow {
     /// place before it kept for Alt+F1 when `remember`; false, and the window as it was, when there
     /// is no such topic.
     fn go(&mut self, place: Place, remember: bool) -> bool {
-        let file = match (&self.file, place.folder == self.place.folder) {
+        let plugins = place.topic == PLUGIN_CONTENTS;
+        let same = place.folder == self.place.folder && !plugins && !self.showing(PLUGIN_CONTENTS);
+        let language = crate::lang::chosen().help;
+        let file = match (&self.file, same) {
             (Some(file), true) => Some(file.clone()),
-            _ => crate::help::open(&place.folder, &crate::lang::chosen().help),
+            _ if plugins => plugins_file(&self.plugin_folders, &language),
+            _ => open_place(&place.folder, &language),
         };
         let before = std::mem::replace(&mut self.place, place);
         let before_file = std::mem::replace(&mut self.file, file);
@@ -234,8 +248,10 @@ impl HelpWindow {
     }
 
     /// Goes to a topic as a link names it (FAR's `JumpTopic`): `<folder\>Topic` another file's,
-    /// `:Topic` the program's, one with `:` a URL (opened by the system); a topic of another file
-    /// not there shows that file's contents. A topic not found is told.
+    /// `:Topic` the program's, one with `:` a URL (opened by the system); a `<folder\>Topic` link
+    /// followed from a file shown, its topic not there, shows that file's contents (FAR's
+    /// `JumpTopic`; not the help opened at a topic, as a plugin's `ShowHelp` without
+    /// `FHELP_USECONTENTS`). A topic not found is told.
     pub fn jump(&mut self, link: &str, program: &Path) {
         if link.find(':').is_some_and(|at| at > 0) && !link.starts_with('<') {
             // FAR's `OpenURL` with `Help.ActivateURL` 1: at once, by the system, off the UI thread
@@ -254,7 +270,8 @@ impl HelpWindow {
             top: 0,
             selected: None,
         };
-        let other_file = folder != self.place.folder;
+        let other_file =
+            self.file.is_some() && link.starts_with('<') && folder != self.place.folder;
         if self.go(place(&topic), true) || (other_file && self.go(place(CONTENTS), true)) {
             return;
         }
@@ -304,30 +321,26 @@ impl HelpWindow {
     }
 }
 
-/// A link's folder and topic: `<path\>Topic` (a module's path: its folder), `:Topic` the program's,
-/// else the current file's.
+/// A link's folder and topic: `<path\>Topic` (a module's path: its folder; a `.hlf` file's: the file
+/// itself, FAR's `FHELP_CUSTOMFILE`; a relative one from the current file's folder), `:Topic` the
+/// program's, else the current file's.
 fn target(link: &str, current: &Path, program: &Path) -> (PathBuf, String) {
-    if let Some(rest) = link.strip_prefix('<')
-        && let Some((path, topic)) = rest.split_once('>')
-    {
-        let path = Path::new(path);
-        let folder = match path.extension() {
-            Some(_) if !path.as_os_str().to_string_lossy().ends_with(['\\', '/']) => {
-                path.parent().unwrap_or(path).to_path_buf()
-            }
-            _ => path.to_path_buf(),
-        };
-        let folder = match folder.is_absolute() {
-            true => folder,
-            false => current.join(folder),
-        };
-        let topic = if topic.is_empty() { CONTENTS } else { topic };
-        return (folder, topic.to_string());
+    crate::help::link::parse(link, current, program)
+}
+
+/// The help file of a place: the file itself when it is one (FAR's `FHELP_CUSTOMFILE`; read ahead
+/// off the screen's thread when it is the user's, `help_read`), else the folder's in `language`.
+fn open_place(place: &Path, language: &str) -> Option<HelpFile> {
+    if !read::is_help_file(place) {
+        return crate::help::open(place, language);
     }
-    match link.strip_prefix(':') {
-        Some(topic) => (program.to_path_buf(), topic.to_string()),
-        None => (current.to_path_buf(), link.to_string()),
-    }
+    read::take_read(place).unwrap_or_else(|| HelpFile::read(place))
+}
+
+/// Shift+F2's topic: the help files' contents of the plugins loaded (their `folders`).
+fn plugins_file(folders: &[PathBuf], language: &str) -> Option<HelpFile> {
+    let title = msg!(PluginsHelpTitle, "Plugins help");
+    crate::help::plugins_contents(folders, language, title.text())
 }
 
 /// FAR's "Requested help topic not found:".
@@ -342,6 +355,44 @@ fn not_found(topic: &str) -> Dialog {
 }
 
 impl App {
+    /// What is in front with the help windows over it seen through: a plugin's window under the help
+    /// is still up (review H1f: its plugin heard Esc on the next tick).
+    pub(in crate::app) fn behind_help(&self) -> Option<&Overlay> {
+        let mut front = self.overlay.as_ref();
+        while let Some(Overlay::Help(window)) = front {
+            front = window.under.as_deref();
+        }
+        front
+    }
+
+    /// What is in front under the help windows taken away, those windows kept (review R1v B5: a plugin
+    /// let go took the help over its window with it); with no help in front, what is in front.
+    pub(in crate::app) fn drop_behind_help(&mut self) {
+        fn drop_below(window: &mut HelpWindow) {
+            match window.under.as_deref_mut() {
+                Some(Overlay::Help(inner)) => drop_below(inner),
+                _ => window.under = None,
+            }
+        }
+        match &mut self.overlay {
+            Some(Overlay::Help(window)) => drop_below(window),
+            _ => self.overlay = None,
+        }
+    }
+
+    /// Whether the help a plugin's `show_help` number `asked` opened is still up, under other help
+    /// windows or not.
+    pub(in crate::app) fn plugin_help_up(&self, asked: u64) -> bool {
+        let mut front = self.overlay.as_ref();
+        while let Some(Overlay::Help(window)) = front {
+            if window.for_plugin == Some(asked) {
+                return true;
+            }
+            front = window.under.as_deref();
+        }
+        false
+    }
+
     /// The program's folder, where its help files are.
     pub(super) fn program_folder(&self) -> PathBuf {
         crate::lang::program_folder()
@@ -351,6 +402,8 @@ impl App {
     /// front. A file that cannot be opened or a topic it lacks is told, and nothing else changes.
     pub(super) fn open_help(&mut self, topic: &str) {
         let program = self.program_folder();
+        // A plugin's dialog in front waits aside, its session kept, and comes back after (review H1f).
+        self.plugin_dialog_aside();
         let mut window = HelpWindow {
             under: self.overlay.take().map(Box::new),
             place: Place {
@@ -373,15 +426,40 @@ impl App {
             message: None,
             pressed_link: None,
             shown: false,
+            for_plugin: None,
+            plugin_folders: (self.plugins.host.plugins.iter())
+                .filter_map(|loaded| loaded.library.parent().map(Path::to_path_buf))
+                .collect(),
+            read_first: None,
         };
         window.fit(self.screen_size());
-        let (folder, _) = target(topic, &program, &program);
-        if crate::help::open(&folder, &crate::lang::chosen().help).is_none() {
-            window.message = Some(cannot_open(&folder));
-        } else {
-            window.jump(topic, &program);
+        let (folder, name) = target(topic, &program, &program);
+        // The file read once, its topic shown from it (it was read twice).
+        match open_place(&folder, &crate::lang::chosen().help) {
+            None => window.message = Some(cannot_open(&folder)),
+            Some(file) => {
+                window.file = Some(file);
+                window.place.folder = folder.clone();
+                let place = Place {
+                    folder,
+                    topic: name.clone(),
+                    found: None,
+                    top: 0,
+                    selected: None,
+                };
+                if !window.go(place, true) {
+                    window.message = Some(not_found(&name));
+                }
+            }
         }
         self.overlay = Some(Overlay::Help(Box::new(window)));
+    }
+
+    /// Whether opening the help at `link` must read its file ahead first (`help_read`): its place.
+    pub(super) fn help_to_read(&self, link: &str) -> Option<PathBuf> {
+        let program = self.program_folder();
+        let (place, _) = target(link, &program, &program);
+        read::to_read(&place, &program).then_some(place)
     }
 
     /// The help closed: what was in front comes back.
@@ -403,7 +481,10 @@ fn cannot_open(folder: &Path) -> Dialog {
         msg!(HelpTitle, "Help").text(),
         vec![
             msg!(CannotOpenHelp, "Cannot open the file").to_string(),
-            folder.join("*.hlf").display().to_string(),
+            match read::is_help_file(folder) {
+                true => folder.display().to_string(),
+                false => folder.join("*.hlf").display().to_string(),
+            },
         ],
     )
 }
@@ -412,6 +493,8 @@ fn cannot_open(folder: &Path) -> Dialog {
 mod keys;
 #[path = "help_mouse.rs"]
 mod mouse;
+#[path = "help_read.rs"]
+mod read;
 #[path = "help_search.rs"]
 mod search;
 #[path = "help_topics.rs"]

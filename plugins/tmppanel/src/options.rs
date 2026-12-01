@@ -252,7 +252,7 @@ pub fn dialog(options: &Options) -> Dialog {
         DialogItem::button(msg!(Ok, "Ok").text()).default_button(),
         DialogItem::button(msg!(Cancel, "Cancel").text()),
     ];
-    Dialog::new(msg!(Title, "Temporary panel").text(), items)
+    Dialog::new(msg!(Title, "Temporary panel").text(), items).help("Config")
 }
 
 /// The options as the dialog's OK left them (`values`, one per item); those not in it as they were.

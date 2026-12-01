@@ -16,10 +16,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
-/// How long a clipboard program is waited for (another program may hold the selection and not answer).
+/// How long a clipboard program is waited for, the text it is given included (another program may hold
+/// the selection and not answer; review R1v F6: 10 s for the text came before these 2 s).
 const CALL_WAIT: Duration = Duration::from_secs(2);
-/// How long a clipboard program may take to read the text it is given, before [`CALL_WAIT`] begins.
-const INPUT_WAIT: Duration = Duration::from_secs(10);
+/// How long the output of a program that ended is waited for (a child of its may hold the pipe).
+const OUTPUT_WAIT: Duration = Duration::from_millis(200);
 const POLL: Duration = Duration::from_millis(10);
 
 /// Where the clipboard is.
@@ -37,14 +38,39 @@ enum Place {
 /// The session's clipboard program failed: the file is the clipboard from now on.
 static PROGRAM_FAILED: AtomicBool = AtomicBool::new(false);
 
+/// The session's clipboard once chosen.
+static PLACE: OnceLock<Place> = OnceLock::new();
+/// Whether it is being chosen ahead, off the screen's thread.
+static CHOOSING: AtomicBool = AtomicBool::new(false);
+
+/// The clipboard chosen at the start on a thread of its own (review R1v F6: its programs were looked
+/// for in every folder of the PATH at the first Ctrl+Ins, on the screen's thread - one on a dead
+/// automount held the program).
+pub fn choose_clipboard_ahead() {
+    CHOOSING.store(true, Ordering::Relaxed);
+    let _ = std::thread::Builder::new()
+        .name("clipboard choice".to_string())
+        .spawn(|| {
+            PLACE.get_or_init(chosen);
+        });
+}
+
+fn chosen() -> Place {
+    choose(&|name| std::env::var_os(name), &on_path)
+}
+
+/// Where the clipboard is: the file until the choice made ahead is there.
 fn place() -> Place {
-    static PLACE: OnceLock<Place> = OnceLock::new();
     if PROGRAM_FAILED.load(Ordering::Relaxed) {
         return file_place();
     }
-    PLACE
-        .get_or_init(|| choose(&|name| std::env::var_os(name), &on_path))
-        .clone()
+    if let Some(place) = PLACE.get() {
+        return place.clone();
+    }
+    if CHOOSING.load(Ordering::Relaxed) {
+        return file_place();
+    }
+    PLACE.get_or_init(chosen).clone()
 }
 
 fn file_place() -> Place {
@@ -283,10 +309,13 @@ fn command(program: &str, args: &[&str]) -> Command {
 
 /// What `command` writes, `None` when it fails (an empty clipboard, for the desktop's programs).
 fn read_program(mut command: Command) -> io::Result<Option<String>> {
+    use std::os::unix::process::CommandExt;
+    // A process group of its own: a child it leaves holding the pipe ends with it (review R1v F8).
     command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null());
+        .stderr(Stdio::null())
+        .process_group(0);
     let mut child = command.spawn()?;
     let mut out = child
         .stdout
@@ -299,6 +328,17 @@ fn read_program(mut command: Command) -> io::Result<Option<String>> {
             out.read_to_end(&mut bytes).map(|_| bytes)
         })?;
     let status = wait_for(&mut child, CALL_WAIT)?;
+    // Joined only once it ended: a pipe still held by what the program left is not waited for.
+    let ended = Instant::now();
+    while !reader.is_finished() && ended.elapsed() < OUTPUT_WAIT {
+        std::thread::sleep(POLL);
+    }
+    if !reader.is_finished() {
+        return Err(io::Error::new(
+            io::ErrorKind::TimedOut,
+            "The program holding the clipboard left its output open",
+        ));
+    }
     let bytes = reader
         .join()
         .map_err(|_| io::Error::other("the clipboard's reader stopped"))??;
@@ -324,12 +364,12 @@ fn write_program(mut command: Command, input: Vec<u8>) -> io::Result<()> {
     let writer = std::thread::Builder::new()
         .name("clipboard".to_string())
         .spawn(move || stdin.write_all(&input))?;
-    // The wait for its answer begins once it has the text (a big text takes its time to go).
+    // One wait for taking the text and answering.
     let started = Instant::now();
-    while !writer.is_finished() && started.elapsed() < INPUT_WAIT {
+    while !writer.is_finished() && started.elapsed() < CALL_WAIT {
         std::thread::sleep(POLL);
     }
-    let status = wait_for(&mut child, CALL_WAIT)?;
+    let status = wait_for(&mut child, CALL_WAIT.saturating_sub(started.elapsed()))?;
     if status.success() {
         Ok(())
     } else {
@@ -347,6 +387,13 @@ fn wait_for(child: &mut Child, limit: Duration) -> io::Result<ExitStatus> {
             return Ok(status);
         }
         if started.elapsed() >= limit {
+            // Its group too (what it started), while it is not waited for yet.
+            if let Some(group) = i32::try_from(child.id())
+                .ok()
+                .and_then(rustix::process::Pid::from_raw)
+            {
+                let _ = rustix::process::kill_process_group(group, rustix::process::Signal::KILL);
+            }
             let _ = child.kill();
             let _ = child.wait();
             return Err(io::Error::new(

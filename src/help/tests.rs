@@ -149,6 +149,32 @@ fn a_lines_pieces_highlight_link_escapes_and_colours() {
             ("c\\", Style::Text)
         ]
     );
+    // Review H1f: a lone colour character is shown itself (FAR's `GetHelpColor` false), and counted.
+    let found = spans("C:\\Windows", Some('\\'), &mut None);
+    let text: String = found.iter().map(|span| span.text.as_str()).collect();
+    assert_eq!(text, "C:\\Windows");
+    assert_eq!(shown_len("C:\\Windows", Some('\\')), 10);
+}
+
+/// Review H1f: a plugin's folder with `@` in it still links to its contents from Shift+F2's page.
+#[test]
+fn the_plugins_page_links_a_folder_with_an_at_sign() {
+    let temp = tempfile::tempdir().unwrap();
+    let folder = temp.path().join("my@plugin");
+    std::fs::create_dir_all(&folder).unwrap();
+    let text = ".Language=English,English\n.PluginContents=At plugin\n\n@Contents\n$ #At#\n";
+    std::fs::write(folder.join("AtEng.hlf"), text).unwrap();
+    let file =
+        super::plugins::plugins_contents(std::slice::from_ref(&folder), "English", "Plugins")
+            .unwrap();
+    let shown = file.page(super::plugins::PLUGIN_CONTENTS, 60).unwrap();
+    let found = links(&shown.rows());
+    let expected = format!(
+        "<{}{}>Contents",
+        folder.display(),
+        std::path::MAIN_SEPARATOR
+    );
+    assert_eq!(found[0].topic, expected);
 }
 
 #[test]

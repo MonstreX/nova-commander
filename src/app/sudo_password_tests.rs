@@ -96,6 +96,33 @@ fn a_dialog_put_away_is_cancelled_and_the_next_one_comes() {
     assert_eq!(second.join().unwrap(), None);
 }
 
+/// Review R1v B1: F1 over the password's dialog keeps it waited for; the help closed, OK sends the
+/// password typed.
+#[test]
+fn the_help_over_the_password_keeps_it_waited_for() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut app = app_in(temp.path());
+    let asking = app.work.sudo.asker();
+    let waiting = std::thread::spawn(move || asking("[sudo] password for me: "));
+    while !app.pump_sudo_password() {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    app.open_help(":Contents");
+    assert!(matches!(app.overlay, Some(Overlay::Help(_))));
+    assert!(app.sudo_password_in_front(), "seen through the help");
+    assert!(!app.pump_sudo_password(), "nothing cancelled");
+    let Some(Overlay::Help(window)) = app.overlay.take() else {
+        unreachable!()
+    };
+    app.close_help(*window);
+    let Some(Overlay::Dialog(Dialog::Form { form, .. })) = &mut app.overlay else {
+        panic!("no dialog back");
+    };
+    form.set_edit_text(PASSWORD, "secret");
+    submit_dialog(&mut app, DialogOutcome::Button(OK));
+    assert_eq!(waiting.join().unwrap(), Some("secret".to_string()));
+}
+
 /// Work the keys wait for (F7 through the helper) asks the password: the dialog is not under the
 /// waiting window and takes the keys typed (review of S7.6k: they were held for after the work).
 #[test]

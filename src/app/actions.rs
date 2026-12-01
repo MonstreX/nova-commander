@@ -1,6 +1,5 @@
 //! Executing commands and finishing dialogs.
 
-use super::associations::AssocMode;
 use super::command::Command;
 use super::dialog::{ConfirmAction, Dialog, DialogOutcome, InputAction, ListAction};
 use super::drive_actions::DriveAction;
@@ -8,7 +7,6 @@ use super::menu::MenuState;
 use super::viewer::Viewer;
 use super::{App, Overlay, Panel, Screen, Side, ViewMode};
 use crate::lang::msg;
-use crate::platform::files::AsText as _;
 use crate::settings::history::Kind;
 use crate::terminal;
 
@@ -41,7 +39,7 @@ impl App {
 
     pub fn execute(&mut self, command: Command) {
         match command {
-            Command::Help => self.open_help(self.panels_topic().name()),
+            Command::Help => self.open_help(&self.panels_help()),
             Command::SaveSetup => self.show_dialog(save_setup_question()),
             Command::ChooseShell => self.choose_shell(),
             Command::UserMenu => self.open_user_menu(),
@@ -54,15 +52,13 @@ impl App {
             Command::Filter => self.open_filters_menu(),
             Command::FindFile => self.open_find_file(),
             Command::FindFolder => self.open_folder_tree(),
-            Command::ViewAlt => self.open_viewer_by(AssocMode::AltView),
-            Command::EditAlt => self.open_editor_by(AssocMode::AltEdit),
             Command::EditNew => self.ask_edit_new(),
             Command::ChooseTheme => self.choose_theme(),
             Command::Languages => self.choose_languages(),
             Command::OpenMenu => self.overlay = Some(Overlay::Menu(self.first_menu())),
             Command::OpenLastMenuItem => self.open_last_menu_item(),
-            Command::View => self.open_viewer_by(AssocMode::View),
-            Command::Edit => self.open_editor_by(AssocMode::Edit),
+            Command::View | Command::ViewAlt | Command::ViewInternal => self.open_by_key(command),
+            Command::Edit | Command::EditAlt | Command::EditInternal => self.open_by_key(command),
             Command::Copy => self.ask_copy(),
             Command::Move => self.ask_move(),
             Command::CopyCurrent | Command::MoveCurrent => {
@@ -86,6 +82,7 @@ impl App {
                 self.context_menu_key(None, self.active, None);
             }
             Command::PluginsConfig => self.open_plugin_configs(),
+            Command::ConfigureCurrent => self.configure_current(),
             Command::Plugins => self.open_plugin_manager(0),
             Command::History(list) => self.open_history_menu(list),
             Command::SwapPanels => self.swap_panels(),
@@ -414,7 +411,7 @@ impl App {
         });
     }
 
-    fn current_file(&self) -> Option<std::path::PathBuf> {
+    pub(super) fn current_file(&self) -> Option<std::path::PathBuf> {
         let panel = self.active_panel();
         panel
             .current()
@@ -423,7 +420,7 @@ impl App {
     }
 
     /// F3: a file is viewed, a folder counted (FAR's `CountDirSize`).
-    fn open_viewer(&mut self) {
+    pub(super) fn open_viewer(&mut self) {
         if self.active_panel().current().is_some_and(|e| e.is_dir) {
             self.active_panel_mut().count_folder_sizes();
             return;
@@ -492,61 +489,7 @@ impl App {
         self.remember_file(path, Kind::View);
     }
 
-    /// FAR's F3 / Alt+F3 (`FileList::ProcessKey`): the file's association, else the external viewer
-    /// when the key is its (F3 with "Use external viewer", Alt+F3 without) and it has a command, else
-    /// the program's viewer.
-    fn open_viewer_by(&mut self, mode: AssocMode) {
-        if self.open_by_association(mode) {
-            return;
-        }
-        let settings = &self.viewer_settings;
-        let external = (mode == AssocMode::AltView) != settings.use_external;
-        let command = settings.external_command.clone();
-        if !(external && self.run_external(&command, AssocMode::View)) {
-            self.open_viewer();
-        }
-    }
-
-    /// FAR's `ProcessExternal`: the external viewer's or editor's command for the current file, its
-    /// metasymbols the file's; false without a command or a file.
-    fn run_external(&mut self, command: &str, mode: AssocMode) -> bool {
-        let command = command.trim();
-        let Some(path) = self.current_file().filter(|_| !command.is_empty()) else {
-            return false;
-        };
-        let name = path.file_name().map(|name| name.text().into_owned());
-        let target = super::associations::AssocTarget {
-            name: name.unwrap_or_default(),
-            current: self.menu_facts().active.current,
-            dir: None,
-        };
-        self.run_association(command, mode, target);
-        true
-    }
-
-    /// FAR's F4 / Alt+F4: the file's association, else the external editor when the key is its (F4
-    /// with "Use external editor", Alt+F4 without) and it has a command, else the program's editor.
-    /// On a folder: its attributes, as Ctrl+A (FAR's `FileList::ProcessKey`, R7 review D8).
-    fn open_editor_by(&mut self, mode: AssocMode) {
-        if self
-            .active_panel()
-            .current()
-            .is_some_and(|entry| entry.is_dir)
-        {
-            return self.execute(Command::Attributes);
-        }
-        if self.open_by_association(mode) {
-            return;
-        }
-        let settings = &self.editor_settings;
-        let external = (mode == AssocMode::AltEdit) != settings.use_external;
-        let command = settings.external_command.clone();
-        if !(external && self.run_external(&command, AssocMode::Edit)) {
-            self.open_editor();
-        }
-    }
-
-    fn open_editor(&mut self) {
+    pub(super) fn open_editor(&mut self) {
         if let Some(path) = self.current_file() {
             self.edit_file(&path, true);
         } else {

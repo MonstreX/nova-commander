@@ -45,8 +45,10 @@ pub use transfer::*;
 /// ([`WRITE_END`]) or its abandonment ([`WRITE_ABORT`]); 10 (ADR-0026, S2d.7): the editor's plugins
 /// ([`PLACE_EDITOR`], [`NcHost::editor`]); 11 (R7 review A3): the structs' fingerprint in both tables
 /// ([`ABI`]); 12 (ADR-0033, L3): the plugin's texts in the language chosen ([`NcHost::texts`],
-/// [`NcPlugin::language`]).
-pub const API_VERSION: u32 = 12;
+/// [`NcPlugin::language`]); 13 (ADR-0034, H1d): F1's help topics of a menu and a dialog
+/// ([`NcMenu::help`], [`NcDialog::help`]); 14 (ADR-0034, H1e): the editor's keys a plugin takes before
+/// the editor does them ([`PLACE_EDITOR_FIRST_KEYS`]).
+pub const API_VERSION: u32 = 14;
 
 /// The name of the function a plugin library exports: [`EntryFn`].
 pub const ENTRY: &str = "nc_plugin_entry";
@@ -227,8 +229,10 @@ pub struct NcHost {
     ) -> i32,
     /// `text` put on the clipboard (FAR's `CopyToClipboard`): 0, -1 as for `panel_state`.
     pub clipboard: unsafe extern "C" fn(context: *mut c_void, text: NcStr) -> i32,
-    /// The plugin's help (its folder's) at `topic` shown (FAR's `ShowHelp` with its module): 0, -1 when
-    /// the program shows none (it has no help yet: the call is there for plugins written now).
+    /// The plugin's help (its folder's `.hlf` in the help's language) at `topic` shown over everything,
+    /// the call returning once the user closes it (FAR's modal `ShowHelp` with its module): `:Topic` the
+    /// program's, `<folder\>Topic` another file's, an empty one the file's contents. 0 the topic was
+    /// shown, -1 not (no help file or no such topic, told to the user) or as for `panel_state`.
     pub show_help: unsafe extern "C" fn(context: *mut c_void, topic: NcStr) -> i32,
     /// A plugin found, loaded or unloaded while the program runs (FAR's `PluginsControl`, farcmds'
     /// `load:` / `unload:`): `action` `PLUGINS_*`, `text` a plugin's name (looked for first) or an
@@ -338,10 +342,6 @@ pub const PLACE_FIND_LIST: u32 = 5;
 /// The editor's "Plugin commands" (F11 in the editor; FAR's `PF_EDITOR` items, `OpenW` with
 /// `OPEN_EDITOR`; API 10): its item runs with the editor up, which [`NcHost::editor`] reads and changes.
 pub const PLACE_EDITOR: u32 = 6;
-/// Not a menu: one item (its text not read) when the plugin takes the editor's keys (FAR's
-/// `ProcessEditorInputW`, API 10): each key the editor has done goes to [`NcPlugin::editor_key`], the
-/// keys after it waiting for its end. Not run.
-pub const PLACE_EDITOR_KEYS: u32 = 7;
 
 /// What a plugin gives the host: its version, its state and its functions. Every function is called with
 /// the table's own `state`, one call at a time, never after `release`: that is what makes each call safe.

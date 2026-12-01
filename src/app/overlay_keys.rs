@@ -96,13 +96,7 @@ impl App {
             Overlay::Filters(menu) => self.handle_filters_menu_key(menu, key),
             Overlay::FindResults(results) => self.handle_find_results_key(results, key),
             Overlay::FolderTree(found) => self.handle_folder_tree_key(found, key),
-            Overlay::PluginMenu(menu) if menu.viewer_mode => self.viewer_mode_key(menu, key),
-            Overlay::PluginMenu(menu) if menu.code_pages => self.code_page_menu_key(menu, key),
-            Overlay::PluginMenu(menu) if menu.colorer.is_some() => self.colorer_menu_key(menu, key),
-            Overlay::PluginMenu(menu) if menu.found_all.is_some() => self.found_all_key(menu, key),
-            Overlay::PluginMenu(menu) if menu.completion.is_some() => {
-                self.completion_key(menu, key)
-            }
+            // Each of the program's own menus shown so by its kind (`MenuKind`).
             Overlay::PluginMenu(menu) => self.handle_plugin_menu_key(menu, key),
             Overlay::Help(window) => self.handle_help_key(window, key),
             Overlay::Dialog(dialog) if !list_in_front(&dialog) && self.dialog_move_key(key) => {

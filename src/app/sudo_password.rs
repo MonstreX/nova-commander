@@ -103,11 +103,12 @@ impl App {
         crate::platform::elevation::set_password_asker(self.work.sudo.asker());
     }
 
-    /// Whether the password dialog is in front, waited for.
+    /// Whether the password dialog is in front, waited for - the help over it seen through (review R1v
+    /// B1: F1 there cancelled the elevation, and OK after the help sent the password nowhere).
     pub(in crate::app) fn sudo_password_in_front(&self) -> bool {
         self.work.sudo.answering.is_some()
             && matches!(
-                &self.overlay,
+                self.behind_help(),
                 Some(Overlay::Dialog(Dialog::Form {
                     action: FormAction::SudoPassword,
                     ..

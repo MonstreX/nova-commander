@@ -27,6 +27,23 @@ fn a_file_is_read_and_moved_in() {
     assert_eq!(error.raw_os_error(), Some(NEGATIVE_SEEK));
 }
 
+/// Bytes read as a file is (a symbolic link's target going into an archive, review R1v C10): from
+/// where they stand, moved in, nothing past their end.
+#[test]
+fn bytes_are_read_and_moved_in_as_a_file() {
+    let stream = InStream::of_bytes(b"../target".to_vec());
+    let mut buffer = [0u8; 4];
+    assert_eq!(stream.read(&mut buffer).unwrap(), 4);
+    assert_eq!(&buffer, b"../t");
+    assert_eq!(stream.seek(SeekFrom::End(-2)).unwrap(), 7);
+    assert_eq!(stream.read(&mut buffer).unwrap(), 2);
+    assert_eq!(&buffer[..2], b"et");
+    assert_eq!(stream.seek(SeekFrom::Start(20)).unwrap(), 20);
+    assert_eq!(stream.read(&mut buffer).unwrap(), 0);
+    let error = stream.seek(SeekFrom::Current(-21)).unwrap_err();
+    assert_eq!(error.raw_os_error(), Some(NEGATIVE_SEEK));
+}
+
 /// A stream from an offset on: its start is there, its end the file's; its places count from its start.
 #[test]
 fn a_stream_from_an_offset_starts_there() {

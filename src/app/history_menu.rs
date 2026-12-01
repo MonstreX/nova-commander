@@ -149,18 +149,11 @@ impl HistoryMenu {
 
     /// One entry up or down, round the ends (FAR's `VMENU_WRAPMODE`).
     fn step(&mut self, down: bool) {
-        let count = self.lines.len();
-        for offset in 1..=count {
-            let at = if down {
-                (self.selected + offset) % count
-            } else {
-                (self.selected + count * 2 - offset) % count
-            };
-            if self.lines[at].index().is_some() {
-                self.selected = at;
-                return;
-            }
-        }
+        let skip: Vec<bool> = (self.lines.iter())
+            .map(|line| line.index().is_none())
+            .collect();
+        let key = if down { KeyCode::Down } else { KeyCode::Up };
+        self.selected = super::vmenu_keys::step(&skip, self.selected, key, 1);
     }
 
     /// The entry nearest to line `at`, below it first.

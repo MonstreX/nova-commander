@@ -50,6 +50,8 @@ pub struct Viewer {
     dump_checked: bool,
     /// A plugin's file's copy: no byte editing, which would stay in the copy (R7 review C6).
     pub copy: bool,
+    /// A plugin's title shown in place of the file's name (FAR's `ViewerTitle`, review R1v E13).
+    pub title: Option<String>,
     /// Its place kept from before, put back once it is open (FAR's `ViewerPosCache`).
     restore: Option<crate::settings::positions::ViewerPosition>,
     /// The place came from the editor (F6): put back whatever the settings (FAR's `SetFilePos`).
@@ -120,6 +122,7 @@ impl Viewer {
             settings: crate::settings::ViewerSettings::default(),
             dump_checked: false,
             copy: false,
+            title: None,
             restore: None,
             from_editor: false,
             touched: false,
@@ -383,7 +386,7 @@ impl Viewer {
             mode: Mode::Text,
         });
         status_line(
-            &self.path.text(),
+            &(self.title.clone()).unwrap_or_else(|| self.path.text().into_owned()),
             (&self.text.code_page_name(), facts),
             width,
             clock,
@@ -504,10 +507,9 @@ pub(super) fn status_line(
     width: usize,
     clock: usize,
 ) -> String {
-    let percent = if facts.at_end {
-        100
-    } else {
-        to_percent(facts.position, facts.len)
+    let percent = match facts.at_end {
+        true => 100,
+        false => to_percent(facts.position, facts.len),
     };
     let page: String = page.chars().take(5).collect();
     let mode = match facts.mode {

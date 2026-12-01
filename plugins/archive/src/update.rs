@@ -26,8 +26,13 @@ pub struct Added {
     pub modified: Option<SystemTime>,
     pub created: Option<SystemTime>,
     pub accessed: Option<SystemTime>,
-    /// Its Windows attributes.
+    /// Its Windows attributes (on Unix with its mode in the high word, as 7-Zip's).
     pub attributes: u32,
+    /// Its Unix mode, its type with it (`st_mode`; 0 on Windows: far2l's `kpidPosixAttrib`).
+    pub mode: u32,
+    /// A symbolic link's target: stored as the link, not what it leads to (far2l's `kpidSymLink`,
+    /// review R1v C10).
+    pub link: Option<Vec<u8>>,
 }
 
 /// What an update writes: the files and folders added in the order walked, the archive's items they
@@ -39,6 +44,16 @@ pub struct Plan {
     pub skipped: bool,
     /// The archive's items left out of the new one (arclite's `delete_files`).
     pub removed: std::collections::BTreeSet<usize>,
+}
+
+impl Plan {
+    /// The disk's files written into the archive: those a move deletes after (review R1v C9).
+    pub fn archived(&self) -> std::collections::BTreeSet<PathBuf> {
+        (self.added.iter())
+            .filter(|added| !added.is_dir)
+            .map(|added| added.source.clone())
+            .collect()
+    }
 }
 
 /// Where the writing is (arclite's `ArchiveUpdateProgress`).
@@ -220,18 +235,35 @@ struct Meta {
     created: Option<SystemTime>,
     accessed: Option<SystemTime>,
     attributes: u32,
+    mode: u32,
+    link: Option<Vec<u8>>,
+    /// A FIFO, a socket or a device: left out (reading a FIFO would wait; review R1v C10).
+    special: bool,
 }
 
-/// The source's own size, times and attributes, not a link's target's (arclite's `FindData`).
+/// The source's own size, times and attributes, not a link's target's (arclite's `FindData`); a
+/// link's size is its target's length (`lstat`'s), which its data is.
 fn stat(path: &Path) -> Result<Meta, Fault> {
     let meta = std::fs::symlink_metadata(path).map_err(|error| Fault::system(&error, path))?;
+    let kind = meta.file_type();
+    let link = match kind.is_symlink() {
+        true => link_target(path),
+        false => None,
+    };
     Ok(Meta {
         is_dir: meta.is_dir(),
-        size: if meta.is_dir() { 0 } else { meta.len() },
+        size: link
+            .as_ref()
+            .map_or(if meta.is_dir() { 0 } else { meta.len() }, |link| {
+                link.len() as u64
+            }),
         modified: meta.modified().ok(),
         created: meta.created().ok(),
         accessed: meta.accessed().ok(),
         attributes: attributes_of(&meta),
+        mode: mode_of(&meta),
+        link,
+        special: !(kind.is_dir() || kind.is_file() || kind.is_symlink()),
     })
 }
 
@@ -240,9 +272,45 @@ fn attributes_of(meta: &std::fs::Metadata) -> u32 {
     std::os::windows::fs::MetadataExt::file_attributes(meta)
 }
 
+/// p7zip's: the Windows bits, `FILE_ATTRIBUTE_UNIX_EXTENSION` and the mode in the high word.
 #[cfg(not(windows))]
 fn attributes_of(meta: &std::fs::Metadata) -> u32 {
-    if meta.is_dir() { 0x10 } else { 0x20 }
+    let windows = if meta.is_dir() { 0x10 } else { 0x20 };
+    windows | 0x8000 | (mode_of(meta) << 16)
+}
+
+#[cfg(windows)]
+fn mode_of(_meta: &std::fs::Metadata) -> u32 {
+    0
+}
+
+#[cfg(not(windows))]
+fn mode_of(meta: &std::fs::Metadata) -> u32 {
+    std::os::unix::fs::MetadataExt::mode(meta) & 0xFFFF
+}
+
+/// A symbolic link's target as its bytes (Unix: far2l's `readlink`); none on Windows, whose links go
+/// in as what they lead to, as arclite's.
+#[cfg(not(windows))]
+fn link_target(path: &Path) -> Option<Vec<u8>> {
+    use std::os::unix::ffi::OsStrExt;
+    let target = std::fs::read_link(path).ok()?;
+    Some(target.as_os_str().as_bytes().to_vec())
+}
+
+#[cfg(windows)]
+fn link_target(_path: &Path) -> Option<Vec<u8>> {
+    None
+}
+
+/// Whether a disk's name is an archive item's: whatever the case on Windows (arclite's), by case where
+/// names differ by it (far2l's `ArcFileInfo` compares with `StrCmp`; review R1v C11: `Readme` replaced
+/// `README`).
+fn same_name(item: &str, disk: &str) -> bool {
+    match cfg!(windows) {
+        true => item.to_lowercase() == disk.to_lowercase(),
+        false => item == disk,
+    }
 }
 
 /// The walk of `PrepareUpdate`.
@@ -264,6 +332,9 @@ impl Walk<'_> {
         (parts, folder): (&[String], Option<usize>),
         faults: &mut Faults<'_>,
     ) -> Result<(), Abort> {
+        if meta.special {
+            return Ok(());
+        }
         let name =
             (path.file_name()).map_or_else(String::new, |name| name.to_string_lossy().into());
         let mut at = parts.to_vec();
@@ -272,7 +343,7 @@ impl Walk<'_> {
         let there = folder.and_then(|folder| {
             (tree.nodes[folder].children.iter().copied()).find(|&child| {
                 let node = &tree.nodes[child];
-                node.is_dir == meta.is_dir && node.name.to_lowercase() == name.to_lowercase()
+                node.is_dir == meta.is_dir && same_name(&node.name, &name)
             })
         });
         let added = Added {
@@ -284,6 +355,8 @@ impl Walk<'_> {
             created: meta.created,
             accessed: meta.accessed,
             attributes: meta.attributes,
+            mode: meta.mode,
+            link: meta.link.clone(),
         };
         match there.map(|node| (node, tree.nodes[node].item)) {
             // A folder only implied: written now (arclite's "fake index").

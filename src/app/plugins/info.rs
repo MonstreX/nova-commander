@@ -97,12 +97,7 @@ impl App {
         selected: usize,
         side: Side,
     ) {
-        match menu {
-            HotkeyMenu::Disks => self.reopen_drive_menu(side, selected),
-            HotkeyMenu::Commands | HotkeyMenu::Config => {
-                self.open_program_plugin_menu(menu, selected)
-            }
-        }
+        self.menu_back_to((menu, selected, side));
     }
 }
 

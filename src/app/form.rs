@@ -160,10 +160,10 @@ pub fn hotkey_of(label: &str) -> Option<char> {
     super::vmenu_keys::marked_hotkey(label)
 }
 
-/// The columns a label takes as shown (FAR's `HiStrlen`: its hotkey's `&` none, `&&` one), for an item
-/// placed after a label of the language shown.
+/// The cells a label takes as shown (FAR's `HiStrlen`: its hotkey's `&` none, `&&` one; a wide character
+/// two), for an item placed after a label of the language shown. The program's one count (review R1v E5).
 pub fn shown_width(label: &str) -> u16 {
-    let shown = super::user_menu::without_marks(label).chars().count();
+    let shown = super::text_cut::cells(&super::user_menu::without_marks(label));
     u16::try_from(shown).unwrap_or(u16::MAX)
 }
 

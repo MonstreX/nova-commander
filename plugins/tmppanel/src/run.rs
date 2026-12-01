@@ -73,11 +73,19 @@ pub fn output(line: &str, dir: Option<&Path>, stopped: &dyn Fn() -> bool) -> Opt
     // The pipe's other ends are the command's alone now: its end ends the reading.
     drop(process);
     let (read, came) = channel();
-    std::thread::spawn(move || {
-        let mut bytes = Vec::new();
-        let whole = std::io::Read::read_to_end(&mut reader, &mut bytes).is_ok();
-        let _ = read.send(whole.then_some(bytes));
-    });
+    // A named thread, none to be had told as the command's failure (review R1v B6: `thread::spawn`
+    // panicked then).
+    let reading = std::thread::Builder::new()
+        .name("nc-tmppanel-output".to_string())
+        .spawn(move || {
+            let mut bytes = Vec::new();
+            let whole = std::io::Read::read_to_end(&mut reader, &mut bytes).is_ok();
+            let _ = read.send(whole.then_some(bytes));
+        });
+    if reading.is_err() {
+        job.end();
+        return None;
+    }
     loop {
         match came.recv_timeout(LOOK) {
             Ok(bytes) => {

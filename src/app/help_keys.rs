@@ -8,7 +8,7 @@ use super::HelpWindow;
 use crate::app::dialog::{self, DialogOutcome};
 use crate::app::form::FormOutcome;
 use crate::app::{App, Overlay};
-use crate::help::CONTENTS;
+use crate::help::{CONTENTS, PLUGIN_CONTENTS};
 
 /// FAR's `get_wheel_scroll_lines` with `MsWheelDeltaHelp` 0: the system's three lines.
 pub(in crate::app) const WHEEL_LINES: usize = 3;
@@ -31,6 +31,7 @@ impl App {
         }
         if self.help_window_key(&mut window, key) {
             self.overlay = Some(Overlay::Help(window));
+            self.read_help_link();
         } else {
             self.close_help(*window);
         }
@@ -74,10 +75,17 @@ impl App {
                     window.open_topic(window.place.folder.clone(), CONTENTS);
                 }
             }
+            // FAR's Shift+F2: the plugins' help (`__PluginContents__`).
+            KeyCode::F(2) if shift => {
+                if !window.showing(PLUGIN_CONTENTS) {
+                    window.open_topic(self.program_folder(), PLUGIN_CONTENTS);
+                }
+            }
             KeyCode::F(1) if alt => return window.back(),
             KeyCode::Backspace => return window.back(),
             KeyCode::F(1) => Self::help_on_help(window, &self.program_folder()),
-            KeyCode::F(7) => {
+            // FAR's `KEY_F7`: not again over its own results (`FoundContents`, review R1v D7).
+            KeyCode::F(7) if window.place.found.is_none() => {
                 let mut form = super::search::form(&self.remembered.help_search);
                 self.give_histories(&mut form);
                 window.search = Some(form);
@@ -95,7 +103,12 @@ impl App {
         };
         if !window.showing(&link.topic) {
             let topic = link.topic.clone();
-            window.jump(&topic, &self.program_folder());
+            let program = self.program_folder();
+            // Another help file of the user's: read first off the screen's thread (review R1v B2).
+            match window.link_to_read(&topic, &program) {
+                true => window.read_first = Some(topic),
+                false => window.jump(&topic, &program),
+            }
         }
     }
 

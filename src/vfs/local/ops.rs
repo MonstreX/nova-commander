@@ -117,7 +117,8 @@ pub fn write_bytes_in_place(
     use std::io::{Seek, SeekFrom};
     // The name exactly: `a ` never reaches its sibling `a` (R7 review C4).
     let exact = platform::files::exact_path(path);
-    let mut file = std::fs::OpenOptions::new().write(true).open(exact)?;
+    // As root never through another user's link (review R1v C7).
+    let mut file = platform::files::open_to_write(&exact)?;
     let now = file.metadata()?.len();
     if read.is_some_and(|read| read != now)
         || changed.keys().next_back().is_some_and(|&at| at >= now)
@@ -172,9 +173,10 @@ pub fn save_streamed(
             || platform::files::name_count(&exact).is_ok_and(|names| names > 1));
     let (temp_path, file) = match create_temp_sibling(&exact) {
         Ok(made) => made,
-        // A folder the user may not write, with a file they may: written into at once (far2l's save).
+        // A folder the user may not write, with a file they may: the file written over (far2l's save)
+        // from a whole copy made in the user's own temporary folder.
         Err(error) if existing && error.kind() == io::ErrorKind::PermissionDenied => {
-            return write_directly(&exact, write, written);
+            return save_from_elsewhere(&exact, write, written);
         }
         Err(error) => return Err(error),
     };
@@ -206,21 +208,34 @@ pub fn save_streamed(
 }
 
 /// No temporary file can be made beside `path` (its folder is not the user's to write): the content
-/// streamed into the file itself, as far2l saves. `written` runs first, while the old content is still
-/// there to be read (the editor's undo); a write that breaks off leaves the file cut.
-fn write_directly(
+/// streamed whole into a private folder of the user's temporary folder first, then written over the file
+/// itself, as far2l saves (review R1v C1: the file was cut before the content was written, and the
+/// editor's unchanged bytes are read from that very file - it was saved empty). `written` runs between,
+/// as for a sibling; a write over the file that breaks off keeps the copy and names it.
+fn save_from_elsewhere(
     path: &Path,
     write: &mut dyn FnMut(&mut dyn Write) -> io::Result<()>,
     written: &mut dyn FnMut(),
 ) -> io::Result<()> {
-    let file = fs::OpenOptions::new().write(true).open(path)?;
+    let folder = platform::files::new_private_folder(&std::env::temp_dir(), "nc-save")?;
+    let temp_path = folder.join(path.file_name().unwrap_or_else(|| "saved".as_ref()));
+    let done = platform::files::create_new_private(&temp_path).and_then(|file| {
+        let mut out = io::BufWriter::new(file);
+        write(&mut out)?;
+        out.into_inner()
+            .map_err(io::IntoInnerError::into_error)?
+            .sync_all()
+    });
+    if let Err(error) = done {
+        let _ = fs::remove_file(&temp_path);
+        let _ = fs::remove_dir(&folder);
+        return Err(error);
+    }
     written();
-    file.set_len(0)?;
-    let mut out = io::BufWriter::new(file);
-    write(&mut out)?;
-    out.into_inner()
-        .map_err(io::IntoInnerError::into_error)?
-        .sync_all()
+    let result = in_place_end(write_in_place(path, &temp_path), &temp_path);
+    // Empty unless the copy was kept, named in the error.
+    let _ = fs::remove_dir(&folder);
+    result
 }
 
 /// The saved temporary file in place of `path`: replacing an existing file keeps its metadata; where the
@@ -311,7 +326,9 @@ fn temp_candidate(path: &Path, attempt: u32) -> io::Result<PathBuf> {
     Ok(path.with_file_name(temp_name))
 }
 
-/// Creates a temporary file next to `path` under a free name; never opens an existing file.
+/// Creates a temporary file next to `path` under a free name; never opens an existing file. A name
+/// refused (Windows: an earlier one still to be deleted answers "access denied") gives way to the next
+/// (review R1v C1); a fourth refusal in a row (a folder nobody may write) is the answer.
 fn create_temp_sibling(path: &Path) -> io::Result<(PathBuf, fs::File)> {
     for attempt in 0..TEMP_NAME_ATTEMPTS {
         let candidate = temp_candidate(path, attempt)?;
@@ -320,6 +337,7 @@ fn create_temp_sibling(path: &Path) -> io::Result<(PathBuf, fs::File)> {
         match opened {
             Ok(file) => return Ok((candidate, file)),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(error) if error.kind() == io::ErrorKind::PermissionDenied && attempt < 3 => {}
             Err(error) => return Err(error),
         }
     }

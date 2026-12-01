@@ -87,11 +87,19 @@ impl Run<'_> {
     }
 
     /// A menu shown as FAR's `CFarMenu::Show`: Right and Ctrl+PgDn only into a submenu, Left, BS and
-    /// Ctrl+PgUp back, Space and Shift+Enter as Enter, Alt+Shift+F9 the configuration.
-    fn show(&mut self, title: &str, items: &[MenuItem], submenus: &[bool], first: usize) -> Shown {
+    /// Ctrl+PgUp back, Space and Shift+Enter as Enter, Alt+Shift+F9 the configuration; F1 its `topic`
+    /// (FAR's `g_szTopic...`).
+    fn show(
+        &mut self,
+        (title, topic): (&str, &str),
+        items: &[MenuItem],
+        submenus: &[bool],
+        first: usize,
+    ) -> Shown {
         let mut selected = first;
         loop {
             let mut menu = Menu::new(title, items.to_vec())
+                .help(topic)
                 .selected(selected)
                 .break_keys(&KEYS)
                 .wrap()
@@ -126,7 +134,8 @@ impl Run<'_> {
         ];
         let mut selected = 0;
         loop {
-            let outcome = match self.show(TITLE.text(), &items, &[false, false], selected) {
+            let outcome = match self.show((TITLE.text(), "Main"), &items, &[false, false], selected)
+            {
                 Shown::Item(0) => {
                     selected = 0;
                     self.for_files(None)
@@ -152,7 +161,7 @@ impl Run<'_> {
             Err(error) => return failed(&error),
         };
         let items: Vec<MenuItem> = names.iter().map(|name| MenuItem::new(name)).collect();
-        let index = match self.show(&title, &items, &[], 0) {
+        let index = match self.show((&title, "MyComp"), &items, &[], 0) {
             Shown::Item(index) => index,
             Shown::Back => return Outcome::Back,
             Shown::Cancel => return Outcome::Cancelled,
@@ -266,7 +275,7 @@ impl Run<'_> {
             let gui = match self.gui {
                 Gui::Gui => true,
                 Gui::Text => false,
-                Gui::Ask => match self.show(title, &kinds, &[], selected) {
+                Gui::Ask => match self.show((title, "ChooseMenuType"), &kinds, &[], selected) {
                     Shown::Item(item) => {
                         selected = item;
                         item == 0
@@ -323,7 +332,7 @@ impl Run<'_> {
         let submenus: Vec<bool> = items.iter().map(|item| item.submenu).collect();
         let mut selected = 0;
         loop {
-            let index = match self.show(title, &lines, &submenus, selected) {
+            let index = match self.show((title, "ContextMenu"), &lines, &submenus, selected) {
                 Shown::Item(index) => index,
                 Shown::Back => return Ok(Picked::Back),
                 Shown::Cancel => return Ok(Picked::Cancel),

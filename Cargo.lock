@@ -1724,6 +1724,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "hlfviewer"
+version = "0.1.0"
+dependencies = [
+ "nc-plugin-sdk",
+ "tempfile",
+]
+
+[[package]]
 name = "hmac"
 version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2660,7 +2668,7 @@ dependencies = [
 
 [[package]]
 name = "nova-commander"
-version = "0.1.0-alpha.4"
+version = "0.1.0-alpha.5"
 dependencies = [
  "align",
  "archive",
@@ -2673,6 +2681,7 @@ dependencies = [
  "emenu",
  "encoding_rs",
  "filecase",
+ "hlfviewer",
  "libc",
  "memchr",
  "nc-plugin-api",

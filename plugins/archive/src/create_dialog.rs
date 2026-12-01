@@ -161,6 +161,7 @@ impl CreateDialog {
         let start = &self.start;
         let profile = &start.profile;
         let mut layout = Layout::new(TITLE.text(), 68);
+        layout.set_help("Update");
         layout.label(T_PROFILE.text());
         let lines = profile_lines(&self.profiles);
         let lines: Vec<&str> = lines.iter().map(String::as_str).collect();

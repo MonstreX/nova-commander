@@ -208,22 +208,23 @@ impl Extraction<'_> {
         Ok((action != Overwrite::Skip).then_some(action))
     }
 
-    /// The file's attributes and times as the archive keeps them: true when set (or let be), false
-    /// after a failure let be (the file goes).
-    fn finish(&mut self, item: usize, target: &Path) -> Result<bool, Abort> {
+    /// The file's attributes, times and mode as the archive keeps them. A failure let be keeps the file,
+    /// whole as it is (arclite's `set_attr_nt` / `set_time_nt` never fail the file; review R1v C2: every
+    /// file of a tar.gz extracted onto vfat was deleted for its mode).
+    fn finish(&mut self, item: usize, target: &Path) -> Result<(), Abort> {
         let item = self.opened.items[item].clone();
         let times = SetTimes {
             created: item.created,
             accessed: item.accessed,
             modified: item.modified,
         };
-        let set = self.attempt(false, || {
+        self.attempt(false, || {
             set_times(target, times).map_err(|error| Fault::system(&error, target))?;
             set_attributes(target, item.attributes & SETTABLE)
                 .map_err(|error| Fault::system(&error, target))?;
             unix_mode(target, item.mode)
         })?;
-        Ok(matches!(set, Tried::Done(())))
+        Ok(())
     }
 
     /// arclite's `SetDirAttr`: the folders among `nodes` under `parent`, what is in them first, their
@@ -273,6 +274,61 @@ fn create(target: &Path, action: Overwrite) -> Result<File, Fault> {
     File::create(target).map_err(fault)
 }
 
+/// A new private file beside `target` (`<name>.nc-extract-<pid>-<n>.tmp`, never one there) that an
+/// item overwriting `target` is written into first, given `target`'s mode and owner.
+fn temp_beside(target: &Path) -> Result<(PathBuf, File), Fault> {
+    let name = target.file_name().unwrap_or_default().to_string_lossy();
+    for attempt in 0..100 {
+        let temp = target.with_file_name(format!(
+            "{name}.nc-extract-{}-{attempt}.tmp",
+            std::process::id()
+        ));
+        match nc_plugin_sdk::system::create_new_private(&temp) {
+            Ok(file) => {
+                let _ = nc_plugin_sdk::system::keep_rights(target, &temp);
+                return Ok((temp, file));
+            }
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(Fault::system(&error, target)),
+        }
+    }
+    let taken = io::Error::new(io::ErrorKind::AlreadyExists, "no free temporary name");
+    Err(Fault::system(&taken, target))
+}
+
+/// The whole item written into `temp` put in `target`'s place: under the name there as it is spelled
+/// (a file overwritten keeps its case), or the old file deleted first when the archive's case of the
+/// name is to be taken.
+fn put_in_place(temp: &Path, target: &Path, case: bool) -> Result<(), Fault> {
+    let there = match case {
+        true => {
+            let _ = std::fs::remove_file(target);
+            target.to_path_buf()
+        }
+        false => spelled_there(target),
+    };
+    std::fs::rename(temp, &there).map_err(|error| Fault::system(&error, target))
+}
+
+/// `path` with its name as its folder lists it: the very name when it is there, else the one that
+/// differs from it in case only (a system whose names do not differ by case found `path` by it).
+fn spelled_there(path: &Path) -> PathBuf {
+    let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
+        return path.to_path_buf();
+    };
+    let Ok(listed) = std::fs::read_dir(parent) else {
+        return path.to_path_buf();
+    };
+    let names: Vec<_> = listed.flatten().map(|entry| entry.file_name()).collect();
+    if names.iter().any(|there| there == name) {
+        return path.to_path_buf();
+    }
+    let lower = name.to_string_lossy().to_lowercase();
+    (names.into_iter())
+        .find(|there| there.to_string_lossy().to_lowercase() == lower)
+        .map_or_else(|| path.to_path_buf(), |there| parent.join(there))
+}
+
 /// The Unix permissions the archive keeps for `path` (arclite's `extract_access_rights`, on by default:
 /// `chmod` of the mode's low twelve bits); none kept leaves what the system gave it.
 fn unix_mode(path: &Path, mode: u32) -> Result<(), Fault> {
@@ -284,16 +340,7 @@ fn unix_mode(path: &Path, mode: u32) -> Result<(), Fault> {
 
 /// Whether the file at `path` has the name's very case (its folder's listing tells).
 fn same_case(path: &Path) -> bool {
-    let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
-        return true;
-    };
-    let Ok(listed) = std::fs::read_dir(parent) else {
-        return true;
-    };
-    let found = listed.flatten().find(|entry| {
-        entry.file_name().to_string_lossy().to_lowercase() == name.to_string_lossy().to_lowercase()
-    });
-    found.is_none_or(|entry| entry.file_name() == name)
+    spelled_there(path) == path
 }
 
 /// The nodes `nodes` of the folder `source` written under `options.dst_dir` as arclite writes them: the

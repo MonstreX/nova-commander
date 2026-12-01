@@ -32,6 +32,7 @@ $^#Console file manager#
  ~Guest shell~@GuestShell@
  ~Themes~@Themes@
  ~Languages~@Languages@
+ ~Plugins support~@Plugins@
  ~Location menu (Linux)~@LocationMenu@
 
  ~Internal viewer~@Viewer@
@@ -172,12 +173,21 @@ $ #Keyboard reference#
 $ #Menu control commands#
  #Common menu and drop-down list commands#
 
+ #Up#, #Down#, #Home#, #End#, #PgUp#, #PgDn#
+ Move through the items; #Up# on the first and #Down# on the last go round
+in the menus that wrap.
+
+ #Enter#, the item's hotkey
+ Choose the item. #Esc# closes the menu.
+
  #Ctrl+Alt+F#
  Filter menu or list items: the typed text leaves only the items that
-contain it.
+contain it. #BS# takes a character off, #Ctrl+V# or #Shift+Ins# adds the
+clipboard's text. The title shows the filter as #[text]#.
 
  #Ctrl+Alt+L#
- Lock filter: the keys go to the menu again, the filter stays.
+ Lock filter: the keys go to the menu again, the filter stays (shown as
+#<text>#).
 
 
 @PanelCmd
@@ -425,7 +435,7 @@ folder before moving, terminate the name with a backslash.
 
  Quit Nova Commander                                            #F10#
 
- Show plugin commands                                           #F11#
+ Show ~plugin commands~@PluginCommands@                                           #F11#
 
  Show the ~screens list~@ScrSwitch@                                          #F12#
 
@@ -452,6 +462,8 @@ to the same data.
  Perform ~find file~@FindFile@ command                                   #Alt+F7#
 
  Display ~commands history~@History@                                    #Alt+F8#
+
+ Configure ~plugins~@Plugins@.                                    #Alt+Shift+F9#
 
  Perform ~find folder~@FindFolder@ command                                #Alt+F10#
 
@@ -489,6 +501,11 @@ newly created #d:\\folder2\\#.
  Pressing #Shift+Enter# on a directory invokes the Windows Explorer and
 shows the selected directory.
 
+ On Linux #Shift+Enter# starts a program or a command in a terminal window of
+its own (the desktop's terminal, else #xterm#) and opens any other file or a
+folder with the desktop's program for it (#xdg-open#). #Ctrl+Alt+Enter# is not
+available there yet: use #sudo# in the command line.
+
  Change to the root folder                                  #Ctrl+\\#
 
  Change folder, enter an archive                          #Ctrl+PgDn#
@@ -503,12 +520,16 @@ of the ~Interface settings~@InterfSettings@.
  Create shortcut to the current folder               #Ctrl+Shift+0…9#
 
  Use folder shortcut                                  #RightCtrl+0…9#
+ On Linux only a terminal that tells the right Ctrl from the left one (Windows
+Terminal) passes these keys; elsewhere the shortcuts are reached from
+~Commands > Folder shortcuts~@FolderShortcuts@.
 
  Set ~file attributes~@FileAttrDlg@                                         #Ctrl+A#
 
  ~Apply command~@ApplyCmd@ to selected files                             #Ctrl+G#
 
  Show Explorer's context menu                      #Apps, Shift+Apps#
+ Windows only: Linux has no Explorer's context menu.
 
 
 @DeleteFile
@@ -1161,10 +1182,10 @@ $ #Menus: options menu#
 
  #Languages#             Select main and help ~language~@Languages@.
 
- #Plugins#               Shows the plugins' configuration menu.
+ #Plugins#               Shows the ~plugins' configuration~@PluginsConfig@ menu.
  #configuration#
 
- #Plugins#               Load and unload plugins while the program runs.
+ #Plugins#               Load and unload ~plugins~@Plugins@ while the program runs.
 
  #Dialog settings#       Shows ~Dialog settings~@DialogSettings@ dialog.
 
@@ -1817,6 +1838,9 @@ plugins).
  #Shift+F6# allows to change the volume label.
 
  #Ctrl+R# allows to refresh the disk selection menu.
+
+ #Alt+Shift+F9# allows you to ~configure plugins~@PluginsConfig@ (it works only if
+display of plugin items is enabled).
 
  #Shift+F9# in the plugins list opens the configuration dialog of the
 currently selected plugin.
@@ -3130,6 +3154,18 @@ the folder, provided that the path is correct and that you have enough rights
 to create the folder.
 
 
+@WarnEditorSavedEx
+$ #Warning: The file was changed by an external program#
+ The write date and time or the size of the file on the disk are not the
+same as those the program saved when the file was last accessed. This means
+that another program, another user (or even yourself in a different editor
+window) changed the contents of the file on the disk.
+
+ If you press #Yes#, the file will be overwritten and all changes made by
+the external program will be lost. #Save as# saves your text under another
+name, #Cancel# leaves the file unsaved.
+
+
 @CodePagesMenu
 $ #Code pages menu#
  This menu (#Shift+F8#) allows to select code page in the editor and viewer.
@@ -3458,12 +3494,21 @@ menu in the place of the ~drive menu~@DriveDlg@:
  - the plugins.
 
  #Enter# or the item's hotkey goes there. On a bookmark #Del# clears it,
-#F4# changes it, #Ins# opens the folder shortcuts. #Ctrl+6# shows or hides the
-mount points.
+#F4# changes it, #Ins# or #Ctrl+N# opens the folder shortcuts. #Ctrl+6# shows or
+hides the mount points.
+
+ On a mount point #Del# unmounts it and #Shift+Del# unmounts it by force,
+after the #Device Removal# question when the ~confirmations~@ConfirmDlg@ ask it.
+#F4# or #Ctrl+A# on a place or a mount point gives it a hotkey of your own; on a
+plugin's item they give the plugin's item its hotkey.
 
  #F9# opens the #Location Menu Options#: the mount points shown, the ones left
 out (#Exceptions#), what their second and third columns show, the bookmarks
 and the plugins shown.
+
+ #Shift+F9# on a plugin's item opens that plugin's configuration;
+#Alt+Shift+F9# opens ~Plugins configuration~@PluginsConfig@ while the plugins
+are shown. The menu comes back after either.
 
  See also: common ~menu~@MenuCmd@ keyboard commands.
 
@@ -3495,6 +3540,115 @@ to the item, #Ctrl+Enter# types its text at the cursor.
 
  #Reload schema library#
  Read the grammars again.
+
+
+@Plugins
+$ #Plugins support#
+ Plugins add commands to the program and show file systems of their own in
+the panels: archives, network folders, remote file systems (SFTP, FTP, WebDAV,
+S3), the temporary panel and the process list are plugins.
+
+ Each plugin is a folder in the #plugins# folder beside the program: its
+#plugin.json#, its library, its language files and its help file. The program
+starts them when it starts; ones you do not need can be turned off in
+#Options# > #Plugins#, which loads and unloads them while the program runs
+(#Enter# or #Space# loads or unloads the plugin under the cursor, kept for the
+next start; #Ctrl+R# starts it anew). What a plugin keeps of your work is in
+#settings\\Plugins\\<name># beside the program's settings, so an update of the
+plugin does not lose it.
+
+ Plugins can be called either from the ~Change drive menu~@DriveDlg@, or from
+the ~Plugin commands~@PluginCommands@ menu activated by #F11#. #F4# in
+"Plugin commands" menu allows to assign hot keys to menu items. In the editor
+#F11# shows only the commands of the plugins made for the editor.
+
+ You can set plugin parameters using ~Plugins configuration~@PluginsConfig@
+command from ~Options menu~@OptMenu@, or #Alt+Shift+F9#.
+
+ File processing operations like copy, move, delete, edit or ~Find file~@FindFile@
+work with plugins, which emulate file systems, if these plugins provide
+necessary functionality.
+
+ Plugins have their own message and help files. You can get a list of
+available help on the plugins by pressing
+
+ #Shift+F2# - anywhere in the help
+
+ #Shift+F1# - in the plugins' menus (context-dependent help);
+
+ #F1#       - on a plugin's panel.
+
+ If the plugin has no help file, then context-dependent help will not pop out.
+
+
+@PluginCommands
+$ #Plugin commands#
+ This menu provides user with ability to use plugins functionality (other
+ways are listed in ~"Plugins support"~@Plugins@). The contents of the menu and
+actions triggered on menu items selection are controlled by plugins.
+
+ The menu is invoked by #F11#: on the file panels it shows the commands
+intended for the panels, in the editor those intended for the editor.
+
+ Each item of plugin commands menu can be assigned a hotkey with #F4#. The
+assigned hotkey is displayed left to the item.
+
+ #Plugin commands# menu hotkeys:
+
+ #Shift+F1#
+ Help on use for selected menu item. The text of the help
+is taken from the help file of the plugin that owns the menu item.
+
+ #F4#
+ Assign a hotkey for selected menu item. If #Space# is
+entered, the hotkey is taken away.
+
+ #F3#
+ Show plugin technical information.
+
+ #Shift+F9#
+ Settings of the selected plugin.
+
+ #Alt+Shift+F9#
+ Open ~"Plugins configuration"~@PluginsConfig@ menu.
+
+ See also:
+
+ ~Plugins support~@Plugins@.
+ Common ~menu~@MenuCmd@ keyboard commands.
+
+
+@PluginsConfig
+$ #Plugins configuration#
+ You can configure the installed ~plugins~@Plugins@ using the command
+#"Plugins configuration"# from the ~Options menu~@OptMenu@ or by pressing
+#Alt+Shift+F9# in the ~Change drive menu~@DriveDlg@ or plugins menu.
+
+ To get the help on the currently selected plugin, press #Shift+F1# -
+context-sensitive help on plugin configuration. If the plugin doesn't have a
+help file, the context-sensitive help will not be shown.
+
+ When the context-sensitive help is invoked, the program will try to show the
+topic #Config#. If such a topic does not exist in the plugin help file, the
+main help topic for the selected plugin will be shown.
+
+ Each item of plugins configuration menu can be assigned a hotkey with #F4#.
+The assigned hotkey is displayed left to the item.
+
+ Pressing #F3# will show some technical information about the plugin.
+
+ See also: common ~menu~@MenuCmd@ keyboard commands.
+
+
+@ErrLoadPlugin
+$ #Error: plugin not loaded#
+ This error message can appear in the following cases:
+
+ 1. ^<wrap>A library not present on your system is required for correct operation of the plugin.
+ 2. ^<wrap>For some reason, the plugin returned an error code telling the program to abort plugin loading.
+ 3. ^<wrap>The plugin's library (#.dll# on Windows, #.so# on Linux) is corrupt, or made for another version of the program's plugin interface.
+
+ See also: ~Plugins support~@Plugins@.
 
 
 @Index

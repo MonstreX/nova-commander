@@ -158,6 +158,7 @@ fn a_retried_resume_writes_its_part_once() {
         source: "/srv/c.txt",
         target: &target,
         partial: Some(&partial),
+        resumable: true,
         write: &write,
         modified: None,
         text: false,
@@ -169,6 +170,46 @@ fn a_retried_resume_writes_its_part_once() {
     assert_eq!(done, Ok(()));
     assert_eq!(fs::read_to_string(&target).unwrap(), "0123456789");
     assert!(!partial.exists());
+}
+
+/// Review R1v C13: a file overwritten by a download that is not resumable stays whole until the new
+/// one is: written under the temporary name and put in place; stopped, the temporary file goes and the
+/// old file is as it was.
+#[test]
+fn an_overwritten_file_stays_whole_until_the_new_one_is() {
+    let folders = Folders::new();
+    fs::write(folders.root().join("srv/c.txt"), "new contents").unwrap();
+    let target = folders.out().join("c.txt");
+    let partial = folders.out().join("c.txt.filepart");
+    fs::write(&target, "old").unwrap();
+    let session = folders.session();
+    let (asker, _questions) = Asker::new();
+    let progress = Progress::default();
+    let job = Job {
+        fs: &session.sftp,
+        asker: &asker,
+        progress: &progress,
+        params: CopyParams::default(),
+        moving: false,
+        temporary: false,
+        overwrite_all: false,
+    };
+    let write = crate::copy_work::Write::Overwrite;
+    let receiving = crate::download::Receiving {
+        source: "/srv/c.txt",
+        target: &target,
+        partial: Some(&partial),
+        resumable: false,
+        write: &write,
+        modified: None,
+        text: false,
+        read_only: false,
+    };
+    progress.stop();
+    let stopped = (session.runtime).wait(job.receive(&receiving), &|| false);
+    assert_eq!(stopped.unwrap(), Err(crate::copy_work::Fault::Stopped));
+    assert_eq!(fs::read_to_string(&target).unwrap(), "old", "kept whole");
+    assert!(!partial.exists(), "not resumable: gone");
 }
 
 /// An appended download tried again writes the whole source after the file's first part only (what the
@@ -197,6 +238,7 @@ fn a_retried_append_writes_the_source_once() {
         source: "/srv/c.txt",
         target: &target,
         partial: None,
+        resumable: false,
         write: &write,
         modified: Some(1_000_000_000),
         text: false,

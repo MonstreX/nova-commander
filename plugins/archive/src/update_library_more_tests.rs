@@ -187,6 +187,8 @@ fn a_new_items_properties_are_arclites() {
         created: None,
         accessed: Some(moment),
         attributes: 0x01,
+        mode: 0,
+        link: None,
     };
     assert_eq!(
         added_property(&folder, prop::PATH),
@@ -212,4 +214,12 @@ fn a_new_items_properties_are_arclites() {
     assert_eq!(added_property(&file, prop::ATTRIBUTES), Prop::U32(0x01));
     assert_eq!(added_property(&file, prop::CREATED), Prop::Time(ticks));
     assert_eq!(added_property(&file, prop::ENCRYPTED), Prop::Empty);
+    // far2l's `kpidPosixAttrib`: the Unix mode when the source has one (review R1v C10).
+    assert_eq!(added_property(&file, prop::POSIX_ATTRIBUTES), Prop::Empty);
+    let link = Added {
+        mode: 0o120_777,
+        ..file
+    };
+    let posix = added_property(&link, prop::POSIX_ATTRIBUTES);
+    assert_eq!(posix, Prop::U32(0o120_777));
 }

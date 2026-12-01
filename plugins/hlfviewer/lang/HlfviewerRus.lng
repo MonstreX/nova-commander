@@ -1,0 +1,16 @@
+﻿.Language=Russian,Russian (Русский)
+
+// The HlfViewer plugin's Russian texts (ADR-0033), by key as FAR's language files; FAR's own
+// plugin's Russian (HlfViewerRus.lng).
+
+Cancel="Отмена"
+CheckMaskFile="Проверять по ма&ске файлов:"
+NotAnHlf="Файл, открытый в редакторе, не является HLF-файлом"
+ProcessEditorInput="Обрабатывать нажатия &клавиш в редакторе:"
+Save="Сохранить"
+SaveAndShow="&Сохранять и показывать изменённый файл"
+ShowHelpTopic="HlfViewer: показать текущую тему справки"
+ShowModified="Показывать &изменённый файл"
+ShowSaved="Показывать &последний сохранённый файл"
+Style="Показ редактируемого HLF-файла:"
+Title="HlfViewer"

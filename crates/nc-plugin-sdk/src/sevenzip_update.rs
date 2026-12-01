@@ -433,6 +433,11 @@ unsafe extern "system" fn stream(this: Raw, index: u32, out: *mut Raw) -> HResul
             }
             Err(error) => failure(&error),
         },
+        Some(Feed::Bytes(data)) => {
+            // SAFETY: as above; the stream's one reference is the library's.
+            unsafe { *out = InStream::of_bytes(data).0.into_raw() };
+            S_OK
+        }
         Some(Feed::Nothing) => S_OK,
         Some(Feed::Skipped) => S_FALSE,
         Some(Feed::Stop) | None => E_ABORT,

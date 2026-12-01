@@ -25,19 +25,9 @@ pub struct Laid {
     pub items: Vec<usize>,
 }
 
-/// `text`'s columns as shown: `&` marking a hotkey takes none, `&&` is one.
+/// `text`'s cells as shown: `&` marking a hotkey takes none, `&&` is one (the program's one count).
 fn shown_width(text: &str) -> u16 {
-    let mut columns = 0usize;
-    let mut chars = text.chars().peekable();
-    while let Some(ch) = chars.next() {
-        if ch == '&' && chars.peek() == Some(&'&') {
-            chars.next();
-        } else if ch == '&' {
-            continue;
-        }
-        columns += 1;
-    }
-    u16::try_from(columns).unwrap_or(u16::MAX)
+    crate::app::form::shown_width(text)
 }
 
 /// Whether the item is as wide as it is given, or as the row lets it be: a line or a list.

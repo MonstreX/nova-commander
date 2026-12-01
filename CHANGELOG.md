@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.0-alpha.5 - 2026-12-01
+
+- **The plugins' help** in English and Russian, as FAR's plugins': F1 on a plugin's panel, menu or
+  dialog opens its topic, Shift+F1 in the plugins' menus the item's plugin's help, Shift+F2 in the help
+  lists the loaded plugins' help; a wrong command of the command prefixes or `arc:` shows its topic.
+- **HlfViewer** as a plugin: the help opens a `.hlf` file itself and shows the topic being edited.
+- **Fixes that lost data**: the editor's save into a folder it may not write, extraction's modes and
+  overwrites, names that differ only by case, a move into an archive deleting only what went in, links
+  put into archives as links, NetWay's overwrite through a `.filepart` file.
+- **FAR's keys**: Ctrl+Shift+F3 / F4 (the internal viewer and editor), Alt+Shift+F9 (the current
+  plugin's settings) on the panels and in the drive menu, Shift+F9 there; the help's F7 and middle
+  button.
+- Plugins' temporary files private to the user; nothing read from the disk on the screen's thread for a
+  user's help file; the copy's failures in the language chosen; on Linux F1 in sudo's password dialog,
+  Ctrl+A's walk stopping at mounts, a typed `/folder` leaving a plugin's panel.
+- Fixes found by a review of the whole program.
+
 ## 0.1.0-alpha.4 - 2026-12-01
 
 - **Help (F1)** for the whole program, in English and Russian, as FAR's: the panels and their modes,

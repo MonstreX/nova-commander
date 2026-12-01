@@ -115,7 +115,8 @@ fn a_file_of_a_protocol_needing_its_size_is_sent_whole_at_its_end() {
         .filter_map(Result::ok)
         .filter(|entry| {
             let name = entry.file_name().to_string_lossy().into_owned();
-            name.starts_with(&format!("netway-{}-", std::process::id())) && name.ends_with(".spool")
+            name.starts_with(&format!("nc-netway-{}-", std::process::id()))
+                && name.ends_with(".spool")
         })
         .count();
     assert_eq!(spools, 0, "the spool removed");

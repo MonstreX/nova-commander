@@ -102,6 +102,8 @@ impl App {
         };
         if let Some(wait) = &mut session.wait {
             if wait.held.press(key) == Press::Abandon {
+                let plugin = session.plugin.clone();
+                self.abandon_call(&plugin);
                 // The notice in front first: a dialog under this one (nested) waits aside under it.
                 if let Some((mut form, _)) = self.take_plugin_dialog() {
                     self.keep_form_histories(&mut form, false);

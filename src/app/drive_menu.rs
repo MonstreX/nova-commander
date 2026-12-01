@@ -11,6 +11,7 @@ use std::path::Path;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::command::Side;
+use super::plugins::HotkeyMenu;
 
 use super::drive_actions::MenuPlace;
 
@@ -117,7 +118,35 @@ impl App {
                 Some(item) => return self.open_plugin_disk(item, side),
                 None => return self.choose_drive(side, menu.drives.get(selected)),
             },
-            KeyCode::F(9) => return self.ask_drive_columns(side, selected),
+            // FAR's `ChangeDisk`: Alt+Shift+F9 "Plugins configuration", Shift+F9 the configuration of a
+            // plugin's item; the menu back after either, as it was on a drive.
+            // FAR's help and far2l: only while the plugins' items are shown.
+            KeyCode::F(9)
+                if key.modifiers == KeyModifiers::ALT | KeyModifiers::SHIFT
+                    && menu.columns.plugins =>
+            {
+                return self.open_plugin_configs_from((HotkeyMenu::Disks, selected, side));
+            }
+            KeyCode::F(9) if key.modifiers == KeyModifiers::SHIFT => {
+                let back = Some((HotkeyMenu::Disks, selected, side));
+                if let Some(plugin) = menu.plugin_at(selected).map(|item| item.plugin) {
+                    return self.configure_plugin(plugin, 0, back);
+                }
+            }
+            KeyCode::F(9) if key.modifiers == KeyModifiers::NONE => {
+                return self.ask_drive_columns(side, selected);
+            }
+            // FAR's Shift+F1 on a plugin's item: its plugin's help over the menu, none without a
+            // help file; on a drive nothing.
+            KeyCode::F(1) if key.modifiers == KeyModifiers::SHIFT => {
+                let item = menu.plugin_at(selected).map(|item| item.plugin);
+                let link = item.and_then(|plugin| self.plugin_menu_help(plugin, false, false));
+                self.overlay = Some(Overlay::DriveMenu(menu));
+                if let Some(link) = link {
+                    self.open_help(&link);
+                }
+                return;
+            }
             // FAR's `ShowPluginInfo` on a plugin's item; on a drive nothing.
             KeyCode::F(3) => {
                 if let Some(item) = menu.plugin_at(selected).cloned() {

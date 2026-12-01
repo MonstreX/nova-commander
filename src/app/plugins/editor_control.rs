@@ -18,7 +18,7 @@ use crate::plugin_host::editor_requests::{
 };
 
 /// A request not answered yet and where its answer goes.
-pub(in crate::app) type EditorAsk = (EditorRequest, Sender<EditorAnswer>);
+pub(in crate::app) type EditorAsk = (EditorRequest, Sender<EditorAnswer>, String);
 
 /// An editor key's plugins not told it yet: the key, its name, the call told it last, the plugins
 /// after that one.
@@ -43,7 +43,7 @@ impl App {
             return;
         };
         let takers: VecDeque<(usize, String)> = (self.plugins.host.plugins.iter().enumerate())
-            .filter(|(_, plugin)| plugin.editor_keys)
+            .filter(|(_, plugin)| plugin.editor_keys.after)
             .map(|(index, plugin)| (index, plugin.name.clone()))
             .collect();
         if takers.is_empty() {
@@ -57,6 +57,41 @@ impl App {
             takers,
         });
         self.tell_editor_key_on();
+    }
+
+    /// A key a plugin takes before the editor does it (FAR's `ProcessEditorInputW` returning TRUE, API
+    /// 14; HlfViewer's F1): told to the first plugin that takes it instead of the editor, its end
+    /// waited for as a command's; the plugin hands it back (`EDITOR_PROCESS_INPUT`) when it is not its.
+    /// Not after Ctrl+Q or over the user screen. Whether it was one.
+    pub(in crate::app) fn editor_first_key(&mut self, key: KeyEvent) -> bool {
+        let quoting = matches!(&self.screen, Screen::Editor(editor) if editor.quoting);
+        let editor = matches!(self.screen, Screen::Editor(_)) && self.overlay.is_none();
+        if !editor || quoting || self.backdrop {
+            return false;
+        }
+        let Some(name) = super::menu::key_name(key) else {
+            return false;
+        };
+        let takes = |first: &String| first.eq_ignore_ascii_case(&name);
+        let Some((index, plugin)) = (self.plugins.host.plugins.iter().enumerate())
+            .find(|(_, plugin)| plugin.editor_keys.first.iter().any(takes))
+            .map(|(index, plugin)| (index, plugin.name.clone()))
+        else {
+            return false;
+        };
+        // A plugin still in a call (one abandoned that never ended) does not hold the editor's own key
+        // behind it: the editor has it (review R1v F5: its F1 never came).
+        if self.plugins.host.in_call(&plugin) {
+            return false;
+        }
+        self.plugins.editor_window = Some(self.front_window());
+        let serial = self.wait_for_plugin(super::keys::WaitKind::Run, &plugin, self.active, key);
+        if self.plugins.host.send_editor_key(index, &name, serial) {
+            self.wait_in_editor();
+            return true;
+        }
+        self.drop_plugin_wait(serial);
+        false
     }
 
     /// The call `ended` over: the next plugin its editor key is for told it, when it was one.
@@ -108,11 +143,60 @@ impl App {
     /// `Event::EditorAsk`: kept in order, answered as soon as it can be.
     pub(super) fn plugin_editor_ask(
         &mut self,
+        plugin: &str,
         request: EditorRequest,
         reply: Sender<EditorAnswer>,
     ) {
-        self.plugins.editor_asks.push_back((request, reply));
+        // Asked from a call the user abandoned: dropped, the call hears nothing (review R1v F4).
+        if self.asks_abandoned(plugin) {
+            return;
+        }
+        (self.plugins.editor_asks).push_back((request, reply, plugin.to_string()));
         self.answer_editor_asks();
+    }
+
+    /// The events the plugins sent taken: what is no window at once, the rest queued in order. A plugin
+    /// that asked the editor goes on being answered as its requests come for a moment
+    /// ([`answer_editor_run`](Self::answer_editor_run)).
+    pub(super) fn take_plugin_events(&mut self) -> bool {
+        let mut changed = false;
+        let mut asked = false;
+        while let Some(event) = self.plugins.host.take_event() {
+            asked |= matches!(event, crate::plugin_host::Event::EditorAsk { .. });
+            match self.take_at_once(event) {
+                Some(event) => self.plugins.waiting.push_back(super::Pending::Event(event)),
+                None => changed = true,
+            }
+        }
+        changed | (asked && self.answer_editor_run())
+    }
+
+    /// A plugin asking the editor request after request (a line at a time: HlfViewer's F1, Align,
+    /// AutoWrap, EditCase) answered as its requests come for a moment, not one per screen tick (review
+    /// R1v F7: a 3600-line file took two minutes). Only after a request was answered; anything that is
+    /// no request of the editor's ends it.
+    fn answer_editor_run(&mut self) -> bool {
+        const RUN: std::time::Duration = std::time::Duration::from_millis(8);
+        let until = std::time::Instant::now() + RUN;
+        let mut changed = false;
+        while self.plugins.editor_asks.is_empty() {
+            let left = until.saturating_duration_since(std::time::Instant::now());
+            if left.is_zero() {
+                break;
+            }
+            let Some(event) = self.plugins.host.wait_event(left) else {
+                break;
+            };
+            let request = matches!(event, crate::plugin_host::Event::EditorAsk { .. });
+            match self.take_at_once(event) {
+                Some(event) => self.plugins.waiting.push_back(super::Pending::Event(event)),
+                None => changed = true,
+            }
+            if !request {
+                break;
+            }
+        }
+        changed
     }
 
     /// The requests that can be answered now, in order; true when the editor may have changed.
@@ -123,7 +207,8 @@ impl App {
         if self.waiting.is_some() {
             return changed;
         }
-        while let Some(request) = (self.plugins.editor_asks.front()).map(|(asked, _)| asked.clone())
+        while let Some(request) =
+            (self.plugins.editor_asks.front()).map(|(asked, ..)| asked.clone())
         {
             // Another window in front than the editor the call began in (F12, Ctrl+Tab meanwhile):
             // no editor for it, as FAR's `EditorControl` of a window gone (review D2) - told before
@@ -142,7 +227,7 @@ impl App {
                     (None, _) => EditorAnswer::Done(false),
                 }
             };
-            if let Some((_, reply)) = self.plugins.editor_asks.pop_front() {
+            if let Some((_, reply, _)) = self.plugins.editor_asks.pop_front() {
                 let _ = reply.send(answer);
             }
             changed = true;
@@ -181,7 +266,7 @@ impl App {
     pub(in crate::app) fn plugin_reads_input(&self) -> bool {
         let reading = matches!(
             self.plugins.editor_asks.front(),
-            Some((EditorRequest::ReadInput, _))
+            Some((EditorRequest::ReadInput, ..))
         );
         reading && self.overlay.is_none() && matches!(self.screen, Screen::Editor(_))
     }
@@ -214,7 +299,7 @@ impl App {
         if let Some(wait) = &mut self.plugins.key_wait {
             wait.held.restart();
         }
-        if let Some((_, reply)) = self.plugins.editor_asks.pop_front() {
+        if let Some((_, reply, _)) = self.plugins.editor_asks.pop_front() {
             let _ = reply.send(EditorAnswer::Text(name));
         }
         self.answer_editor_asks();
@@ -478,3 +563,7 @@ fn info(editor: &mut EditorScreen) -> Option<EditorInfo> {
 #[cfg(test)]
 #[path = "editor_control_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "hlfviewer_tests.rs"]
+mod hlfviewer_tests;

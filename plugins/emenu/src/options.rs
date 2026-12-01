@@ -158,7 +158,10 @@ impl Options {
             ),
         ];
         items.extend(self.menu_items());
-        Dialog::new(TITLE.text(), items).size(52, 21).fit_texts()
+        Dialog::new(TITLE.text(), items)
+            .size(52, 21)
+            .help("Config")
+            .fit_texts()
     }
 
     /// The text menu's extra information, the menu's place and the buttons.

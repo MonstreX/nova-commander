@@ -97,6 +97,19 @@ pub enum EditorAnswer {
 }
 
 impl super::PluginHost {
+    /// The call `plugin`'s thread is in now (0: none).
+    pub fn running_call(&self, plugin: &str) -> u64 {
+        self.named(plugin)
+            .map_or(0, |plugin| plugin.worker.jobs.state.running())
+    }
+
+    /// The next event as [`take_event`](super::PluginHost::take_event) takes it, waited for `wait` at
+    /// most (a plugin asking the editor line after line: review R1v F7).
+    pub fn wait_event(&self, wait: std::time::Duration) -> Option<super::Event> {
+        self.take_event()
+            .or_else(|| self.events.recv_timeout(wait).ok())
+    }
+
     /// The key `key` (its name) the editor has done sent to plugin `plugin`, which takes the editor's
     /// keys; its end comes as [`super::Event::Ran`] for `serial`. False when it did not reach the thread.
     pub fn send_editor_key(&self, plugin: usize, key: &str, serial: u64) -> bool {

@@ -202,8 +202,15 @@ unsafe fn patch_slots(base: usize, names: usize, slots: usize, done: &mut Vec<Pa
         let Some(original) = kernel32(name.to_bytes_with_nul()) else {
             continue;
         };
+        // A slot another set of libraries over the same module changed already is shared with it,
+        // counted (review R1v A7: the second set got no patch, and lost the first's when it went).
+        let mut owners = OWNERS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let count = owners.entry(slot).or_insert(0);
         // SAFETY: the slot is the module's import address table entry, pointer-sized.
-        if unsafe { write_slot(slot, original, ours) } {
+        if *count > 0 || unsafe { write_slot(slot, original, ours) } {
+            *count += 1;
             done.push(Patched {
                 slot,
                 original,
@@ -212,6 +219,10 @@ unsafe fn patch_slots(base: usize, names: usize, slots: usize, done: &mut Vec<Pa
         }
     }
 }
+
+/// How many sets of libraries share each import slot changed: the last one puts it back.
+static OWNERS: std::sync::Mutex<std::collections::BTreeMap<usize, usize>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
 
 /// `value` written into the import slot at `slot` when it holds `expected` (arclite's `patch_IAT`: a
 /// page not writable made so for it, executable kept so, its protection put back); whether it was.
@@ -260,7 +271,16 @@ unsafe fn write_slot(slot: usize, expected: usize, value: usize) -> bool {
 /// # Safety
 /// The module the slots are of must still be loaded.
 pub(super) unsafe fn restore(patched: &[Patched]) {
+    let mut owners = OWNERS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     for entry in patched {
+        let count = owners.entry(entry.slot).or_insert(1);
+        *count = count.saturating_sub(1);
+        if *count > 0 {
+            continue;
+        }
+        owners.remove(&entry.slot);
         // SAFETY: the caller's: the slot written by `patch`, its module still loaded.
         unsafe { write_slot(entry.slot, entry.ours, entry.original) };
     }

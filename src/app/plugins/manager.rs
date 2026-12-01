@@ -28,6 +28,24 @@ const GAP: usize = 3;
 pub(super) const RESTART: Msg = msg!(PlCtrlRStartThePlugin, "Ctrl+R: start the plugin anew");
 
 impl App {
+    /// A plugin that did not start: "Error loading plugin", its library and why, with FAR's topic
+    /// (`plclass.cpp`'s `ErrLoadPlugin`, review R1v D5). True: the screen changed.
+    pub(in crate::app) fn show_load_failure(
+        &mut self,
+        failure: crate::plugin_host::LoadFailure,
+    ) -> bool {
+        use crate::platform::files::AsText as _;
+        let lines = vec![
+            msg!(PlgLoadPluginError, "Error loading plugin").to_string(),
+            failure.path.text().into_owned(),
+            failure.reason,
+        ];
+        self.plugins.busy = None;
+        let error = Dialog::error(msg!(Error, "Error").text(), lines);
+        self.show_dialog(error.with_topic(crate::app::help::topics::Topic::ErrLoadPlugin));
+        true
+    }
+
     /// Options > Plugins, the cursor on line `cursor`.
     pub(in crate::app) fn open_plugin_manager(&mut self, cursor: usize) {
         let rows = self.plugin_rows();
@@ -164,19 +182,30 @@ impl App {
         place
     }
 
+    /// A plugin's window without buttons is up with nothing over it: it gives way to the next window
+    /// (a help over it does not: review R1v B5, another plugin's window took the place of both).
+    pub(super) fn busy_on_top(&self) -> bool {
+        self.plugins.busy.is_some() && !matches!(self.overlay, Some(super::super::Overlay::Help(_)))
+    }
+
     /// What the program keeps of the plugin `name` forgotten: its window up (Esc), its dialogs, its
     /// requests, posted keys and events not taken, its configuration, put and window without buttons.
     fn forget_plugin(&mut self, name: &str) {
         let ours = |plugin: &str| plugin.eq_ignore_ascii_case(name);
         if self.plugins.reply_of.as_deref().is_some_and(ours) {
             if self.plugin_window_shown() {
-                self.overlay = None;
+                // Only its window: a help over it stays (review R1v B5).
+                self.drop_behind_help();
             }
             self.answer_plugin(crate::plugin_host::windows::Answer::Esc);
         }
         self.drop_dialogs_of(name);
         let plugins = &mut self.plugins;
         plugins.panel_asks.retain(|ask| !ours(&ask.plugin));
+        // Its requests of the editor too (review R1v B4: a stale `ReadInput` took the next key, its
+        // changes were made after it was let go), and the late answers of its keys.
+        plugins.editor_asks.retain(|(_, _, plugin)| !ours(plugin));
+        plugins.key_late.retain(|wait| !ours(&wait.plugin));
         plugins.gone.push(name.to_string());
         plugins.posted_keys.retain(|(plugin, _)| !ours(plugin));
         plugins.unload_after.retain(|plugin| !ours(plugin));
@@ -189,7 +218,7 @@ impl App {
         if plugins.busy.as_deref().is_some_and(ours) {
             plugins.busy = None;
             if self.plugin_busy_shown() {
-                self.overlay = None;
+                self.drop_behind_help();
             }
         }
     }
@@ -205,12 +234,12 @@ impl App {
     ) -> bool {
         let text = text.trim();
         let path = std::path::Path::new(text);
-        let place = if !path.is_absolute() {
-            None
-        } else if path.is_file() {
-            path.parent().map(std::path::Path::to_path_buf)
-        } else {
-            path.is_dir().then(|| path.to_path_buf())
+        // A manifest or a library told from a folder by its name, not by a look at a disk that may not
+        // answer on the screen's thread (review R1v F9).
+        let place = match (path.is_absolute(), path.extension().is_some()) {
+            (false, _) => None,
+            (true, true) => path.parent().map(std::path::Path::to_path_buf),
+            (true, false) => Some(path.to_path_buf()),
         };
         let host = &self.plugins.host;
         let loaded = (host.plugins.iter())

@@ -183,7 +183,7 @@ const COMMANDS_ITEMS: [MenuItem; 19] = [
     ),
     SEPARATOR,
     item(
-        msg!(MenuUserMenu, "Edit &user menu"),
+        msg!(MenuUserMenu, "Edit user &menu"),
         "",
         Command::EditUserMenu,
     ),

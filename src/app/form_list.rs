@@ -95,10 +95,10 @@ pub(super) fn move_page(lines: &[ListLine], open: &mut OpenList, key: KeyEvent, 
     let page = rows.min(count);
     let cursor = &mut open.cursor;
     match key.code {
-        KeyCode::Down => *cursor = step(lines, *cursor, true),
-        KeyCode::Up => *cursor = step(lines, *cursor, false),
-        KeyCode::Home => *cursor = step(lines, count - 1, true),
-        KeyCode::End => *cursor = step(lines, 0, false),
+        KeyCode::Down | KeyCode::Up | KeyCode::Home | KeyCode::End => {
+            let skip: Vec<bool> = lines.iter().map(ListLine::is_separator).collect();
+            *cursor = crate::app::vmenu_keys::step(&skip, *cursor, key.code, 1);
+        }
         // FAR's `KEY_PGUP` / `KEY_PGDN`: the lines shown, not past the ends, then off a separator.
         KeyCode::PageUp => {
             let at = cursor.saturating_sub(page);
@@ -112,23 +112,6 @@ pub(super) fn move_page(lines: &[ListLine], open: &mut OpenList, key: KeyEvent, 
         }
         _ => {}
     }
-}
-
-/// The next (or previous) line that is no separator, round the ends.
-fn step(lines: &[ListLine], from: usize, forward: bool) -> usize {
-    let count = lines.len();
-    let mut at = from;
-    for _ in 0..count {
-        at = if forward {
-            (at + 1) % count
-        } else {
-            (at + count - 1) % count
-        };
-        if !lines[at].is_separator() {
-            break;
-        }
-    }
-    at
 }
 
 /// Line `at`, or the first one after it (before it) that is no separator, not round the ends.

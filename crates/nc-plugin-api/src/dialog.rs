@@ -198,4 +198,7 @@ pub struct NcDialog {
     /// placed, its items at their coordinates; 0: the program lays it out.
     pub width: u32,
     pub height: u32,
+    /// F1's topic, as a menu's [`NcMenu::help`](crate::NcMenu::help) (API 13): shown when the handler
+    /// does not take F1 itself.
+    pub help: NcStr,
 }

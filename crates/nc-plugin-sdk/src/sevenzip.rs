@@ -226,6 +226,8 @@ pub struct UpdateItem {
 pub enum Feed {
     /// Read from this file (on the library's threads).
     File(std::fs::File),
+    /// These bytes: a symbolic link's target, stored as 7-Zip stores a link (far2l's arclite).
+    Bytes(Vec<u8>),
     /// No data: a folder.
     Nothing,
     /// The file could not be read and that was let be: the library leaves the item out.

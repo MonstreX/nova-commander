@@ -60,6 +60,7 @@ mod tests_verify;
 mod tests_vfs;
 #[cfg(test)]
 mod tests_vfs_safety;
+mod texts;
 mod verify;
 
 use std::time::SystemTime;

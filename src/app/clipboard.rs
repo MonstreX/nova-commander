@@ -21,6 +21,7 @@ pub fn for_app() -> Box<dyn Clipboard> {
     if cfg!(test) {
         Box::new(Memory::default())
     } else {
+        crate::platform::clipboard::choose_ahead();
         Box::new(System)
     }
 }

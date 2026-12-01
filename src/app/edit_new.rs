@@ -160,12 +160,26 @@ impl App {
         else {
             return;
         };
-        let path = match name.is_empty() {
-            true => new_file_name(&folder),
-            false => folder.join(&name),
-        };
-        let parent_missing = path.parent().is_some_and(|parent| !parent.exists());
-        if !path.exists() && parent_missing {
+        // The looks at the disk off the screen's thread, under a waiting window with Esc (review R1v F1:
+        // a share that stopped answering held the program for its timeout, up to three times).
+        let lines = vec![
+            msg!(EditLooking, "Looking at the file").to_string(),
+            folder.join(&name).display().to_string(),
+        ];
+        self.wait_for(lines, move || {
+            let path = match name.is_empty() {
+                true => new_file_name(&folder),
+                false => folder.join(&name),
+            };
+            let exists = path.exists();
+            let parent_missing = !exists && path.parent().is_some_and(|parent| !parent.exists());
+            Box::new(move |app: &mut App| app.edit_new_looked(path, page, exists, parent_missing))
+        });
+    }
+
+    /// Shift+F4's file looked at: FAR's question about a folder not there, else the file edited.
+    fn edit_new_looked(&mut self, path: PathBuf, page: Page, exists: bool, parent_missing: bool) {
+        if parent_missing {
             return self.show_dialog(Dialog::Confirm {
                 title: msg!(Warning, "Warning").to_string(),
                 lines: vec![
@@ -179,18 +193,20 @@ impl App {
                 action: ConfirmAction::EditNewPath(path, page_number(page)),
             });
         }
-        self.edit_named(&path, page);
+        self.edit_named(&path, page, exists);
     }
 
-    /// FAR's question about the folder answered Yes: the new file opened.
+    /// FAR's question about the folder answered Yes: the new file opened (its folder is not there, so
+    /// neither is it).
     pub(super) fn edit_new_in_missing_folder(&mut self, path: &Path, page: Option<u32>) {
         let page = page.map_or(Page::Default, Page::Number);
-        self.edit_named(path, page);
+        self.edit_named(path, page, false);
     }
 
-    /// The file at `path` edited, a new one when it is not there, in the code page chosen.
-    fn edit_named(&mut self, path: &Path, page: Page) {
-        if path.exists() {
+    /// The file at `path` edited, a new one when it is not there (`exists`, looked at before), in the
+    /// code page chosen.
+    fn edit_named(&mut self, path: &Path, page: Page, exists: bool) {
+        if exists {
             self.edit_file(path, true);
         } else {
             self.open_new_file(path);

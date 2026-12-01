@@ -155,6 +155,7 @@ fn a_menu_hands_at_most_its_cap_of_lines_and_keys() {
         x: -1,
         y: -1,
         max_height: 0,
+        help: NcStr::EMPTY,
     };
     let (context, events) = host_context(true, &no_logs());
     let asked = program(events, Some(Answer::Esc));

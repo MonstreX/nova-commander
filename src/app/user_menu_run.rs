@@ -98,10 +98,25 @@ fn list_file(panel: &PanelFacts, modifiers: &str, dir_of_lists: &Path) -> io::Re
     } else {
         text.into_bytes()
     };
-    let number = MADE.fetch_add(1, Ordering::Relaxed);
-    let path = dir_of_lists.join(format!("vc{}-{number}.tmp", std::process::id()));
-    std::fs::write(&path, bytes)?;
-    Ok(path)
+    // A new file only its owner may read or write, never one there (review R1v C5: a name another user
+    // made first in the shared /tmp was written into and could be rewritten before the command read it;
+    // a link planted there was followed). A name taken gives way to the next.
+    for _ in 0..100 {
+        let number = MADE.fetch_add(1, Ordering::Relaxed);
+        let path = dir_of_lists.join(format!("nc{}-{number}.tmp", std::process::id()));
+        match crate::platform::files::create_new_private(&path) {
+            Ok(mut file) => {
+                use std::io::Write;
+                return file.write_all(&bytes).map(|()| path);
+            }
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Err(io::Error::new(
+        io::ErrorKind::AlreadyExists,
+        "no free name for the list file",
+    ))
 }
 
 /// The questions of a line: a title and an edit line each, OK and Cancel.

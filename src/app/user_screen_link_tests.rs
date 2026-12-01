@@ -194,7 +194,7 @@ fn ctrl_alt_enter_takes_the_line_or_the_file_under_the_cursor() {
     crate::app::waiting::finish_waiting(&mut app);
 
     app.command_line.set("  tool -x ");
-    let (line, mode) = app.administrator_start().unwrap();
+    let (line, mode) = app.administrator_line().unwrap();
     assert_eq!(line, "tool -x");
     assert!(mode.run_as && !mode.file);
     assert!(app.command_line.is_empty());
@@ -219,7 +219,10 @@ fn ctrl_alt_enter_takes_the_line_or_the_file_under_the_cursor() {
             }
             app.active_panel_mut().move_cursor(1);
         }
-        let (line, mode) = app.administrator_start().unwrap();
+        let path = app.active_panel().current_path().unwrap();
+        let attributes = app.active_panel().current().unwrap().attributes;
+        let program = crate::platform::process::program_start(&path, attributes);
+        let (line, mode) = administrator_file(&path, program);
         assert_eq!(line, temp.path().join(name).to_string_lossy());
         assert!(mode.run_as && mode.file);
     }

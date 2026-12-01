@@ -9,6 +9,12 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use super::{App, Screen};
 
 impl App {
+    /// A key of the viewer or the editor before its own: a plugin's taken first (API 14), else one its
+    /// screen takes itself; whether it was one.
+    pub(super) fn screen_key(&mut self, key: KeyEvent) -> bool {
+        self.editor_first_key(key) || self.text_screen_key(key)
+    }
+
     /// A key the viewer's or the editor's screen takes itself; whether it was one.
     pub(super) fn text_screen_key(&mut self, key: KeyEvent) -> bool {
         if std::mem::take(&mut self.backdrop) {

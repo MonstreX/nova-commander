@@ -184,7 +184,7 @@ pub unsafe extern "C" fn menu(context: *mut c_void, menu: *const NcMenu, key: *m
     };
     set_key(-1);
     // SAFETY: the plugin hands its menu, alive through the call.
-    let Some(request) = (unsafe { menu_request(menu) }) else {
+    let Some(request) = (unsafe { menu_request(menu, &context.folder) }) else {
         context
             .log
             .write("A menu the program cannot read: not shown");
@@ -199,11 +199,12 @@ pub unsafe extern "C" fn menu(context: *mut c_void, menu: *const NcMenu, key: *m
     }
 }
 
-/// The plugin's menu read; `None` for a null one, a smaller (older) one, or lines or keys at null.
+/// The plugin's menu read, its help topic in the file of the plugin's `folder`; `None` for a null one, a
+/// smaller (older) one, or lines or keys at null.
 ///
 /// # Safety
 /// `menu` is null or the plugin's menu: `count` items at `items`, `break_count` names at `break_keys`.
-unsafe fn menu_request(menu: *const NcMenu) -> Option<MenuRequest> {
+unsafe fn menu_request(menu: *const NcMenu, folder: &str) -> Option<MenuRequest> {
     if menu.is_null() {
         return None;
     }
@@ -237,6 +238,7 @@ unsafe fn menu_request(menu: *const NcMenu) -> Option<MenuRequest> {
         max_height: usize::try_from(menu.max_height)
             .ok()
             .filter(|&most| most > 0),
+        help: crate::plugin_host::windows::help_link(folder, &text(menu.help)),
     })
 }
 

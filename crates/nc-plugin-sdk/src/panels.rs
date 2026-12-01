@@ -271,12 +271,23 @@ impl Host {
     /// `delete_on_close` (`VF_DELETEONCLOSE`). Returns as the viewer opens; false for a path that is
     /// no exact text (R7 review A8: a sibling with U+FFFD was viewed).
     pub fn view(&self, path: &Path, delete_on_close: bool) -> bool {
+        self.view_titled(path, "", delete_on_close)
+    }
+
+    /// [`Host::view`] with `title` shown in place of the file's name (FAR's `Viewer`'s `Title`; empty:
+    /// the name).
+    pub fn view_titled(&self, path: &Path, title: &str, delete_on_close: bool) -> bool {
         let Some(path) = path.to_str() else {
             return false;
         };
+        let titles = [NcStr::new(title)];
         let mut action = NcPanelAction::new(api::DO_VIEW);
         action.text = NcStr::new(path);
         action.flags = flag(delete_on_close, api::DO_DELETE_ON_CLOSE);
+        if !title.is_empty() {
+            action.names = titles.as_ptr();
+            action.name_count = titles.len();
+        }
         self.act(Which::Active, &action)
     }
 

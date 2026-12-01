@@ -196,6 +196,7 @@ impl Options {
         items.extend(ok_cancel());
         Dialog::new(msg!(Title, "Network browser").text(), items)
             .size(48, 20)
+            .help("Config")
             .fit_texts()
     }
 

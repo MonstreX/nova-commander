@@ -84,11 +84,30 @@ fn keys_the_clipboard_and_help_reach_the_program_and_its_word_comes_back() {
     let (context, events) = host_context();
     let asked = program(events, PanelAnswer::Done(false));
     // SAFETY: as above.
-    let code = unsafe { show_help(raw(&context), NcStr::new("Contents")) };
-    assert_eq!(code, -1, "the program shows none");
+    let code = unsafe { show_help(raw(&context), NcStr::new("Keys")) };
+    assert_eq!(code, -1, "the topic not shown");
+    // The topic a link into the plugin's file (FAR's `apiShowHelp`).
+    let sep = std::path::MAIN_SEPARATOR;
+    let link = |topic: &str| PanelRequest::Help(format!(r"<C:\p{sep}>{topic}"));
+    assert_eq!(asked.join().unwrap(), link("Keys"));
+    let (context, events) = host_context();
+    let asked = program(events, PanelAnswer::Done(true));
+    // SAFETY: as above.
+    assert_eq!(unsafe { show_help(raw(&context), NcStr::EMPTY) }, 0);
     assert_eq!(
         asked.join().unwrap(),
-        PanelRequest::Help("Contents".to_string())
+        link("Contents"),
+        "none: the contents"
+    );
+    let (context, events) = host_context();
+    let asked = program(events, PanelAnswer::Done(true));
+    // SAFETY: as above.
+    let code = unsafe { show_help(raw(&context), NcStr::new(":Viewer")) };
+    assert_eq!(code, 0);
+    assert_eq!(
+        asked.join().unwrap(),
+        PanelRequest::Help(":Viewer".to_string()),
+        "the program's own"
     );
     let (context, events) = host_context();
     let asked = program(events, PanelAnswer::Done(true));
@@ -217,6 +236,13 @@ fn a_transfer_with_null_names_and_a_count_is_refused() {
     let none = NcStr::new("");
     // SAFETY: the context is alive; a null `names` is what is checked.
     let code = unsafe { transfer(raw(&context), none, none, std::ptr::null(), 3, none, 0) };
+    assert_eq!(code, -1);
+    assert!(events.try_recv().is_err(), "nothing asked");
+    // Review R1v A3: more names than the most read at once is refused, not started empty.
+    let too_many = super::super::calls::MOST_VALUES + 1;
+    let one = [NcStr::new("a.txt")];
+    // SAFETY: the count is refused before `names` is read.
+    let code = unsafe { transfer(raw(&context), none, none, one.as_ptr(), too_many, none, 0) };
     assert_eq!(code, -1);
     assert!(events.try_recv().is_err(), "nothing asked");
     let asked = program(events, PanelAnswer::Done(true));

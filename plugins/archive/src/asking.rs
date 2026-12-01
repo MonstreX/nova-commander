@@ -284,14 +284,16 @@ impl HostAsks {
         if self.host.show(&message) != Some(1) {
             return;
         }
-        let path = std::env::temp_dir().join(format!(
-            "vc-archive-log-{}-{}.txt",
-            std::process::id(),
-            nc_plugin_sdk::system::now_ticks()
-        ));
+        // A new file only its owner's (review R1v C6: a name foreseen, written through a link).
+        let Ok((path, mut file)) = nc_plugin_sdk::system::temp_file("nc-archive-log", ".txt")
+        else {
+            return;
+        };
         let mut bytes = vec![0xFF, 0xFE];
         bytes.extend(log_text(log).encode_utf16().flat_map(u16::to_le_bytes));
-        if std::fs::write(&path, bytes).is_ok() && !self.host.view(&path, true) {
+        let written = std::io::Write::write_all(&mut file, &bytes);
+        drop(file);
+        if written.is_err() || !self.host.view(&path, true) {
             let _ = std::fs::remove_file(&path);
         }
     }

@@ -254,7 +254,9 @@ fn load_failures_wait_for_the_window_up_and_come_one_at_a_time() {
             )
         );
         assert!(!app.pump_plugins(), "{folder}: one at a time");
-        assert_eq!(shown(&app), Dialog::error(&title, lines));
+        // FAR's topic on it (review R1v D5).
+        let topic = crate::app::help::topics::Topic::ErrLoadPlugin;
+        assert_eq!(shown(&app), Dialog::error(&title, lines).with_topic(topic));
     }
     app.overlay = None;
     assert!(!app.pump_plugins(), "nothing left");

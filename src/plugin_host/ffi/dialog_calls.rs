@@ -51,7 +51,7 @@ pub unsafe extern "C" fn dialog(
         return -1;
     };
     // SAFETY: the plugin hands its dialog, alive through the call.
-    let Some((request, handler)) = (unsafe { dialog_request(dialog) }) else {
+    let Some((request, handler)) = (unsafe { dialog_request(dialog, &context.folder) }) else {
         context
             .log
             .write("A dialog the program cannot read: not shown");
@@ -270,7 +270,10 @@ unsafe fn read_change(change: &NcDialogChange) -> Option<Change> {
 /// # Safety
 /// `dialog` is null or the plugin's dialog: `count` items at `items`, each list's `line_count` lines at
 /// `lines`.
-unsafe fn dialog_request(dialog: *const NcDialog) -> Option<(DialogRequest, Option<Handler>)> {
+unsafe fn dialog_request(
+    dialog: *const NcDialog,
+    folder: &str,
+) -> Option<(DialogRequest, Option<Handler>)> {
     if dialog.is_null() {
         return None;
     }
@@ -305,6 +308,7 @@ unsafe fn dialog_request(dialog: *const NcDialog) -> Option<(DialogRequest, Opti
         x: at(dialog.x),
         y: at(dialog.y),
         size,
+        help: crate::plugin_host::windows::help_link(folder, &text(dialog.help)),
     };
     let handler = dialog
         .handler

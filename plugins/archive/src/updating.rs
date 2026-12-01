@@ -29,6 +29,8 @@ pub struct Request<'a> {
 pub struct Written {
     pub temp: PathBuf,
     sources: Vec<PathBuf>,
+    /// The files written into it: those the move deletes ([`Plan::archived`](crate::update::Plan)).
+    archived: std::collections::BTreeSet<PathBuf>,
     log: Vec<Fault>,
     /// The sources go after (moved, nothing failed or skipped).
     delete: bool,
@@ -189,6 +191,7 @@ pub fn write_with(
     Ok(Some(Written {
         temp,
         sources: names.iter().map(|name| src_dir.join(name)).collect(),
+        archived: plan.archived(),
         delete: delete_after(options.move_files, &faults.log, plan.skipped),
         ignore_errors: faults.ignore_errors,
         log: faults.log,
@@ -216,7 +219,8 @@ pub fn after_with(
         log: written.log,
     };
     if written.delete {
-        delete_sources(&written.sources, &mut faults).map_err(|Abort| stopped())?;
+        let deleted = delete_sources(&written.sources, &written.archived, &mut faults);
+        deleted.map_err(|Abort| stopped())?;
     }
     let log = std::mem::take(&mut faults.log);
     if show_log && !log.is_empty() {

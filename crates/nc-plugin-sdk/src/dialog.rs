@@ -291,6 +291,8 @@ pub struct Dialog {
     pub y: Option<u16>,
     /// Its columns and rows: given, the items stand at their own places ([`DialogItem::at`]).
     pub size: Option<(u32, u32)>,
+    /// F1's topic in the plugin's help file (FAR's `HelpTopic`; empty: no help).
+    pub help: String,
 }
 
 impl Dialog {
@@ -327,6 +329,14 @@ impl Dialog {
     #[must_use]
     pub fn size(mut self, width: u32, height: u32) -> Self {
         self.size = Some((width, height));
+        self
+    }
+
+    /// F1 shows the plugin's help at `topic` when the handler does not take F1 (FAR's `HelpTopic`:
+    /// `:Topic` the program's).
+    #[must_use]
+    pub fn help(mut self, topic: &str) -> Self {
+        self.help = topic.to_string();
         self
     }
 }

@@ -174,6 +174,34 @@ fn a_crc_failure_keeps_the_file_written() {
     );
 }
 
+/// Review R1v C14: a file overwritten by an item whose CRC fails stays as it was (the item is written
+/// beside it first); no temporary file is left.
+#[test]
+fn a_crc_failure_over_a_file_keeps_the_old_file() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut bytes = SEVEN.to_vec();
+    bytes[41] ^= 0x55;
+    let mut opened = library_opened(temp.path(), &bytes);
+    let out = temp.path().join("out");
+    std::fs::create_dir_all(&out).unwrap();
+    std::fs::write(out.join("top.txt"), "good old text").unwrap();
+    let chosen = nodes(&opened, &["top.txt"]);
+    let mut asks = Scripted::default();
+    asks.overwrites
+        .push_back(Some((Overwrite::Overwrite, false)));
+    asks.choices.push_back(Choice::Ignore);
+    let log = extract(&mut opened, &chosen, &options(&out), &mut asks).unwrap();
+    assert_eq!(log.len(), 1, "{log:?}");
+    assert_eq!(
+        std::fs::read(out.join("top.txt")).unwrap(),
+        b"good old text"
+    );
+    let names: Vec<_> = (std::fs::read_dir(&out).unwrap())
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert_eq!(names, ["top.txt"], "no temporary file left");
+}
+
 /// One file of a solid block: the progress is the library's, of the whole block it decodes (not of the
 /// file's size); the file passed over is not written.
 #[test]

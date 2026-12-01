@@ -131,6 +131,30 @@ fn a_list_file_holds_the_names_and_goes_a_while_after_the_item() {
     assert_eq!(&bytes[..2], b"a\0", "no signature");
     std::fs::remove_file(unicode).unwrap();
 
+    // Review R1v C5: a name taken (another user's file made first) is never written into; the list
+    // goes under the next name, only its owner's.
+    let taken: Vec<_> = (0..1000)
+        .map(|n| lists.join(format!("nc{}-{n}.tmp", std::process::id())))
+        .filter(|path| !path.exists())
+        .take(20)
+        .collect();
+    for path in &taken {
+        std::fs::write(path, "theirs").unwrap();
+    }
+    let made = list_file(&panel, "", &lists).unwrap();
+    for path in &taken {
+        assert_eq!(std::fs::read_to_string(path).unwrap(), "theirs");
+        std::fs::remove_file(path).unwrap();
+    }
+    assert!(!taken.contains(&made));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(&made).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+    }
+    std::fs::remove_file(made).unwrap();
+
     run(&mut app, &["set NC_LIST=!@!"]);
     let list = variable(&app, "NC_LIST").unwrap();
     assert!(

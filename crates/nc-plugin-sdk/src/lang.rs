@@ -202,6 +202,14 @@ fn text_of(key: &str) -> Option<&'static str> {
     with_tables(|tables| tables.shown.and_then(|texts| texts.get(key).copied()))
 }
 
+/// `NcPlugin::language`: the language chosen changed, its texts read again.
+pub(crate) unsafe extern "C" fn language<P: crate::Plugin>(raw: *mut std::ffi::c_void) {
+    // SAFETY: the host passes back the state of this table.
+    let state = unsafe { crate::state::<P>(raw) };
+    // SAFETY: the host's table lives while the plugin is loaded; called on the plugin's thread.
+    unsafe { read(state.host) };
+}
+
 /// The texts of the language chosen asked of the host and shown from now on: a language read before
 /// keeps its table; the host's failure leaves the texts as they were.
 ///
@@ -231,13 +239,32 @@ pub(crate) unsafe fn read(host: *const NcHost) {
         // SAFETY: `count` texts at `texts`, the host's until the next call.
         unsafe { std::slice::from_raw_parts(texts, count) }
     };
+    // A language read before keeps its table while the host's texts are the same; texts changed since
+    // (its `.lng.custom` edited, then the language chosen again) make a new one (review R1v A8: the old
+    // texts stayed until the plugin was loaded again). The old table stays: its texts may be in use.
     let known = with_tables(|tables| tables.loaded.get(&name).copied());
-    let table = known.unwrap_or_else(|| {
-        let table = (!pairs.is_empty()).then(|| kept(pairs));
-        with_tables(|tables| tables.loaded.insert(name, table));
-        table
-    });
+    let table = match known {
+        Some(table) if same_texts(table, pairs) => table,
+        _ => {
+            let table = (!pairs.is_empty()).then(|| kept(pairs));
+            with_tables(|tables| tables.loaded.insert(name, table));
+            table
+        }
+    };
     with_tables(|tables| tables.shown = table);
+}
+
+/// Whether `table` holds just the host's texts `pairs`.
+fn same_texts(table: Option<&'static Texts>, pairs: &[NcText]) -> bool {
+    let Some(table) = table else {
+        return pairs.is_empty();
+    };
+    table.len() == pairs.len()
+        && pairs.iter().all(|pair| {
+            // SAFETY: the host's texts, valid until the plugin's next call to it.
+            let (key, text) = unsafe { (pair.key.as_str(), pair.text.as_str()) };
+            table.get(key).is_some_and(|kept| **kept == *text)
+        })
 }
 
 /// The host's texts kept while the library is loaded (the module's note).

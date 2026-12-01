@@ -310,40 +310,31 @@ impl App {
         if let Some(line) = self.take_typed_line() {
             return self.start_detached(line, mode);
         }
-        let Some(path) = self.active_panel().current_path() else {
-            return;
-        };
-        match self.current_program(&path) {
+        self.classify_current(move |app, path, program| match program {
             Some(ProgramStart::File) => {
-                self.start_detached(path.text().into_owned(), StartMode { file: true, ..mode })
+                app.start_detached(path.text().into_owned(), StartMode { file: true, ..mode })
             }
-            Some(ProgramStart::Line(line)) => self.start_detached(line, mode),
-            None => self.open_by_system(path, msg!(UserOpen, "Open").text()),
-        }
+            Some(ProgramStart::Line(line)) => app.start_detached(line, mode),
+            None => app.open_by_system(path, msg!(UserOpen, "Open").text()),
+        });
     }
 
     /// Ctrl+Alt+Enter (FAR): the command line, or the file under the cursor, with the administrator's
     /// rights; Windows asks, and the program does not wait.
     pub(super) fn run_as_administrator(&mut self) {
-        if let Some((line, mode)) = self.administrator_start() {
-            self.start_detached(line, mode);
+        if let Some((line, mode)) = self.administrator_line() {
+            return self.start_detached(line, mode);
         }
+        self.classify_current(|app, path, program| {
+            let (line, mode) = administrator_file(&path, program);
+            app.start_detached(line, mode);
+        });
     }
 
-    /// What Ctrl+Alt+Enter starts. A document too, as FAR's `known` source with the `runas` verb.
-    fn administrator_start(&mut self) -> Option<(String, StartMode)> {
-        let mode = StartMode {
-            run_as: true,
-            ..StartMode::default()
-        };
-        if let Some(line) = self.take_typed_line() {
-            return Some((line, mode));
-        }
-        let path = self.active_panel().current_path()?;
-        Some(match self.current_program(&path) {
-            Some(ProgramStart::Line(line)) => (line, mode),
-            _ => (path.text().into_owned(), StartMode { file: true, ..mode }),
-        })
+    /// What Ctrl+Alt+Enter starts from the command line.
+    fn administrator_line(&mut self) -> Option<(String, StartMode)> {
+        let line = self.take_typed_line()?;
+        Some((line, administrator_mode()))
     }
 
     /// The typed line, gone from the command line and kept in the history; `None` when nothing is typed.
@@ -407,20 +398,45 @@ impl App {
         if self.open_by_association(super::associations::AssocMode::Execute) {
             return;
         }
-        let program = (self.active_panel().current_path())
-            .is_some_and(|path| self.current_program(&path).is_some());
-        if program || !self.open_file_by_plugins(false) {
-            self.open_without_association();
-        }
+        self.classify_current(|app, path, program| {
+            if program.is_some() || !app.open_file_by_plugins(false) {
+                app.open_classified(path, program);
+            }
+        });
     }
 
     /// Enter on a file as it is without associations: a program runs, a document opens.
     pub(super) fn open_without_association(&mut self) {
+        self.classify_current(|app, path, program| app.open_classified(path, program));
+    }
+
+    /// The file under the cursor told a program or not, then `then` done with what it is. On Linux
+    /// that reads the file (far2l's `ExecClassifier`): off the screen's thread, under a waiting window
+    /// with Esc (review R1v F2: Enter on a file of a dead NFS mount held the program for ever), once.
+    fn classify_current(
+        &mut self,
+        then: impl FnOnce(&mut App, std::path::PathBuf, Option<ProgramStart>) + Send + 'static,
+    ) {
         let Some(path) = self.active_panel().current_path() else {
             return;
         };
+        let Some(attributes) = self.active_panel().current().map(|entry| entry.attributes) else {
+            return;
+        };
+        let lines = vec![
+            msg!(EditLooking, "Looking at the file").to_string(),
+            path.display().to_string(),
+        ];
+        self.wait_for(lines, move || {
+            let program = platform::process::program_start(&path, attributes);
+            Box::new(move |app: &mut App| then(app, path, program))
+        });
+    }
+
+    /// The file `path` run as a program, or opened as a document.
+    fn open_classified(&mut self, path: std::path::PathBuf, program: Option<ProgramStart>) {
         let dir = self.active_folder();
-        match self.current_program(&path) {
+        match program {
             Some(ProgramStart::File) => self.run_file_in_user_screen(&dir, &path),
             Some(ProgramStart::Line(line)) => self.run_in_user_screen(&dir, &line),
             None => self.open_by_system(path, msg!(UserOpen, "Open").text()),
@@ -449,11 +465,23 @@ impl App {
             Err(error) => self.show_error(msg!(UserCommandLine, "Command line").text(), &error),
         }
     }
+}
 
-    /// How the program under the cursor is started; `None` for other files.
-    fn current_program(&self, path: &Path) -> Option<ProgramStart> {
-        let attributes = self.active_panel().current()?.attributes;
-        platform::process::program_start(path, attributes)
+/// Ctrl+Alt+Enter's way of starting: with the administrator's rights, the program not waiting.
+fn administrator_mode() -> StartMode {
+    StartMode {
+        run_as: true,
+        ..StartMode::default()
+    }
+}
+
+/// What Ctrl+Alt+Enter starts for the file `path`: its command line, or the file itself (a document
+/// too, as FAR's `known` source with the `runas` verb).
+fn administrator_file(path: &Path, program: Option<ProgramStart>) -> (String, StartMode) {
+    let mode = administrator_mode();
+    match program {
+        Some(ProgramStart::Line(line)) => (line, mode),
+        _ => (path.text().into_owned(), StartMode { file: true, ..mode }),
     }
 }
 

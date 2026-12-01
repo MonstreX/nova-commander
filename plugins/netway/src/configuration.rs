@@ -142,7 +142,10 @@ pub fn configure(host: &Host) -> bool {
     let mut selected = 0;
     loop {
         let items: Vec<MenuItem> = ITEMS.iter().map(|item| MenuItem::new(item)).collect();
-        let menu = Menu::new(TITLE, items).wrap().selected(selected);
+        let menu = Menu::new(TITLE, items)
+            .help("Config")
+            .wrap()
+            .selected(selected);
         let Some(item) = host.menu(&menu).and_then(|chosen| chosen.item) else {
             return changed;
         };

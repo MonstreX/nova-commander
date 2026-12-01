@@ -88,6 +88,7 @@ impl Brackets {
             items,
         )
         .size(50, 19)
+        .help("Config")
         .fit_texts();
         let closed = self.host.dialog(&dialog);
         if closed.button != Some(13) {
@@ -110,8 +111,9 @@ impl Brackets {
         true
     }
 
-    /// FAR's `ShowMenu`: two items and "Configure" (which opens the dialog and the menu again).
-    fn ask(&self, first: &str, second: &str) -> Option<usize> {
+    /// FAR's `ShowMenu`: two items and "Configure" (which opens the dialog and the menu again), F1's
+    /// `topic` (FAR's `Find` or `Direct`).
+    fn ask(&self, (first, second): (&str, &str), topic: &str) -> Option<usize> {
         loop {
             let items = vec![
                 MenuItem::new(first),
@@ -119,7 +121,7 @@ impl Brackets {
                 MenuItem::separator(),
                 MenuItem::new(msg!(Configure, "&Configure").text()),
             ];
-            let mut menu = Menu::new(ITEM.text(), items);
+            let mut menu = Menu::new(ITEM.text(), items).help(topic);
             menu.wrap = true;
             match self.host.menu(&menu)?.item? {
                 3 => {
@@ -134,8 +136,11 @@ impl Brackets {
     fn matching(&self) {
         let Some(select) = self
             .ask(
-                msg!(Search, "S&earch").text(),
-                msg!(Select, "&Select").text(),
+                (
+                    msg!(Search, "S&earch").text(),
+                    msg!(Select, "&Select").text(),
+                ),
+                "Find",
             )
             .map(|item| item == 1)
         else {
@@ -152,8 +157,11 @@ impl Brackets {
         };
         let direction = match bracket.kind {
             Kind::OneMath => match self.ask(
-                msg!(Forward, "&Forward").text(),
-                msg!(Backward, "&Backward").text(),
+                (
+                    msg!(Forward, "&Forward").text(),
+                    msg!(Backward, "&Backward").text(),
+                ),
+                "Direct",
             ) {
                 Some(1) => -1,
                 Some(_) => 1,

@@ -110,7 +110,10 @@ impl App {
             || window.search.is_some()
             || self.help_click(&mut window, mouse);
         match open {
-            true => self.overlay = Some(Overlay::Help(window)),
+            true => {
+                self.overlay = Some(Overlay::Help(window));
+                self.read_help_link();
+            }
             false => self.close_help(*window),
         }
         true
@@ -120,6 +123,12 @@ impl App {
     fn help_click(&mut self, window: &mut HelpWindow, mouse: &Mouse) -> bool {
         if let MouseAction::Wheel(notches) = mouse.action {
             self.help_wheel(window, notches, mouse.modifiers);
+            return true;
+        }
+        // FAR's `Help::ProcessMouse`: the middle button is Enter, wherever it is pressed (R1v D8).
+        let button = matches!(mouse.action, MouseAction::Button | MouseAction::DoubleClick);
+        if mouse.pressed.middle && button {
+            self.follow_help_link(window);
             return true;
         }
         let press = mouse.pressed.left || mouse.pressed.right;

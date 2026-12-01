@@ -1,0 +1,21 @@
+.Language=English,English
+.PluginContents=Draw lines
+
+
+@Contents
+$ #Draw lines#
+ This plugin allows to draw single and double lines in the internal editor
+using pseudographic characters. The plugin correctly handles line
+intersections.
+
+ It is started by #F11# > #Draw lines# in the editor; the editor's status line
+shows the line style.
+
+ Use #Shift+Left#, #Shift+Up#, #Shift+Right# and #Shift+Down# keys to draw.
+
+ To change the line style (single or double), press the #F2# key.
+
+ The #Esc# or #F10# key terminates plugin operation and returns to normal
+editing mode.
+
+ The #F1# key shows this help window.

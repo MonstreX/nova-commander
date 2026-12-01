@@ -105,6 +105,16 @@ fn command_for_key(key: KeyEvent, active: Side) -> Option<Command> {
             _ => None,
         };
     };
+    if key.modifiers == KeyModifiers::ALT | KeyModifiers::SHIFT {
+        return (number == 9).then_some(Command::ConfigureCurrent);
+    }
+    if key.modifiers == KeyModifiers::CONTROL | KeyModifiers::SHIFT {
+        return match number {
+            3 => Some(Command::ViewInternal),
+            4 => Some(Command::EditInternal),
+            _ => None,
+        };
+    }
     if key.modifiers.contains(KeyModifiers::ALT) {
         return match number {
             1 => Some(Command::ChangeDrive(Side::Left)),
@@ -120,7 +130,7 @@ fn command_for_key(key: KeyEvent, active: Side) -> Option<Command> {
             _ => None,
         };
     }
-    if key.modifiers.contains(KeyModifiers::CONTROL) {
+    if key.modifiers == KeyModifiers::CONTROL {
         match number {
             1 => return Some(Command::TogglePanel(Side::Left)),
             2 => return Some(Command::TogglePanel(Side::Right)),
@@ -280,6 +290,9 @@ fn works_with_hidden_panel(command: Command) -> bool {
         command,
         Command::View
             | Command::Edit
+            | Command::ViewInternal
+            | Command::EditInternal
+            | Command::ConfigureCurrent
             | Command::Copy
             | Command::Move
             | Command::CopyCurrent

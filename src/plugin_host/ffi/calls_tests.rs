@@ -159,6 +159,7 @@ impl RawMenu {
             x: 5,
             y: -1,
             max_height: 3,
+            help: NcStr::new("Keys"),
         }
     }
 }
@@ -214,6 +215,11 @@ fn a_menu_hands_its_lines_and_returns_the_line_and_the_key() {
             auto_hotkeys: true,
             x: Some(5),
             max_height: Some(3),
+            // API 13: the topic a link into the plugin's file.
+            help: Some(format!(
+                r"<C:\plugins\probe{}>Keys",
+                std::path::MAIN_SEPARATOR
+            )),
             ..MenuRequest::default()
         },
         "a row of -1 centred"

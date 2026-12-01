@@ -137,7 +137,7 @@ fn own_module() -> io::Result<HINSTANCE> {
 
 /// The window's class name.
 fn class_name() -> Vec<u16> {
-    "vc-shell-menu\0".encode_utf16().collect()
+    "nc-shell-menu\0".encode_utf16().collect()
 }
 
 /// `popup` (the items of `menu`) shown at `at`: the command chosen, none when the menu was closed.

@@ -20,7 +20,7 @@ impl Run<'_> {
         kind: NewLink,
     ) -> Flow {
         if disks(source, destination).is_none() {
-            self.fail(source, "links are made only on a disk");
+            self.fail(source, &super::texts::ONLY_ON_DISK);
             self.host.progress(&mut |progress| progress.files_done += 1);
             return Ok(());
         }
@@ -50,11 +50,14 @@ impl Run<'_> {
         let action = match sides::stat(destination) {
             Err(_) => Action::New(destination.clone()),
             Ok(existing) if sides::is_real_folder(&existing) => {
-                self.fail(destination, "a folder with this name exists");
+                self.fail(destination, &super::texts::FOLDER_EXISTS);
                 return Ok(());
             }
             Ok(_) if sides::is_same(source, destination) => {
-                self.fail(source, "is already this file");
+                self.fail(
+                    source,
+                    &crate::lang::msg!(JobAlreadyThisFile, "is already this file"),
+                );
                 return Ok(());
             }
             Ok(existing) => {
@@ -119,7 +122,7 @@ pub(super) fn make(kind: NewLink, target: &VfsPath, link: &VfsPath) -> io::Resul
         Some((target, link)) => make_link(kind, &target, &link),
         None => Err(io::Error::new(
             io::ErrorKind::Unsupported,
-            "links are made only on a disk",
+            super::texts::ONLY_ON_DISK.text(),
         )),
     }
 }

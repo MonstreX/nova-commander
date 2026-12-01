@@ -57,7 +57,7 @@ pub fn waited<T: Send + 'static>(
     let shared = Arc::new((Mutex::new(Slot::Waiting), Condvar::new()));
     let theirs = Arc::clone(&shared);
     let started = std::thread::Builder::new()
-        .name("vc-waited".to_string())
+        .name("nc-waited".to_string())
         .spawn(move || {
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(call));
             let (slot, answered) = &*theirs;

@@ -274,7 +274,7 @@ impl VfsPath {
         }
         match self {
             Self::Local(base) => Self::Local(resolve_local(base, input)),
-            Self::Mounted { .. } if has_os_prefix(input) => {
+            Self::Mounted { .. } if has_os_prefix(input) || is_local_folder(input) => {
                 Self::Local(resolve_local(Path::new(""), input))
             }
             Self::Mounted {
@@ -360,6 +360,15 @@ fn has_os_prefix(input: &str) -> bool {
         Path::new(input).components().next(),
         Some(Component::Prefix(_))
     )
+}
+
+/// far2l's `IntChDir` on Unix: a typed absolute path (not the root alone) that is a local folder is the
+/// disk's, not the provider's (review R1v E12: `cd /home` stayed in an archive).
+fn is_local_folder(input: &str) -> bool {
+    cfg!(unix)
+        && input.starts_with('/')
+        && !input.trim_end_matches('/').is_empty()
+        && Path::new(input).is_dir()
 }
 
 /// `/a/./b/../c//d` -> `/a/c/d`; `\` counts as `/` (typed input and parsed text only).

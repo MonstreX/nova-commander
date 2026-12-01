@@ -223,6 +223,8 @@ fn hotkey_marks_take_no_column() {
     assert_eq!(shown_width("&Name"), 4);
     assert_eq!(shown_width("A&&B"), 3);
     assert_eq!(shown_width(""), 0);
+    // Review R1v E5: cells, not characters: a wide character takes two.
+    assert_eq!(shown_width("&日本"), 4);
 }
 
 #[test]

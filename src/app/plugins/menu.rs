@@ -56,6 +56,35 @@ pub struct PluginMenu {
     pub y: Option<u16>,
     /// FAR's `MaxHeight`: the most lines it shows.
     pub max_height: Option<usize>,
+    /// F1's help as a link into the plugin's file (API 13); none: none.
+    pub help: Option<String>,
+}
+
+/// Which menu a [`PluginMenu`] is: the program's own ones are shown as a plugin's menu is, each told by
+/// the field that holds its data; the places that treat them apart match this (review R1v E2: if-chains
+/// let one fall through to "a plugin's menu").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MenuKind {
+    /// F11's "Plugin commands" (in the editor its plugins' editor items).
+    Commands,
+    /// Options > Plugins configuration.
+    Config,
+    /// Ctrl+W's list of Windows' windows.
+    Tasks,
+    /// Ctrl+W's list as far2l's (Linux): its processes.
+    Processes,
+    /// The viewer's Shift+F4 "View mode".
+    ViewerMode,
+    /// The viewer's and the editor's Shift+F8 "Code pages".
+    CodePages,
+    /// FarColorer's menus in the editor.
+    Colorer,
+    /// The editor's F7 "All" list.
+    FoundAll,
+    /// The editor's Ctrl+Space words in the code mode.
+    Completion,
+    /// A plugin's own menu.
+    Plugin,
 }
 
 /// What a key did to a plugin's menu.
@@ -71,6 +100,24 @@ pub enum MenuOutcome {
 }
 
 impl PluginMenu {
+    /// Which menu it is.
+    pub fn kind(&self) -> MenuKind {
+        let kinds = [
+            (self.commands.is_some() && self.config, MenuKind::Config),
+            (self.commands.is_some(), MenuKind::Commands),
+            (self.tasks.is_some(), MenuKind::Tasks),
+            (self.processes.is_some(), MenuKind::Processes),
+            (self.viewer_mode, MenuKind::ViewerMode),
+            (self.code_pages, MenuKind::CodePages),
+            (self.colorer.is_some(), MenuKind::Colorer),
+            (self.found_all.is_some(), MenuKind::FoundAll),
+            (self.completion.is_some(), MenuKind::Completion),
+        ];
+        (kinds.into_iter())
+            .find_map(|(is, kind)| is.then_some(kind))
+            .unwrap_or(MenuKind::Plugin)
+    }
+
     pub fn new(request: MenuRequest) -> Self {
         let mut all = request.lines;
         if request.show_ampersand {
@@ -131,6 +178,7 @@ impl PluginMenu {
             x: request.x,
             y: request.y,
             max_height: request.max_height,
+            help: request.help,
         }
     }
 

@@ -180,7 +180,7 @@ pub enum Event {
     },
 }
 
-pub use items::PluginItems;
+pub use items::{EditorKeys, PluginItems};
 
 /// A plugin that could not be loaded (FAR's "Error loading plugin").
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -208,8 +208,8 @@ pub struct Plugin {
     pub find_list: bool,
     /// Its items in the editor's plugin commands menu.
     pub editor: Vec<String>,
-    /// It takes the editor's keys.
-    pub editor_keys: bool,
+    /// The editor's keys it takes.
+    pub editor_keys: EditorKeys,
     /// Its library's file (FAR's "Module path").
     pub library: PathBuf,
     /// Its folder (`plugins\<name>`), where it is loaded again from.
@@ -341,11 +341,8 @@ impl PluginHost {
         settings: &serde_json::Map<String, serde_json::Value>,
         enabled: &dyn Fn(&str) -> bool,
     ) -> Self {
-        let mut host = Self {
-            logs: logs.to_path_buf(),
-            folder: folder.to_path_buf(),
-            ..Self::default()
-        };
+        let mut host = Self::default();
+        (host.logs, host.folder) = (logs.to_path_buf(), folder.to_path_buf());
         let Ok(entries) = std::fs::read_dir(folder) else {
             return host;
         };

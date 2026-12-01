@@ -101,7 +101,13 @@ pub fn spans(text: &str, color_char: Option<char>, color: &mut Option<u8>) -> Ve
                 highlight = !highlight;
                 at += 1;
             }
-            _ if Some(ch) == color_char => at = take_color(&chars, at, color),
+            _ if Some(ch) == color_char => match take_color(&chars, at, color) {
+                Some(next) => at = next,
+                None => {
+                    out.push(ch);
+                    at += 1;
+                }
+            },
             _ => {
                 out.push(ch);
                 at += 1;
@@ -111,19 +117,20 @@ pub fn spans(text: &str, color_char: Option<char>, color: &mut Option<u8>) -> Ve
     found
 }
 
-/// A colour mark at `at`: `\-` the text's colour again, `\hh` a console colour; another is the
-/// character itself (FAR's `GetHelpColor`). The place after it.
-fn take_color(chars: &[char], at: usize, color: &mut Option<u8>) -> usize {
+/// A colour mark at `at`: `\-` the text's colour again, `\hh` a console colour; the place after it.
+/// None: no mark, the character is shown itself (FAR's `GetHelpColor` false, `OutString` prints it:
+/// `C:\Windows` in a file with `CtrlColorChar=\`).
+fn take_color(chars: &[char], at: usize, color: &mut Option<u8>) -> Option<usize> {
     let hex = |offset: usize| chars.get(at + offset).and_then(|ch| ch.to_digit(16));
     if chars.get(at + 1) == Some(&'-') {
         *color = None;
-        return at + 2;
+        return Some(at + 2);
     }
     if let (Some(high), Some(low)) = (hex(1), hex(2)) {
         *color = u8::try_from(high * 16 + low).ok();
-        return at + 3;
+        return Some(at + 3);
     }
-    at + 1
+    None
 }
 
 /// A link's topic from `at` to its closing `@` (`@@` in it: `@`), and the place after it (FAR's

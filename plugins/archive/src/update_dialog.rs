@@ -77,6 +77,7 @@ fn names<const N: usize>(table: &[(Msg, u32); N]) -> Vec<&'static str> {
 /// arclite's `UpdateDialog::show` for an archive that is there.
 pub fn dialog(options: &UpdateOptions) -> Dialog {
     let mut layout = Layout::new(TITLE.text(), 68);
+    layout.set_help("Update");
     layout.label(T_COMPRESSION_LEVEL.text());
     let level = (LEVELS.iter())
         .position(|(_, value)| *value == options.level)

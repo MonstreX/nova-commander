@@ -5,8 +5,6 @@
 //! one that could not be loaded. One window at a time: what comes while another is up waits for it; a
 //! plugin's window without buttons gives way to the next.
 
-use crate::lang::msg;
-use crate::platform::files::AsText as _;
 use std::collections::VecDeque;
 use std::sync::mpsc::Sender;
 
@@ -52,7 +50,7 @@ mod share_up;
 mod config;
 
 pub(in crate::app) use menu::MenuOutcome;
-pub use menu::{PLUGIN_MENU_ROWS_LEFT, PluginMenu};
+pub use menu::{MenuKind, PLUGIN_MENU_ROWS_LEFT, PluginMenu};
 
 /// What waits to be shown.
 #[derive(Debug)]
@@ -61,7 +59,7 @@ pub(super) enum Pending {
     Failure(LoadFailure),
     /// A configuration's menu (and its line) back after it ended, in its turn after the windows the
     /// configuration showed.
-    MenuBack(HotkeyMenu, usize),
+    MenuBack(config::MenuPlace),
 }
 
 impl Pending {
@@ -114,8 +112,8 @@ pub struct Plugins {
     opening: Vec<(crate::vfs::VfsPath, super::Side)>,
     /// A put sent and not ended.
     pub(super) putting: Option<panels::Putting>,
-    /// A configuration sent and not ended: its plugin, and the menu and line that come back after it.
-    configuring: Option<(String, HotkeyMenu, usize)>,
+    /// A configuration sent and not ended: its plugin, and the menu that comes back after it (none).
+    configuring: Option<(String, Option<config::MenuPlace>)>,
     /// A key a plugin's panel's plugin left to the program is being done: the program's own.
     passing: bool,
     /// A panel key its plugin has not answered yet, the keys after it held (FAR's `ProcessPanelInput` is
@@ -132,6 +130,8 @@ pub struct Plugins {
     /// asking them was started in (review D2: answered against that editor only).
     editor_asks: VecDeque<editor_control::EditorAsk>,
     editor_window: Option<u64>,
+    /// Calls the user abandoned, still running (plugin, call): what they ask is not done (R1v F4).
+    abandoned: Vec<(String, u64)>,
     /// An editor key's plugins not told it yet, told in turn (review D11).
     editor_key_rest: Option<editor_control::EditorKeyRest>,
     /// The keys plugins posted (FAR's `ACTL_POSTKEYSEQUENCE`) with the plugin each, done as typed once
@@ -139,8 +139,8 @@ pub struct Plugins {
     posted_keys: std::collections::VecDeque<(String, ratatui::crossterm::event::KeyEvent)>,
     /// The files a plugin's viewer or editor delete as they close (FAR's `VF_DELETEONCLOSE`).
     delete_on_close: Vec<std::path::PathBuf>,
-    /// "Plugins configuration" opened by F11's Alt+Shift+F9: F11's line to come back to after it.
-    commands_back: Option<usize>,
+    /// "Plugins configuration" opened by Alt+Shift+F9 in F11 or the drive menu: that menu back after it.
+    commands_back: Option<config::MenuPlace>,
     /// The plugins that asked to be unloaded themselves, let go once their calls end (FAR's
     /// `UnloadPluginExternal` marks an active one).
     unload_after: Vec<String>,
@@ -270,12 +270,7 @@ impl App {
         ) {
             self.plugins.host.pump_items();
         }
-        while let Some(event) = self.plugins.host.take_event() {
-            match self.take_at_once(event) {
-                Some(event) => self.plugins.waiting.push_back(Pending::Event(event)),
-                None => changed = true,
-            }
-        }
+        changed |= self.take_plugin_events();
         self.close_left_plugin_panels();
         // The handler of the dialog up asks for a window: over the dialog.
         if let Some(over) = self.plugin_window_over_dialog() {
@@ -284,7 +279,7 @@ impl App {
         // A window without buttons gives way; the ends of calls that showed none change nothing. Work the
         // screen waits for (its keys kept for after it) comes first, as other work's windows do.
         while self.plugins.reply.is_none()
-            && (!self.screen_busy() || self.plugins.busy.is_some())
+            && (!self.screen_busy() || self.busy_on_top())
             && let Some(next) = self.plugins.waiting.pop_front()
         {
             changed |= self.show_pending(next);
@@ -308,7 +303,11 @@ impl App {
                 request,
                 reply,
             } => self.plugin_panel_ask(plugin, request, reply),
-            Event::EditorAsk { request, reply, .. } => self.plugin_editor_ask(request, reply),
+            Event::EditorAsk {
+                plugin,
+                request,
+                reply,
+            } => self.plugin_editor_ask(&plugin, request, reply),
             Event::Setting { plugin, key, value } => self.keep_plugin_setting(&plugin, &key, value),
             Event::Synchro { plugin, param } => self.plugins.host.synchro(&plugin, param),
             Event::Configured {
@@ -341,17 +340,8 @@ impl App {
     fn show_pending(&mut self, pending: Pending) -> bool {
         let event = match pending {
             Pending::Event(event) => event,
-            Pending::Failure(failure) => {
-                let lines = vec![
-                    msg!(PlgLoadPluginError, "Error loading plugin").to_string(),
-                    failure.path.text().into_owned(),
-                    failure.reason,
-                ];
-                self.plugins.busy = None;
-                self.show_dialog(Dialog::error(msg!(Error, "Error").text(), lines));
-                return true;
-            }
-            Pending::MenuBack(menu, selected) => return self.plugin_menu_back(menu, selected),
+            Pending::Failure(failure) => return self.show_load_failure(failure),
+            Pending::MenuBack(place) => return self.plugin_menu_back(place),
         };
         match event {
             Event::Done { plugin } => {
@@ -472,10 +462,10 @@ impl App {
             .unwrap_or_else(|| name.to_string())
     }
 
-    /// A window a plugin waits for is up.
+    /// A window a plugin waits for is up (under the help too).
     fn plugin_window_shown(&self) -> bool {
         matches!(
-            &self.overlay,
+            self.behind_help(),
             Some(
                 Overlay::PluginMenu(_)
                     | Overlay::Dialog(Dialog::Form {
@@ -495,7 +485,7 @@ impl App {
 
     fn plugin_busy_shown(&self) -> bool {
         matches!(
-            &self.overlay,
+            self.behind_help(),
             Some(Overlay::Dialog(Dialog::Form {
                 action: FormAction::Plugin(PluginForm::Busy),
                 ..
@@ -555,14 +545,16 @@ impl App {
 
     /// The keys of a plugin's menu.
     pub(super) fn handle_plugin_menu_key(&mut self, mut menu: Box<PluginMenu>, key: KeyEvent) {
-        if menu.commands.is_some() {
-            return self.plugin_commands_key(menu, key);
-        }
-        if menu.tasks.is_some() {
-            return self.task_list_menu_key(menu, key);
-        }
-        if menu.processes.is_some() {
-            return self.process_list_key(menu, key);
+        match menu.kind() {
+            MenuKind::Commands | MenuKind::Config => return self.plugin_commands_key(menu, key),
+            MenuKind::Tasks => return self.task_list_menu_key(menu, key),
+            MenuKind::Processes => return self.process_list_key(menu, key),
+            MenuKind::ViewerMode => return self.viewer_mode_key(menu, key),
+            MenuKind::CodePages => return self.code_page_menu_key(menu, key),
+            MenuKind::Colorer => return self.colorer_menu_key(menu, key),
+            MenuKind::FoundAll => return self.found_all_key(menu, key),
+            MenuKind::Completion => return self.completion_key(menu, key),
+            MenuKind::Plugin => {}
         }
         match menu.handle_key(key) {
             MenuOutcome::Stay => self.overlay = Some(Overlay::PluginMenu(menu)),

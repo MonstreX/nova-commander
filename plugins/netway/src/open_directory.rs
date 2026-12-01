@@ -54,6 +54,7 @@ fn menu_of(lines: &[Line], focused: usize, add: bool) -> Menu {
         false => bookmarks::OPEN_TITLE,
     };
     let mut menu = Menu::new(title.text(), items)
+        .help("OpenDirectory")
         .bottom(bookmarks::HELP.text())
         .selected(focused)
         .break_keys(&BREAK_KEYS)
