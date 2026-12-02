@@ -166,6 +166,8 @@ pub(crate) fn host(version: u32) -> NcHost {
         transfer: crate::program::tests::no_transfer,
         editor: crate::editor::tests::fake_editor,
         texts: crate::lang::tests::no_texts,
+        paste: crate::program::tests::no_paste,
+        encode: crate::program::tests::no_encode,
     }
 }
 

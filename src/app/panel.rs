@@ -79,7 +79,7 @@ pub struct Panel {
     capabilities: Capabilities,
     /// The provider's title and modes (a plugin's panel), as the listing said.
     pub look: PanelLook,
-    /// The plugins' panels under this one (FAR's `PluginsList`, `panel_stack`).
+    /// The plugins' panels under this one (FAR's `PluginsList`, `panel::stack`).
     plugin_stack: Vec<Entered>,
     /// ".." at a plugin's root is going back to the panel under it.
     popping: bool,
@@ -449,9 +449,7 @@ impl Panel {
     }
 }
 
-#[path = "panel_reading.rs"]
 mod reading;
-#[path = "panel_stack.rs"]
 mod stack;
 
 use reading::Reading;

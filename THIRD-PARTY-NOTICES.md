@@ -97,6 +97,11 @@ for its text to go with the program:
 - `untrusted` (github.com/briansmith/untrusted): ISC License, below.
 - `curve25519-dalek`, `ed25519-dalek`, `subtle` (github.com/dalek-cryptography): BSD 3-Clause License, below.
 
+The plugin Checksums (`plugins\checksums`) links `md5`, `sha1`, `sha2`, `sha3`, `crc32fast` and what they
+use, each under the MIT License or the Apache License 2.0 at the user's choice (`cargo tree -p checksums -e
+normal --format "{p} {l}"`). It follows the behaviour of Integrity Checker, a FAR Manager plugin
+(github.com/lazyhamster/IntChecker, GPL 3); none of its code is taken.
+
 ### Apache License 2.0
 
 ```

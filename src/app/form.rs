@@ -10,17 +10,11 @@ use super::line_edit;
 use super::line_input::LineInput;
 use super::masked_input::MaskedInput;
 
-#[path = "form_copy.rs"]
 mod copy;
-#[path = "form_history.rs"]
 mod history;
-#[path = "form_links.rs"]
 mod links;
-#[path = "form_list.rs"]
 mod list;
-#[path = "form_listbox.rs"]
 mod list_box;
-#[path = "form_values.rs"]
 mod values;
 
 pub use history::{EditHistory, HistoryChange, HistoryLine};
@@ -113,7 +107,7 @@ pub enum Control {
         /// In the open list's bottom frame (FAR's `DM_LISTSETTITLES`: "Space Ins").
         bottom_title: Option<String>,
     },
-    /// FAR's `DI_LISTBOX` (`form_listbox`).
+    /// FAR's `DI_LISTBOX` (`form::list_box`).
     ListBox(ListBox),
     /// The default button is pressed by Enter anywhere but on another button; FAR draws it `{ Copy }`.
     Button {
@@ -212,9 +206,9 @@ pub struct Item {
     /// FAR's `DIF_DEFAULTBUTTON` on an edit line: Enter there closes the form with it.
     pub closes: bool,
     pub place: Place,
-    /// FAR's `DIF_HISTORY` on an edit line (`form_history`).
+    /// FAR's `DIF_HISTORY` on an edit line (`form::history`).
     pub history: Option<Box<EditHistory>>,
-    /// The check box it follows (`form_links`).
+    /// The check box it follows (`form::links`).
     pub follows: Option<usize>,
     /// Drawn in the dialog's highlight colour (FAR's `DN_CTLCOLORDLGITEM` giving it `Colors[1]`).
     pub highlighted: bool,
@@ -298,7 +292,7 @@ pub struct Form {
     pub focus: usize,
     /// FAR's warning dialog (`MSG_WARNING`): the warning colours.
     pub warning: bool,
-    /// A message's whole text for Ctrl+C / Ctrl+Ins, and its "Copy" button (`form_copy`).
+    /// A message's whole text for Ctrl+C / Ctrl+Ins, and its "Copy" button (`form::copy`).
     pub copy_text: Option<String>,
     pub copy_button: Option<usize>,
 }

@@ -67,6 +67,34 @@ pub(crate) unsafe extern "C" fn no_clipboard(_context: *mut c_void, text: NcStr)
     0
 }
 
+/// The clipboard holds "pasted".
+pub(crate) unsafe extern "C" fn no_paste(_context: *mut c_void, text: *mut NcStr) -> i32 {
+    heard("paste".to_string());
+    // SAFETY: the SDK hands a writable place; the text is static.
+    unsafe { text.write(NcStr::new("pasted")) };
+    0
+}
+
+/// No code page but the ANSI one, its bytes the text's own.
+pub(crate) unsafe extern "C" fn no_encode(
+    _context: *mut c_void,
+    code_page: u32,
+    text: NcStr,
+    bytes: *mut *const u8,
+    len: *mut usize,
+) -> i32 {
+    if code_page != api::CODE_PAGE_ANSI {
+        return -1;
+    }
+    // SAFETY: the SDK's text lives through the call, its places are writable; the bytes handed back
+    // are the text's own, read before the call ends.
+    unsafe {
+        bytes.write(text.ptr);
+        len.write(text.len);
+    }
+    0
+}
+
 pub(crate) unsafe extern "C" fn no_show_help(_context: *mut c_void, _topic: NcStr) -> i32 {
     -1
 }
@@ -224,6 +252,26 @@ fn the_program_answers_as_the_plugin_reads_it_and_a_synchro_comes_back() {
         heard.contains(&"plugins 2 tmppanel".to_string()),
         "{heard:?}"
     );
+}
+
+/// API 15: the clipboard's text read, a text written in a page the host has; one it has not, none.
+#[test]
+fn the_clipboard_is_read_and_a_text_encoded_by_the_host() {
+    let table = host(API_VERSION);
+    let fake = Host {
+        table: &raw const table,
+    };
+    assert_eq!(fake.clipboard().as_deref(), Some("pasted"));
+    assert_eq!(
+        fake.encode(crate::CodePage::Ansi, "text").as_deref(),
+        Some(&b"text"[..])
+    );
+    assert_eq!(fake.encode(crate::CodePage::Ansi, ""), Some(Vec::new()));
+    assert_eq!(fake.encode(crate::CodePage::Oem, "text"), None, "refused");
+    let heard = HEARD
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    assert!(heard.contains(&"paste".to_string()), "{heard:?}");
 }
 
 /// API 9's copy handed to the program: its instance, folder, names, disk folder and flags as sent; a

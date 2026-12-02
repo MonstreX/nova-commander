@@ -22,7 +22,6 @@ use super::options::MenuClick;
 use super::{App, Completion, Dialog, HistoryLine, Overlay};
 use crate::platform;
 
-#[path = "mouse_menu_bar.rs"]
 mod bar;
 
 /// A rectangle of the screen.

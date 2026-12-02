@@ -455,7 +455,7 @@ fn the_menu_behind_a_dialog_is_dropped_when_the_panels_are_gone() {
         panic!("no menu");
     };
     app.history.behind = Some(open);
-    app.main_view = MainView::CommandOutput;
+    app.layout.main_view = MainView::CommandOutput;
     app.resume_history_menu();
     assert!(app.overlay.is_none() && app.history.behind.is_none());
 }

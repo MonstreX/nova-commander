@@ -262,8 +262,8 @@ fn draw_screen(frame: &mut Frame, area: Rect, app: &mut App) -> Option<Position>
     let held = (app.held, app.prefs.clock, app.front_can_lose_focus());
     match &mut app.screen {
         // Ctrl+O in the viewer or the editor: FAR's user screen behind them until a key.
-        Screen::Viewer(_) | Screen::Editor(_) if app.backdrop => {
-            let view = app.user_screen.as_ref().map(UserScreen::view);
+        Screen::Viewer(_) | Screen::Editor(_) if app.layout.backdrop => {
+            let view = app.terminal.user_screen.as_ref().map(UserScreen::view);
             terminal::draw_screen(frame, area, view.as_ref());
             None
         }
@@ -274,8 +274,8 @@ fn draw_screen(frame: &mut Frame, area: Rect, app: &mut App) -> Option<Position>
 }
 
 fn draw_main(frame: &mut Frame, area: Rect, app: &mut App) -> Option<Position> {
-    let view = app.user_screen.as_ref().map(UserScreen::view);
-    match app.main_view {
+    let view = app.terminal.user_screen.as_ref().map(UserScreen::view);
+    match app.layout.main_view {
         MainView::Panels => {}
         MainView::CommandOutput => {
             app.mouse.terminal = Some(form::cells(area));
@@ -283,7 +283,7 @@ fn draw_main(frame: &mut Frame, area: Rect, app: &mut App) -> Option<Position> {
         }
         MainView::Guest => {
             app.mouse.terminal = Some(form::cells(guest_frame::shell_area(area)));
-            return guest_frame::draw(frame, area, app.guest.as_ref(), app.prefs.clock);
+            return guest_frame::draw(frame, area, app.terminal.guest.as_ref(), app.prefs.clock);
         }
         MainView::Detached(index) => {
             app.mouse.terminal = Some(form::cells(area));
@@ -301,7 +301,7 @@ fn draw_main(frame: &mut Frame, area: Rect, app: &mut App) -> Option<Position> {
         .clone()
         .filter(|_| app.overlay.is_none() && app.shown_task.is_none());
     let above_bottom = area.height - bottom_rows;
-    let decrement = app.height_decrement.min(above_bottom);
+    let decrement = app.layout.height_decrement.min(above_bottom);
     let panels_height = above_bottom - decrement;
     let behind = Rect::new(area.x, area.y, area.width, above_bottom);
     terminal::draw_above_cursor(frame, behind, view.as_ref());
@@ -325,7 +325,7 @@ fn draw_main(frame: &mut Frame, area: Rect, app: &mut App) -> Option<Position> {
         area.y,
         app,
     );
-    if app.show_key_bar {
+    if app.layout.show_key_bar {
         let keys_area = Rect::new(area.x, area.y + above_bottom + 1, area.width, 1);
         let own = app.plugin_key_labels(app.held);
         let ends = keybar::draw(frame, keys_area, &key_labels(app, &own));
@@ -466,7 +466,7 @@ fn panel_rects(area: Rect, app: &App) -> [Option<Rect>; 2] {
         rects[active] = Some(area);
         return rects;
     }
-    let (left_width, right_width) = panel_widths(area.width, app.width_decrement);
+    let (left_width, right_width) = panel_widths(area.width, app.layout.width_decrement);
     let left = Rect::new(area.x, area.y, left_width, area.height);
     let right = Rect::new(area.x + left_width, area.y, right_width, area.height);
     [shown(0).then_some(left), shown(1).then_some(right)]
@@ -477,7 +477,7 @@ fn active_panel_rect(area: Rect, app: &App) -> Rect {
     let height = area
         .height
         .saturating_sub(app.bottom_rows())
-        .saturating_sub(app.height_decrement);
+        .saturating_sub(app.layout.height_decrement);
     let panels = Rect::new(area.x, area.y, area.width, height);
     panel_rects(panels, app)[app.active.index()].unwrap_or(panels)
 }

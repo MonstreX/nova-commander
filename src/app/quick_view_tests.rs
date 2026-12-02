@@ -295,7 +295,7 @@ fn an_association_chosen_later_runs_on_the_file_shown() {
     }
     let b = temp.path().join("b.txt").display().to_string();
     assert_eq!(
-        app.environment.value_set("NC_ASSOC"),
+        app.terminal.environment.value_set("NC_ASSOC"),
         Some(b),
         "not the hidden list's item"
     );

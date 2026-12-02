@@ -1,7 +1,7 @@
 //! The host's functions beyond the panels and the windows (API 3, P6.0e; FAR's `AdvControl`,
 //! `FileFilterControl`, `CopyToClipboard`, `ShowHelp`): `NcHost::synchro` (any thread), `post_keys`,
-//! `screen`, `filter`, `clipboard` and `show_help` (the plugin's thread), each asked of the program as the
-//! panels' requests are and its answer waited for.
+//! `screen`, `filter`, `clipboard`, `paste` (API 15) and `show_help` (the plugin's thread), each asked of
+//! the program as the panels' requests are and its answer waited for.
 
 use std::ffi::c_void;
 
@@ -29,7 +29,7 @@ pub unsafe extern "C" fn synchro(context: *mut c_void, param: u64) {
         return;
     }
     let _ = context.events.send(Event::Synchro {
-        plugin: context.plugin.clone(),
+        plugin: context.plugin.to_string(),
         param,
     });
 }
@@ -85,6 +85,26 @@ pub unsafe extern "C" fn transfer(
 /// `NcHost::clipboard` (FAR's `CopyToClipboard`).
 pub unsafe extern "C" fn clipboard(context: *mut c_void, value: NcStr) -> i32 {
     done(context, PanelRequest::Clipboard(text(value)))
+}
+
+/// `NcHost::paste` (API 15, FAR's `PasteFromClipboard`): the clipboard's text, empty when it holds
+/// none, kept in the context until the next answer.
+pub unsafe extern "C" fn paste(raw: *mut c_void, out: *mut NcStr) -> i32 {
+    // SAFETY: the host's own context, handed back by the plugin.
+    let Some(context) = (unsafe { context(raw) }) else {
+        return -1;
+    };
+    let Some(PanelAnswer::Text(pasted)) = ask(context, PanelRequest::Paste) else {
+        return -1;
+    };
+    let mut answer = context.answer.borrow_mut();
+    *answer = pasted;
+    if !out.is_null() {
+        // SAFETY: the plugin hands a writable `NcStr` or null; the text stays in the context until the
+        // next answer replaces it.
+        unsafe { out.write(NcStr::new(&answer)) };
+    }
+    0
 }
 
 /// `NcHost::show_help` (FAR's `ShowHelp`): the topic as a link into the plugin's file (none: its

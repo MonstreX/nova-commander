@@ -128,6 +128,7 @@ mod shortcuts_menu;
 mod sorting;
 mod task_windows;
 pub use task_windows::TASK_LIST_ROWS_LEFT;
+mod console_title;
 mod terminal_keys;
 pub mod text_cut;
 mod text_screen_keys;
@@ -140,6 +141,7 @@ mod transfer_question;
 mod transfer_tests;
 pub mod tree_panel;
 mod typed_local;
+mod updates;
 mod user_menu;
 mod user_menu_edit;
 mod user_menu_run;
@@ -153,7 +155,7 @@ mod waiting;
 mod windows;
 
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use ratatui::crossterm::event::KeyEvent;
 
@@ -211,7 +213,6 @@ pub use vmenu_keys::{shown_chars, with_hotkey};
 
 use crate::jobs::tasks::TaskList;
 use crate::settings::Settings;
-use crate::terminal::{Environment, Session, Shell, UserScreen};
 
 const MIN_PANEL_ROWS: u16 = 6;
 
@@ -243,18 +244,8 @@ pub struct App {
     pub command_line: LineInput,
     /// Where Ctrl+Ins copies to and Shift+Ins pastes from.
     pub clipboard: Box<dyn clipboard::Clipboard>,
-    /// FAR's user screen, where command lines run (ADR-0006).
-    pub user_screen: Option<UserScreen>,
-    /// Commands sent to the background with their user screens (the Screens list).
-    pub detached: Vec<detached::DetachedCommand>,
-    /// Variables set with `set` on the command line; every command gets them.
-    environment: Environment,
-    /// The guest shell (Alt+Shift+T), started on first use.
-    pub guest: Option<Session>,
-    /// Which shell the guest is.
-    pub shell: Shell,
-    /// The user's own shells, after the system's in the lists.
-    pub user_shells: Vec<Shell>,
+    /// The user screen, the commands in the background, the guest shell and the shells.
+    pub terminal: app_state::Terminal,
     /// FAR's files highlighting: the groups as kept and as made for the panels.
     pub highlighting: highlighting::Highlighting,
     pub panel_modes: PanelModes,
@@ -262,39 +253,20 @@ pub struct App {
     filters: filters::FilterState,
     /// Alt+F7.
     find: find::FindState,
-    /// The code page menu's favourites, names and mode (Shift+F8).
-    code_pages: crate::settings::CodePageSettings,
-    syntax_types: crate::settings::SyntaxTypeSettings,
-    viewer_settings: crate::settings::ViewerSettings,
-    editor_settings: crate::settings::EditorSettings,
-    /// Ctrl+O in the viewer or the editor: the user screen until a key (FAR's `ShowBackground`).
-    pub backdrop: bool,
     /// The viewer's places kept between runs (`settings::positions`); none in the tests.
     pub positions: Option<std::path::PathBuf>,
     /// The viewer's search as its dialog was left (FAR's shared search parameters, for the session).
     viewer_search: viewer::search::SearchParams,
-    pub main_view: MainView,
-    /// Rows the panels are made shorter by to show terminal lines (FAR's Ctrl+Up/Ctrl+Down).
-    pub height_decrement: u16,
-    /// Columns the left panel is made narrower by (FAR's `WidthDecrement`, Ctrl+Left / Ctrl+Right).
-    pub width_decrement: i16,
-    /// The key bar is shown (Ctrl+B).
-    pub show_key_bar: bool,
-    /// The command line just typed into the guest shell and when: until the shell echoes it, its
-    /// screen does not show it yet.
-    given_input: Option<(String, usize, Instant)>,
+    /// The screen's size and what it shows: the main view, the panels' heights and widths, the key bar.
+    pub layout: app_state::Layout,
     /// Hidden and system files are listed (Ctrl+H).
     pub show_hidden: bool,
     /// Disk work the keys wait for (`waiting`).
     waiting: Option<waiting::Waiting>,
-    /// The window Esc's notice came over when it stopped waiting for work, back after the notice.
-    stopped_under: Option<Overlay>,
     /// Files of panels that are no disk's copied for the viewer or the editor (`extracted`).
     extracted: Vec<extracted::Extracted>,
     /// The viewers, the editors and the panels behind the window in front (`windows`).
     windows: windows::Windows,
-    /// A device came or left while work ran: the open drive menu is read again after it.
-    devices_pending: bool,
     /// Ctrl+L: the info panel in place of one side's files.
     pub info_panel: Option<InfoPanel>,
     pub tree_panel: Option<tree_panel::TreePanel>,
@@ -305,16 +277,12 @@ pub struct App {
     pub themes: themes::Themes,
     /// The console's 16 colours are set to the theme's (`screen.consolePalette`).
     pub console_palette: bool,
-    /// Characters pressed and not yet released: tells an Alt code from a key release.
-    releases: keyboard::Releases,
     /// Modifier keys held now, for FAR's key bar labels (set by the event loop).
     pub held: crate::platform::input::Modifiers,
     /// The mouse: whether it is the program's, where the panels are, a button held.
     pub mouse: mouse::MouseState,
     /// Where the dialog in front stands (`dialog_move`).
     pub dialog_place: dialog_move::DialogPlace,
-    /// Shift+F9 / Options > Save setup: the caller saves the settings now.
-    save_requested: bool,
     /// The switches of Options that live nowhere else.
     pub prefs: options::Preferences,
     /// Copies and moves (F5 / F6) running, queued or ended (ADR-0010).
@@ -326,18 +294,12 @@ pub struct App {
     user_menu: user_menu::UserMenuState,
     edit_lists: edit_list::EditListState,
     shortcuts: shortcuts::ShortcutState,
-    /// Folders that could not be entered after the panel stopped waiting: shown when no dialog is up,
-    /// so the one the user opened meanwhile is not replaced.
-    late_failures: Vec<(String, std::io::Error)>,
     history: history::HistoryState,
     /// The list under the command line while typing.
     pub completion: Option<completion::Completion>,
-    width: u16,
-    height: u16,
-    quit: bool,
     /// What the settings give the work (`app_state::Config`).
     config: app_state::Config,
-    /// The tasks' side of the screen.
+    /// The work under way: the tasks' side of the screen, the flags of what runs, the end.
     work: app_state::Work,
     /// What the session keeps for the next time.
     remembered: app_state::Remembered,
@@ -355,34 +317,34 @@ impl App {
             overlay: None,
             command_line: LineInput::default(),
             clipboard: clipboard::for_app(),
-            user_screen: None,
-            detached: Vec::new(),
-            environment: Environment::default(),
-            guest: None,
-            shell: persist::shell_from_id(&settings.shell, &persist::user_shells(settings)),
-            user_shells: persist::user_shells(settings),
+            terminal: app_state::Terminal {
+                user_screen: None,
+                detached: Vec::new(),
+                environment: crate::terminal::Environment::default(),
+                guest: None,
+                shell: persist::shell_from_id(&settings.shell, &persist::user_shells(settings)),
+                user_shells: persist::user_shells(settings),
+                given_input: None,
+            },
             filters: filters::FilterState::saved(settings),
             highlighting: persist::highlighting(settings),
             panel_modes: persist::panel_modes(settings),
             find: find::FindState::saved(settings),
-            code_pages: settings.code_pages.clone(),
-            syntax_types: settings.syntax_types.clone(),
-            viewer_settings: settings.viewer.clone(),
-            editor_settings: settings.editor.clone(),
-            backdrop: false,
             positions: None,
             viewer_search: viewer::search::SearchParams::default(),
-            main_view: MainView::Panels,
-            height_decrement: settings.height_decrement,
-            width_decrement: settings.width_decrement,
-            show_key_bar: settings.show_key_bar,
-            given_input: None,
-            releases: keyboard::Releases::default(),
+            layout: app_state::Layout {
+                main_view: MainView::Panels,
+                height_decrement: settings.height_decrement,
+                width_decrement: settings.width_decrement,
+                show_key_bar: settings.show_key_bar,
+                backdrop: false,
+                width,
+                height,
+            },
             themes: themes::Themes::new(&settings.theme),
             console_palette: settings.console_palette,
             mouse: mouse::MouseState::new(settings.mouse),
             dialog_place: dialog_move::DialogPlace::default(),
-            save_requested: false,
             prefs: options::Preferences::from_settings(settings),
             tasks: TaskList::new(Duration::from_secs(settings.keep_finished_tasks)),
             shown_task: None,
@@ -390,23 +352,17 @@ impl App {
             user_menu: user_menu::UserMenuState::default(),
             edit_lists: edit_list::EditListState::default(),
             shortcuts: shortcuts::ShortcutState::new(&settings.folder_shortcuts),
-            late_failures: Vec::new(),
             held: crate::platform::input::Modifiers::default(),
             show_hidden: settings.show_hidden,
             waiting: None,
-            stopped_under: None,
             extracted: Vec::new(),
             windows: windows::Windows::default(),
-            devices_pending: false,
             info_panel: None,
             tree_panel: None,
             quick_view: None,
             plugins: plugins::Plugins::keeping(settings),
             history: history::HistoryState::default(),
             completion: None,
-            width,
-            height,
-            quit: false,
             config: app_state::Config::saved(settings),
             work: app_state::Work::default(),
             remembered: app_state::Remembered::saved(settings),
@@ -436,11 +392,11 @@ impl App {
 
     /// Whether "Save setup" was chosen since the last call.
     pub fn take_save_request(&mut self) -> bool {
-        std::mem::take(&mut self.save_requested)
+        std::mem::take(&mut self.work.save_requested)
     }
 
     pub fn should_quit(&self) -> bool {
-        self.quit
+        self.work.quit
     }
 
     pub fn active_panel(&self) -> &Panel {
@@ -481,14 +437,14 @@ impl App {
 
     /// The window lost or got the keyboard: keys held now were released in another window.
     pub fn focus_changed(&mut self) {
-        self.releases.forget_held();
+        self.work.releases.forget_held();
         self.mouse_focus_lost();
         self.mouse.forget_front();
     }
 
     pub fn handle_key(&mut self, key: KeyEvent) {
         // Windows reports key releases too; only presses, auto-repeats and Alt codes are actions.
-        let Some(key) = self.releases.action(key) else {
+        let Some(key) = self.work.releases.action(key) else {
             return;
         };
         self.mouse.forget_front();
@@ -525,7 +481,7 @@ impl App {
             return;
         }
         match &mut self.screen {
-            Screen::Panels => match self.main_view {
+            Screen::Panels => match self.layout.main_view {
                 MainView::Panels => keys::handle_panels_key(self, key),
                 MainView::CommandOutput => self.handle_command_output_key(key),
                 MainView::Guest => self.handle_guest_key(key),
@@ -551,15 +507,15 @@ impl App {
                 Polled::Failed(title, error) => {
                     // The title's "Reading" goes even while a dialog holds the message back.
                     changed = true;
-                    self.late_failures.push((title, error));
+                    self.work.late_failures.push((title, error));
                 }
             }
             if let Some(folder) = panel.take_pushed() {
-                self.environment.push_dir(&folder);
+                self.terminal.environment.push_dir(&folder);
             }
         }
-        if !self.screen_busy() && !self.late_failures.is_empty() {
-            let (title, error) = self.late_failures.remove(0);
+        if !self.screen_busy() && !self.work.late_failures.is_empty() {
+            let (title, error) = self.work.late_failures.remove(0);
             self.show_error(&title, &error);
             changed = true;
         }
@@ -570,14 +526,14 @@ impl App {
     /// viewer, editor or running command over them.
     fn panels_on_screen(&self) -> bool {
         matches!(self.screen, Screen::Panels)
-            && self.main_view == MainView::Panels
+            && self.layout.main_view == MainView::Panels
             && self.overlay.is_none()
     }
 
     pub fn resize(&mut self, width: u16, height: u16) {
         self.mouse.forget_front();
-        self.width = width;
-        self.height = height;
+        self.layout.width = width;
+        self.layout.height = height;
         self.clamp_height_decrement();
         self.clamp_width_decrement();
         self.resize_terminal();

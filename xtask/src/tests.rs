@@ -105,6 +105,103 @@ fn workspace() -> (Temp, PathBuf, PathBuf, PathBuf) {
 }
 
 #[test]
+fn the_package_lists_only_the_files_it_wrote() {
+    let (_temp, root, built, folder) = workspace();
+    write(&folder.join("settings").join("settings.json"), "the user's");
+    package(&root, &built, &folder, Plugins::Real).unwrap();
+    let list = read(&folder.join(MANIFEST));
+    let names: Vec<&str> = list.lines().collect();
+    for written in [
+        exe().as_str(),
+        "LICENSE",
+        "THIRD-PARTY-NOTICES.md",
+        "NovaEng.lng",
+        "plugins/real/plugin.json",
+        MANIFEST,
+    ] {
+        assert!(names.contains(&written), "{written} in {names:?}");
+    }
+    let real = format!("plugins/real/{}", library("real_lib"));
+    assert!(names.contains(&real.as_str()), "{names:?}");
+    for theirs in [
+        "settings/settings.json",
+        "plugins/foreign/keep.txt",
+        "plugins/real/stale.txt",
+    ] {
+        assert!(!names.contains(&theirs), "{theirs} not the package's");
+    }
+    assert!(names.iter().all(|name| !name.contains('\\')), "{names:?}");
+    let mut sorted = names.clone();
+    sorted.sort();
+    assert_eq!(names, sorted);
+}
+
+#[test]
+fn the_package_lists_its_languages_help_schemes_and_plugins_files_too() {
+    let (_temp, root, built, folder) = workspace();
+    write(
+        &root.join("assets").join("help").join("NovaEng.hlf"),
+        "help\n",
+    );
+    let real = root.join("plugins").join("real");
+    write(
+        &real.join("src").join("lib.rs"),
+        "const T: Msg = msg!(RealTitle, \"Real\");",
+    );
+    write(
+        &real.join("lang").join("RealRus.lng"),
+        ".Language=Russian,Russian\nRealTitle=\"Настоящий\"\n",
+    );
+    write(&real.join("help").join("RealEng.hlf"), "help\n");
+    package(&root, &built, &folder, Plugins::Real).unwrap();
+    let list = read(&folder.join(MANIFEST));
+    let names: Vec<&str> = list.lines().collect();
+    for written in [
+        "NovaRus.lng",
+        "NovaEng.hlf",
+        "hrc/catalog.xml",
+        "hrc/base/c.hrc",
+        "plugins/real/RealEng.lng",
+        "plugins/real/RealRus.lng",
+        "plugins/real/RealEng.hlf",
+    ] {
+        assert!(names.contains(&written), "{written} in {names:?}");
+    }
+    let probe = format!("plugins/probe/{}", library("probe"));
+    for not_written in ["hrc/mine.hrc", "plugins/probe/plugin.json", &probe] {
+        assert!(!names.contains(&not_written), "{not_written} in {names:?}");
+    }
+}
+
+#[test]
+fn the_builds_own_folder_lists_its_program_left_in_place() {
+    let (_temp, root, built, _folder) = workspace();
+    package(&root, &built, &built, Plugins::Real).unwrap();
+    let list = read(&built.join(MANIFEST));
+    assert!(list.lines().any(|name| name == exe()), "{list}");
+}
+
+#[test]
+fn a_packaging_that_failed_lists_nothing_in_the_next_one() {
+    let (_temp, root, built, folder) = workspace();
+    let schemes = root.join("assets").join("colorer").join("hrc");
+    write(&schemes.join("extra.hrc"), "a scheme the repository drops");
+    let languages = root.join("assets").join("lang");
+    let away = root.join("assets").join("lang-away");
+    std::fs::rename(&languages, &away).unwrap();
+    assert!(package(&root, &built, &folder, Plugins::Real).is_err());
+    std::fs::rename(&away, &languages).unwrap();
+    std::fs::remove_file(schemes.join("extra.hrc")).unwrap();
+    package(&root, &built, &folder, Plugins::Real).unwrap();
+    let list = read(&folder.join(MANIFEST));
+    assert!(
+        !list.lines().any(|name| name == "hrc/extra.hrc"),
+        "the failed packaging's file is not this one's: {list}"
+    );
+    assert!(list.lines().any(|name| name == "hrc/catalog.xml"), "{list}");
+}
+
+#[test]
 fn the_program_and_its_plugins_are_laid_out_without_the_test_ones() {
     let (_temp, root, built, folder) = workspace();
     package(&root, &built, &folder, Plugins::Real).unwrap();
@@ -354,6 +451,8 @@ fn the_archive_holds_what_was_laid_out_only() {
         (folder.parent().unwrap(), "portable")
     );
     let mut expected = vec![
+        // The updater reads it from the package (ADR-0036).
+        format!("portable/{MANIFEST}"),
         "portable/LICENSE".to_string(),
         "portable/THIRD-PARTY-NOTICES.md".to_string(),
         "portable/hrc".to_string(),

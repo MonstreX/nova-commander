@@ -94,7 +94,7 @@ impl App {
         if raw {
             return self.save_shortcut(list, at, shortcut);
         }
-        let place = VfsPath::parse(&self.environment.expand(&shortcut.folder));
+        let place = VfsPath::parse(&self.terminal.environment.expand(&shortcut.folder));
         let Some(place) = place.as_local().map(std::path::Path::to_path_buf) else {
             return self.save_shortcut(list, at, shortcut);
         };

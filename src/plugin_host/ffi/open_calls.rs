@@ -1,6 +1,6 @@
 //! A plugin opened by the command line or by a file (ADR-0016 §14, FAR's `OpenW` with `OPEN_COMMANDLINE`
 //! and `OPEN_ANALYSE`), its answer read as a key's; and the program's code pages for a plugin's texts
-//! (`NcHost::decode`, FAR's `MultiByteToWideChar`).
+//! (`NcHost::decode`, FAR's `MultiByteToWideChar`; `NcHost::encode`, its `WideCharToMultiByte`).
 
 use std::ffi::c_void;
 use std::path::Path;
@@ -10,7 +10,9 @@ use nc_plugin_api::{CODE_PAGE_ANSI, CODE_PAGE_OEM, NcKeyAnswer, NcStr};
 use super::calls::context;
 use super::panel_keys::answer_of;
 use super::{KeyAnswer, Loaded};
-use crate::platform::locale::{ansi_code_page, decode_page, installed_code_pages, oem_code_page};
+use crate::platform::locale::{
+    ansi_code_page, decode_page, encode_page, installed_code_pages, oem_code_page,
+};
 
 /// UTF-8's page: decoded whether the system lists it or not.
 const UTF8: u32 = 65001;
@@ -161,6 +163,40 @@ pub unsafe extern "C" fn decode(
         // SAFETY: the plugin hands a writable `NcStr` or null; the text stays in the context until the
         // next answer replaces it.
         unsafe { text.write(NcStr::new(&answer)) };
+    }
+    0
+}
+
+/// `NcHost::encode` (API 15, FAR's `WideCharToMultiByte`).
+pub unsafe extern "C" fn encode(
+    context: *mut c_void,
+    code_page: u32,
+    text: NcStr,
+    bytes: *mut *const u8,
+    len: *mut usize,
+) -> i32 {
+    // SAFETY: the host's own context, handed back by the plugin.
+    let Some(context) = (unsafe { self::context(context) }) else {
+        return -1;
+    };
+    let Some(page) = page_number(code_page) else {
+        return -1;
+    };
+    // Review R46: a length past the most text taken is not read.
+    if text.len > super::MOST_TEXT {
+        return -1;
+    }
+    let mut answer = context.bytes.borrow_mut();
+    *answer = encode_page(page, &super::text(text));
+    // SAFETY: the plugin hands writable places or nulls; the bytes stay in the context until the next
+    // answer replaces them.
+    unsafe {
+        if !bytes.is_null() {
+            bytes.write(answer.as_ptr());
+        }
+        if !len.is_null() {
+            len.write(answer.len());
+        }
     }
     0
 }

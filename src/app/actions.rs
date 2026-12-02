@@ -55,6 +55,7 @@ impl App {
             Command::EditNew => self.ask_edit_new(),
             Command::ChooseTheme => self.choose_theme(),
             Command::Languages => self.choose_languages(),
+            Command::CheckUpdates => self.check_for_updates(),
             Command::OpenMenu => self.overlay = Some(Overlay::Menu(self.first_menu())),
             Command::OpenLastMenuItem => self.open_last_menu_item(),
             Command::View | Command::ViewAlt | Command::ViewInternal => self.open_by_key(command),
@@ -262,7 +263,9 @@ impl App {
     pub(super) fn finish_confirm(&mut self, action: ConfirmAction, button: usize) {
         match (action, button) {
             (ConfirmAction::Quit, 0) => self.finish_quit(),
-            (ConfirmAction::SaveSetup, 0) => self.save_requested = true,
+            (ConfirmAction::SaveSetup, 0) => self.work.save_requested = true,
+            (ConfirmAction::Update(release), 0) => self.update_to(*release),
+            (ConfirmAction::UpdatedExit, 0) => self.ask_quit(),
             (ConfirmAction::EditNewPath(path, page), 0) => {
                 return self.edit_new_in_missing_folder(&path, page);
             }
@@ -393,14 +396,14 @@ impl App {
     }
 
     fn choose_shell(&mut self) {
-        let shells = terminal::available_shells(&self.user_shells);
+        let shells = terminal::available_shells(&self.terminal.user_shells);
         let items = shells
             .iter()
             .map(|shell| shell.title().to_string())
             .collect();
         let cursor = shells
             .iter()
-            .position(|shell| shell.id() == self.shell.id())
+            .position(|shell| shell.id() == self.terminal.shell.id())
             .unwrap_or(0);
         self.show_dialog(Dialog::List {
             title: msg!(TrShell, "Shell").to_string(),
@@ -456,9 +459,12 @@ impl App {
     /// A viewer on `path` with the settings and the place kept for the file.
     fn new_viewer(&self, path: &std::path::Path, list: Vec<std::path::PathBuf>) -> Box<Viewer> {
         let mut viewer = Box::new(Viewer::open(path));
-        viewer.apply_settings(&self.viewer_settings);
+        viewer.apply_settings(&self.config.viewer_settings);
         viewer.copy = self.is_extracted(path);
-        if let (true, Some(store)) = (self.viewer_settings.keeps_positions(), &self.positions) {
+        if let (true, Some(store)) = (
+            self.config.viewer_settings.keeps_positions(),
+            &self.positions,
+        ) {
             let file = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
             if let Some(place) = crate::settings::positions::viewer_position(store, &file) {
                 viewer.restore_position(place);

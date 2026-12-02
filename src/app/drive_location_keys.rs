@@ -49,7 +49,7 @@ pub(super) fn place_key(drive: &Drive, kept: &BTreeMap<String, String>) -> Optio
 }
 
 impl App {
-    /// far2l's keys of the location menu (its own and its bookmarks', `drive_menu_bookmarks`) and of
+    /// far2l's keys of the location menu (its own and its bookmarks', `drive_menu::bookmarks`) and of
     /// the selected place; false for other keys or a drive.
     pub(super) fn location_key(&mut self, menu: &DriveMenu, key: KeyEvent) -> bool {
         if self.location_menu_key(menu, key) {

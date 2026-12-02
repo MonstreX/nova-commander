@@ -517,3 +517,6 @@ mod sync;
 
 #[path = "background_files_tests.rs"]
 mod background_files;
+
+#[path = "remote_sum_server_tests.rs"]
+mod remote_sum;

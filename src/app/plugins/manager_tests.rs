@@ -14,7 +14,7 @@ use crate::vfs::VfsPath;
 fn app_with(name: &str, markers: &[(&str, &str)]) -> (tempfile::TempDir, App) {
     let temp = tempfile::tempdir().unwrap();
     let manifest =
-        format!(r#"{{"name": "{name}", "version": "1", "api": 14, "library": "probe"}}"#);
+        format!(r#"{{"name": "{name}", "version": "1", "api": 15, "library": "probe"}}"#);
     let place = install_probe(temp.path(), name, &manifest);
     for (marker, text) in markers {
         std::fs::write(place.join(marker), text).unwrap();
@@ -158,7 +158,7 @@ fn a_plugin_unloading_itself_is_let_go_as_its_call_ends() {
 #[test]
 fn a_plugin_unloads_another_whose_requests_are_dropped() {
     let (temp, mut app) = app_with("managerfive", &[("commands.txt", "Unload managersix")]);
-    let manifest = r#"{"name": "managersix", "version": "1", "api": 14, "library": "probe"}"#;
+    let manifest = r#"{"name": "managersix", "version": "1", "api": 15, "library": "probe"}"#;
     install_probe(temp.path(), "managersix", manifest);
     app.set_plugins(load(temp.path(), &|_| true));
     assert_eq!(app.plugins.host.plugins.len(), 2);

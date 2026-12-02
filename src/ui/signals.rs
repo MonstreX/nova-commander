@@ -14,8 +14,8 @@ use ratatui::crossterm::terminal::SetTitle;
 use crate::app::{App, MainView, TaskTitle};
 use crate::platform;
 
-/// The program's name after the task in the title, as FAR puts `- Far`.
-const PROGRAM: &str = "nova-commander";
+/// The program's name after the window's or the task's title, as FAR puts `- Far`.
+const PROGRAM: &str = "Nova Commander";
 
 pub struct Signals {
     /// The console's title before the first task; `None` when it could not be read.
@@ -24,6 +24,8 @@ pub struct Signals {
     user: Option<String>,
     /// The screen's own title shown (`App::screen_title`), over the `title` command's.
     screen: Option<String>,
+    /// The panels' title (`App::panels_title`), under the `title` command's.
+    panels: Option<String>,
     shown: Option<TaskTitle>,
     /// FAR's cursor is shown (`None`: nothing set yet).
     far_cursor: Option<bool>,
@@ -40,6 +42,7 @@ impl Signals {
             original,
             user: None,
             screen: None,
+            panels: None,
             shown: None,
             far_cursor: None,
         }
@@ -48,18 +51,20 @@ impl Signals {
     /// Called once per loop of the event loop: changes the title and the taskbar progress when they
     /// change; flashes the taskbar button for a task that ended while the console was not in front.
     pub fn update(&mut self, app: &mut App, focused: bool) -> io::Result<()> {
-        self.update_cursor(far_cursor(app.main_view));
+        self.update_cursor(far_cursor(app.layout.main_view));
         if app.take_task_ended() && !focused {
             platform::process::flash_console_window();
         }
         let user = app.take_user_title();
         let screen = app.screen_title();
-        let base_changed = user.is_some() || screen != self.screen;
+        let panels = app.panels_title();
+        let base_changed = user.is_some() || screen != self.screen || panels != self.panels;
         if let Some(title) = user {
             // FAR: an empty title is none.
             self.user = (!title.is_empty()).then_some(title);
         }
         self.screen = screen;
+        self.panels = panels;
         let wanted = app.task_title();
         if wanted == self.shown {
             if base_changed && self.shown.is_none() {
@@ -82,12 +87,16 @@ impl Signals {
         Ok(())
     }
 
-    /// The title while no task runs: the screen's, the `title` command's, or the console's own.
+    /// The title while no task runs: the screen's, the `title` command's, the panels' (FAR's
+    /// `{folder} - Far`), or the console's own.
     fn show_base(&self) -> io::Result<()> {
-        let screen = (self.screen.as_ref()).map(|title| format!("{title} - {PROGRAM}"));
+        let named = |title: &String| format!("{title} - {PROGRAM}");
+        let screen = self.screen.as_ref().map(named);
+        let panels = self.panels.as_ref().map(named);
         match screen
             .as_ref()
             .or(self.user.as_ref())
+            .or(panels.as_ref())
             .or(self.original.as_ref())
         {
             Some(title) => execute!(io::stdout(), SetTitle(title)),
@@ -122,7 +131,8 @@ impl Signals {
         if self.original.is_none() {
             platform::process::put_back_title();
         }
-        if self.shown.is_none() && self.user.is_none() && self.screen.is_none() {
+        let base = self.user.is_some() || self.screen.is_some() || self.panels.is_some();
+        if self.shown.is_none() && !base {
             return Ok(());
         }
         if let Some(original) = &self.original {
@@ -223,7 +233,7 @@ mod tests {
 
     #[test]
     fn with_a_total_still_counted_there_is_no_percent_and_the_button_is_indeterminate() {
-        assert_eq!(title_text(&title(None, false)), "Copying - nova-commander");
+        assert_eq!(title_text(&title(None, false)), "Copying - Nova Commander");
         assert_eq!(taskbar_state(&title(None, false)), (3, 0));
         assert_eq!(taskbar_state(&title(None, true)), (4, 0));
     }
@@ -232,7 +242,7 @@ mod tests {
     fn with_the_total_known_the_percent_is_shown() {
         assert_eq!(
             title_text(&title(Some(45), false)),
-            "{45%} Copying - nova-commander"
+            "{45%} Copying - Nova Commander"
         );
         assert_eq!(taskbar_state(&title(Some(45), false)), (1, 45));
         assert_eq!(taskbar_state(&title(Some(45), true)), (4, 45));

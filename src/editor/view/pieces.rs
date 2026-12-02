@@ -563,11 +563,9 @@ impl Bytes for PieceTable {
     }
 }
 
-#[path = "pieces_doc_file.rs"]
 mod doc_file;
 pub use doc_file::DocFile;
 
-#[path = "pieces_rebase.rs"]
 mod rebase;
 
 #[cfg(test)]

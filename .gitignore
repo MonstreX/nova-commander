@@ -7,6 +7,9 @@ netbox-source/
 # far2l's sources, the reference on Linux and other Unix systems (GPL: its behaviour and texts are
 # followed, none of its code is taken; S7): git clone --depth 1 https://github.com/elfmz/far2l far2l-source
 far2l-source/
+# Integrity Checker's sources, the checksums plugin's model (GPL: its behaviour only, ADR-0035):
+# git clone --depth 1 https://github.com/lazyhamster/IntChecker intchecker-source
+intchecker-source/
 # Colorer's sources (MIT: its engine is ported, ADR-0024) and its schemes (LGPL: shipped as data):
 # git clone --depth 1 https://github.com/colorer/Colorer-library colorer-source
 # git clone --depth 1 https://github.com/colorer/FarColorer farcolorer-source

@@ -9,18 +9,20 @@
 //! either); files go to a desktop's file managers as a URI list, cut ones in GNOME's form.
 
 use std::ffi::OsString;
-use std::io::{self, Read, Write};
+use std::io;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, ExitStatus, Stdio};
+use std::process::{Child, Command, ExitStatus};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
-/// How long a clipboard program is waited for, the text it is given included (another program may hold
-/// the selection and not answer; review R1v F6: 10 s for the text came before these 2 s).
-const CALL_WAIT: Duration = Duration::from_secs(2);
-/// How long the output of a program that ended is waited for (a child of its may hold the pipe).
-const OUTPUT_WAIT: Duration = Duration::from_millis(200);
+mod file;
+mod programs;
+
+use file::{cache_file, own_folder, write_file};
+use programs::{command, read_program, write_program};
+
+/// How often a clipboard program is looked at while it is waited for.
 const POLL: Duration = Duration::from_millis(10);
 
 /// Where the clipboard is.
@@ -106,38 +108,6 @@ fn choose(var: &dyn Fn(&str) -> Option<OsString>, found: &dyn Fn(&str) -> bool) 
     } else {
         Place::File(cache_file(var))
     }
-}
-
-/// `nova-commander/clipboard` in `$XDG_CACHE_HOME`, else in `~/.cache` (far2l's `InMyCache`); with no
-/// home `nova-commander-<uid>/clipboard` in the temporary folder.
-fn cache_file(var: &dyn Fn(&str) -> Option<OsString>) -> PathBuf {
-    let cache = (var("XDG_CACHE_HOME").map(PathBuf::from))
-        .filter(|folder| folder.is_absolute())
-        .or_else(|| {
-            (var("HOME").filter(|home| !home.is_empty()))
-                .map(|home| Path::new(&home).join(".cache"))
-        });
-    match cache {
-        Some(cache) => cache.join("nova-commander").join("clipboard"),
-        None => {
-            let uid = rustix::process::geteuid().as_raw();
-            (std::env::temp_dir().join(format!("nova-commander-{uid}"))).join("clipboard")
-        }
-    }
-}
-
-/// `file`'s folder when it is the user's own, that no one else may write (review of the Linux
-/// implementation A6: one another user made first in `/tmp` would get the text, or swap it).
-fn own_folder(file: &Path) -> io::Result<&Path> {
-    let folder = file.parent().unwrap_or(Path::new("/"));
-    if crate::platform::files::is_own(folder, 0o022) {
-        return Ok(folder);
-    }
-    let error = format!(
-        "The clipboard's folder {} is not the user's own",
-        folder.display()
-    );
-    Err(io::Error::new(io::ErrorKind::PermissionDenied, error))
 }
 
 fn on_path(name: &str) -> bool {
@@ -276,106 +246,6 @@ fn put(place: &Place, text: &str, kind: Option<&str>) -> io::Result<()> {
             io::ErrorKind::Unsupported,
             "files go on the clipboard of a desktop only (wl-copy or xclip)",
         )),
-    }
-}
-
-/// `bytes` in `file`, only the user reading it, in a folder of the user's own; the old text stays until
-/// the new one is whole.
-fn write_file(file: &Path, bytes: &[u8]) -> io::Result<()> {
-    use std::os::unix::fs::DirBuilderExt;
-    if let Some(folder) = file.parent() {
-        let mut builder = std::fs::DirBuilder::new();
-        builder.recursive(true).mode(0o700).create(folder)?;
-    }
-    let folder = own_folder(file)?;
-    let temporary = folder.join(format!(".clipboard-{}", std::process::id()));
-    // One a run with this process number left behind; the folder is the user's alone.
-    let _ = std::fs::remove_file(&temporary);
-    let mut out = crate::platform::files::create_new_private(&temporary)?;
-    let written = out.write_all(bytes).and_then(|()| out.sync_all());
-    drop(out);
-    let moved = written.and_then(|()| std::fs::rename(&temporary, file));
-    if moved.is_err() {
-        let _ = std::fs::remove_file(&temporary);
-    }
-    moved
-}
-
-fn command(program: &str, args: &[&str]) -> Command {
-    let mut command = Command::new(program);
-    command.args(args);
-    command
-}
-
-/// What `command` writes, `None` when it fails (an empty clipboard, for the desktop's programs).
-fn read_program(mut command: Command) -> io::Result<Option<String>> {
-    use std::os::unix::process::CommandExt;
-    // A process group of its own: a child it leaves holding the pipe ends with it (review R1v F8).
-    command
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .process_group(0);
-    let mut child = command.spawn()?;
-    let mut out = child
-        .stdout
-        .take()
-        .ok_or_else(|| io::Error::other("no output"))?;
-    let reader = std::thread::Builder::new()
-        .name("clipboard".to_string())
-        .spawn(move || {
-            let mut bytes = Vec::new();
-            out.read_to_end(&mut bytes).map(|_| bytes)
-        })?;
-    let status = wait_for(&mut child, CALL_WAIT)?;
-    // Joined only once it ended: a pipe still held by what the program left is not waited for.
-    let ended = Instant::now();
-    while !reader.is_finished() && ended.elapsed() < OUTPUT_WAIT {
-        std::thread::sleep(POLL);
-    }
-    if !reader.is_finished() {
-        return Err(io::Error::new(
-            io::ErrorKind::TimedOut,
-            "The program holding the clipboard left its output open",
-        ));
-    }
-    let bytes = reader
-        .join()
-        .map_err(|_| io::Error::other("the clipboard's reader stopped"))??;
-    Ok(status
-        .success()
-        .then(|| String::from_utf8_lossy(&bytes).into_owned()))
-}
-
-/// Runs `command` with `input`. Its process group is its own: X11's and Wayland's programs stay to hand
-/// the text out, and Ctrl+C or the terminal closing does not take it away.
-fn write_program(mut command: Command, input: Vec<u8>) -> io::Result<()> {
-    use std::os::unix::process::CommandExt;
-    command
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .process_group(0);
-    let mut child = command.spawn()?;
-    let mut stdin = child
-        .stdin
-        .take()
-        .ok_or_else(|| io::Error::other("no input"))?;
-    let writer = std::thread::Builder::new()
-        .name("clipboard".to_string())
-        .spawn(move || stdin.write_all(&input))?;
-    // One wait for taking the text and answering.
-    let started = Instant::now();
-    while !writer.is_finished() && started.elapsed() < CALL_WAIT {
-        std::thread::sleep(POLL);
-    }
-    let status = wait_for(&mut child, CALL_WAIT.saturating_sub(started.elapsed()))?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err(io::Error::other(format!(
-            "the clipboard's program failed ({status})"
-        )))
     }
 }
 

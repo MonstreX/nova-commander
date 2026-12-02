@@ -132,7 +132,7 @@ fn a_running_program_keeps_ctrl_w() {
         MainView::CommandOutput,
         MainView::Detached(0),
     ] {
-        app.main_view = view;
+        app.layout.main_view = view;
         assert!(!app.task_list_key(key), "{view:?}");
         assert!(app.overlay.is_none());
     }

@@ -24,7 +24,7 @@ fn over(app: &mut App) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
     let running = |app: &App| {
         app.overlay.is_none()
-            && (app.user_menu.run.is_some() || app.main_view != crate::app::MainView::Panels)
+            && (app.user_menu.run.is_some() || app.layout.main_view != crate::app::MainView::Panels)
     };
     while running(app) {
         assert!(std::time::Instant::now() < deadline, "the run did not end");
@@ -37,7 +37,7 @@ fn over(app: &mut App) {
 }
 
 fn variable(app: &App, name: &str) -> Option<String> {
-    app.environment.value_set(name)
+    app.terminal.environment.value_set(name)
 }
 
 #[test]
@@ -202,14 +202,14 @@ fn a_command_sent_to_the_background_stops_what_is_left_of_the_item() {
             "set NC_AFTER=x".to_string(),
         ],
     );
-    assert_eq!(app.main_view, MainView::CommandOutput);
+    assert_eq!(app.layout.main_view, MainView::CommandOutput);
     app.detach_command();
     for _ in 0..10 {
         app.tick();
     }
     assert_eq!(variable(&app, "NC_AFTER"), None);
     assert!(app.user_menu.run.is_none());
-    for index in 0..app.detached.len() {
+    for index in 0..app.terminal.detached.len() {
         // Ctrl+C ends the ping.
         let _ = app.send_to_detached(index, &[3]);
     }

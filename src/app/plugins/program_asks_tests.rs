@@ -68,6 +68,11 @@ fn the_screen_the_filter_and_the_clipboard_are_answered() {
     let put = PanelRequest::Clipboard("copied".to_string());
     assert_eq!(answer(&mut app, put), PanelAnswer::Done(true));
     assert_eq!(app.clipboard.text().unwrap().as_deref(), Some("copied"));
+    // API 15: read back as it is.
+    assert_eq!(
+        answer(&mut app, PanelRequest::Paste),
+        PanelAnswer::Text("copied".to_string())
+    );
 }
 
 /// FAR's modal `ShowHelp`: the plugin's file at the topic (the host made it a link) over what is in
@@ -205,7 +210,7 @@ fn a_command_runs_as_the_command_line_runs_it_leaving_the_line_typed() {
 #[cfg(any(windows, target_os = "linux"))]
 fn a_synchro_asked_by_a_plugins_own_thread_comes_back_on_the_plugins_thread() {
     let temp = tempfile::tempdir().unwrap();
-    let manifest = r#"{"name": "synchroone", "version": "1", "api": 14, "library": "probe"}"#;
+    let manifest = r#"{"name": "synchroone", "version": "1", "api": 15, "library": "probe"}"#;
     let place = crate::plugin_host::tests::install_probe(temp.path(), "synchroone", manifest);
     std::fs::write(place.join("synchro"), "").unwrap();
     let mut app = crate::app::fileops::tests::app_in(temp.path());

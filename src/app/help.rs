@@ -1,7 +1,7 @@
 //! F1: the help's window (ADR-0034, FAR's `Help`): a topic of a help file (`crate::help`) over
 //! whatever was in front, which comes back when it closes. Its place in the topic, the link chosen,
 //! the topics gone through (Alt+F1 / BS back), F7's search and F5's zoom; the keys are in
-//! `help_keys`, the mouse in `help_mouse`, the drawing in `ui::help`.
+//! `help::keys`, the mouse in `help::mouse`, the drawing in `ui::help`.
 
 use std::path::{Path, PathBuf};
 
@@ -68,7 +68,7 @@ pub struct HelpWindow {
     /// through the plugins loaded, review R1v D9).
     plugin_folders: Vec<PathBuf>,
     /// A link into another help file of the user's, followed once that file is read ahead
-    /// (`help_read`).
+    /// (`help::read`).
     read_first: Option<String>,
     /// The user's help files read ahead for this window, kept for Alt+F1 and a link's contents
     /// (review R1v.7 of B2: those read them again on the screen's thread).
@@ -332,7 +332,7 @@ fn target(link: &str, current: &Path, program: &Path) -> (PathBuf, String) {
 }
 
 /// The help file of a place: the file itself when it is one (FAR's `FHELP_CUSTOMFILE`), else the
-/// folder's in `language`; the user's read ahead off the screen's thread (`help_read`) and kept in
+/// folder's in `language`; the user's read ahead off the screen's thread (`help::read`) and kept in
 /// `read` for the window's life.
 fn open_place(
     place: &Path,
@@ -472,7 +472,7 @@ impl App {
         self.overlay = Some(Overlay::Help(Box::new(window)));
     }
 
-    /// Whether opening the help at `link` must read its file ahead first (`help_read`): its place.
+    /// Whether opening the help at `link` must read its file ahead first (`help::read`): its place.
     pub(super) fn help_to_read(&self, link: &str) -> Option<PathBuf> {
         let program = self.program_folder();
         let (place, _) = target(link, &program, &program);
@@ -506,15 +506,10 @@ fn cannot_open(folder: &Path) -> Dialog {
     )
 }
 
-#[path = "help_keys.rs"]
 mod keys;
-#[path = "help_mouse.rs"]
 mod mouse;
-#[path = "help_read.rs"]
 mod read;
-#[path = "help_search.rs"]
 mod search;
-#[path = "help_topics.rs"]
 pub(in crate::app) mod topics;
 
 #[cfg(test)]

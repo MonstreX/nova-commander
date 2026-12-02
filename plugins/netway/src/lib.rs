@@ -47,6 +47,7 @@ pub mod keep_up_to_date;
 pub mod link_options;
 mod location_profiles;
 pub mod login;
+pub mod netbox_file;
 mod open_directory;
 pub mod options;
 mod placed;
@@ -57,6 +58,7 @@ pub mod remote_dialogs;
 mod remote_keys;
 pub mod remote_ops;
 mod remote_panel;
+mod remote_sum;
 mod reopen;
 pub mod rights_box;
 pub mod route;
@@ -127,8 +129,9 @@ use store::Store;
 pub const SESSIONS_FOLDER: &str = "Sessions";
 /// The start of a connected session's panel instance's name.
 pub const REMOTE_PREFIX: &str = "sftp-";
-/// The session files Enter on a disk connects to (NetBox's `.netbox` files of `OPEN_ANALYSE`).
-pub const SESSION_MASK: &str = "*.netway";
+/// The session files Enter on a disk connects to (NetBox's `.netbox` files of `OPEN_ANALYSE`): the
+/// plugin's own, and NetBox's exported ones (`netbox_file`).
+pub const SESSION_MASK: &str = "*.netway,*.netbox";
 
 pub struct NetWay {
     host: Host,
@@ -244,7 +247,8 @@ impl nc_plugin_sdk::Plugin for NetWay {
             return Ok(KeyAnswer::pass());
         }
         let text = std::fs::read_to_string(path).unwrap_or_default();
-        if !session::Session::is_session_text(&text) {
+        let netbox = netbox_file::is_netbox_text(&text) && !netbox_file::read(&text).is_empty();
+        if !session::Session::is_session_text(&text) && !netbox {
             return Ok(KeyAnswer::pass());
         }
         let loaded = (store::load_file(path)).map_err(|error| {

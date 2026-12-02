@@ -32,6 +32,11 @@ pub(super) struct Config {
     pub(super) info_options: crate::vfs::local::InfoOptions,
     /// FAR's "Folder description files".
     pub(super) description_files: String,
+    /// The code page menu's favourites, names and mode (Shift+F8).
+    pub(super) code_pages: crate::settings::CodePageSettings,
+    pub(super) syntax_types: crate::settings::SyntaxTypeSettings,
+    pub(super) viewer_settings: crate::settings::ViewerSettings,
+    pub(super) editor_settings: crate::settings::EditorSettings,
 }
 
 impl Config {
@@ -47,11 +52,51 @@ impl Config {
             favorites_file: None,
             info_options: persist::info_options(settings),
             description_files: settings.info_panel.description_files.clone(),
+            code_pages: settings.code_pages.clone(),
+            syntax_types: settings.syntax_types.clone(),
+            viewer_settings: settings.viewer.clone(),
+            editor_settings: settings.editor.clone(),
         }
     }
 }
 
-/// The tasks' side of the screen (the tasks themselves are `App::tasks`).
+/// The user screen, the commands in the background, the guest shell and the shells (R7 review E13).
+pub struct Terminal {
+    /// FAR's user screen, where command lines run (ADR-0006).
+    pub user_screen: Option<crate::terminal::UserScreen>,
+    /// Commands sent to the background with their user screens (the Screens list).
+    pub detached: Vec<super::detached::DetachedCommand>,
+    /// Variables set with `set` on the command line; every command gets them.
+    pub(super) environment: crate::terminal::Environment,
+    /// The guest shell (Alt+Shift+T), started on first use.
+    pub guest: Option<crate::terminal::Session>,
+    /// Which shell the guest is.
+    pub shell: crate::terminal::Shell,
+    /// The user's own shells, after the system's in the lists.
+    pub user_shells: Vec<crate::terminal::Shell>,
+    /// The command line just typed into the guest shell and when: until the shell echoes it, its
+    /// screen does not show it yet.
+    pub(super) given_input: Option<(String, usize, Instant)>,
+}
+
+/// The screen's size and what it shows (R7 review E13): `ui` reads it.
+pub struct Layout {
+    pub main_view: super::MainView,
+    /// Rows the panels are made shorter by to show terminal lines (FAR's Ctrl+Up/Ctrl+Down).
+    pub height_decrement: u16,
+    /// Columns the left panel is made narrower by (FAR's `WidthDecrement`, Ctrl+Left / Ctrl+Right).
+    pub width_decrement: i16,
+    /// The key bar is shown (Ctrl+B).
+    pub show_key_bar: bool,
+    /// Ctrl+O in the viewer or the editor: the user screen until a key (FAR's `ShowBackground`).
+    pub backdrop: bool,
+    /// The screen's size.
+    pub(super) width: u16,
+    pub(super) height: u16,
+}
+
+/// The work under way: the tasks' side of the screen (the tasks themselves are `App::tasks`), the flags
+/// of what runs, the end.
 pub(super) struct Work {
     /// The panel whose marks a task takes off as it finishes selected objects; of several
     /// destinations only the last one does (FAR's `FCOPY_COPYLASTTIME`).
@@ -68,6 +113,23 @@ pub(super) struct Work {
     pub(super) progress_drawn: Instant,
     /// `sudo`'s questions for the helper's password (Linux).
     pub(super) sudo: super::elevation_question::SudoPasswords,
+    /// The window Esc's notice came over when it stopped waiting for work, back after the notice.
+    pub(super) stopped_under: Option<super::Overlay>,
+    /// A device came or left while work ran: the open drive menu is read again after it.
+    pub(super) devices_pending: bool,
+    /// Characters pressed and not yet released: tells an Alt code from a key release.
+    pub(super) releases: super::keyboard::Releases,
+    /// Shift+F9 / Options > Save setup: the caller saves the settings now.
+    pub(super) save_requested: bool,
+    /// Folders that could not be entered after the panel stopped waiting: shown when no dialog is up,
+    /// so the one the user opened meanwhile is not replaced.
+    pub(super) late_failures: Vec<(String, std::io::Error)>,
+    /// The daily check's newer release, offered once the screen is free (ADR-0036).
+    pub(super) daily_update: Option<std::sync::mpsc::Receiver<crate::update::Release>>,
+    /// How an update ended, told even after Esc let its window go (its files may have moved).
+    pub(super) updated: Option<super::updates::Outcome>,
+    /// The program ends.
+    pub(super) quit: bool,
 }
 
 impl Default for Work {
@@ -80,6 +142,14 @@ impl Default for Work {
             task_ended_signal: false,
             progress_drawn: Instant::now(),
             sudo: super::elevation_question::SudoPasswords::default(),
+            stopped_under: None,
+            devices_pending: false,
+            releases: super::keyboard::Releases::default(),
+            save_requested: false,
+            late_failures: Vec::new(),
+            daily_update: None,
+            updated: None,
+            quit: false,
         }
     }
 }

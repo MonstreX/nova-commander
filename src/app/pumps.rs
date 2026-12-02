@@ -15,7 +15,7 @@ const PROGRESS_REDRAW: Duration = Duration::from_millis(200);
 /// The steps in their order: problems found at the start reported first; the command line's output, the
 /// tasks and the panels before the work that waits on them; what was remembered before what reads it;
 /// the dialogs held back once the work that held them has ended; the guest's screen last.
-const PUMPS: [Pump; 30] = [
+const PUMPS: [Pump; 31] = [
     |app| {
         app.report_theme_problems();
         false
@@ -35,6 +35,8 @@ const PUMPS: [Pump; 30] = [
     // After the tasks, the searches and the commands: the Screens list says how they are now.
     App::refresh_screens_list,
     App::pump_waiting,
+    // After the work: an update's end, the daily check's newer release, told once nothing is in front.
+    App::pump_updates,
     // After the work: a copy edited goes back once its editor has closed.
     App::pump_extracted,
     |app| {

@@ -8,7 +8,6 @@ use ratatui::style::Style;
 use ratatui::text::Line;
 use ratatui::widgets::{Block, Clear};
 
-#[path = "form_list.rs"]
 mod list;
 
 pub(in crate::ui) use list::scroll_bar;

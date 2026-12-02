@@ -551,7 +551,7 @@ impl App {
         let Some(mut menu) = self.history.behind.take() else {
             return false;
         };
-        if !matches!(self.screen, Screen::Panels) || self.main_view != MainView::Panels {
+        if !matches!(self.screen, Screen::Panels) || self.layout.main_view != MainView::Panels {
             return false;
         }
         self.fill_history_menu(&mut menu);

@@ -14,7 +14,6 @@ const MIN_LABEL_WIDTH: usize = 6;
 
 pub type Labels = [&'static str; KEY_COUNT];
 
-#[path = "keybar_labels.rs"]
 mod labels;
 use crate::lang::{Msg, msg};
 use labels::{

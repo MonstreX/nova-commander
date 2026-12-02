@@ -119,6 +119,23 @@ fn keys_the_clipboard_and_help_reach_the_program_and_its_word_comes_back() {
     );
 }
 
+/// API 15: the clipboard's text into the plugin's place; a clipboard not read answers -1.
+#[test]
+fn the_clipboards_text_comes_back_into_the_plugins_place() {
+    let (context, events) = host_context();
+    let asked = program(events, PanelAnswer::Text("pasted".to_string()));
+    let mut out = NcStr::EMPTY;
+    // SAFETY: as above; the answer is read before the next call.
+    assert_eq!(unsafe { paste(raw(&context), &raw mut out) }, 0);
+    assert_eq!(text(out), "pasted");
+    assert_eq!(asked.join().unwrap(), PanelRequest::Paste);
+    let (context, events) = host_context();
+    let asked = program(events, PanelAnswer::Done(false));
+    // SAFETY: as above.
+    assert_eq!(unsafe { paste(raw(&context), &raw mut out) }, -1);
+    assert_eq!(asked.join().unwrap(), PanelRequest::Paste);
+}
+
 #[test]
 fn the_screen_and_the_filter_are_answered_into_the_plugins_places() {
     let (context, events) = host_context();

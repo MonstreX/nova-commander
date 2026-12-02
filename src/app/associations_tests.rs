@@ -48,7 +48,7 @@ fn press(app: &mut App, code: KeyCode, modifiers: KeyModifiers) {
 }
 
 fn variable(app: &App) -> Option<String> {
-    app.environment.value_set("NC_ASSOC")
+    app.terminal.environment.value_set("NC_ASSOC")
 }
 
 #[test]
@@ -191,7 +191,7 @@ fn enters_history_entry_is_the_line_as_it_ran_with_its_answers() {
 #[test]
 fn the_external_editor_takes_alt_f4() {
     let (_temp, mut app) = app(Vec::new());
-    app.editor_settings.external_command = "set NC_ASSOC=edit-!.!".to_string();
+    app.config.editor_settings.external_command = "set NC_ASSOC=edit-!.!".to_string();
     press(&mut app, KeyCode::F(4), KeyModifiers::ALT);
     assert_eq!(variable(&app).as_deref(), Some("edit-notes.txt"));
     assert!(matches!(app.screen, Screen::Panels));
@@ -209,7 +209,7 @@ fn the_external_editor_takes_alt_f4() {
 #[test]
 fn the_external_viewer_takes_alt_f3_or_f3_when_asked() {
     let (_temp, mut app) = app(Vec::new());
-    app.viewer_settings.external_command = "set NC_ASSOC=!.!".to_string();
+    app.config.viewer_settings.external_command = "set NC_ASSOC=!.!".to_string();
     press(&mut app, KeyCode::F(3), KeyModifiers::ALT);
     assert_eq!(variable(&app).as_deref(), Some("notes.txt"));
     assert!(matches!(app.screen, Screen::Panels));
@@ -219,8 +219,8 @@ fn the_external_viewer_takes_alt_f3_or_f3_when_asked() {
         "F3: the program's viewer"
     );
     app.screen = Screen::Panels;
-    app.viewer_settings.external_command = "set NC_ASSOC=f3-!.!".to_string();
-    app.viewer_settings.use_external = true;
+    app.config.viewer_settings.external_command = "set NC_ASSOC=f3-!.!".to_string();
+    app.config.viewer_settings.use_external = true;
     press(&mut app, KeyCode::F(3), KeyModifiers::NONE);
     assert_eq!(
         variable(&app).as_deref(),
@@ -233,7 +233,7 @@ fn the_external_viewer_takes_alt_f3_or_f3_when_asked() {
         "Alt+F3: the program's"
     );
     app.screen = Screen::Panels;
-    app.viewer_settings.external_command.clear();
+    app.config.viewer_settings.external_command.clear();
     press(&mut app, KeyCode::F(3), KeyModifiers::NONE);
     assert!(
         matches!(app.screen, Screen::Viewer(_)),
@@ -249,10 +249,10 @@ fn ctrl_shift_f3_and_f4_open_the_programs_viewer_and_editor_past_the_rest() {
     let mut both = association("*.txt", "", "", "set NC_ASSOC=view");
     both.edit = on("set NC_ASSOC=edit");
     let (_temp, mut app) = app(vec![both]);
-    app.viewer_settings.external_command = "set NC_ASSOC=external".to_string();
-    app.viewer_settings.use_external = true;
-    app.editor_settings.external_command = "set NC_ASSOC=external".to_string();
-    app.editor_settings.use_external = true;
+    app.config.viewer_settings.external_command = "set NC_ASSOC=external".to_string();
+    app.config.viewer_settings.use_external = true;
+    app.config.editor_settings.external_command = "set NC_ASSOC=external".to_string();
+    app.config.editor_settings.use_external = true;
     let sorted = app.panels[0].sort.mode;
     let ctrl_shift = KeyModifiers::CONTROL | KeyModifiers::SHIFT;
     press(&mut app, KeyCode::F(3), ctrl_shift);

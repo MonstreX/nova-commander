@@ -17,7 +17,7 @@ impl App {
 
     /// A key the viewer's or the editor's screen takes itself; whether it was one.
     pub(super) fn text_screen_key(&mut self, key: KeyEvent) -> bool {
-        if std::mem::take(&mut self.backdrop) {
+        if std::mem::take(&mut self.layout.backdrop) {
             return true;
         }
         // The key after Ctrl+Q is the editor's character.
@@ -28,7 +28,7 @@ impl App {
         let ctrl_shift = key.modifiers == KeyModifiers::CONTROL | KeyModifiers::SHIFT;
         match key.code {
             KeyCode::F(1) if key.modifiers.is_empty() => self.open_screen_help(),
-            KeyCode::Char('o') if ctrl => self.backdrop = true,
+            KeyCode::Char('o') if ctrl => self.layout.backdrop = true,
             KeyCode::Char('b') if ctrl => self.toggle_text_bar(true),
             KeyCode::Char('b' | 'B') if ctrl_shift => self.toggle_text_bar(false),
             _ => return false,
@@ -46,8 +46,8 @@ impl App {
                     &mut viewer.settings.show_title_bar,
                 ),
                 (
-                    &mut self.viewer_settings.show_key_bar,
-                    &mut self.viewer_settings.show_title_bar,
+                    &mut self.config.viewer_settings.show_key_bar,
+                    &mut self.config.viewer_settings.show_title_bar,
                 ),
             ),
             Screen::Editor(editor) => (
@@ -56,8 +56,8 @@ impl App {
                     &mut editor.settings.show_title_bar,
                 ),
                 (
-                    &mut self.editor_settings.show_key_bar,
-                    &mut self.editor_settings.show_title_bar,
+                    &mut self.config.editor_settings.show_key_bar,
+                    &mut self.config.editor_settings.show_title_bar,
                 ),
             ),
             Screen::Panels => return,
@@ -90,11 +90,13 @@ mod tests {
             panic!("the viewer");
         };
         assert!(!viewer.settings.show_key_bar && !viewer.settings.show_title_bar);
-        assert!(!app.viewer_settings.show_key_bar && !app.viewer_settings.show_title_bar);
+        assert!(
+            !app.config.viewer_settings.show_key_bar && !app.config.viewer_settings.show_title_bar
+        );
         press(&mut app, KeyCode::Char('o'), ctrl);
-        assert!(app.backdrop, "the user screen");
+        assert!(app.layout.backdrop, "the user screen");
         press(&mut app, KeyCode::Esc, KeyModifiers::NONE);
-        assert!(!app.backdrop);
+        assert!(!app.layout.backdrop);
         assert!(
             matches!(app.screen, Screen::Viewer(_)),
             "the key that ends it does nothing else"
@@ -103,7 +105,7 @@ mod tests {
         app.edit_file(&path, false);
         assert!(matches!(app.screen, Screen::Editor(_)), "the editor");
         press(&mut app, KeyCode::Char('b'), ctrl);
-        assert!(!app.editor_settings.show_key_bar);
-        assert!(app.editor_settings.show_title_bar);
+        assert!(!app.config.editor_settings.show_key_bar);
+        assert!(app.config.editor_settings.show_title_bar);
     }
 }

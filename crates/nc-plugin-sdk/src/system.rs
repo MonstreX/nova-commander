@@ -5,7 +5,6 @@ use std::io;
 use std::path::Path;
 
 #[cfg(windows)]
-#[path = "system_links.rs"]
 mod links;
 
 #[cfg(windows)]
@@ -26,21 +25,18 @@ pub use job::Job;
 pub use job::end_group;
 
 #[cfg(windows)]
-#[path = "system_shell.rs"]
 mod shell;
 
 #[cfg(windows)]
 pub use shell::{GuiAt, Shell, ShellItem, Strings, keys_held, mouse_cell};
 
 #[cfg(windows)]
-#[path = "system_process.rs"]
 mod process;
 
 #[cfg(windows)]
 pub use process::{ProcessRecord, logical_processors, processes};
 
 #[cfg(windows)]
-#[path = "system_process_open.rs"]
 mod process_open;
 
 #[cfg(windows)]
@@ -49,14 +45,18 @@ pub use process_open::{
 };
 
 #[cfg(windows)]
-#[path = "system_process_memory.rs"]
 mod process_memory;
 
 #[cfg(windows)]
 pub use process_memory::{Module, ProcessMemory, process_memory, process_modules};
 
 #[cfg(windows)]
-#[path = "system_handles.rs"]
+mod trust;
+
+#[cfg(windows)]
+pub use trust::verify_signature;
+
+#[cfg(windows)]
 mod handles;
 
 #[cfg(windows)]
@@ -64,15 +64,12 @@ pub use handles::{HandleInfo, HandleName, process_handles};
 
 /// The network's resources, as FAR's Network plugin browses them.
 #[cfg(windows)]
-#[path = "system_network.rs"]
 pub mod network;
 
 #[cfg(windows)]
-#[path = "system_services.rs"]
 mod services;
 
 #[cfg(windows)]
-#[path = "system_waited.rs"]
 mod waited;
 
 #[cfg(windows)]
@@ -102,7 +99,6 @@ mod secret;
 
 pub use secret::{protect, unprotect};
 
-#[path = "system_files.rs"]
 mod files;
 
 pub use files::{
@@ -110,25 +106,21 @@ pub use files::{
     set_unix_mode,
 };
 
-#[path = "system_temp.rs"]
 mod temp;
 
 pub use temp::{temp_file, temp_file_in, temp_folder};
 
-#[path = "system_paths.rs"]
 mod paths;
 
 pub use paths::whole_path;
 
 #[cfg(windows)]
-#[path = "system_windows.rs"]
 mod windows;
 
 #[cfg(windows)]
 pub use windows::{Window, top_windows};
 
 #[cfg(windows)]
-#[path = "system_version.rs"]
 mod version;
 
 #[cfg(windows)]

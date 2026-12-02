@@ -19,7 +19,7 @@ impl App {
         if !self.mouse.enabled
             || self.overlay.is_some()
             || self.shown_task.is_some()
-            || self.backdrop
+            || self.layout.backdrop
         {
             return false;
         }

@@ -125,7 +125,7 @@ impl App {
         {
             return;
         }
-        let form = form(&self.code_pages);
+        let form = form(&self.config.code_pages);
         self.show_dialog(Dialog::Form {
             form,
             action: FormAction::EditNew,
@@ -138,7 +138,7 @@ impl App {
             return;
         }
         let name = unquoted(form.edit_text(NAME));
-        let (_, chosen) = pages(&self.code_pages);
+        let (_, chosen) = pages(&self.config.code_pages);
         let page = chosen
             .get(form.chosen(CODE_PAGE))
             .copied()

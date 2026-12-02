@@ -45,7 +45,7 @@ fn f3_runs_the_found_files_association_with_its_whole_name_and_the_results_come_
     settle(&mut app);
     let b = temp.path().join("sub").join("b.txt");
     assert_eq!(
-        app.environment.value_set("NC_ASSOC"),
+        app.terminal.environment.value_set("NC_ASSOC"),
         Some(b.display().to_string())
     );
     assert!(matches!(app.screen, Screen::Panels), "no viewer");
@@ -63,7 +63,7 @@ fn f3_runs_the_found_files_association_with_its_whole_name_and_the_results_come_
         temp.path().join("sub").display(),
         std::path::MAIN_SEPARATOR
     );
-    assert_eq!(app.environment.value_set("NC_DIR"), Some(folder));
+    assert_eq!(app.terminal.environment.value_set("NC_DIR"), Some(folder));
 }
 
 #[test]
@@ -78,7 +78,7 @@ fn ctrl_shift_f3_and_a_file_without_an_association_open_the_viewer() {
         panic!("no viewer");
     };
     assert_eq!(viewer.path, temp.path().join("sub").join("b.txt"));
-    assert_eq!(app.environment.value_set("NC_ASSOC"), None);
+    assert_eq!(app.terminal.environment.value_set("NC_ASSOC"), None);
     press(&mut app, KeyCode::Esc, KeyModifiers::NONE);
     app.tick();
     // Alt+F3 with no command for it and no external viewer: the program's own (FAR's `FILETYPE_VIEW`).

@@ -21,6 +21,9 @@ pub enum ConfirmAction {
     Quit,
     /// FAR's "Save setup" question (`Options::Save`, R7 review D9): Save writes the settings.
     SaveSetup,
+    /// A newer release told (ADR-0036): Update downloads and installs it; then Exit now quits.
+    Update(Box<crate::update::Release>),
+    UpdatedExit,
     /// Shift+F4's question about a folder not there (FAR's `MEditNewPath`): Yes edits the file new,
     /// read in the code page (none: the settings').
     EditNewPath(PathBuf, Option<u32>),
@@ -373,7 +376,7 @@ pub enum FormAction {
         yes: usize,
         reconnect: Option<usize>,
     },
-    /// Ins on a network drive whose saved name or password was refused (`drive_login`).
+    /// Ins on a network drive whose saved name or password was refused (`drive_actions::login`).
     NetworkLogin {
         root: String,
         share: String,

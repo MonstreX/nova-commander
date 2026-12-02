@@ -249,7 +249,9 @@ impl App {
     pub(super) fn open_find_file(&mut self) {
         // A dialog still waiting for a slow drive gives way to this one.
         self.find.dialog = None;
-        let mut form = self.find.form(&self.root_area_label(), &self.code_pages);
+        let mut form = self
+            .find
+            .form(&self.root_area_label(), &self.config.code_pages);
         let real_names = self.command_panel().has_real_names();
         (self.find).set_plugin_mode(&mut form, self.finds_in_plugin(), real_names);
         self.show_dialog(Dialog::Form {
@@ -359,7 +361,7 @@ impl App {
             Area::AllDrives => (Vec::new(), Some(Drives { network: true }), true),
             Area::LocalDrives => (Vec::new(), Some(Drives { network: false }), true),
             Area::Path => {
-                let path = self.environment.get("PATH").unwrap_or_default();
+                let path = self.terminal.environment.get("PATH").unwrap_or_default();
                 (path_folders(&path), None, false)
             }
             Area::Root => (vec![folder.root()], None, true),
@@ -553,7 +555,7 @@ impl App {
         let free = self.overlay.is_none()
             && self.waiting.is_none()
             && matches!(self.screen, Screen::Panels)
-            && self.main_view == MainView::Panels;
+            && self.layout.main_view == MainView::Panels;
         if !free {
             return false;
         }

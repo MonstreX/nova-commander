@@ -253,7 +253,7 @@ fn a_mask_takes_a_group_by_its_name() {
 #[test]
 fn pathext_is_read_from_the_variables_commands_get() {
     let (_temp, mut app) = app();
-    app.environment.set("PATHEXT", ".VCX;.VCY");
+    app.terminal.environment.set("PATHEXT", ".VCX;.VCY");
     let exec = app.file_mask("<exec>").unwrap();
     assert!(exec.matches("tool.vcy"));
     assert!(exec.matches("run.bat"));

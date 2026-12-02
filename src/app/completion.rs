@@ -360,7 +360,7 @@ impl App {
     /// Looks on the disk for what is typed, unless that is under way: a slow disk gets one look at a time.
     fn start_completion_job(&mut self) {
         let dir = self.active_folder();
-        let environment = self.environment.clone();
+        let environment = self.terminal.environment.clone();
         let Some(completion) = &mut self.completion else {
             return;
         };
@@ -531,7 +531,8 @@ impl App {
     /// Whether the list is up, and there is room for it above the command line.
     pub(super) fn completion_shown(&self) -> bool {
         self.completion.as_ref().is_some_and(Completion::is_shown)
-            && self.height >= self.bottom_rows() + LEAST_ROOM + u16::from(self.status_row_shown())
+            && self.layout.height
+                >= self.bottom_rows() + LEAST_ROOM + u16::from(self.status_row_shown())
     }
 }
 

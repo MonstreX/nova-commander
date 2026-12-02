@@ -373,7 +373,7 @@ pub fn start_helper(arguments: &str) -> io::Result<HelperProcess> {
     if cfg!(test) {
         return Err(io::Error::from(io::ErrorKind::Unsupported));
     }
-    let program = std::env::current_exe()?;
+    let program = crate::platform::program::own_exe()?;
     let askpass = password_asker().map(Askpass::start).transpose()?;
     let mut command = Command::new(sudo_program().ok_or(io::ErrorKind::NotFound)?);
     command

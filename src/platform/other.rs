@@ -26,6 +26,8 @@ mod helper;
 mod input;
 #[cfg(not(target_os = "linux"))]
 mod libraries;
+#[cfg(not(target_os = "linux"))]
+mod net;
 mod process;
 mod properties;
 #[cfg(not(target_os = "linux"))]
@@ -42,6 +44,8 @@ pub use helper::*;
 pub use input::*;
 #[cfg(not(target_os = "linux"))]
 pub use libraries::Library;
+#[cfg(not(target_os = "linux"))]
+pub use net::http_get;
 pub use process::*;
 pub use properties::*;
 #[cfg(not(target_os = "linux"))]

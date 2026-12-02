@@ -122,7 +122,7 @@ impl App {
         if self.open_by_association(mode) {
             return;
         }
-        let settings = &self.viewer_settings;
+        let settings = &self.config.viewer_settings;
         let external = (mode == AssocMode::AltView) != settings.use_external;
         let command = settings.external_command.clone();
         if !(external && self.run_external(&command, AssocMode::View)) {
@@ -157,7 +157,7 @@ impl App {
         if self.open_by_association(mode) {
             return;
         }
-        let settings = &self.editor_settings;
+        let settings = &self.config.editor_settings;
         let external = (mode == AssocMode::AltEdit) != settings.use_external;
         let command = settings.external_command.clone();
         if !(external && self.run_external(&command, AssocMode::Edit)) {

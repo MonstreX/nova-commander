@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.0-alpha.8 - 2026-12-02
+
+- **Updates from the releases**: Options > "Check for updates" reads the program's releases on GitHub
+  and offers a newer version with its notes. "Update" downloads the package for this system (Esc stops
+  it), checks its SHA-256 against the one the release gives, and puts its files in place of the
+  program's (the running program and plugins renamed, everything put back if one file cannot be
+  replaced); the new version runs from the next start. System settings > "Check for updates once a day"
+  (off by default) does it at the first start of a day. Only the program's name and version are sent.
+  Downloads go through the system: WinHTTP on Windows, curl or wget on Linux.
+- **Checksums plugin**, after FAR's Integrity Checker (F11 > Checksums): generate CRC32, MD5, SHA1,
+  SHA-256, SHA-512 or SHA3-512 lists (one list, one per file or one per folder, or onto the screen),
+  validate files against a list, compare the panels' files or a file with the clipboard's sum, verify
+  Windows' digital signatures, and a benchmark of the sums.
+- **NetWay**: "Calculate checksum" (Alt+Shift+W) computes the selected remote files' sums on the server
+  (over SSH by `sha256sum` and its kin, over FTP by `HASH` or `XSHA256` and the like); FAR's NetBox
+  sessions can be imported.
+- The console's title follows the window in front (the active panel's folder, the viewer's or the
+  editor's file), as FAR's.
+
 ## 0.1.0-alpha.7 - 2026-12-02
 
 - **Error messages show the whole reason**: the system's text is wrapped over several lines (as FAR's)

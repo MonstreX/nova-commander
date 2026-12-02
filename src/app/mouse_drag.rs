@@ -46,7 +46,7 @@ impl App {
         mouse: &Mouse,
     ) {
         let press = mouse.buttons.left && is_button_event(mouse.action);
-        if !press || area.width >= self.width {
+        if !press || area.width >= self.layout.width {
             return;
         }
         self.move_to_mouse(side, list, mouse);
@@ -73,7 +73,7 @@ impl App {
 
     /// The left button went down on a folder of the tree (its root is not dragged).
     pub(super) fn start_tree_drag(&mut self, side: Side, area: &PanelArea, mouse: &Mouse) {
-        if area.width >= self.width {
+        if area.width >= self.layout.width {
             return;
         }
         let Some(folder) = self.tree_drag_folder(side) else {
@@ -142,7 +142,7 @@ impl App {
         } else {
             msg!(MiscDragCopy, "Copy").text()
         };
-        let screen_right = self.width.saturating_sub(1);
+        let screen_right = self.layout.width.saturating_sub(1);
         if let Some(folder) = drag
             .folder
             .as_ref()

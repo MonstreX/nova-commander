@@ -67,6 +67,9 @@ pub struct HostContext {
     /// The text the host last answered with (an input line's), valid until the plugin's next call to the
     /// host.
     answer: RefCell<String>,
+    /// The bytes the host last answered with (a text encoded, API 15), handed back as
+    /// [`answer`](Self::answer) is.
+    bytes: RefCell<Vec<u8>>,
     /// The texts of the last dialog's items, handed back as [`answer`](Self::answer) is.
     dialog_texts: RefCell<Vec<String>>,
     /// The panels' last answers, whose texts the plugin reads (API 3).
@@ -102,6 +105,7 @@ impl HostContext {
             busy: Cell::new(false),
             quiet: Cell::new(false),
             answer: RefCell::new(String::new()),
+            bytes: RefCell::new(Vec::new()),
             dialog_texts: RefCell::new(Vec::new()),
             panel_answers: RefCell::default(),
             editor_texts: RefCell::default(),
@@ -115,10 +119,14 @@ impl HostContext {
     }
 
     /// Whether the plugin calls on its own thread (or the context is not bound to one yet) and is still
-    /// the program's (not let go, P6.0e).
-    fn on_its_thread(&self) -> bool {
-        let own = (self.thread.get()).is_none_or(|own| *own == std::thread::current().id());
-        own && !self.calls.is_let_go()
+    /// the program's (not let go, P6.0e): told from the context's `Sync` fields alone, before the whole
+    /// context is taken (review R1v A4).
+    fn is_own_thread(
+        thread: &std::sync::OnceLock<std::thread::ThreadId>,
+        calls: &super::calls::CallState,
+    ) -> bool {
+        let own = (thread.get()).is_none_or(|own| *own == std::thread::current().id());
+        own && !calls.is_let_go()
     }
 
     /// With the state of its calls shared with the program.
@@ -238,6 +246,8 @@ impl Loaded {
             transfer: program_calls::transfer,
             editor: editor_calls::editor,
             texts: language_calls::texts,
+            paste: program_calls::paste,
+            encode: open_calls::encode,
         }));
         // SAFETY: the exported entry has the ABI's signature (the plugin was built against it); a function
         // pointer and a data pointer have one size on the systems the program runs on.

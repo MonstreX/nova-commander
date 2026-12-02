@@ -18,16 +18,16 @@ impl App {
     /// Starts the chosen guest shell in the active panel's folder.
     fn start_guest(&mut self) {
         // Drop the old shell first so its process is gone before the new one starts.
-        self.guest = None;
+        self.terminal.guest = None;
         let (rows, cols) = self.guest_size();
         let cwd = self.active_folder();
-        match Session::spawn(self.shell.clone(), &cwd, rows, cols) {
-            Ok(session) => self.guest = Some(session),
+        match Session::spawn(self.terminal.shell.clone(), &cwd, rows, cols) {
+            Ok(session) => self.terminal.guest = Some(session),
             Err(error) => self.show_dialog(Dialog::error(
                 msg!(TrGuestShell, "Guest shell").text(),
                 vec![
                     msg!(TrCannotStart, "Cannot start {0}: {1}")
-                        .fill(&[&self.shell.title(), &error]),
+                        .fill(&[&self.terminal.shell.title(), &error]),
                 ],
             )),
         }
@@ -36,9 +36,9 @@ impl App {
     /// The shell list (Commands > Choose shell): the next Alt+Shift+T starts the chosen one; a guest
     /// shown now is replaced at once.
     pub(super) fn choose_guest_shell(&mut self, shell: Shell) {
-        self.shell = shell;
-        self.guest = None;
-        if self.main_view == MainView::Guest {
+        self.terminal.shell = shell;
+        self.terminal.guest = None;
+        if self.layout.main_view == MainView::Guest {
             self.start_guest();
         }
     }
@@ -46,7 +46,7 @@ impl App {
     /// Feeds the guest's output; when it exited (`exit`), it is gone and the panels come back.
     /// Returns whether anything on screen may have changed.
     pub(super) fn pump_guest(&mut self) -> bool {
-        let Some(guest) = &mut self.guest else {
+        let Some(guest) = &mut self.terminal.guest else {
             return false;
         };
         let changed = match guest.pump() {
@@ -56,11 +56,16 @@ impl App {
                 true
             }
         };
-        if self.guest.as_mut().is_some_and(|guest| !guest.is_running()) {
+        if self
+            .terminal
+            .guest
+            .as_mut()
+            .is_some_and(|guest| !guest.is_running())
+        {
             // A fresh shell starts with the next Alt+Shift+T.
-            self.guest = None;
-            if self.main_view == MainView::Guest {
-                self.main_view = MainView::Panels;
+            self.terminal.guest = None;
+            if self.layout.main_view == MainView::Guest {
+                self.layout.main_view = MainView::Panels;
             }
             return true;
         }
@@ -69,14 +74,14 @@ impl App {
 
     /// Alt+Shift+T: the guest shell, or back to the panels (a running program keeps running).
     pub(super) fn toggle_guest(&mut self) {
-        if self.main_view == MainView::Guest {
-            self.main_view = MainView::Panels;
+        if self.layout.main_view == MainView::Guest {
+            self.layout.main_view = MainView::Panels;
             self.take_guest_input();
             self.reread_panels();
             return;
         }
-        self.main_view = MainView::Guest;
-        if self.guest.is_none() {
+        self.layout.main_view = MainView::Guest;
+        if self.terminal.guest.is_none() {
             self.start_guest();
         }
         self.give_guest_input();
@@ -85,8 +90,8 @@ impl App {
     /// Back to the panels: what is typed at the shell's prompt moves to the command line, and a `cd`
     /// done in the shell moves the active panel, as FAR's command line does.
     fn take_guest_input(&mut self) {
-        let given = self.given_input.take();
-        let Some(guest) = &mut self.guest else {
+        let given = self.terminal.given_input.take();
+        let Some(guest) = &mut self.terminal.guest else {
             return;
         };
         let moved = guest.moved_dir();
@@ -140,7 +145,7 @@ impl App {
     /// active panel's folder.
     fn give_guest_input(&mut self) {
         let dir = self.active_folder();
-        let Some(guest) = &mut self.guest else {
+        let Some(guest) = &mut self.terminal.guest else {
             return;
         };
         // Sent out of the folder on leaving and maybe still on its way: it reads its lines in order.
@@ -158,7 +163,7 @@ impl App {
             Ok(()) => {
                 let cursor = self.command_line.cursor();
                 let text = self.command_line.take();
-                self.given_input = Some((text, cursor, Instant::now()));
+                self.terminal.given_input = Some((text, cursor, Instant::now()));
             }
             Err(error) => self.show_error(msg!(TrGuestShell, "Guest shell").text(), &error),
         }
@@ -174,10 +179,10 @@ impl App {
         let Some(bytes) = terminal_keys::encode(key) else {
             return;
         };
-        if self.guest.is_none() {
+        if self.terminal.guest.is_none() {
             self.start_guest();
         }
-        if let Some(guest) = &mut self.guest
+        if let Some(guest) = &mut self.terminal.guest
             && let Err(error) = guest.send(&bytes)
         {
             self.show_error(msg!(TrGuestShell, "Guest shell").text(), &error);
@@ -187,7 +192,7 @@ impl App {
     fn esc_returns_to_panels(&self, key: KeyEvent) -> bool {
         key.code == KeyCode::Esc
             && key.modifiers.is_empty()
-            && self.guest.as_ref().is_some_and(|guest| {
+            && self.terminal.guest.as_ref().is_some_and(|guest| {
                 guest.at_prompt()
                     && !guest.is_changing_dir()
                     && guest.typed_input().is_some_and(|(text, _)| text.is_empty())
@@ -231,7 +236,8 @@ mod tests {
     }
 
     fn guest_text(app: &App) -> String {
-        app.guest
+        app.terminal
+            .guest
             .as_ref()
             .map(|session| session.screen().contents())
             .unwrap_or_default()
@@ -240,7 +246,8 @@ mod tests {
     /// The text after the prompt on the shell's cursor line.
     #[cfg(windows)]
     fn guest_input(app: &App) -> Option<String> {
-        app.guest
+        app.terminal
+            .guest
             .as_ref()
             .and_then(Session::typed_input)
             .map(|(text, _)| text)
@@ -260,10 +267,13 @@ mod tests {
     fn the_guest_starts_on_first_use_and_gets_every_key() {
         let temp = tempfile::tempdir().unwrap();
         let mut app = app_in(temp.path());
-        assert!(app.guest.is_none(), "no shell runs until it is asked for");
+        assert!(
+            app.terminal.guest.is_none(),
+            "no shell runs until it is asked for"
+        );
 
         app.handle_key(alt_shift_t());
-        assert_eq!(app.main_view, MainView::Guest);
+        assert_eq!(app.layout.main_view, MainView::Guest);
         type_text(&mut app, "echo typed-in-guest");
         app.handle_key(KeyEvent::new(KeyCode::Char('o'), KeyModifiers::CONTROL));
         app.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
@@ -274,11 +284,15 @@ mod tests {
         assert!(tick_until(&mut app, |app| {
             guest_text(app).matches("typed-in-guest").count() >= 2
         }));
-        assert_eq!(app.main_view, MainView::Guest, "Ctrl+O went to the shell");
+        assert_eq!(
+            app.layout.main_view,
+            MainView::Guest,
+            "Ctrl+O went to the shell"
+        );
 
         app.handle_key(alt_shift_t());
-        assert_eq!(app.main_view, MainView::Panels);
-        assert!(app.guest.is_some(), "the shell keeps running");
+        assert_eq!(app.layout.main_view, MainView::Panels);
+        assert!(app.terminal.guest.is_some(), "the shell keeps running");
     }
 
     /// cmd's prompt (`dir>`) and line editing (Windows'): a POSIX guest's prompt ends in `$`, its keys are its own.
@@ -294,11 +308,15 @@ mod tests {
         type_text(&mut app, "x");
         assert!(tick_until(&mut app, |app| guest_input(app).as_deref() == Some("x")));
         app.handle_key(esc);
-        assert_eq!(app.main_view, MainView::Guest, "typed text gets the Esc");
+        assert_eq!(
+            app.layout.main_view,
+            MainView::Guest,
+            "typed text gets the Esc"
+        );
         // cmd's Esc empties its input line; the next Esc goes back.
         assert!(tick_until(&mut app, |app| guest_input(app).as_deref() == Some("")));
         app.handle_key(esc);
-        assert_eq!(app.main_view, MainView::Panels);
+        assert_eq!(app.layout.main_view, MainView::Panels);
     }
 
     /// cmd's prompt (`dir>`) and line editing (Windows'): a POSIX guest's prompt ends in `$`, its keys are its own.
@@ -368,7 +386,7 @@ mod tests {
         assert!(tick_until(&mut app, |app| guest_text(app).contains(&prompt)));
 
         // A `cd` done in the shell moves the panel when the panels come back.
-        app.guest.as_mut().unwrap().send(b"\x1b").unwrap();
+        app.terminal.guest.as_mut().unwrap().send(b"\x1b").unwrap();
         type_text(&mut app, "cd ..");
         app.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
         let back = format!("{}>", temp.path().display());
@@ -393,7 +411,8 @@ mod tests {
         // Under the panels the folder is free to move.
         app.handle_key(alt_shift_t());
         assert!(tick_until(&mut app, |app| {
-            app.guest
+            app.terminal
+                .guest
                 .as_ref()
                 .is_some_and(|guest| !guest.is_changing_dir())
         }));
@@ -415,6 +434,7 @@ mod tests {
             let last = text.lines().rev().find(|line| !line.trim().is_empty());
             last == Some(prompt.as_str())
                 && app
+                    .terminal
                     .guest
                     .as_ref()
                     .is_some_and(|guest| !guest.is_changing_dir())

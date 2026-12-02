@@ -31,3 +31,42 @@ fn addresses_and_tokens_are_winscps() {
     assert_eq!(same(&[Some(1), Some(2)]), None);
     assert_eq!(same(&[None]), None);
 }
+
+#[test]
+fn the_commands_menus_places_name_the_items_matched() {
+    let places = [
+        (item::ATTRIBUTES, "View/change file attributes"),
+        (item::LINK, "Create/edit link"),
+        (item::APPLY, "Apply command"),
+        (item::SYNCHRONIZE, "Synchronize"),
+        (item::KEEP_UP, "Keep Remote Directory Up To Date"),
+        (item::COMPARE, "Compare directories"),
+        (item::CHECKSUM, "Calculate checksum"),
+        (item::INFORMATION, "Server and protocol information"),
+        (item::EDIT_HISTORY, "Edit history"),
+        (item::BOOKMARK, "Add bookmark"),
+        (item::OPEN_DIRECTORY, "Open directory"),
+        (item::PROFILES, "Location Profiles"),
+        (item::HOME, "Home directory"),
+        (item::BROWSING, "Synchronize browsing"),
+        (item::CONFIGURE, "Configure"),
+        (item::URL, "Generate URL"),
+        (item::CLEANUP, "Cleanup Configuration"),
+    ];
+    let items = commands_items(false, false);
+    // Each item's name without its hot key's mark and the key named after it.
+    let names: Vec<String> = (items.iter())
+        .map(|item| {
+            item.text
+                .replace('&', "")
+                .split("  ")
+                .next()
+                .unwrap_or_default()
+                .to_string()
+        })
+        .collect();
+    for (place, name) in places {
+        assert_eq!(names[place], name, "the item at {place}");
+    }
+    assert_eq!(items.len(), item::CLEANUP + 1);
+}

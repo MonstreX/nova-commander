@@ -33,7 +33,7 @@ impl App {
     /// The editor on `path` at `line` and `column` (1-based; 0: the start), opened at once; FAR's
     /// question first for a read-only file with "Warn when opening read-only files".
     pub(super) fn open_editor_at(&mut self, path: &Path, remember: bool, place: (usize, usize)) {
-        if self.editor_settings.read_only_warn && is_read_only(path) {
+        if self.config.editor_settings.read_only_warn && is_read_only(path) {
             self.show_dialog(Dialog::Confirm {
                 title: msg!(EditTitle, "Editor").to_string(),
                 lines: vec![
@@ -64,7 +64,7 @@ impl App {
         (line, column): (usize, usize),
     ) {
         let mut screen = EditorScreen::open(path);
-        screen.settings = self.editor_settings.clone();
+        screen.settings = self.config.editor_settings.clone();
         screen.text.apply_settings(&screen.settings);
         if screen.settings.read_only_lock && is_read_only(path) {
             screen.text.set_locked(true);
@@ -75,7 +75,10 @@ impl App {
             screen
                 .text
                 .press(Step::GoTo(line, column.saturating_sub(1)));
-        } else if let Some(place) = kept.as_ref().filter(|_| self.editor_settings.save_position) {
+        } else if let Some(place) = kept
+            .as_ref()
+            .filter(|_| self.config.editor_settings.save_position)
+        {
             screen.text.restore(place);
         }
         if let Some(place) = &kept {
@@ -104,7 +107,7 @@ impl App {
             text: super::editor_text::EditorText::new_file(),
             pending: None,
             menu_behind: None,
-            settings: self.editor_settings.clone(),
+            settings: self.config.editor_settings.clone(),
             quoting: false,
             plugin_bars: super::editing::PluginBars::default(),
             saving: super::editor_save::Saving::default(),
@@ -256,7 +259,7 @@ impl App {
         path: &Path,
     ) -> Option<crate::settings::positions::EditorPosition> {
         let store = self.positions.as_ref()?;
-        let settings = &self.editor_settings;
+        let settings = &self.config.editor_settings;
         if !settings.save_position && !settings.save_bookmarks {
             return None;
         }
@@ -278,7 +281,8 @@ impl App {
         let Some(place) = screen.text.position() else {
             return;
         };
-        if !self.editor_settings.save_position && !self.editor_settings.save_bookmarks {
+        if !self.config.editor_settings.save_position && !self.config.editor_settings.save_bookmarks
+        {
             return;
         }
         let file = std::path::absolute(&screen.path).unwrap_or_else(|_| screen.path.clone());

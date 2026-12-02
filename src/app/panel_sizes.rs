@@ -492,7 +492,7 @@ mod tests {
         assert!(app.active_panel().size_count.is_none());
         assert_eq!(entry(&app, "big").folder_size, FolderSize::Unknown);
         assert_eq!(app.command_line.text(), "typed", "Esc went to the count");
-        assert_eq!(app.main_view, MainView::Panels);
+        assert_eq!(app.layout.main_view, MainView::Panels);
     }
 
     #[test]

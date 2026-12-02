@@ -14,7 +14,6 @@ use super::{attributes, delete};
 use crate::platform::volumes::VolumeId;
 use crate::vfs::VfsPath;
 
-#[path = "tasks_running.rs"]
 mod running;
 
 pub type TaskId = u64;

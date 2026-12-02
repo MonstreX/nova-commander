@@ -21,7 +21,8 @@ pub(in crate::app) fn tick_until(app: &mut App, done: impl Fn(&App) -> bool) -> 
 
 #[cfg(windows)]
 fn screen_text(app: &App) -> String {
-    app.user_screen
+    app.terminal
+        .user_screen
         .as_ref()
         .map(|screen| screen.screen().contents())
         .unwrap_or_default()
@@ -72,15 +73,15 @@ fn pushd_and_popd_move_the_panel_and_remember_the_folder() {
     run(&mut app, "pushd sub");
     assert_eq!(app.active_panel().path, sub);
     assert_eq!(
-        app.environment.get("FARDIRSTACK").as_deref(),
+        app.terminal.environment.get("FARDIRSTACK").as_deref(),
         Some(temp.path().to_string_lossy().as_ref())
     );
     run(&mut app, "popd");
     assert_eq!(app.active_panel().path, temp.path());
-    assert_eq!(app.environment.get("FARDIRSTACK"), None);
+    assert_eq!(app.terminal.environment.get("FARDIRSTACK"), None);
     run(&mut app, "popd");
     assert_eq!(app.active_panel().path, temp.path(), "nothing remembered");
-    assert_eq!(app.main_view, MainView::Panels, "nothing runs");
+    assert_eq!(app.layout.main_view, MainView::Panels, "nothing runs");
 }
 
 /// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
@@ -92,8 +93,8 @@ fn a_failed_pushd_remembers_nothing() {
 
     run(&mut app, "pushd no-such-folder");
     assert!(app.overlay.is_some(), "the panel says so");
-    assert_eq!(app.environment.get("FARDIRSTACK"), None);
-    assert_eq!(app.environment.pop_dir(), None);
+    assert_eq!(app.terminal.environment.get("FARDIRSTACK"), None);
+    assert_eq!(app.terminal.environment.pop_dir(), None);
 }
 
 /// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
@@ -113,14 +114,18 @@ fn a_pushd_read_in_the_background_remembers_the_folder_only_once_it_is_entered()
         .reading()
         .is_none()));
     app.tick();
-    assert_eq!(app.environment.get("FARDIRSTACK"), None, "it failed late");
+    assert_eq!(
+        app.terminal.environment.get("FARDIRSTACK"),
+        None,
+        "it failed late"
+    );
 
     app.overlay = None;
     run(&mut app, "pushd sub");
     assert!(tick_until(&mut app, |app| app.active_panel().path == sub));
     app.tick();
     assert_eq!(
-        app.environment.get("FARDIRSTACK").as_deref(),
+        app.terminal.environment.get("FARDIRSTACK").as_deref(),
         Some(temp.path().to_string_lossy().as_ref()),
         "remembered once entered"
     );
@@ -148,7 +153,7 @@ fn exit_ends_the_program_with_its_code() {
 
     run(&mut app, "exit 7");
     assert!(app.should_quit());
-    assert_eq!(app.environment.exit_code(), 7);
+    assert_eq!(app.terminal.environment.exit_code(), 7);
 }
 
 /// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
@@ -160,7 +165,7 @@ fn title_is_kept_for_whoever_shows_it() {
 
     run(&mut app, "title my work");
     assert_eq!(app.take_user_title().as_deref(), Some("my work"));
-    assert_eq!(app.main_view, MainView::Panels, "nothing runs");
+    assert_eq!(app.layout.main_view, MainView::Panels, "nothing runs");
 }
 
 /// cmd's lines, prompt and messages, and the program's own cd and set (Windows' runners); Linux's back shell has back_shell/tests.rs.
@@ -174,7 +179,7 @@ fn a_failure_comes_up_as_fars_message_once_the_panels_are_back() {
     run(&mut app, "broken.exe");
     assert!(tick_until(&mut app, |app| app.overlay.is_some()));
 
-    assert_eq!(app.main_view, MainView::Panels);
+    assert_eq!(app.layout.main_view, MainView::Panels);
     let Some(super::super::Overlay::Dialog(Dialog::Message { lines, error, .. })) = &app.overlay
     else {
         panic!("no message");
@@ -237,9 +242,9 @@ fn a_command_runs_in_the_panels_folder_and_its_output_is_shown_until_it_ends() {
     let mut app = app_in(temp.path());
 
     run(&mut app, "dir /b");
-    assert_eq!(app.main_view, MainView::CommandOutput);
+    assert_eq!(app.layout.main_view, MainView::CommandOutput);
 
-    assert!(tick_until(&mut app, |app| app.main_view == MainView::Panels));
+    assert!(tick_until(&mut app, |app| app.layout.main_view == MainView::Panels));
     let prompt = format!("{}>dir /b", temp.path().display());
     assert!(tick_until(&mut app, |app| {
         let text = screen_text(app);
@@ -256,7 +261,7 @@ fn the_panels_folder_can_be_moved_after_a_command_ran_in_it() {
     let mut app = app_in(&folder);
 
     run(&mut app, "echo in-work");
-    assert!(tick_until(&mut app, |app| app.main_view == MainView::Panels));
+    assert!(tick_until(&mut app, |app| app.layout.main_view == MainView::Panels));
 
     // The old persistent shell held this folder for good: moving it failed with os error 5.
     crate::terminal::rename_soon(&folder, &temp.path().join("moved")).unwrap();
@@ -273,7 +278,7 @@ fn cd_and_set_are_carried_out_by_the_program_and_shown() {
 
     run(&mut app, "cd sub");
     assert_eq!(app.active_panel().path, sub);
-    assert_eq!(app.main_view, MainView::Panels, "nothing runs");
+    assert_eq!(app.layout.main_view, MainView::Panels, "nothing runs");
     run(&mut app, "set NC_APP_TEST=from-set");
     run(&mut app, "echo [%NC_APP_TEST%]");
     assert!(tick_until(&mut app, |app| screen_text(app).contains("\n[from-set]")));
@@ -303,7 +308,7 @@ fn keys_go_to_the_running_command() {
     );
 
     // The program read the line (it ends only then) and echoed it.
-    assert!(tick_until(&mut app, |app| app.main_view == MainView::Panels));
+    assert!(tick_until(&mut app, |app| app.layout.main_view == MainView::Panels));
     assert!(tick_until(&mut app, |app| screen_text(app).contains("Question:yes-42")));
 }
 
@@ -312,7 +317,7 @@ fn an_idle_app_asks_for_no_redraw() {
     let temp = tempfile::tempdir().unwrap();
     let mut app = app_in(temp.path());
     run(&mut app, "echo started");
-    assert!(tick_until(&mut app, |app| app.main_view == MainView::Panels));
+    assert!(tick_until(&mut app, |app| app.layout.main_view == MainView::Panels));
     // Once the output is consumed, ticks report no change (the cursor keeps its normal blink
     // because the screen is not redrawn).
     let deadline = Instant::now() + Duration::from_secs(20);
@@ -329,16 +334,16 @@ fn an_idle_app_asks_for_no_redraw() {
 fn a_change_of_the_systems_environment_reaches_the_commands_only_when_asked() {
     let temp = tempfile::tempdir().unwrap();
     let mut app = app_in(temp.path());
-    app.environment.set("SystemRoot", r"Z:\nowhere");
+    app.terminal.environment.set("SystemRoot", r"Z:\nowhere");
     // Off by default, as FAR's `UpdateEnvironment`.
     app.environment_changed();
     assert_eq!(
-        app.environment.get("SystemRoot").as_deref(),
+        app.terminal.environment.get("SystemRoot").as_deref(),
         Some(r"Z:\nowhere")
     );
     app.prefs.update_environment = true;
     app.environment_changed();
-    let system = app.environment.get("SystemRoot").unwrap();
+    let system = app.terminal.environment.get("SystemRoot").unwrap();
     assert!(system.to_uppercase().ends_with(r"\WINDOWS"), "{system}");
 }
 
@@ -348,14 +353,17 @@ fn a_reload_keeps_what_set_did_to_variables_the_registry_does_not_have() {
     let temp = tempfile::tempdir().unwrap();
     let mut app = app_in(temp.path());
     app.prefs.update_environment = true;
-    app.environment.set("NC_P44_MINE", "mine");
+    app.terminal.environment.set("NC_P44_MINE", "mine");
     // Cargo gives the tests this one; no registry has it.
-    assert!(app.environment.get("CARGO_PKG_NAME").is_some());
-    app.environment.set("CARGO_PKG_NAME", "");
+    assert!(app.terminal.environment.get("CARGO_PKG_NAME").is_some());
+    app.terminal.environment.set("CARGO_PKG_NAME", "");
     app.environment_changed();
-    assert_eq!(app.environment.get("NC_P44_MINE").as_deref(), Some("mine"));
     assert_eq!(
-        app.environment.get("CARGO_PKG_NAME"),
+        app.terminal.environment.get("NC_P44_MINE").as_deref(),
+        Some("mine")
+    );
+    assert_eq!(
+        app.terminal.environment.get("CARGO_PKG_NAME"),
         None,
         "removed stays removed"
     );

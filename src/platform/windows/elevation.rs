@@ -470,7 +470,7 @@ pub fn start_helper(arguments: &str) -> io::Result<HelperProcess> {
     if cfg!(test) {
         return Err(io::Error::from(io::ErrorKind::Unsupported));
     }
-    let program = std::env::current_exe()?;
+    let program = crate::platform::program::own_exe()?;
     let file = wide_os(OsStr::new(&program));
     let parameters = wide(arguments);
     let verb = wide("runas");

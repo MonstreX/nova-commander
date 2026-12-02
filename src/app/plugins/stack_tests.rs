@@ -13,7 +13,7 @@ fn two_plugins(first: &str, second: &str) -> (tempfile::TempDir, App) {
     let temp = tempfile::tempdir().unwrap();
     for name in [first, second] {
         let manifest =
-            format!(r#"{{"name": "{name}", "version": "1", "api": 14, "library": "probe"}}"#);
+            format!(r#"{{"name": "{name}", "version": "1", "api": 15, "library": "probe"}}"#);
         let place = install_probe(temp.path(), name, &manifest);
         std::fs::write(place.join("disks.txt"), "Panel one").unwrap();
     }

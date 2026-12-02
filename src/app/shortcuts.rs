@@ -48,7 +48,7 @@ pub(super) struct ShortcutState {
     pub(super) all: Option<ShortcutMenu>,
     /// The menu a dialog of it stands over.
     pub(super) behind: Option<ShortcutMenu>,
-    /// The location menu they were opened from, back when they close (`drive_menu_bookmarks`).
+    /// The location menu they were opened from, back when they close (`drive_menu::bookmarks`).
     pub(super) drive_menu: Option<super::drive_actions::MenuPlace>,
 }
 
@@ -145,7 +145,7 @@ impl App {
 
     /// The folder chosen, its variables replaced: gone to, or put into the line.
     pub(super) fn shortcut_chosen(&mut self, folder: &str, target: Target) {
-        let folder = self.environment.expand(folder);
+        let folder = self.terminal.environment.expand(folder);
         match target {
             Target::Go => self.go_to_shortcut(&folder),
             Target::Panel(side) => {

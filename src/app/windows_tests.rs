@@ -172,7 +172,7 @@ fn quitting_asks_about_an_editor_behind_and_cancel_keeps_the_program() {
     ));
     press(&mut app, KeyCode::Char('c'), KeyModifiers::NONE);
     settle(&mut app);
-    assert!(!app.quit, "Cancel: the program stays");
+    assert!(!app.work.quit, "Cancel: the program stays");
     assert_eq!(front(&app), "Edit a.txt");
     press(&mut app, KeyCode::F(12), KeyModifiers::NONE);
     let (lines, cursor) = screens_list(&app);
@@ -189,7 +189,7 @@ fn quitting_asks_about_an_editor_behind_and_cancel_keeps_the_program() {
     app.finish_quit();
     press(&mut app, KeyCode::Char('n'), KeyModifiers::NONE);
     settle(&mut app);
-    assert!(app.quit, "No: the changes dropped, the rest closed");
+    assert!(app.work.quit, "No: the changes dropped, the rest closed");
     assert!(app.window_lines().is_empty());
     assert_eq!(std::fs::read_to_string(&a).unwrap(), "first\r\n");
 }
@@ -424,9 +424,9 @@ fn f12_after_ctrl_o_only_ends_the_user_screen() {
     let (_temp, mut app, a, _) = two_files();
     app.view_file(&a, false);
     press(&mut app, KeyCode::Char('o'), KeyModifiers::CONTROL);
-    assert!(app.backdrop);
+    assert!(app.layout.backdrop);
     press(&mut app, KeyCode::F(12), KeyModifiers::NONE);
-    assert!(!app.backdrop, "ended");
+    assert!(!app.layout.backdrop, "ended");
     assert!(app.overlay.is_none(), "no Screens list");
 }
 
@@ -566,7 +566,7 @@ fn quitting_saves_on_yes_and_goes_on_to_the_viewers_bytes() {
     press(&mut app, KeyCode::Char('y'), KeyModifiers::NONE);
     settle(&mut app);
     assert_eq!(std::fs::read_to_string(&a).unwrap(), "xfirst\r\n");
-    assert!(!app.quit, "the viewer's bytes asked about first");
+    assert!(!app.work.quit, "the viewer's bytes asked about first");
     assert_eq!(front(&app), "View b.txt");
     assert!(matches!(
         &app.overlay,
@@ -578,7 +578,7 @@ fn quitting_saves_on_yes_and_goes_on_to_the_viewers_bytes() {
     press(&mut app, KeyCode::Char('y'), KeyModifiers::NONE);
     settle(&mut app);
     assert_eq!(std::fs::read_to_string(&b).unwrap(), "Aecond\r\n");
-    assert!(app.quit, "all saved: the program ends");
+    assert!(app.work.quit, "all saved: the program ends");
     assert!(app.window_lines().is_empty());
 }
 

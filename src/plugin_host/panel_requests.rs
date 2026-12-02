@@ -153,6 +153,9 @@ pub enum PanelRequest {
     },
     /// The text on the clipboard (FAR's `CopyToClipboard`).
     Clipboard(String),
+    /// The clipboard's text (FAR's `PasteFromClipboard`, API 15), answered as [`PanelAnswer::Text`]
+    /// (empty when it holds none), [`PanelAnswer::Done`] false when it could not be read.
+    Paste,
     /// The plugin's help at a topic (FAR's `ShowHelp`).
     Help(String),
     /// A plugin found, loaded or unloaded, by its name or a path of its (FAR's `PluginsControl`).

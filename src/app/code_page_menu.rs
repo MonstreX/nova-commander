@@ -270,7 +270,7 @@ pub(super) fn renamed(settings: &mut CodePageSettings, page: u32, name: Option<&
 impl super::App {
     /// Shift+F8 in the viewer: the menu, the cursor on `selected`.
     pub(super) fn show_code_page_menu(&mut self, selected: Option<u32>) {
-        let request = request(&self.code_pages, selected, self.height);
+        let request = request(&self.config.code_pages, selected, self.layout.height);
         let mut menu = super::PluginMenu::new(request);
         menu.code_pages = true;
         self.overlay = Some(super::Overlay::PluginMenu(Box::new(menu)));
@@ -291,7 +291,7 @@ impl super::App {
             MenuOutcome::Esc => return,
             MenuOutcome::Chosen { item, key } => (item, key),
         };
-        let (lines, entries) = lines(&self.code_pages);
+        let (lines, entries) = lines(&self.config.code_pages);
         let Some(entry) = item.and_then(|item| entries.get(item)).copied() else {
             return;
         };
@@ -304,12 +304,16 @@ impl super::App {
             (None, Kind::Auto, _) => return self.page_chosen(None),
             (None, _, Some(page)) => return self.page_chosen(Some(page)),
             (Some(CTRL_H), kind, page) => {
-                self.code_pages.menu_mode = !self.code_pages.menu_mode;
+                self.config.code_pages.menu_mode = !self.config.code_pages.menu_mode;
                 // FAR's `FillCodePagesVMenu`: the cursor stays unless its line goes.
                 if kind == Kind::Normal { shown } else { page }
             }
-            (Some(INS), Kind::Normal, Some(page)) => add_favorite(&mut self.code_pages, page),
-            (Some(DEL), Kind::Favorite, Some(page)) => remove_favorite(&mut self.code_pages, page),
+            (Some(INS), Kind::Normal, Some(page)) => {
+                add_favorite(&mut self.config.code_pages, page)
+            }
+            (Some(DEL), Kind::Favorite, Some(page)) => {
+                remove_favorite(&mut self.config.code_pages, page)
+            }
             (Some(F4), Kind::Favorite | Kind::Normal, Some(page)) => {
                 let name = item
                     .and_then(|item| lines.get(item))
@@ -328,8 +332,12 @@ impl super::App {
     /// back; the menu comes back after it ([`resume_code_page_menu`](Self::resume_code_page_menu)).
     pub(super) fn finish_code_page_name(&mut self, form: &Form, button: Option<usize>, page: u32) {
         match button {
-            Some(NAME_OK) => renamed(&mut self.code_pages, page, Some(form.edit_text(NAME_EDIT))),
-            Some(NAME_RESET) => renamed(&mut self.code_pages, page, None),
+            Some(NAME_OK) => renamed(
+                &mut self.config.code_pages,
+                page,
+                Some(form.edit_text(NAME_EDIT)),
+            ),
+            Some(NAME_RESET) => renamed(&mut self.config.code_pages, page, None),
             _ => {}
         }
     }

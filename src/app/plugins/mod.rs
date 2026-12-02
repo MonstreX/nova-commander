@@ -449,8 +449,8 @@ impl App {
         };
         // FAR's message keeps the lines the screen has room for: the box, the separator and the buttons
         // (with their shadow) besides them.
-        let room = usize::from(self.height.saturating_sub(7)).max(1);
-        message::message_form(&title, message, self.width, room)
+        let room = usize::from(self.layout.height.saturating_sub(7)).max(1);
+        message::message_form(&title, message, self.layout.width, room)
     }
 
     /// The plugin's own title, or its name.
@@ -530,7 +530,7 @@ impl App {
                 let answer = if typed.is_empty() && !enable_empty {
                     Answer::Esc
                 } else if expand_env {
-                    let environment = &self.environment;
+                    let environment = &self.terminal.environment;
                     let expanded = crate::platform::process::expand_variables(&typed, &|name| {
                         environment.get(name)
                     });

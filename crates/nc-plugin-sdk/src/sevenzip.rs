@@ -279,39 +279,30 @@ pub trait Updating {
 }
 
 #[cfg(any(windows, target_os = "linux"))]
-#[path = "sevenzip_com.rs"]
 mod com;
 
 #[cfg(any(windows, target_os = "linux"))]
-#[path = "sevenzip_wide.rs"]
 mod wide;
 
 #[cfg(any(windows, target_os = "linux"))]
-#[path = "sevenzip_update.rs"]
 mod update;
 
 #[cfg(any(windows, target_os = "linux"))]
-#[path = "sevenzip_stream.rs"]
 mod stream;
 
 #[cfg(any(windows, target_os = "linux"))]
-#[path = "sevenzip_marshal.rs"]
 mod marshal;
 
 #[cfg(any(windows, target_os = "linux"))]
-#[path = "sevenzip_open.rs"]
 mod open;
 
 #[cfg(any(windows, target_os = "linux"))]
-#[path = "sevenzip_load.rs"]
 mod load;
 
 #[cfg(any(windows, target_os = "linux"))]
-#[path = "sevenzip_extract.rs"]
 mod extract;
 
 #[cfg(any(windows, target_os = "linux"))]
-#[path = "sevenzip_archive.rs"]
 mod archive;
 
 #[cfg(windows)]
@@ -337,7 +328,6 @@ pub(crate) fn test_library(plugin_folder: &std::path::Path) -> Library {
 }
 
 #[cfg(not(any(windows, target_os = "linux")))]
-#[path = "sevenzip_other.rs"]
 mod other;
 
 #[cfg(not(any(windows, target_os = "linux")))]

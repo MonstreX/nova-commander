@@ -236,7 +236,7 @@ impl App {
                 .find(|group| group.name == name)
                 .map(|group| group.masks.clone())
         };
-        let path_ext = self.environment.get("PATHEXT").unwrap_or_default();
+        let path_ext = self.terminal.environment.get("PATHEXT").unwrap_or_default();
         FileMask::parse_with(text, &group, &path_ext)
     }
 

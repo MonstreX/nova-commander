@@ -14,6 +14,7 @@ mod favorites;
 mod files;
 mod fuzzy;
 mod fuzzy_table;
+mod http;
 mod input;
 mod library;
 mod locale;
@@ -50,6 +51,7 @@ pub use files::{
     open_file_identity, owner_names, read_directory,
 };
 pub use fuzzy::fuzzy_fold;
+pub use http::http_get;
 pub use input::{
     READS_CONSOLE, begin_console_input, end_console_input, read_console, set_console_mouse,
 };

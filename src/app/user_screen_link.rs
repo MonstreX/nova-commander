@@ -19,21 +19,12 @@ use ratatui::crossterm::event::KeyEvent;
 impl App {
     /// The code `exit` asked the program to end with.
     pub fn exit_code(&self) -> i32 {
-        self.environment.exit_code()
+        self.terminal.environment.exit_code()
     }
 
     /// The console's title `title` asked for, once.
     pub fn take_user_title(&mut self) -> Option<String> {
-        self.environment.take_title()
-    }
-
-    /// What the console's title says while no task runs, besides the `title` command's: the search's
-    /// end while its dialog is up (FAR's `SetFarTitle`, until the panel's title comes back with it gone).
-    pub fn screen_title(&self) -> Option<String> {
-        match &self.overlay {
-            Some(super::Overlay::FindResults(results)) => results.done_title(),
-            _ => None,
-        }
+        self.terminal.environment.take_title()
     }
 
     /// The system's environment variables changed (FAR's `update_environment`): with System > "Automatic
@@ -48,26 +39,29 @@ impl App {
     pub(super) fn environment_changed(&mut self) {
         if self.prefs.update_environment {
             let fresh = crate::platform::process::system_environment();
-            self.environment.reload(fresh);
+            self.terminal.environment.reload(fresh);
         }
     }
 
     /// The screens are as large as the console: the panels cover them.
     pub(super) fn terminal_size(&self) -> (u16, u16) {
-        (self.height.max(1), self.width.max(1))
+        (self.layout.height.max(1), self.layout.width.max(1))
     }
 
     /// The guest shell leaves the top and the bottom row to the program (`ui::guest_frame`).
     pub(super) fn guest_size(&self) -> (u16, u16) {
-        (self.height.saturating_sub(2).max(1), self.width.max(1))
+        (
+            self.layout.height.saturating_sub(2).max(1),
+            self.layout.width.max(1),
+        )
     }
 
     /// The user screen, opened on first need (and again after it failed to open).
     fn user_screen(&mut self) -> Option<&mut UserScreen> {
-        if self.user_screen.is_none() {
+        if self.terminal.user_screen.is_none() {
             let (rows, cols) = self.terminal_size();
             match UserScreen::new(rows, cols) {
-                Ok(screen) => self.user_screen = Some(screen),
+                Ok(screen) => self.terminal.user_screen = Some(screen),
                 Err(error) => self.show_dialog(Dialog::error(
                     msg!(UserCommandLine, "Command line").text(),
                     vec![
@@ -80,17 +74,19 @@ impl App {
                 )),
             }
         }
-        self.user_screen.as_mut()
+        self.terminal.user_screen.as_mut()
     }
 
     pub(super) fn resize_terminal(&mut self) {
         let (rows, cols) = self.terminal_size();
         let (guest_rows, guest_cols) = self.guest_size();
         let results = [
-            self.user_screen
+            self.terminal
+                .user_screen
                 .as_mut()
                 .map(|screen| screen.resize(rows, cols)),
-            self.guest
+            self.terminal
+                .guest
                 .as_mut()
                 .map(|guest| guest.resize(guest_rows, guest_cols)),
         ];
@@ -103,7 +99,7 @@ impl App {
     /// Feeds the user screen's output; when the shown command has ended, the panels come back.
     /// Returns whether anything on screen may have changed.
     pub(super) fn pump_user_screen(&mut self) -> bool {
-        let Some(screen) = &mut self.user_screen else {
+        let Some(screen) = &mut self.terminal.user_screen else {
             return false;
         };
         let pumped = screen.pump();
@@ -119,15 +115,18 @@ impl App {
         if let Some(folder) = folder {
             changed |= self.follow_shell_folder(&folder);
         }
-        if self.main_view == MainView::CommandOutput && !running {
-            self.main_view = MainView::Panels;
+        if self.layout.main_view == MainView::CommandOutput && !running {
+            self.layout.main_view = MainView::Panels;
             self.reread_panels();
             changed = true;
         }
-        if self.main_view != MainView::CommandOutput
+        if self.layout.main_view != MainView::CommandOutput
             && !self.screen_busy()
-            && let Some((line, failure)) =
-                self.user_screen.as_mut().and_then(UserScreen::take_failure)
+            && let Some((line, failure)) = self
+                .terminal
+                .user_screen
+                .as_mut()
+                .and_then(UserScreen::take_failure)
         {
             self.show_run_failure(&line, failure);
             changed = true;
@@ -194,7 +193,7 @@ impl App {
             return;
         }
         #[cfg(test)]
-        self.environment.note_ran(line);
+        self.terminal.environment.note_ran(line);
         match terminal::parse_builtin(line) {
             Some(builtin) => self.carry_out(builtin, &dir, line),
             None => self.run_in_user_screen(&dir, line),
@@ -207,9 +206,9 @@ impl App {
             // FAR ends at once; running tasks are not dropped without a word.
             if self.tasks.active() > 0 || self.detached_running() > 0 {
                 self.ask_quit();
-                self.environment.ask_exit_code(code);
+                self.terminal.environment.ask_exit_code(code);
             } else {
-                self.environment.set_exit_code(code);
+                self.terminal.environment.set_exit_code(code);
                 self.finish_quit();
             }
             return;
@@ -219,7 +218,7 @@ impl App {
             Builtin::ChangeDir(target) => {
                 self.change_folder(&target);
             }
-            Builtin::SetVariable { name, value } => self.environment.set(&name, &value),
+            Builtin::SetVariable { name, value } => self.terminal.environment.set(&name, &value),
             Builtin::PushDir(target) => {
                 let current = self.command_panel().path.to_string();
                 let pushed = match target {
@@ -232,16 +231,16 @@ impl App {
                     Some(_) => None,
                 };
                 if let Some(folder) = pushed {
-                    self.environment.push_dir(&folder);
+                    self.terminal.environment.push_dir(&folder);
                 }
             }
             Builtin::PopDir => {
-                if let Some(folder) = self.environment.pop_dir() {
+                if let Some(folder) = self.terminal.environment.pop_dir() {
                     self.change_folder(&folder);
                 }
             }
-            Builtin::ClearDirs => self.environment.clear_dirs(),
-            Builtin::SetTitle(title) => self.environment.set_title(title),
+            Builtin::ClearDirs => self.terminal.environment.clear_dirs(),
+            Builtin::SetTitle(title) => self.terminal.environment.set_title(title),
             Builtin::Exit(_) => {}
         }
     }
@@ -283,13 +282,13 @@ impl App {
 
     /// As [`Self::run_in_user_screen`]: whether it started.
     pub(super) fn started_in_user_screen(&mut self, dir: &Path, line: &str) -> bool {
-        let environment = self.environment.clone();
+        let environment = self.terminal.environment.clone();
         let Some(screen) = self.user_screen() else {
             return false;
         };
         match screen.run(dir, line, &environment) {
             Ok(()) => {
-                self.main_view = MainView::CommandOutput;
+                self.layout.main_view = MainView::CommandOutput;
                 true
             }
             Err(error) => {
@@ -351,7 +350,7 @@ impl App {
     /// Starts `line` beside the UI: looking for the program is disk work, and only a failure comes back.
     fn start_detached(&mut self, line: String, mode: StartMode) {
         let dir = self.active_folder();
-        let environment = self.environment.clone();
+        let environment = self.terminal.environment.clone();
         self.wait_for(Vec::new(), move || {
             let ended = terminal::detached_runner(&dir, &line, mode, &environment)
                 .and_then(|mut runner| runner.status());
@@ -380,7 +379,7 @@ impl App {
         let Some(bytes) = terminal_keys::encode(key) else {
             return;
         };
-        if let Some(screen) = &mut self.user_screen
+        if let Some(screen) = &mut self.terminal.user_screen
             && let Err(error) = screen.send(&bytes)
         {
             self.show_error(msg!(UserCommandLine, "Command line").text(), &error);
@@ -456,12 +455,12 @@ impl App {
     }
 
     fn run_file_in_user_screen(&mut self, dir: &Path, path: &Path) {
-        let environment = self.environment.clone();
+        let environment = self.terminal.environment.clone();
         let Some(screen) = self.user_screen() else {
             return;
         };
         match screen.run_file(dir, path, &environment) {
-            Ok(()) => self.main_view = MainView::CommandOutput,
+            Ok(()) => self.layout.main_view = MainView::CommandOutput,
             Err(error) => self.show_error(msg!(UserCommandLine, "Command line").text(), &error),
         }
     }

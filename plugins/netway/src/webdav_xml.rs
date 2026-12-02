@@ -84,7 +84,7 @@ fn local(name: &str) -> String {
 }
 
 /// An entity reference's text (`amp`, `lt`, `gt`, `quot`, `apos`, `#NN`, `#xNN`).
-fn entity(name: &str) -> String {
+pub(crate) fn entity(name: &str) -> String {
     let code = match name {
         "amp" => Some('&'),
         "lt" => Some('<'),

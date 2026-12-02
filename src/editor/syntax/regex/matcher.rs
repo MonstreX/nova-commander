@@ -8,7 +8,6 @@
 
 use std::cell::RefCell;
 
-#[path = "matcher_take.rs"]
 mod take;
 
 use super::chars::{self, is_word};

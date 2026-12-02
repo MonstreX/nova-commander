@@ -55,15 +55,47 @@ pub enum CodePage {
     Number(u32),
 }
 
+impl CodePage {
+    fn number(self) -> u32 {
+        match self {
+            Self::Ansi => crate::api::CODE_PAGE_ANSI,
+            Self::Oem => crate::api::CODE_PAGE_OEM,
+            Self::Number(number) => number,
+        }
+    }
+}
+
 impl Host {
+    /// `text` in the code page `page` (FAR's `WideCharToMultiByte`, API 15), what it cannot hold its
+    /// default character; `None` for a page the system has not or a text over the host's most
+    /// (64 MiB).
+    pub fn encode(&self, page: CodePage, text: &str) -> Option<Vec<u8>> {
+        let mut bytes: *const u8 = std::ptr::null();
+        let mut len = 0;
+        let table = self.table();
+        // SAFETY: as `decode`'s; the host's bytes are copied before the next call to the host.
+        unsafe {
+            let done = (table.encode)(
+                table.context,
+                page.number(),
+                NcStr::new(text),
+                &raw mut bytes,
+                &raw mut len,
+            );
+            if done != 0 {
+                return None;
+            }
+            if len == 0 || bytes.is_null() {
+                return Some(Vec::new());
+            }
+            Some(std::slice::from_raw_parts(bytes, len).to_vec())
+        }
+    }
+
     /// `bytes` in the code page `page` as text (FAR's `MultiByteToWideChar`); `None` for a page the system
     /// has not.
     pub fn decode(&self, page: CodePage, bytes: &[u8]) -> Option<String> {
-        let page = match page {
-            CodePage::Ansi => crate::api::CODE_PAGE_ANSI,
-            CodePage::Oem => crate::api::CODE_PAGE_OEM,
-            CodePage::Number(number) => number,
-        };
+        let page = page.number();
         let mut text = NcStr::EMPTY;
         let table = self.table();
         // SAFETY: the host's own function with its own context, on the plugin's thread; the bytes live

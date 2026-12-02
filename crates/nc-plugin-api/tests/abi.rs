@@ -20,10 +20,11 @@ fn both_tables_start_with_the_version_and_their_size() {
 #[cfg(all(windows, target_pointer_width = "64"))]
 #[test]
 fn the_structs_fingerprint_is_pinned() {
-    /// The fingerprint of API 14's structs on 64-bit Windows (API 13's: 14 added a place, no struct).
-    const PINNED: u64 = 0x845e_5e69_698a_755d;
+    /// The fingerprint of API 15's structs on 64-bit Windows (the host's table grew `paste` and
+    /// `encode`).
+    const PINNED: u64 = 0x4746_8b63_773f_350d;
     assert_eq!(nc_plugin_api::ABI, PINNED, "{:#x}", nc_plugin_api::ABI);
-    assert_eq!(nc_plugin_api::API_VERSION, 14);
+    assert_eq!(nc_plugin_api::API_VERSION, 15);
 }
 
 #[test]

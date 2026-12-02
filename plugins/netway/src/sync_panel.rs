@@ -50,7 +50,8 @@ impl NetWay {
         names
     }
 
-    fn say(&self, title: &str, text: &str) {
+    /// A message with OK, its lines parted at new lines.
+    pub(crate) fn say(&self, title: &str, text: &str) {
         let lines: Vec<&str> = text.split('\n').collect();
         self.host
             .show(&Message::new(title, &lines).buttons(&[msg!(Ok, "&OK").text()]));

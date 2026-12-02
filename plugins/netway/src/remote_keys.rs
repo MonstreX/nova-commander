@@ -147,34 +147,40 @@ impl NetWay {
         let chosen = self.host.menu(&menu).and_then(|chosen| chosen.item);
         let targets = press.targets();
         match chosen {
-            Some(0) if !targets.is_empty() => self.attributes(instance, path, &targets),
-            Some(1) => self.link(instance, path, press.current.as_deref()),
-            Some(2) => self.applied(instance, path, &targets),
-            Some(3) => self.synchronize(instance, press),
-            Some(4) => self.keep_up_to_date(instance, press),
-            Some(5) => self.compare_directories(instance),
-            Some(6) => {
+            Some(item::ATTRIBUTES) if !targets.is_empty() => {
+                self.attributes(instance, path, &targets)
+            }
+            Some(item::LINK) => self.link(instance, path, press.current.as_deref()),
+            Some(item::APPLY) => self.applied(instance, path, &targets),
+            Some(item::SYNCHRONIZE) => self.synchronize(instance, press),
+            Some(item::KEEP_UP) => self.keep_up_to_date(instance, press),
+            Some(item::COMPARE) => self.compare_directories(instance),
+            Some(item::CHECKSUM) => {
+                self.checksum(instance, path, &targets);
+                KeyAnswer::default()
+            }
+            Some(item::INFORMATION) => {
                 self.information(instance);
                 KeyAnswer::default()
             }
-            Some(8) => self.edit_history(instance),
-            Some(10) => self.open_directory(instance, true),
-            Some(11) => self.open_directory(instance, false),
-            Some(12) => self.location_profiles(instance),
-            Some(13) => {
+            Some(item::EDIT_HISTORY) => self.edit_history(instance),
+            Some(item::BOOKMARK) => self.open_directory(instance, true),
+            Some(item::OPEN_DIRECTORY) => self.open_directory(instance, false),
+            Some(item::PROFILES) => self.location_profiles(instance),
+            Some(item::HOME) => {
                 self.home_directory(instance);
                 KeyAnswer::default()
             }
-            Some(14) => self.toggle_browsing(instance),
-            Some(16) => {
+            Some(item::BROWSING) => self.toggle_browsing(instance),
+            Some(item::CONFIGURE) => {
                 crate::configuration::configure(&self.host);
                 KeyAnswer::default()
             }
-            Some(17) => {
+            Some(item::URL) => {
                 self.generate_url(instance);
                 KeyAnswer::default()
             }
-            Some(18) => {
+            Some(item::CLEANUP) => {
                 crate::cleanup::cleanup(&self.host);
                 KeyAnswer::default()
             }
@@ -425,6 +431,27 @@ fn same(values: &[Option<u32>]) -> Option<u32> {
         .then_some(first)
 }
 
+/// The places of `commands_items`' items the menu's answer is matched by.
+mod item {
+    pub const ATTRIBUTES: usize = 0;
+    pub const LINK: usize = 1;
+    pub const APPLY: usize = 2;
+    pub const SYNCHRONIZE: usize = 3;
+    pub const KEEP_UP: usize = 4;
+    pub const COMPARE: usize = 5;
+    pub const CHECKSUM: usize = 6;
+    pub const INFORMATION: usize = 7;
+    pub const EDIT_HISTORY: usize = 9;
+    pub const BOOKMARK: usize = 11;
+    pub const OPEN_DIRECTORY: usize = 12;
+    pub const PROFILES: usize = 13;
+    pub const HOME: usize = 14;
+    pub const BROWSING: usize = 15;
+    pub const CONFIGURE: usize = 17;
+    pub const URL: usize = 18;
+    pub const CLEANUP: usize = 19;
+}
+
 /// NetBox's "NetBox commands" items: the edit history only with edits, the browsing's check.
 fn commands_items(no_edits: bool, synchronized: bool) -> Vec<MenuItem> {
     vec![
@@ -446,6 +473,8 @@ fn commands_items(no_edits: bool, synchronized: bool) -> Vec<MenuItem> {
             .text(),
         ),
         MenuItem::new(msg!(CompareDirectories2, "Compare directories").text()),
+        // The server's checksum (ADR-0035, U3e): WinSCP's, not in NetBox's menu.
+        MenuItem::new(msg!(CalculateChecksumItem, "C&alculate checksum").text()),
         MenuItem::new(
             msg!(
                 ServerAndProtocolInformation2,

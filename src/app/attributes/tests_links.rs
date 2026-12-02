@@ -104,7 +104,7 @@ fn a_junctions_new_target_is_set_and_one_differing_only_by_case_changes_nothing(
         .unwrap();
     press(&mut app, KeyCode::Char('a'), KeyModifiers::CONTROL);
     form_mut(&mut app).set_edit_text(LINK_EDIT, "%NC_P43_TARGET%");
-    app.environment.set("NC_P43_TARGET", "second");
+    app.terminal.environment.set("NC_P43_TARGET", "second");
     press_button(&mut app, SET);
     finish_transfer(&mut app);
 

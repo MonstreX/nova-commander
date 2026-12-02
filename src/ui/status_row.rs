@@ -89,7 +89,8 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &App) {
     }
     parts.extend(app.background_searches().iter().map(search_part));
     parts.extend(
-        app.detached
+        app.terminal
+            .detached
             .iter()
             .map(|command| command_part(&command.line, command.ended)),
     );

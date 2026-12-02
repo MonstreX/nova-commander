@@ -159,7 +159,7 @@ fn the_file_is_read_in_the_code_page_chosen() {
     let temp = tempfile::tempdir().unwrap();
     std::fs::write(temp.path().join("u.txt"), "abc").unwrap();
     let mut app = app_in(temp.path());
-    let (lines, pages) = pages(&app.code_pages);
+    let (lines, pages) = pages(&app.config.code_pages);
     let utf8 = (pages.iter())
         .position(|page| *page == Some(Page::Number(65001)))
         .unwrap();

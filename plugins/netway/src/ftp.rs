@@ -89,6 +89,10 @@ pub struct Ftp {
     shift: i64,
     /// `LIST -a`: WinSCP's `FListAll`, Auto settled by the first listings.
     list_all: Settled<Switch>,
+    /// The sums `FEAT`'s `HASH` lists (WinSCP's `FHashAlgs`), upper case.
+    hashes: Vec<String>,
+    /// The commands `FEAT` lists (WinSCP's `FSupportedCommands`): its `X` sums among them.
+    commands: Vec<String>,
 }
 
 fn text(error: suppaftp::FtpError) -> String {
@@ -188,7 +192,62 @@ impl Ftp {
             stream: Arc::new(Control::new(stream)),
             shift,
             list_all: Settled::new(options.list_all),
+            hashes: (features.iter())
+                .find(|(key, _)| key.eq_ignore_ascii_case("HASH"))
+                .and_then(|(_, listed)| listed.as_deref())
+                .map(crate::remote_sum::hash_names)
+                .unwrap_or_default(),
+            commands: features
+                .keys()
+                .map(|key| key.to_ascii_uppercase())
+                .collect(),
         })
+    }
+
+    /// The sums the server computes (U3e).
+    pub fn sums(&self) -> Vec<crate::remote_sum::Sum> {
+        crate::remote_sum::ftp_sums(&self.hashes, &self.commands)
+    }
+
+    /// The file's sum computed by the server (WinSCP's `DoCalculateFileChecksum`): by `HASH` after
+    /// `OPTS HASH` when it lists the sum, else by the sum's `X` command; any 2xx reply taken.
+    pub async fn checksum(
+        &self,
+        path: &str,
+        sum: crate::remote_sum::Sum,
+    ) -> Result<String, String> {
+        use crate::remote_sum::{ftp_name, hash_reply_sum, x_reply_sum};
+        let done = [
+            Status::File,
+            Status::CommandOk,
+            Status::RequestedFileActionOk,
+            Status::Ready,
+        ];
+        let by_hash = (self.hashes.iter()).any(|name| name.eq_ignore_ascii_case(sum.name));
+        let mut stream = self.stream.lock().await;
+        // Lost until the replies came: Esc drops this future mid-command, the server's late reply
+        // would then answer the session's next command, so the session is opened again instead.
+        self.stream.lost.store(true, Ordering::Relaxed);
+        let asked = async {
+            let (command, parse): (String, fn(&str) -> Option<String>) =
+                match (by_hash, sum.x_command) {
+                    (true, _) => {
+                        let options = format!("OPTS HASH {}", sum.name.to_ascii_uppercase());
+                        stream.custom_command(options, &done).await.map_err(text)?;
+                        (format!("HASH {}", ftp_name(path)), hash_reply_sum)
+                    }
+                    (false, Some(command)) => {
+                        (format!("{command} {}", ftp_name(path)), x_reply_sum)
+                    }
+                    (false, None) => return Err(format!("{} ?", sum.name)),
+                };
+            let reply = stream.custom_command(command, &done).await.map_err(text)?;
+            let body = String::from_utf8_lossy(&reply.body).into_owned();
+            parse(&body).ok_or(body)
+        }
+        .await;
+        self.stream.lost.store(false, Ordering::Relaxed);
+        asked
     }
 
     /// Whether the control connection still answers, asked by a NOOP once it was not used for `idle`:

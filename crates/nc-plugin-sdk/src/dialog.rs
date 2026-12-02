@@ -391,9 +391,7 @@ pub struct Closed {
     pub values: Vec<Value>,
 }
 
-#[path = "dialog_fit.rs"]
 mod fit;
-#[path = "dialog_run.rs"]
 mod run;
 
 pub use fit::shown_width;

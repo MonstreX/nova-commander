@@ -27,7 +27,7 @@ fn quitting_waits_for_its_question_across_the_ticks() {
     press(&mut app, KeyCode::Char('y'), KeyModifiers::NONE);
     settle(&mut app);
     assert_eq!(std::fs::read_to_string(&a).unwrap(), "xfirst\r\n");
-    assert!(app.quit, "saved: the program ends");
+    assert!(app.work.quit, "saved: the program ends");
 }
 
 /// Review C10: an editor's own close asked ahead goes when quitting asks about it: Cancel's answer
@@ -48,7 +48,7 @@ fn quitting_asks_once_about_an_editor_with_its_close_asked_ahead() {
         app.tick();
     }
     assert!(app.overlay.is_none(), "not asked again");
-    assert!(!app.quit);
+    assert!(!app.work.quit);
 }
 
 /// Review C9: New instance of the modal question opens another editor (button 0 there is FAR's 1).

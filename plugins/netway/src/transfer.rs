@@ -11,7 +11,8 @@ use std::path::{Path, PathBuf};
 use nc_plugin_sdk::{Error, ErrorKind, GetRequest, InputOptions, Message, PutRequest, msg};
 
 use crate::NetWay;
-use crate::session::{Session, name_error};
+use crate::netbox_file;
+use crate::session::{Session, name_error, path_error};
 use crate::sessions::folder_of;
 use crate::store::{EXTENSION, Item, joined};
 
@@ -159,18 +160,16 @@ impl NetWay {
     }
 
     /// The disk's files `request` names taken in as sessions of the panel's folder `path`: those that are
-    /// session files, after NetBox's question; a session of the name asked over.
+    /// session files (the plugin's, or NetBox's exported ones, `netbox_file`), after NetBox's question; a
+    /// session of the name asked over.
     pub(crate) fn import_sessions(
         &mut self,
         path: &str,
         request: &PutRequest,
     ) -> Result<(), Error> {
-        let files: Vec<(&PathBuf, String)> = (request.sources.iter())
+        let files: Vec<(String, Incoming)> = (request.sources.iter())
             .filter(|source| source.is_file())
-            .filter_map(|source| {
-                let text = fs::read_to_string(source).ok()?;
-                Session::is_session_text(&text).then_some((source, text))
-            })
+            .flat_map(incoming)
             .collect();
         if files.is_empty() {
             let first = request
@@ -196,10 +195,7 @@ impl NetWay {
             return Err(cancelled());
         }
         let folder = folder_of(path);
-        for (source, text) in files {
-            let Some(name) = import_name(source) else {
-                continue;
-            };
+        for (name, session) in files {
             let name = joined(folder, &name);
             if self.store.exists(&name) && !request.mode.silent {
                 let question = msg!(
@@ -213,7 +209,11 @@ impl NetWay {
                     Overwrite::Cancel => return Err(cancelled()),
                 }
             }
-            (self.store.write_text(&name, &text)).map_err(|error| {
+            let saved = match session {
+                Incoming::Text(text) => self.store.write_text(&name, &text),
+                Incoming::NetBox(session) => self.store.save(&name, &session).map(|_| ()),
+            };
+            saved.map_err(|error| {
                 failed(
                     msg!(CannotSaveSession, "Cannot save session '{0}'.\n{1}")
                         .fill(&[&name, &error]),
@@ -243,6 +243,36 @@ impl NetWay {
             Some(1) => Overwrite::No,
             _ => Overwrite::Cancel,
         }
+    }
+}
+
+/// A session coming in: the plugin's own file's text as it is, or one of NetBox's made a session.
+enum Incoming {
+    Text(String),
+    NetBox(Box<Session>),
+}
+
+/// The sessions a disk's file brings, each with the name it comes in as: the plugin's file under its
+/// name without its extension; NetBox's under their names with their folders (the file's name when one is
+/// not a name the plugin takes).
+fn incoming(source: &PathBuf) -> Vec<(String, Incoming)> {
+    let Ok(text) = fs::read_to_string(source) else {
+        return Vec::new();
+    };
+    if netbox_file::is_netbox_text(&text) {
+        let fallback = import_name(source);
+        return (netbox_file::read(&text).into_iter())
+            .filter_map(|imported| {
+                let name = Some(imported.name)
+                    .filter(|name| path_error(name).is_none())
+                    .or_else(|| fallback.clone())?;
+                Some((name, Incoming::NetBox(Box::new(imported.session))))
+            })
+            .collect();
+    }
+    match (Session::is_session_text(&text), import_name(source)) {
+        (true, Some(name)) => vec![(name, Incoming::Text(text))],
+        _ => Vec::new(),
     }
 }
 

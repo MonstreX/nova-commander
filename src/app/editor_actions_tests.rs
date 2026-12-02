@@ -52,7 +52,7 @@ fn opened(text: &str) -> (tempfile::TempDir, App, PathBuf) {
     std::fs::write(&path, text).unwrap();
     let mut app = crate::app::fileops::tests::app_in(temp.path());
     // A file nothing tells in the ANSI page (Windows' default; far2l's is UTF-8).
-    app.editor_settings.default_page = 0;
+    app.config.editor_settings.default_page = 0;
     app.edit_file(&path, false);
     settle(&mut app);
     (temp, app, path)
@@ -184,7 +184,7 @@ fn an_edited_file_opens_again_where_it_was_left() {
     assert_eq!(editor(&mut app).text.place(), left, "the line and column");
     assert_eq!(editor(&mut app).text.page_number(), page, "the code page");
     press(&mut app, KeyCode::Esc, KeyModifiers::NONE);
-    app.editor_settings.save_position = false;
+    app.config.editor_settings.save_position = false;
     app.edit_file(&path, false);
     settle(&mut app);
     assert_eq!(editor(&mut app).text.place().map(|place| place.0), Some(1));
@@ -199,8 +199,8 @@ fn a_read_only_file_is_asked_about_and_opens_locked() {
     std::fs::write(&path, "ab\r\n").unwrap();
     crate::platform::files::set_read_only(&path, true).unwrap();
     let mut app = crate::app::fileops::tests::app_in(temp.path());
-    app.editor_settings.read_only_warn = true;
-    app.editor_settings.read_only_lock = true;
+    app.config.editor_settings.read_only_warn = true;
+    app.config.editor_settings.read_only_lock = true;
     app.edit_file(&path, false);
     assert!(matches!(&app.overlay, Some(Overlay::Dialog(_))), "asked");
     press(&mut app, KeyCode::Esc, KeyModifiers::NONE);
@@ -265,7 +265,7 @@ fn bookmarks_are_set_gone_to_and_kept_for_the_file() {
     press(&mut app, KeyCode::Home, KeyModifiers::CONTROL);
     settle(&mut app);
     press(&mut app, KeyCode::Esc, KeyModifiers::NONE);
-    app.editor_settings.save_position = false;
+    app.config.editor_settings.save_position = false;
     app.edit_file(&path, false);
     settle(&mut app);
     assert_eq!(editor(&mut app).text.place().map(|p| p.0), Some(1));

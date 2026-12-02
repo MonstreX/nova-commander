@@ -44,6 +44,11 @@ $ #NetWay: Stored sessions#
  #F5#, #F6#       Export the selected sessions to files on the other panel,
               or import them from there.
 
+ #Sessions from FAR's NetBox#: on NetBox's sessions panel in FAR export the
+sessions with #F5# to a folder (a #.netbox# file each), then copy those files
+here with #F5#: they come in with their folders, their settings and their
+saved passwords. #Enter# on a #.netbox# file connects to its session.
+
  ~Contents~@Contents@
 
 
@@ -110,6 +115,14 @@ $ #NetWay: NetBox commands#
                                  changes to the server until #Esc#.
  #Compare directories#             Select the files that differ on both
                                  panels.
+ #Calculate checksum#              The selected files' sums computed on
+                                 the server (MD5, SHA-1, SHA-224,
+                                 SHA-256, SHA-384, SHA-512 by the
+                                 shell's #sha256sum# and its kin over
+                                 SSH; FTP's #HASH# or #XSHA256#... where
+                                 the server lists them; none for WebDAV
+                                 and S3), shown as #sha256sum# writes
+                                 them, to copy.
  #Server and protocol information# The server, the protocol and the
                                  connection.
  #Display session log file#        The session's log in the viewer.

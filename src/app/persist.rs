@@ -16,10 +16,10 @@ impl App {
         self.prefs.write_to(&mut settings);
         self.filters.write_to(&mut settings);
         self.find.write_to(&mut settings);
-        settings.code_pages.clone_from(&self.code_pages);
-        settings.syntax_types.clone_from(&self.syntax_types);
-        settings.viewer.clone_from(&self.viewer_settings);
-        settings.editor.clone_from(&self.editor_settings);
+        settings.code_pages.clone_from(&self.config.code_pages);
+        settings.syntax_types.clone_from(&self.config.syntax_types);
+        settings.viewer.clone_from(&self.config.viewer_settings);
+        settings.editor.clone_from(&self.config.editor_settings);
         settings.highlight = self.panels[0].options.highlight;
         // The process's (`lang`): Options > Languages changes it.
         let languages = crate::lang::chosen();
@@ -82,16 +82,16 @@ impl App {
 
     fn saved_fields(&self) -> Settings {
         Settings {
-            shell: self.shell.id().to_string(),
-            user_shells: user_shell_settings(&self.user_shells),
+            shell: self.terminal.shell.id().to_string(),
+            user_shells: user_shell_settings(&self.terminal.user_shells),
             associations: self.config.associations.clone(),
             folder_shortcuts: self.shortcuts.lists.clone(),
             mask_groups: self.config.mask_groups.clone(),
             highlighting: Some(self.highlighting.kept.clone()),
             panel_modes: Some(self.panel_modes.kept().clone()),
-            height_decrement: self.height_decrement,
-            width_decrement: self.width_decrement,
-            show_key_bar: self.show_key_bar,
+            height_decrement: self.layout.height_decrement,
+            width_decrement: self.layout.width_decrement,
+            show_key_bar: self.layout.show_key_bar,
             theme: self.themes.chosen.clone(),
             console_palette: self.console_palette,
             mouse: self.mouse.enabled,

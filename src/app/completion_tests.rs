@@ -340,7 +340,7 @@ fn enter_closes_it_and_runs_the_line() {
     press(&mut app, KeyCode::Enter);
 
     assert!(app.completion.is_none());
-    assert_eq!(app.main_view, crate::app::MainView::CommandOutput);
+    assert_eq!(app.layout.main_view, crate::app::MainView::CommandOutput);
 }
 
 #[test]

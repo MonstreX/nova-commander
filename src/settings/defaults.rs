@@ -36,6 +36,7 @@ impl Default for Settings {
             save_folders_history: true,
             save_view_history: true,
             update_environment: false,
+            check_updates_daily: false,
             highlight: true,
             highlighting: None,
             panel_modes: None,

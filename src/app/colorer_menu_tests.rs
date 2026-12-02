@@ -158,7 +158,7 @@ fn ins_makes_a_type_a_favourite_and_f4_gives_it_a_hotkey() {
     until(&mut app, highlighted);
     app.show_type_menu(Some("rust"));
     press(&mut app, KeyCode::Insert);
-    assert_eq!(app.syntax_types.favorites, ["rust"]);
+    assert_eq!(app.config.syntax_types.favorites, ["rust"]);
     let Some(Overlay::PluginMenu(menu)) = &app.overlay else {
         panic!("the menu back");
     };
@@ -171,10 +171,17 @@ fn ins_makes_a_type_a_favourite_and_f4_gives_it_a_hotkey() {
     press(&mut app, KeyCode::Char('r'));
     press(&mut app, KeyCode::Enter);
     assert_eq!(
-        app.syntax_types.hotkeys.get("rust").map(String::as_str),
+        app.config
+            .syntax_types
+            .hotkeys
+            .get("rust")
+            .map(String::as_str),
         Some("R")
     );
     assert!(menu_texts(&app)[3].starts_with("&R rust:"));
     press(&mut app, KeyCode::Delete);
-    assert!(app.syntax_types.favorites.is_empty(), "Del takes it back");
+    assert!(
+        app.config.syntax_types.favorites.is_empty(),
+        "Del takes it back"
+    );
 }

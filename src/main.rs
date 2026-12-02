@@ -13,6 +13,7 @@ mod plugin_host;
 mod settings;
 mod terminal;
 mod ui;
+mod update;
 mod vfs;
 
 use std::io;
@@ -220,8 +221,12 @@ fn run(
     let mut app = App::new(start_dir, size.width, size.height, &settings);
     app.listen_for_sudo_passwords();
     open_stores(&mut app, settings_path);
+    app.start_daily_update_check(&settings_path.with_file_name(update::LAST_CHECK_FILE));
     // `plugins` beside the program (ADR-0004 §7), wherever the settings are (review E1).
     if let Ok(root) = settings::program_dir() {
+        // What an update left (its old files, ADR-0036) removed beside the start, off its thread.
+        let program = root.clone();
+        std::thread::spawn(move || update::clear_leftovers(&program));
         let enabled = |name: &str| settings::plugin_enabled(&settings, name);
         app.set_plugins(plugin_host::PluginHost::load(
             &root.join("plugins"),

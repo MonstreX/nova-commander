@@ -178,7 +178,7 @@ fn the_editor_s_detection_takes_the_default_page() {
     let temp = tempfile::tempdir().unwrap();
     std::fs::write(temp.path().join("e.txt"), "plain\n").unwrap();
     let mut app = crate::app::fileops::tests::app_in(temp.path());
-    app.editor_settings.default_page = UTF8;
+    app.config.editor_settings.default_page = UTF8;
     app.edit_file(&temp.path().join("e.txt"), false);
     let page = |app: &mut App| {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
@@ -232,7 +232,7 @@ fn the_viewer_s_shift_f8_chooses_the_code_page() {
     std::fs::write(temp.path().join("v.txt"), "plain text\n").unwrap();
     let mut app = crate::app::fileops::tests::app_in(temp.path());
     // The ANSI page for a file nothing tells (Windows' default; far2l's is UTF-8).
-    app.viewer_settings.default_page = 0;
+    app.config.viewer_settings.default_page = 0;
     app.view_file(&temp.path().join("v.txt"), false);
     assert_eq!(shown_page(&mut app), Some(ansi_code_page()));
     press(&mut app, KeyCode::F(8), KeyModifiers::SHIFT);
@@ -270,7 +270,7 @@ fn the_viewer_s_shift_f8_chooses_the_code_page() {
     );
     press(&mut app, KeyCode::Char('x'), KeyModifiers::NONE);
     press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
-    assert!(app.code_pages.names.contains_key(&page.to_string()));
+    assert!(app.config.code_pages.names.contains_key(&page.to_string()));
     app.tick();
     let Some(Overlay::PluginMenu(menu)) = &app.overlay else {
         panic!("the menu not back");

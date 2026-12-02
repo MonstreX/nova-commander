@@ -241,7 +241,7 @@ impl App {
     pub(super) fn pump_menu_run(&mut self) -> bool {
         let free = self.overlay.is_none()
             && self.waiting.is_none()
-            && self.main_view == MainView::Panels
+            && self.layout.main_view == MainView::Panels
             && matches!(self.screen, Screen::Panels);
         if !free {
             return false;
@@ -353,7 +353,7 @@ impl App {
         }
         let dir = dir.unwrap_or_else(|| self.active_folder());
         #[cfg(test)]
-        self.environment.note_ran(line);
+        self.terminal.environment.note_ran(line);
         match terminal::parse_builtin(line) {
             Some(builtin) => {
                 self.carry_out(builtin, &dir, line);

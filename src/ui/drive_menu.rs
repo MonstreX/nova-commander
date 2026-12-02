@@ -76,7 +76,8 @@ pub fn draw(
 
 /// The panel the menu belongs to, also while it is hidden.
 fn panel_rect(area: Rect, app: &App, side: Side) -> Rect {
-    let (left_width, right_width) = crate::app::panel_widths(area.width, app.width_decrement);
+    let (left_width, right_width) =
+        crate::app::panel_widths(area.width, app.layout.width_decrement);
     match side {
         Side::Left => Rect::new(area.x, area.y, left_width, area.height),
         Side::Right => Rect::new(area.x + left_width, area.y, right_width, area.height),

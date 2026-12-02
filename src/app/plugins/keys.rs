@@ -394,7 +394,7 @@ impl App {
     fn run_target_unchanged(&self, wait: &KeyWait) -> bool {
         self.panels[wait.side.index()].path == wait.path
             && matches!(self.screen, Screen::Panels)
-            && self.main_view == MainView::Panels
+            && self.layout.main_view == MainView::Panels
     }
 
     /// The plugin's answer to the press `serial` of the panel `side`, then the keys held after it.
@@ -510,7 +510,7 @@ impl App {
         self.active == wait.side
             && self.overlay.is_none()
             && matches!(self.screen, Screen::Panels)
-            && self.main_view == MainView::Panels
+            && self.layout.main_view == MainView::Panels
             && panel.path == wait.path
             && panel.current().map(|entry| entry.name.clone()) == wait.cursor
     }
@@ -541,7 +541,6 @@ impl App {
     }
 }
 
-#[path = "key_go.rs"]
 mod key_go;
 
 #[cfg(test)]

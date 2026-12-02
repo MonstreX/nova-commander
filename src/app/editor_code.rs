@@ -1,4 +1,4 @@
-//! The editor's keys of the code editing mode (ours, owner 2026-11-22; `editor::view::edit_code`):
+//! The editor's keys of the code editing mode (ours, owner 2026-11-22; `editor::view::edit_view::code`):
 //! Shift+Tab, Ctrl+/ with the file type's line comment, Alt+Up / Alt+Down. With the mode off they are
 //! FAR's (Alt+Up / Alt+Down a vertical block's moves, the others nothing).
 

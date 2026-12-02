@@ -160,6 +160,17 @@ impl Host {
         unsafe { (table.clipboard)(table.context, NcStr::new(text)) == 0 }
     }
 
+    /// The clipboard's text (FAR's `PasteFromClipboard`, API 15): empty when it holds none, `None` when
+    /// it could not be read.
+    pub fn clipboard(&self) -> Option<String> {
+        let mut text = NcStr::EMPTY;
+        let table = self.table();
+        // SAFETY: as every call; the host's text is copied before the next call to the host.
+        unsafe {
+            ((table.paste)(table.context, &raw mut text) == 0).then(|| text.as_str().to_string())
+        }
+    }
+
     /// The copy `transfer` names done as one of the program's own background tasks (API 9): its
     /// progress dialog, its questions, F12's list; the task reads and writes through the plugin's file
     /// calls. Whether it was started.

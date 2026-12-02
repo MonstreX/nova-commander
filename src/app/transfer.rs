@@ -467,7 +467,7 @@ impl App {
         if typed.trim().is_empty() {
             return;
         }
-        let text = self.environment.expand(typed);
+        let text = self.terminal.environment.expand(typed);
         let typed = VfsPath::parse(&text);
         let name = match &typed {
             VfsPath::Local(path) if !path.has_root() => target

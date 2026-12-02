@@ -10,11 +10,8 @@ use crate::platform::files::AsText as _;
 use crate::platform::files::NewLink;
 use crate::vfs::VfsPath;
 
-#[path = "transfer_forms.rs"]
 mod forms;
-#[path = "transfer_links.rs"]
 mod links;
-#[path = "transfer_targets.rs"]
 mod targets;
 
 use forms::{link_form, transfer_form};

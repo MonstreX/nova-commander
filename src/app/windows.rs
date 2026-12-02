@@ -160,7 +160,7 @@ impl App {
     /// the editor waits for the character after Ctrl+Q.
     pub fn front_can_lose_focus(&self) -> bool {
         // The key after Ctrl+O only ends the user screen (review C7: F12 or Ctrl+Tab went on).
-        if self.backdrop {
+        if self.layout.backdrop {
             return false;
         }
         match &self.screen {
@@ -316,12 +316,12 @@ impl App {
             (super::dialog::ConfirmAction::QuitWithTasks, 0) => {
                 self.tasks.resume_all();
                 self.work.quit_when_idle = true;
-                self.environment.confirm_exit_code();
+                self.terminal.environment.confirm_exit_code();
             }
             (super::dialog::ConfirmAction::QuitWithTasks, 1) => {
                 self.tasks.cancel_all();
                 self.work.quit_when_idle = true;
-                self.environment.confirm_exit_code();
+                self.terminal.environment.confirm_exit_code();
             }
             (super::dialog::ConfirmAction::QuitWithTasks, 2) => self.work.quit_when_idle = false,
             (super::dialog::ConfirmAction::QuitNotStopping, 0) => self.tasks.wait_for_stop(),
@@ -360,7 +360,7 @@ impl App {
             self.keep_editor_position();
             self.close_window();
         }
-        self.quit = true;
+        self.work.quit = true;
     }
 
     /// Once the window quitting asked about has its answer: quitting goes on when its changes are

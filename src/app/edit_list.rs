@@ -241,7 +241,7 @@ impl App {
         if self.overlay.is_some()
             || self.waiting.is_some()
             || !matches!(self.screen, Screen::Panels)
-            || self.main_view != MainView::Panels
+            || self.layout.main_view != MainView::Panels
         {
             return false;
         }

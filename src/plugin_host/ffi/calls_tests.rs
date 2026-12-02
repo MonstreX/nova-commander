@@ -433,5 +433,31 @@ fn a_log_line_is_written_even_while_starting() {
     assert!(events.try_recv().is_err(), "nothing shown");
 }
 
+/// Review R1v A4: what any thread may use is the context's `Sync` part alone; from another thread the
+/// stop is read through it, while the thread-bound calls answer as failed.
+#[test]
+fn another_thread_reads_the_shared_part_and_not_the_context() {
+    fn shared_by_threads<T: Send + Sync>() {}
+    shared_by_threads::<Shared<'static>>();
+    let temp = tempfile::tempdir().unwrap();
+    let (context, _events) = host_context(true, temp.path());
+    let _ = context.thread.set(std::thread::current().id());
+    let address = raw(&context) as usize;
+    let (stopped, own) = std::thread::scope(|scope| {
+        scope
+            .spawn(move || {
+                let pointer = address as *mut c_void;
+                // SAFETY: the context outlives the scope.
+                unsafe { (super::cancelled(pointer), super::context(pointer).is_some()) }
+            })
+            .join()
+            .unwrap()
+    });
+    assert_eq!(stopped, 0);
+    assert!(!own, "the cells are the plugin thread's alone");
+    // SAFETY: as above, on the plugin's own thread.
+    assert!(unsafe { super::context(raw(&context)) }.is_some());
+}
+
 #[path = "calls_edge_tests.rs"]
 mod edge;

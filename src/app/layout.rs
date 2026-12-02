@@ -10,7 +10,7 @@ const MIN_HALF_WIDTH: i32 = 10;
 impl App {
     /// Rows under the panels: the command line and, unless Ctrl+B hid it, the key bar.
     pub fn bottom_rows(&self) -> u16 {
-        1 + u16::from(self.show_key_bar)
+        1 + u16::from(self.layout.show_key_bar)
     }
 
     /// The status row of the background tasks is shown above the panels (ADR-0010): while a task, a
@@ -23,10 +23,11 @@ impl App {
                 .as_ref()
                 .is_some_and(|shown| shown.id == id || shown.rest.contains(&id))
         };
-        let background = !self.detached.is_empty() || !self.background_searches().is_empty();
+        let background =
+            !self.terminal.detached.is_empty() || !self.background_searches().is_empty();
         (self.tasks.iter().any(|task| !in_front(task.id)) || background)
             && matches!(self.screen, super::Screen::Panels)
-            && self.main_view == super::MainView::Panels
+            && self.layout.main_view == super::MainView::Panels
     }
 
     /// Ctrl+F1 / Ctrl+F2: the panel on that side on or off. Hiding the active panel makes the other
@@ -83,7 +84,7 @@ impl App {
 
     /// Ctrl+B.
     pub fn toggle_key_bar(&mut self) {
-        self.show_key_bar = !self.show_key_bar;
+        self.layout.show_key_bar = !self.layout.show_key_bar;
         self.clamp_height_decrement();
     }
 
@@ -113,24 +114,26 @@ impl App {
 
     /// Ctrl+Left (+1: the left panel narrower) and Ctrl+Right (-1).
     pub fn change_width_decrement(&mut self, delta: i16) {
-        let wanted = i32::from(self.width_decrement) + i32::from(delta);
-        self.width_decrement = clamp_width_decrement(self.width, wanted);
+        let wanted = i32::from(self.layout.width_decrement) + i32::from(delta);
+        self.layout.width_decrement = clamp_width_decrement(self.layout.width, wanted);
     }
 
     pub(super) fn clamp_height_decrement(&mut self) {
         let max = self
+            .layout
             .height
             .saturating_sub(self.bottom_rows() + super::MIN_PANEL_ROWS);
-        self.height_decrement = self.height_decrement.min(max);
+        self.layout.height_decrement = self.layout.height_decrement.min(max);
     }
 
     pub(super) fn change_height_decrement(&mut self, delta: i16) {
-        self.height_decrement = self.height_decrement.saturating_add_signed(delta);
+        self.layout.height_decrement = self.layout.height_decrement.saturating_add_signed(delta);
         self.clamp_height_decrement();
     }
 
     pub(super) fn clamp_width_decrement(&mut self) {
-        self.width_decrement = clamp_width_decrement(self.width, i32::from(self.width_decrement));
+        self.layout.width_decrement =
+            clamp_width_decrement(self.layout.width, i32::from(self.layout.width_decrement));
     }
 
     /// Both panels are hidden: the screen shows the shell's output above the command line.
@@ -247,14 +250,23 @@ mod tests {
         assert_eq!(panel_widths(100, 0), (50, 50));
         assert_eq!(panel_widths(101, 0), (51, 50));
         app.change_width_decrement(1);
-        assert_eq!(panel_widths(app.width, app.width_decrement), (49, 51));
+        assert_eq!(
+            panel_widths(app.layout.width, app.layout.width_decrement),
+            (49, 51)
+        );
         app.change_width_decrement(1000);
-        assert_eq!(app.width_decrement, 39, "ScrX / 2 - 10 for 100 columns");
+        assert_eq!(
+            app.layout.width_decrement, 39,
+            "ScrX / 2 - 10 for 100 columns"
+        );
         app.change_width_decrement(-1000);
-        assert_eq!(app.width_decrement, -39);
-        assert_eq!(panel_widths(app.width, app.width_decrement), (89, 11));
+        assert_eq!(app.layout.width_decrement, -39);
+        assert_eq!(
+            panel_widths(app.layout.width, app.layout.width_decrement),
+            (89, 11)
+        );
         app.resize(30, 20);
-        assert_eq!(app.width_decrement, -4);
+        assert_eq!(app.layout.width_decrement, -4);
     }
 
     #[test]

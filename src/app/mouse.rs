@@ -221,7 +221,7 @@ impl App {
             return Some(true);
         }
         let elsewhere = !matches!(self.screen, Screen::Panels)
-            || self.main_view != MainView::Panels
+            || self.layout.main_view != MainView::Panels
             || self.waiting.is_some()
             || self.plugin_key_waits();
         if elsewhere {
@@ -257,7 +257,7 @@ impl App {
     fn mouse_on_panels(&self) -> bool {
         self.mouse.enabled
             && matches!(self.screen, Screen::Panels)
-            && self.main_view == MainView::Panels
+            && self.layout.main_view == MainView::Panels
             && self.overlay.is_none()
             && !self.completion.as_ref().is_some_and(Completion::is_shown)
             && self.shown_task.is_none()

@@ -2,7 +2,7 @@
 //! `DriveMenuMode`, opened over the panel it changes. Ctrl+1..9 and Ctrl+H switch columns, F9 sets them
 //! in a dialog, Ctrl+R reads the drives again, Shift+Enter opens the drive in Explorer, the letter or
 //! Enter goes to the drive: to the folder the panels were last in on it, as FAR's `FarChDir("D:")`. The
-//! plugins' items come under the drives (`drive_menu_plugins`).
+//! plugins' items come under the drives (`drive_menu::plugins`).
 
 use crate::lang::{Msg, msg};
 use crate::platform::files::AsText as _;
@@ -26,7 +26,7 @@ use crate::vfs::local::{Drive, DriveColumns};
 pub struct DriveMenu {
     pub side: Side,
     pub drives: Vec<Drive>,
-    /// far2l's bookmarks, the lines after the places and "Bookmarks" (`drive_menu_bookmarks`).
+    /// far2l's bookmarks, the lines after the places and "Bookmarks" (`drive_menu::bookmarks`).
     pub bookmarks: Vec<Bookmark>,
     /// The plugins' items, on the lines after the drives (and bookmarks) and a separator.
     pub plugins: Vec<DiskItem>,
@@ -342,9 +342,9 @@ impl App {
 
     /// Volumes that arrived or left (FAR's `update_devices`). True on a change.
     pub(super) fn pump_devices(&mut self) -> bool {
-        let owed = self.devices_pending && !self.is_waiting();
+        let owed = self.work.devices_pending && !self.is_waiting();
         if owed {
-            self.devices_pending = false;
+            self.work.devices_pending = false;
             self.reread_open_drive_menu();
         }
         let roots = platform::volumes::take_device_changes();
@@ -361,7 +361,7 @@ impl App {
     /// error.
     pub(super) fn devices_changed(&mut self, roots: &[String]) {
         if self.is_waiting() {
-            self.devices_pending = true;
+            self.work.devices_pending = true;
         } else {
             self.reread_open_drive_menu();
         }
@@ -466,18 +466,14 @@ pub(super) fn root_key(path: &Path) -> String {
     platform::files::fold_case(&root.text()).into_owned()
 }
 
-#[path = "drive_menu_options.rs"]
 mod options;
 
-#[path = "drive_menu_columns.rs"]
 mod columns;
 pub use columns::{column_ids, columns_from_ids};
 
-#[path = "drive_menu_bookmarks.rs"]
 mod bookmarks;
 pub use bookmarks::{BOOKMARKS_TITLE, Bookmark};
 
-#[path = "drive_menu_plugins.rs"]
 mod plugins;
 pub use plugins::DiskItem;
 

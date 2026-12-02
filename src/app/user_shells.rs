@@ -172,7 +172,7 @@ fn unquoted(program: &str) -> &str {
 impl App {
     /// "Shells..." in Command line settings: the list, and the settings back as they are when it closes.
     pub(super) fn open_user_shells(&mut self, settings: &Form) {
-        let shells = crate::terminal::available_shells(&self.user_shells);
+        let shells = crate::terminal::available_shells(&self.terminal.user_shells);
         self.shells.chosen =
             (shells.get(chosen_line(settings))).map(|shell| shell.id().to_string());
         self.shells.parent = Some(Box::new(settings.clone()));
@@ -181,7 +181,7 @@ impl App {
 
     /// The list of the user's shells, the cursor on line `cursor`.
     pub(super) fn show_user_shells(&mut self, cursor: usize) {
-        let mut items: Vec<String> = (self.user_shells.iter())
+        let mut items: Vec<String> = (self.terminal.user_shells.iter())
             .map(|shell| shell.title().to_string())
             .collect();
         // Enter or F4 on it adds one too; Del does nothing.
@@ -201,8 +201,8 @@ impl App {
 
     /// Enter or F4 on line `index`; Ins (an index past the end): a new shell.
     pub(super) fn edit_user_shell(&mut self, index: usize) {
-        let place = (index < self.user_shells.len()).then_some(index);
-        let form = shell_form(place.and_then(|index| self.user_shells.get(index)));
+        let place = (index < self.terminal.user_shells.len()).then_some(index);
+        let form = shell_form(place.and_then(|index| self.terminal.user_shells.get(index)));
         self.shells.back = Some(ShellsBack::List(index));
         self.show_dialog(Dialog::Form {
             form,
@@ -212,7 +212,7 @@ impl App {
 
     /// Del on line `index`: FAR's question first.
     pub(super) fn ask_remove_user_shell(&mut self, index: usize) {
-        let Some(shell) = self.user_shells.get(index) else {
+        let Some(shell) = self.terminal.user_shells.get(index) else {
             return;
         };
         let name = shell.title().to_string();
@@ -234,11 +234,11 @@ impl App {
     }
 
     pub(super) fn remove_user_shell(&mut self, index: usize) {
-        if index >= self.user_shells.len() {
+        if index >= self.terminal.user_shells.len() {
             return;
         }
-        let gone = self.user_shells.remove(index);
-        if gone.id() == self.shell.id() {
+        let gone = self.terminal.user_shells.remove(index);
+        if gone.id() == self.terminal.shell.id() {
             self.choose_guest_shell(Shell::default_shell());
         }
         if self.shells.chosen.as_deref() == Some(gone.id()) {
@@ -264,7 +264,7 @@ impl App {
             .unwrap_or(Dialect::usual());
         let same = |shell: &Shell| shell.title().to_lowercase() == name.to_lowercase();
         // The system's names too, installed or not: two lines alike in the lists could not be told apart.
-        let taken = (self.user_shells.iter().enumerate())
+        let taken = (self.terminal.user_shells.iter().enumerate())
             .any(|(at, shell)| Some(at) != place && same(shell))
             || (crate::platform::process::shells().iter())
                 .any(|kind| kind.title().to_lowercase() == name.to_lowercase())
@@ -297,18 +297,18 @@ impl App {
         let shell = Shell::user(&name, &program, form.edit_text(ARGUMENTS).trim(), dialect);
         let at = match place {
             Some(at) => {
-                let old = std::mem::replace(&mut self.user_shells[at], shell.clone());
+                let old = std::mem::replace(&mut self.terminal.user_shells[at], shell.clone());
                 if self.shells.chosen.as_deref() == Some(old.id()) {
                     self.shells.chosen = Some(shell.id().to_string());
                 }
-                if old.id() == self.shell.id() && old != shell {
+                if old.id() == self.terminal.shell.id() && old != shell {
                     self.choose_guest_shell(shell);
                 }
                 at
             }
             None => {
-                self.user_shells.push(shell);
-                self.user_shells.len() - 1
+                self.terminal.user_shells.push(shell);
+                self.terminal.user_shells.len() - 1
             }
         };
         self.shells.back = Some(ShellsBack::List(at));
@@ -322,14 +322,14 @@ impl App {
         let Some(back) = self.shells.back.take() else {
             return false;
         };
-        if !matches!(self.screen, Screen::Panels) || self.main_view != MainView::Panels {
+        if !matches!(self.screen, Screen::Panels) || self.layout.main_view != MainView::Panels {
             self.shells.parent = None;
             return false;
         }
         match back {
             ShellsBack::Settings => match self.shells.parent.take() {
                 Some(form) => {
-                    let shells = crate::terminal::available_shells(&self.user_shells);
+                    let shells = crate::terminal::available_shells(&self.terminal.user_shells);
                     let default = Shell::default_shell();
                     let chosen = self.shells.chosen.take();
                     let chosen = chosen.as_deref().unwrap_or(default.id());
@@ -342,7 +342,9 @@ impl App {
             },
             ShellsBack::List(cursor) => self.show_user_shells(cursor),
             ShellsBack::Form(form, place) => {
-                self.shells.back = Some(ShellsBack::List(place.unwrap_or(self.user_shells.len())));
+                self.shells.back = Some(ShellsBack::List(
+                    place.unwrap_or(self.terminal.user_shells.len()),
+                ));
                 self.overlay = Some(Overlay::Dialog(Dialog::Form {
                     form: *form,
                     action: FormAction::UserShell(place),

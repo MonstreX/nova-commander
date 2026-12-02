@@ -24,6 +24,34 @@ fn decoded(context: &HostContext, page: u32, bytes: &[u8]) -> Option<String> {
     (done == 0).then(|| super::super::text(text))
 }
 
+fn encoded(context: &HostContext, page: u32, text: &str) -> Option<Vec<u8>> {
+    let (mut bytes, mut len) = (std::ptr::null(), 0);
+    let raw = std::ptr::from_ref(context).cast_mut().cast();
+    // SAFETY: the context and the text live through the call, made on this thread; the answer is
+    // copied before the next call.
+    let done = unsafe { encode(raw, page, NcStr::new(text), &raw mut bytes, &raw mut len) };
+    // SAFETY: the host's bytes, alive until the next call.
+    (done == 0).then(|| unsafe { std::slice::from_raw_parts(bytes, len) }.to_vec())
+}
+
+/// API 15: a text written in a page the system has, UTF-8 too; one it has not refused.
+#[test]
+fn a_text_is_encoded_in_the_pages_the_system_has() {
+    let context = context();
+    for page in [CODE_PAGE_ANSI, CODE_PAGE_OEM, UTF8] {
+        assert_eq!(
+            encoded(&context, page, "C:\\a.txt").as_deref(),
+            Some(&b"C:\\a.txt"[..])
+        );
+    }
+    assert_eq!(
+        encoded(&context, UTF8, "п").as_deref(),
+        Some("п".as_bytes())
+    );
+    assert_eq!(encoded(&context, UTF8, "").as_deref(), Some(&b""[..]));
+    assert_eq!(encoded(&context, 3, "a"), None, "no page 3");
+}
+
 #[test]
 fn ascii_is_the_same_in_every_page_the_system_has() {
     let context = context();
@@ -53,6 +81,8 @@ fn an_installed_page_by_its_number_is_decoded() {
     // 866: the Cyrillic OEM page, installed with every Windows.
     assert_eq!(decoded(&context, 866, &[0xAF]).as_deref(), Some("п"));
     assert_eq!(decoded(&context, 1251, &[0xEF]).as_deref(), Some("п"));
+    assert_eq!(encoded(&context, 866, "п").as_deref(), Some(&[0xAF][..]));
+    assert_eq!(encoded(&context, 1251, "п").as_deref(), Some(&[0xEF][..]));
 }
 
 #[cfg(windows)]

@@ -241,6 +241,15 @@ impl Store {
 /// The session file `path` (the store's, or one of a disk's), its password read back when it can be.
 pub fn load_file(path: &Path) -> io::Result<Loaded> {
     let text = fs::read_to_string(path)?;
+    // NetBox's exported file: its (first) session, the password read back already.
+    if crate::netbox_file::is_netbox_text(&text)
+        && let Some(first) = crate::netbox_file::read(&text).into_iter().next()
+    {
+        return Ok(Loaded {
+            session: first.session,
+            password_lost: false,
+        });
+    }
     let (mut session, kept) = Session::parse(&text);
     let mut password_lost = false;
     if let Some(kept) = kept.filter(|kept| !kept.trim().is_empty()) {

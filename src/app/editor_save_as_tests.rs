@@ -55,7 +55,7 @@ fn dialog(app: &mut App) -> &mut Form {
 
 /// The line of code page `page` in the list.
 fn line_of(app: &App, page: u32) -> usize {
-    let (_, pages) = pages(&app.code_pages);
+    let (_, pages) = pages(&app.config.code_pages);
     pages.iter().position(|it| *it == Some(page)).unwrap()
 }
 
@@ -101,7 +101,7 @@ fn the_dialog_is_far_s_and_the_signature_is_for_the_unicode_pages() {
     let Some(Overlay::Dialog(dialog)) = taken.as_mut() else {
         panic!("the dialog");
     };
-    follow(dialog, &app.code_pages);
+    follow(dialog, &app.config.code_pages);
     let Dialog::Form { form, .. } = dialog else {
         panic!("the form");
     };
@@ -112,7 +112,7 @@ fn the_dialog_is_far_s_and_the_signature_is_for_the_unicode_pages() {
     if let Some(Control::DropDown { chosen, .. }) = form.control_mut(CODE_PAGE) {
         *chosen = utf8;
     }
-    follow(dialog, &app.code_pages);
+    follow(dialog, &app.config.code_pages);
     let Dialog::Form { form, .. } = dialog else {
         panic!("the form");
     };

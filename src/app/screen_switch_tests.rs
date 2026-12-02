@@ -246,10 +246,10 @@ fn a_command_on_the_console_and_the_held_back_key_switch_nothing() {
     let temp = tempfile::tempdir().unwrap();
     let mut app = app_in(temp.path());
     search_behind(&mut app, "*.a");
-    app.main_view = MainView::CommandOutput;
+    app.layout.main_view = MainView::CommandOutput;
     ctrl_tab(&mut app);
     assert!(app.overlay.is_none(), "the command's screen keeps it");
-    app.main_view = MainView::Panels;
+    app.layout.main_view = MainView::Panels;
     let mut held = KeyEvent::new(
         KeyCode::BackTab,
         KeyModifiers::CONTROL | KeyModifiers::SHIFT,

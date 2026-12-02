@@ -29,13 +29,30 @@ const MOST_KEYS: usize = 100;
 const MOST_MESSAGE_LINES: usize = 1000;
 const MOST_BUTTONS: usize = 100;
 
-/// The context behind the host's pointer, for what any thread may ask (the progress, the stop).
+/// What of the context any thread of the plugin's may use (the progress, the stop, the program's
+/// events): its `Sync` fields alone, never the whole `HostContext`, whose cells are its thread's (review
+/// R1v A4: `shared` handed a `&HostContext` to any thread).
+pub(super) struct Shared<'a> {
+    pub plugin: &'a str,
+    pub events: &'a std::sync::mpsc::Sender<Event>,
+    pub calls: &'a crate::plugin_host::calls::CallState,
+}
+
+/// The `Sync` part of the context behind the host's pointer, for any thread.
 ///
 /// # Safety
 /// `context` is the `HostContext` boxed with the plugin's table, alive while it is.
-pub(super) unsafe fn shared<'a>(context: *mut c_void) -> &'a HostContext {
-    // SAFETY: as the caller promises.
-    unsafe { &*context.cast::<HostContext>() }
+pub(super) unsafe fn shared<'a>(context: *mut c_void) -> Shared<'a> {
+    let context = context.cast::<HostContext>();
+    // SAFETY: as the caller promises; each field is borrowed by itself (no `&HostContext` is made on
+    // this thread), and each is `Sync`.
+    unsafe {
+        Shared {
+            plugin: &(*context).plugin,
+            events: &(*context).events,
+            calls: &(*context).calls,
+        }
+    }
 }
 
 /// The context behind the host's pointer when the plugin calls on its own thread; none from another
@@ -44,9 +61,12 @@ pub(super) unsafe fn shared<'a>(context: *mut c_void) -> &'a HostContext {
 /// # Safety
 /// As [`shared`].
 pub(super) unsafe fn context<'a>(context: *mut c_void) -> Option<&'a HostContext> {
-    // SAFETY: as the caller promises.
-    let context = unsafe { shared(context) };
-    context.on_its_thread().then_some(context)
+    let context = context.cast::<HostContext>();
+    // SAFETY: as the caller promises; the thread's mark is `Sync`, read by itself first.
+    let own = unsafe { HostContext::is_own_thread(&(*context).thread, &(*context).calls) };
+    // SAFETY: on the plugin's own thread (bound by `Loaded::start` before the plugin gets the pointer;
+    // unbound only in the tests, on one thread) the whole context is this thread's.
+    own.then(|| unsafe { &*context })
 }
 
 /// `request` shown and its answer waited for; Esc when the program is not listening (the plugin starting,

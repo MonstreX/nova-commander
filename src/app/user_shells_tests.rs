@@ -108,10 +108,10 @@ fn a_shell_added_is_in_the_list_and_among_the_shells_to_choose() {
         other_dialect(),
     );
     assert_eq!(list_items(&app), ["My bash"]);
-    let mine = &app.user_shells[0];
+    let mine = &app.terminal.user_shells[0];
     assert_eq!(mine.args(), ["--login", "-c", "exec bash"]);
     assert_eq!(mine.dialect(), other_dialect());
-    let titles: Vec<String> = crate::terminal::available_shells(&app.user_shells)
+    let titles: Vec<String> = crate::terminal::available_shells(&app.terminal.user_shells)
         .iter()
         .map(|shell| shell.title().to_string())
         .collect();
@@ -144,14 +144,14 @@ fn f4_changes_a_shell_and_the_guest_follows_it() {
     let (_temp, mut app) = app();
     open_list(&mut app);
     add(&mut app, "one", "a.exe", "", Dialect::usual());
-    app.shell = app.user_shells[0].clone();
+    app.terminal.shell = app.terminal.user_shells[0].clone();
     press(&mut app, KeyCode::F(4));
     assert_eq!(form_mut(&mut app).edit_text(PROGRAM), "a.exe");
     fill(&mut app, "uno", "b.exe", "-x", Dialect::PowerShell);
     press_item(&mut app, OK);
     assert_eq!(list_items(&app), ["uno"]);
-    assert_eq!(app.shell.id(), "user:uno");
-    assert_eq!(app.shell.program(), std::path::Path::new("b.exe"));
+    assert_eq!(app.terminal.shell.id(), "user:uno");
+    assert_eq!(app.terminal.shell.program(), std::path::Path::new("b.exe"));
 }
 
 #[test]
@@ -171,7 +171,7 @@ fn del_asks_and_takes_the_shell_out_and_the_guest_goes_back_to_the_default() {
     open_list(&mut app);
     add(&mut app, "one", "a.exe", "", Dialect::usual());
     add(&mut app, "two", "b.exe", "", Dialect::usual());
-    app.shell = app.user_shells[0].clone();
+    app.terminal.shell = app.terminal.user_shells[0].clone();
     press(&mut app, KeyCode::Home);
     press(&mut app, KeyCode::Delete);
     assert_eq!(title(&app), "Delete shell");
@@ -180,26 +180,26 @@ fn del_asks_and_takes_the_shell_out_and_the_guest_goes_back_to_the_default() {
     press(&mut app, KeyCode::Delete);
     press(&mut app, KeyCode::Enter);
     assert_eq!(list_items(&app), ["two"]);
-    assert_eq!(app.shell, crate::terminal::Shell::default_shell());
+    assert_eq!(app.terminal.shell, crate::terminal::Shell::default_shell());
 }
 
 #[test]
 fn the_shells_and_the_one_chosen_outlive_the_program() {
     let (temp, mut app) = app();
-    app.user_shells.push(Shell::user(
+    app.terminal.user_shells.push(Shell::user(
         "Git",
         r"E:\Git\bin\bash.exe",
         "--login -i",
         Dialect::Msys,
     ));
-    app.shell = app.user_shells[0].clone();
+    app.terminal.shell = app.terminal.user_shells[0].clone();
     let settings = app.to_settings();
     let text = serde_json::to_string(&settings).unwrap();
     assert!(text.contains(r#""type":"msys""#), "{text}");
     let back: crate::settings::Settings = serde_json::from_str(&text).unwrap();
     let restored = App::new(temp.path(), 100, 40, &back);
-    assert_eq!(restored.user_shells, app.user_shells);
-    assert_eq!(restored.shell, app.shell);
+    assert_eq!(restored.terminal.user_shells, app.terminal.user_shells);
+    assert_eq!(restored.terminal.shell, app.terminal.shell);
 }
 
 fn message(app: &App) -> Vec<String> {
@@ -236,7 +236,7 @@ fn a_program_in_quotes_is_the_path_inside_them() {
         other_dialect(),
     );
     assert_eq!(
-        app.user_shells[0].program(),
+        app.terminal.user_shells[0].program(),
         std::path::Path::new(r"C:\Program Files\x\bash.exe")
     );
 }
@@ -283,9 +283,10 @@ fn the_buttons_letter_reaches_it() {
 #[test]
 fn a_rename_of_the_shell_chosen_in_the_settings_keeps_it_chosen() {
     let (_temp, mut app) = app();
-    app.user_shells
+    app.terminal
+        .user_shells
         .push(Shell::user("one", "a.exe", "", Dialect::usual()));
-    app.shell = app.user_shells[0].clone();
+    app.terminal.shell = app.terminal.user_shells[0].clone();
     open_list(&mut app);
     press(&mut app, KeyCode::F(4));
     form_mut(&mut app).set_edit_text(NAME, "uno");
@@ -294,7 +295,7 @@ fn a_rename_of_the_shell_chosen_in_the_settings_keeps_it_chosen() {
     assert_eq!(title(&app), "Command line settings");
     let ok = button_index(form_mut(&mut app), "OK");
     press_item(&mut app, ok);
-    assert_eq!(app.shell.id(), "user:uno", "not cmd");
+    assert_eq!(app.terminal.shell.id(), "user:uno", "not cmd");
 }
 
 #[test]

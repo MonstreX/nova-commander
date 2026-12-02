@@ -132,11 +132,11 @@ fn a_folder_changed_on_disk_waits_while_a_dialog_is_up_and_the_panels_are_hidden
     assert_eq!(app.active_panel().entries.len(), 1, "a hidden panel");
 
     app.active_panel_mut().visible = true;
-    app.main_view = super::MainView::CommandOutput;
+    app.layout.main_view = super::MainView::CommandOutput;
     app.tick();
     assert_eq!(app.active_panel().entries.len(), 1, "a command runs");
 
-    app.main_view = super::MainView::Panels;
+    app.layout.main_view = super::MainView::Panels;
     assert!(app.tick());
     // Read in the background: taken by a later tick.
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);

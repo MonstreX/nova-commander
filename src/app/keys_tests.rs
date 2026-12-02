@@ -157,14 +157,17 @@ fn a_hidden_active_panel_leaves_keys_to_the_command_line() {
     // With both panels hidden Ctrl+Left moves by words even on an empty line.
     app.command_line.take();
     press(&mut app, KeyCode::Left, KeyModifiers::CONTROL);
-    assert_eq!(app.width_decrement, 0);
+    assert_eq!(app.layout.width_decrement, 0);
     // The screen keys still work: Ctrl+P needs a shown active panel, Ctrl+F2 shows one.
     press(&mut app, KeyCode::Char('p'), KeyModifiers::CONTROL);
     assert!(app.panels_hidden());
     press(&mut app, KeyCode::F(2), KeyModifiers::CONTROL);
     assert_eq!(app.active, Side::Right);
     press(&mut app, KeyCode::Left, KeyModifiers::CONTROL);
-    assert_eq!(app.width_decrement, 1, "Ctrl+Left moves the split again");
+    assert_eq!(
+        app.layout.width_decrement, 1,
+        "Ctrl+Left moves the split again"
+    );
 }
 
 #[test]

@@ -25,6 +25,7 @@ pub fn lay_out(from: &Path, to: &Path) -> Result<(), String> {
             let target = to.join(file.file_name());
             std::fs::write(&target, fill_index(&text))
                 .map_err(|error| format!("{}: {error}", target.display()))?;
+            super::laid(&target);
         }
     }
     Ok(())

@@ -339,7 +339,7 @@ impl App {
         if let Some(on_stop) = waiting.stop.on_stop {
             on_stop();
         }
-        self.stopped_under = self.overlay.take();
+        self.work.stopped_under = self.overlay.take();
         let lines = waiting
             .stop
             .notice
@@ -361,10 +361,10 @@ impl App {
 
     /// The window under Esc's notice, back once the notice has gone.
     pub(super) fn resume_stopped_under(&mut self) -> bool {
-        if self.overlay.is_some() || self.waiting.is_some() || self.stopped_under.is_none() {
+        if self.overlay.is_some() || self.waiting.is_some() || self.work.stopped_under.is_none() {
             return false;
         }
-        self.overlay = self.stopped_under.take();
+        self.overlay = self.work.stopped_under.take();
         true
     }
 

@@ -64,6 +64,8 @@ pub struct Preferences {
     pub save_folders_history: bool,
     pub save_view_history: bool,
     pub update_environment: bool,
+    /// System > "Check for updates once a day" (ADR-0036).
+    pub check_updates_daily: bool,
     pub clock: bool,
     pub click_outside_dialog: bool,
     pub menu_left: MenuClick,
@@ -105,6 +107,7 @@ impl Preferences {
             save_folders_history: settings.save_folders_history,
             save_view_history: settings.save_view_history,
             update_environment: settings.update_environment,
+            check_updates_daily: settings.check_updates_daily,
             clock: settings.clock,
             click_outside_dialog: settings.click_outside_dialog,
             menu_left: MenuClick::from_id(&settings.menu_left_click),
@@ -136,6 +139,7 @@ impl Preferences {
         settings.save_folders_history = self.save_folders_history;
         settings.save_view_history = self.save_view_history;
         settings.update_environment = self.update_environment;
+        settings.check_updates_daily = self.check_updates_daily;
         settings.clock = self.clock;
         settings.click_outside_dialog = self.click_outside_dialog;
         settings.menu_left_click = self.menu_left.id().to_string();

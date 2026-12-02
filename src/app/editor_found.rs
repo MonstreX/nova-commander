@@ -153,7 +153,7 @@ impl App {
                         columns: true,
                         zoomed: false,
                     };
-                    let menu = all.menu(0, app.height);
+                    let menu = all.menu(0, app.layout.height);
                     app.overlay = Some(Overlay::PluginMenu(Box::new(menu)));
                 }
                 Err(error) => {
@@ -202,7 +202,7 @@ impl App {
                 return;
             }
         }
-        let mut again = all.menu(selected, self.height);
+        let mut again = all.menu(selected, self.layout.height);
         again.top = menu.top;
         self.overlay = Some(Overlay::PluginMenu(Box::new(again)));
     }

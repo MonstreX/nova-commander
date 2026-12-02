@@ -418,7 +418,7 @@ mod edge;
 #[test]
 fn an_input_lines_answer_follows_its_options() {
     let (_temp, mut app) = app();
-    app.environment.set("NC_TEST_NAME", "there");
+    app.terminal.environment.set("NC_TEST_NAME", "there");
     let answered = |app: &mut App, request: InputRequest, keys: &[KeyEvent]| {
         let answer = ask(app, "probe", Request::Input(request));
         app.pump_plugins();

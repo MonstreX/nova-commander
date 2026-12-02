@@ -13,7 +13,6 @@ use super::{App, Overlay, PluginMenu};
 use crate::platform::process::{self as os, TaskWindow};
 use crate::plugin_host::windows::{MenuLine, MenuRequest};
 
-#[path = "process_list.rs"]
 mod process_list;
 pub use process_list::ProcessList;
 
@@ -117,7 +116,7 @@ impl App {
         let program = self.overlay.is_none()
             && matches!(self.screen, super::Screen::Panels)
             && matches!(
-                self.main_view,
+                self.layout.main_view,
                 super::MainView::Guest
                     | super::MainView::Detached(_)
                     | super::MainView::CommandOutput
@@ -166,7 +165,7 @@ impl App {
         self.overlay = Some(Overlay::PluginMenu(Box::new(menu(
             list,
             selected,
-            self.height,
+            self.layout.height,
         ))));
         true
     }

@@ -3,7 +3,7 @@
 //! compared after each key and click, and each tick), the focus moving and the dialog drawn anew told too,
 //! the handler's answers applied when they come, the program never waiting for them but on closing (a
 //! button or Esc), when an answer may keep the dialog open, and for a key or click the handler hears first
-//! (`dialog_input`). While a window of the same plugin is over it (a message its handler shows) the dialog
+//! (`dialog::input`). While a window of the same plugin is over it (a message its handler shows) the dialog
 //! waits aside. The dialog gone another way is Esc for the plugin. Its lines' histories are kept as it
 //! closes, a button closing it adding their texts (FAR's `CloseDialog`).
 
@@ -18,9 +18,7 @@ use crate::plugin_host::windows::{
     Change, DialogEventKind, DialogMessage, DialogRequest, Handled, ItemKind, ItemValue,
 };
 
-#[path = "dialog_input.rs"]
 mod input;
-#[path = "dialog_layout.rs"]
 mod layout;
 
 /// A plugin's dialog while it is up.
@@ -263,7 +261,7 @@ impl App {
             }
             self.plugins.outer_dialogs.push(outer);
         }
-        let laid = layout::lay_out(&request, self.width);
+        let laid = layout::lay_out(&request, self.layout.width);
         let mut session = DialogSession {
             plugin,
             talk,

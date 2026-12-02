@@ -26,6 +26,7 @@ mod panel_modes;
 mod panels;
 mod plugins;
 pub mod positions;
+mod shells;
 mod syntax_types;
 mod tree;
 pub mod user_menu;
@@ -42,6 +43,7 @@ pub use location_menu::{LocationMenuSettings, favorites_path};
 pub use panel_modes::{PanelMode, PanelModes};
 pub use panels::PanelSwitches;
 pub use plugins::{plugin_enabled, plugin_logs_dir};
+pub use shells::UserShell;
 pub use syntax_types::SyntaxTypeSettings;
 pub use tree::{TreeOptions, tree_cache_dir};
 pub use viewer::ViewerSettings;
@@ -165,18 +167,6 @@ pub struct TypeFilter {
     pub marks: FilterMarks,
 }
 
-/// One of the user's own shells.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct UserShell {
-    pub name: String,
-    pub program: String,
-    #[serde(default)]
-    pub arguments: String,
-    /// How it speaks: cmd | powershell | msys | wsl.
-    #[serde(rename = "type", default)]
-    pub kind: String,
-}
-
 /// FAR's default columns of Find file's results (`SearchOutFormat`, `SearchOutFormatWidth`).
 pub const FIND_COLUMN_TYPES: &str = "D,S,A";
 pub const FIND_COLUMN_WIDTHS: &str = "0,0,0";
@@ -254,6 +244,9 @@ pub struct Settings {
     /// FAR's System > "Automatic update of environment variables" (`UpdateEnvironment`, off).
     #[serde(rename = "system.updateEnvironment")]
     pub update_environment: bool,
+    /// The program's own (ADR-0036): its releases checked at the first start of a day (off).
+    #[serde(rename = "system.checkUpdatesDaily")]
+    pub check_updates_daily: bool,
     /// FAR's Panel settings.
     #[serde(rename = "panels.highlight")]
     pub highlight: bool,

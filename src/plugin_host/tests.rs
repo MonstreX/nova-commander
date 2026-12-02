@@ -64,7 +64,7 @@ pub(crate) fn install_shipped(plugins: &Path, library: &str, name: &str) -> Path
     let place = plugins.join(name);
     std::fs::create_dir_all(&place).unwrap();
     let manifest =
-        format!(r#"{{"name": "{name}", "version": "1", "api": 14, "library": "{library}"}}"#);
+        format!(r#"{{"name": "{name}", "version": "1", "api": 15, "library": "{library}"}}"#);
     std::fs::write(place.join("plugin.json"), manifest).unwrap();
     let file = platform::libraries::file_name(library);
     std::fs::copy(built_library(library), place.join(file)).unwrap();

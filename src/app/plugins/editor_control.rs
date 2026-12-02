@@ -66,7 +66,7 @@ impl App {
     pub(in crate::app) fn editor_first_key(&mut self, key: KeyEvent) -> bool {
         let quoting = matches!(&self.screen, Screen::Editor(editor) if editor.quoting);
         let editor = matches!(self.screen, Screen::Editor(_)) && self.overlay.is_none();
-        if !editor || quoting || self.backdrop {
+        if !editor || quoting || self.layout.backdrop {
             return false;
         }
         let Some(name) = super::menu::key_name(key) else {

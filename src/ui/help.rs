@@ -46,7 +46,7 @@ fn console_color(index: u8) -> ratatui::style::Color {
 pub fn draw(frame: &mut Frame, full: Rect, app: &App, window: &HelpWindow) -> Option<Position> {
     if window.shown {
         draw_window(frame, full, window);
-        if !window.full_screen && app.show_key_bar && full.height > 0 {
+        if !window.full_screen && app.layout.show_key_bar && full.height > 0 {
             let bar = Rect::new(full.x, full.bottom() - 1, full.width, 1);
             keybar::draw(frame, bar, &keybar::help_labels(app.held));
         }

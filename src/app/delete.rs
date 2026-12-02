@@ -15,10 +15,8 @@ use crate::platform;
 use crate::platform::files::AsText as _;
 use crate::vfs::{Entry, VfsPath};
 
-#[path = "delete_questions.rs"]
 mod questions;
 use questions::{BYTE_FORMS, FILE_FORMS, FOLDER_FORMS, bin_name, question_dialog};
-#[path = "delete_disks.rs"]
 mod disks;
 #[cfg(test)]
 use disks::all_can_trash;
@@ -130,7 +128,7 @@ impl App {
         // FAR's `ScrY / 2` names at most; the one name highlighted when it is not under the cursor.
         let shown = settings
             .show_selected
-            .min(usize::from(self.height.saturating_sub(1)) / 2);
+            .min(usize::from(self.layout.height.saturating_sub(1)) / 2);
         let current = self
             .active_panel()
             .current()

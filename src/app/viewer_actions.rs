@@ -79,14 +79,14 @@ impl App {
             ViewerAction::SaveBytes => self.save_viewer_bytes(false),
             ViewerAction::AskBytes => self.ask_viewer_bytes(),
             ViewerAction::Wrapped { wrap, words } => {
-                self.viewer_settings.wrap = wrap;
-                self.viewer_settings.word_wrap = words;
+                self.config.viewer_settings.wrap = wrap;
+                self.config.viewer_settings.word_wrap = words;
             }
             ViewerAction::Scrollbar => {
                 if let Screen::Viewer(viewer) = &mut self.screen {
                     viewer.scrollbar = !viewer.scrollbar;
                     viewer.settings.show_scrollbar = viewer.scrollbar;
-                    self.viewer_settings.show_scrollbar = viewer.scrollbar;
+                    self.config.viewer_settings.show_scrollbar = viewer.scrollbar;
                 }
             }
         }

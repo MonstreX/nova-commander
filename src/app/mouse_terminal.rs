@@ -142,12 +142,12 @@ fn releases(view: &ShellView, told: Told) -> Vec<Vec<u8>> {
 impl App {
     /// The view of the program in front, when one is.
     fn program_in_front(&self) -> Option<MainView> {
-        let in_front = self.main_view != MainView::Panels
+        let in_front = self.layout.main_view != MainView::Panels
             && matches!(self.screen, Screen::Panels)
             && self.overlay.is_none()
             && self.shown_task.is_none()
             && self.waiting.is_none();
-        in_front.then_some(self.main_view)
+        in_front.then_some(self.layout.main_view)
     }
 
     /// A record while a program owns the screen; `None` when none does.
@@ -184,8 +184,12 @@ impl App {
     fn program_view(&self, view: MainView) -> Option<ShellView<'_>> {
         match view {
             MainView::Panels => None,
-            MainView::CommandOutput => self.user_screen.as_ref().map(|screen| screen.view()),
-            MainView::Guest => self.guest.as_ref().map(|guest| guest.view()),
+            MainView::CommandOutput => self
+                .terminal
+                .user_screen
+                .as_ref()
+                .map(|screen| screen.view()),
+            MainView::Guest => self.terminal.guest.as_ref().map(|guest| guest.view()),
             MainView::Detached(index) => self.detached_view(index),
         }
     }
@@ -195,10 +199,12 @@ impl App {
         let sent = match view {
             MainView::Panels => Ok(()),
             MainView::CommandOutput => self
+                .terminal
                 .user_screen
                 .as_mut()
                 .map_or(Ok(()), |screen| screen.send(bytes)),
             MainView::Guest => self
+                .terminal
                 .guest
                 .as_mut()
                 .map_or(Ok(()), |guest| guest.send(bytes)),
@@ -395,7 +401,7 @@ mod tests {
     fn app_with_guest_view() -> (tempfile::TempDir, App) {
         let temp = tempfile::tempdir().unwrap();
         let mut app = App::new(temp.path(), 80, 24, &crate::settings::Settings::default());
-        app.main_view = MainView::Guest;
+        app.layout.main_view = MainView::Guest;
         (temp, app)
     }
 
@@ -407,7 +413,7 @@ mod tests {
         app.show_dialog(super::super::Dialog::error("x", vec!["y".to_string()]));
         assert_eq!(app.terminal_mouse(&down), None);
         app.overlay = None;
-        app.main_view = MainView::Panels;
+        app.layout.main_view = MainView::Panels;
         assert_eq!(app.terminal_mouse(&down), None);
     }
 }

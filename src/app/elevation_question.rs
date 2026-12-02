@@ -13,7 +13,6 @@ use crate::platform;
 use crate::vfs::VfsPath;
 use crate::vfs::local::elevated_session::{self, Policy};
 
-#[path = "sudo_password.rs"]
 mod sudo_password;
 pub use sudo_password::SudoPasswords;
 

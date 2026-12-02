@@ -300,7 +300,7 @@ impl App {
     /// FarColorer's "Select syntax", the cursor on the type `name` (none: "Disable").
     pub(super) fn show_type_menu(&mut self, name: Option<&str>) {
         let types = editor_syntax::types();
-        let (lines, entries) = type_lines(&types, &self.syntax_types);
+        let (lines, entries) = type_lines(&types, &self.config.syntax_types);
         let request = MenuRequest {
             title: msg!(ScrSelectSyntax, "Select syntax").to_string(),
             bottom: msg!(ScrTotalTypes, "Total {0} types").fill(&[&types.len()]),
@@ -309,7 +309,7 @@ impl App {
             break_keys: ["Ins", "Del", "F4"].map(String::from).to_vec(),
             auto_hotkeys: true,
             wrap: true,
-            max_height: Some(usize::from(self.height).saturating_sub(4)),
+            max_height: Some(usize::from(self.layout.height).saturating_sub(4)),
             ..MenuRequest::default()
         };
         let mut menu = PluginMenu::new(request);
@@ -329,14 +329,14 @@ impl App {
                 self.choose_syntax(Choice::Named(name.clone()));
             }
             (Some(0), TypeLine::Type(name)) => {
-                self.syntax_types.favorites.push(name.clone());
+                self.config.syntax_types.favorites.push(name.clone());
                 let name = name.clone();
                 self.show_type_menu(Some(&name));
             }
             (Some(1), TypeLine::Favorite(name)) => {
-                (self.syntax_types.favorites).retain(|favorite| favorite != name);
+                (self.config.syntax_types.favorites).retain(|favorite| favorite != name);
                 let types = editor_syntax::types();
-                let (_, again) = type_lines(&types, &self.syntax_types);
+                let (_, again) = type_lines(&types, &self.config.syntax_types);
                 let at = choosable_from(&again, item);
                 let name = match again.get(at) {
                     Some(TypeLine::Favorite(name) | TypeLine::Type(name)) => Some(name.clone()),
@@ -363,7 +363,7 @@ impl App {
 
     /// FarColorer's "Define key" for the type `name`: a letter or a digit.
     fn ask_type_hotkey(&mut self, name: &str) {
-        let current = self.syntax_types.hotkeys.get(name).cloned();
+        let current = self.config.syntax_types.hotkeys.get(name).cloned();
         let items = vec![
             Item::new(
                 6,
@@ -387,7 +387,7 @@ impl App {
     pub(super) fn finish_type_hotkey(&mut self, name: &str, form: &Form, button: Option<usize>) {
         if button.is_some() {
             let typed = form.masked_text(1).trim().to_uppercase();
-            let hotkeys = &mut self.syntax_types.hotkeys;
+            let hotkeys = &mut self.config.syntax_types.hotkeys;
             match typed.chars().next().filter(char::is_ascii_alphanumeric) {
                 Some(key) => hotkeys.insert(name.to_string(), key.to_string()),
                 None => hotkeys.remove(name),

@@ -19,7 +19,10 @@ fn alt_shift_f9_sets_the_open_viewer_alone() {
         !viewer.arrows && !viewer.settings.show_arrows,
         "the viewer's own"
     );
-    assert!(app.viewer_settings.show_arrows, "the settings as they were");
+    assert!(
+        app.config.viewer_settings.show_arrows,
+        "the settings as they were"
+    );
 }
 
 /// S2d.6d: Alt+Shift+F9 and Ctrl+F3 in the editor - FAR's editor `EdOpt`, the open editor's alone.
@@ -53,8 +56,8 @@ fn alt_shift_f9_and_ctrl_f3_set_the_open_editor_alone() {
     assert!(editor.settings.show_white_space && editor.text.white);
     assert!(editor.settings.show_line_numbers && editor.text.numbers);
     assert!(
-        !app.editor_settings.show_white_space,
+        !app.config.editor_settings.show_white_space,
         "the settings as they were"
     );
-    assert!(!app.editor_settings.show_line_numbers);
+    assert!(!app.config.editor_settings.show_line_numbers);
 }

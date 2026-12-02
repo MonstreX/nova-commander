@@ -62,7 +62,7 @@ fn texts(app: &App) -> Vec<String> {
 }
 
 fn variable(app: &App) -> Option<String> {
-    app.environment.value_set("NC_MENU")
+    app.terminal.environment.value_set("NC_MENU")
 }
 
 #[test]
@@ -223,7 +223,7 @@ fn a_separators_label_is_as_written_and_labels_get_the_environment() {
         "$NC_LABEL_HOME"
     };
     let (_temp, mut app) = app(&format!("--:  Files !.!\nA:   Home {variable}\n"));
-    app.environment.set("NC_LABEL_HOME", "here");
+    app.terminal.environment.set("NC_LABEL_HOME", "here");
     press(&mut app, KeyCode::F(2));
     assert_eq!(texts(&app), ["Files !.!", "&A   Home here"]);
     assert_eq!(menu(&app).selected, 1, "not on the separator");

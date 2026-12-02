@@ -406,10 +406,8 @@ fn leave_drive(root: &str) {
     }
 }
 
-#[path = "drive_delete.rs"]
 mod delete;
 
-#[path = "drive_login.rs"]
 mod login;
 
 #[cfg(test)]

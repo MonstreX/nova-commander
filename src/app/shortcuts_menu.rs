@@ -187,7 +187,7 @@ impl App {
     fn fill_list_lines(&self, menu: &mut ShortcutMenu, list: usize) {
         menu.title = format!("{} ({list})", TITLE.text());
         for (at, shortcut) in self.shortcuts.lists[list].iter().enumerate() {
-            let name = shown_name(&self.environment, shortcut);
+            let name = shown_name(&self.terminal.environment, shortcut);
             if name.is_empty() {
                 continue;
             }
@@ -218,7 +218,7 @@ impl App {
         for (list, shortcuts) in self.shortcuts.lists.iter().enumerate().take(LISTS) {
             let first = (shortcuts.first()).map_or_else(
                 || msg!(ShortcutNone, "<none>").to_string(),
-                |first| shown_name(&self.environment, first),
+                |first| shown_name(&self.terminal.environment, first),
             );
             menu.lines.push(ShortcutLine {
                 text: format!("RCtrl+&{list} \u{2502} {first}"),
@@ -351,7 +351,7 @@ impl App {
         if self.overlay.is_some()
             || self.waiting.is_some()
             || !matches!(self.screen, super::Screen::Panels)
-            || self.main_view != super::MainView::Panels
+            || self.layout.main_view != super::MainView::Panels
         {
             return false;
         }

@@ -50,7 +50,9 @@ fn run(args: &[String]) -> Result<(), String> {
 
 /// What the package lays out in its folder, the parts an archive takes (the user's settings and logs
 /// there stay out, and the plugins are the ones this run laid out).
-const LAID_OUT: [&str; 10] = [
+const LAID_OUT: [&str; 11] = [
+    // The package's list of its files (the updater's, ADR-0036).
+    MANIFEST,
     "LICENSE",
     "THIRD-PARTY-NOTICES.md",
     "hrc",
@@ -183,6 +185,7 @@ fn package(
     plugins: Plugins,
 ) -> Result<Vec<String>, String> {
     let exe = format!("nova-commander{}", std::env::consts::EXE_SUFFIX);
+    LAID.with(|laid| laid.borrow_mut().clear());
     std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
     copy(&built.join(&exe), &folder.join(&exe))?;
     // The licence and Far Manager's notice go with the program, as both licences ask.
@@ -242,6 +245,7 @@ fn package(
         plugin_languages(&entry.path(), &place)?;
         laid_out.push(entry.file_name().to_string_lossy().into_owned());
     }
+    write_manifest(folder)?;
     println!("packaged into {}", folder.display());
     laid_out.sort();
     Ok(laid_out)
@@ -253,6 +257,7 @@ fn languages(root: &Path, folder: &Path) -> Result<(), String> {
     let english = lng::english_file(&lng::code_texts(&root.join("src"))?, lng::ENGLISH_FILE);
     let path = folder.join(lng::ENGLISH_FILE);
     std::fs::write(&path, english).map_err(|error| format!("{}: {error}", path.display()))?;
+    laid(&path);
     let dir = (lng::LANGUAGES_DIR.iter()).fold(root.to_path_buf(), |path, part| path.join(part));
     let files = std::fs::read_dir(&dir).map_err(|error| format!("{}: {error}", dir.display()))?;
     for file in files.flatten() {
@@ -283,6 +288,7 @@ fn plugin_languages(source: &Path, place: &Path) -> Result<(), String> {
         let path = place.join(&file);
         std::fs::write(&path, lng::english_file(&texts, &file))
             .map_err(|error| format!("{}: {error}", path.display()))?;
+        laid(&path);
     }
     if let Ok(files) = std::fs::read_dir(source.join(lng::PLUGIN_LANGUAGES_DIR)) {
         for file in files.flatten() {
@@ -334,9 +340,44 @@ fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The package's list of its files, beside the program (its `update::install::MANIFEST`, ADR-0036): an
+/// update removes the files the old list has and the new one has not, never another file there.
+const MANIFEST: &str = "package-files.txt";
+
+thread_local! {
+    /// The files this packaging has written.
+    static LAID: std::cell::RefCell<Vec<std::path::PathBuf>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// `path` written by the packaging: in the package's list.
+fn laid(path: &Path) {
+    LAID.with(|laid| laid.borrow_mut().push(path.to_path_buf()));
+}
+
+/// The package's list written in `folder`: its files' paths below it, `/` between names, sorted.
+fn write_manifest(folder: &Path) -> Result<(), String> {
+    let written = LAID.with(|laid| laid.take());
+    let mut names: Vec<String> = (written.iter())
+        .filter_map(|path| path.strip_prefix(folder).ok())
+        .map(|inner| {
+            let parts: Vec<String> = (inner.components())
+                .map(|part| part.as_os_str().to_string_lossy().into_owned())
+                .collect();
+            parts.join("/")
+        })
+        .collect();
+    names.push(MANIFEST.to_string());
+    names.sort();
+    names.dedup();
+    let path = folder.join(MANIFEST);
+    std::fs::write(&path, names.join("\n") + "\n")
+        .map_err(|error| format!("{}: {error}", path.display()))
+}
+
 /// `from` copied to `to`; nothing when they are one file (the build's own folder packaged in place, as
 /// `package target\debug` lays the plugins out for the debug program).
 fn copy(from: &Path, to: &Path) -> Result<(), String> {
+    laid(to);
     if let (Ok(source), Ok(target)) = (from.canonicalize(), to.canonicalize())
         && source == target
     {

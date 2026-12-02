@@ -39,7 +39,8 @@ impl super::App {
     /// The type of the file under the active panel's cursor read ahead while the panels are in front
     /// and the highlighting is on (`read_ahead`).
     pub(super) fn read_syntax_ahead(&mut self) -> bool {
-        let on = self.viewer_settings.highlighting || self.editor_settings.highlighting;
+        let on =
+            self.config.viewer_settings.highlighting || self.config.editor_settings.highlighting;
         if !on || !self.panels_on_screen() {
             return false;
         }

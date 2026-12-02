@@ -32,6 +32,8 @@ pub enum Command {
     ChooseTheme,
     /// Options > Languages: the interface's language, then the help's (ADR-0033).
     Languages,
+    /// Options > "Check for updates": the program's newest release (ADR-0036).
+    CheckUpdates,
     OpenMenu,
     /// Shift+F10: FAR's menu bar at the item chosen last.
     OpenLastMenuItem,

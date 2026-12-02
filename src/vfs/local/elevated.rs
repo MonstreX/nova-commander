@@ -15,7 +15,6 @@ use super::ops;
 use crate::platform::elevation::{connect_pipe, decode_path, encode_path};
 use crate::platform::files::{self, NewLink, Setting};
 
-#[path = "elevated_setting.rs"]
 mod setting;
 use crate::vfs::Removal;
 

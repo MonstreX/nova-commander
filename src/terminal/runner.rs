@@ -94,7 +94,7 @@ pub(super) fn command(
     mode: StartMode,
     environment: &Environment,
 ) -> io::Result<CommandBuilder> {
-    let mut command = pty::command(std::env::current_exe()?);
+    let mut command = pty::command(crate::platform::program::own_exe()?);
     command.args(runner_arguments());
     command.cwd(dir);
     for (name, value) in variables(dir, line, show_only, mode, environment) {
@@ -114,7 +114,7 @@ pub fn detached(
     mode: StartMode,
     environment: &Environment,
 ) -> io::Result<Command> {
-    let mut command = Command::new(std::env::current_exe()?);
+    let mut command = Command::new(crate::platform::program::own_exe()?);
     command.args(runner_arguments()).current_dir(dir);
     for (name, value) in variables(dir, line, false, mode, environment) {
         match value {

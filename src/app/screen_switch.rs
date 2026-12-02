@@ -73,7 +73,10 @@ impl App {
     fn front_is_screen(&self) -> bool {
         let front = matches!(self.overlay, None | Some(Overlay::FindResults(_)));
         let panels = matches!(self.screen, Screen::Panels)
-            && matches!(self.main_view, MainView::Panels | MainView::Detached(_));
+            && matches!(
+                self.layout.main_view,
+                MainView::Panels | MainView::Detached(_)
+            );
         // A viewer or an editor that can lose the focus (FAR's `GetCanLoseFocus`).
         let window = !matches!(self.screen, Screen::Panels)
             && self.overlay.is_none()
@@ -95,8 +98,8 @@ impl App {
         if let Some(id) = self.task_to_background() {
             return ScreenEntry::Task(id);
         }
-        if let MainView::Detached(index) = self.main_view {
-            self.main_view = MainView::Panels;
+        if let MainView::Detached(index) = self.layout.main_view {
+            self.layout.main_view = MainView::Panels;
             return ScreenEntry::Command(index);
         }
         ScreenEntry::Panels
@@ -110,7 +113,7 @@ impl App {
             .filter(|task| task.is_active())
             .map(|task| ScreenEntry::Task(task.id));
         let searches = (0..self.background_searches().len()).map(ScreenEntry::Search);
-        let commands = (0..self.detached.len()).map(ScreenEntry::Command);
+        let commands = (0..self.terminal.detached.len()).map(ScreenEntry::Command);
         (std::iter::once(ScreenEntry::Panels).chain(windows))
             .chain(tasks)
             .chain(searches)

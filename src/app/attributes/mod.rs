@@ -315,7 +315,7 @@ impl App {
         let mut form = form.clone();
         match button {
             Some(SET) => {
-                let environment = &self.environment;
+                let environment = &self.terminal.environment;
                 let request = apply::request(&session, &form, &|text| environment.expand(text));
                 self.start_attributes(request, session.from_menu);
             }

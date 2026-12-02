@@ -45,7 +45,6 @@ pub struct Menu {
     pub items: &'static [MenuItem],
 }
 
-#[path = "menu_items.rs"]
 mod items;
 pub use items::MENUS;
 use items::{PROVIDER_MODES, item};

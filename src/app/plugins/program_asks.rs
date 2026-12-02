@@ -18,8 +18,8 @@ impl App {
         match &ask.request {
             PanelRequest::PostKeys(names) => done(self.post_keys(&ask.plugin, names)),
             PanelRequest::Screen => Some(PanelAnswer::Screen {
-                columns: self.width,
-                rows: self.height,
+                columns: self.layout.width,
+                rows: self.layout.height,
             }),
             PanelRequest::Filter { entries, .. } => {
                 let filter = &self.panels[ask.side.index()].filter;
@@ -30,6 +30,10 @@ impl App {
                 Some(PanelAnswer::Matches(matches))
             }
             PanelRequest::Clipboard(text) => done(self.clipboard.set_text(text).is_ok()),
+            PanelRequest::Paste => match self.clipboard.text() {
+                Ok(text) => Some(PanelAnswer::Text(text.unwrap_or_default())),
+                Err(_) => done(false),
+            },
             PanelRequest::Plugins(action, text) => {
                 let (action, text) = (*action, text.clone());
                 done(self.plugins_control(&ask.plugin, action, &text))

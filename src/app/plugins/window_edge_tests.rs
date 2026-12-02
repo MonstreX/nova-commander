@@ -95,7 +95,7 @@ fn a_window_without_buttons_closes_under_its_lines() {
 #[test]
 fn a_screen_of_a_few_rows_keeps_one_line_of_a_message() {
     let (_temp, mut app) = app();
-    app.height = 5;
+    app.layout.height = 5;
     let answer = ask(
         &app,
         "probe",

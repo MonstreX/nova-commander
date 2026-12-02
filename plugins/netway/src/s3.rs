@@ -577,7 +577,6 @@ impl S3File {
     }
 }
 
-#[path = "s3_multipart.rs"]
 mod multipart;
 
 #[cfg(test)]

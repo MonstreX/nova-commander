@@ -176,7 +176,8 @@ fn the_left_ctrl_and_a_digit_still_changes_the_mode() {
 #[test]
 fn the_folders_variables_are_replaced_on_the_way() {
     let (temp, mut app) = app();
-    app.environment
+    app.terminal
+        .environment
         .set("NC_SHORTCUT", &temp.path().display().to_string());
     app.shortcuts.lists[0].push(FolderShortcut {
         name: String::new(),

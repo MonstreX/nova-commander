@@ -548,7 +548,6 @@ impl FindResults {
     }
 }
 
-#[path = "results_found.rs"]
 mod found;
 
 #[cfg(test)]

@@ -13,11 +13,9 @@ use super::keys::{KeyWait, WaitKind};
 use crate::plugin_host::Event;
 
 /// Shift+F2 and Shift+F3 on a plugin's panel opened from a file.
-#[path = "host_file.rs"]
 mod host_file;
 
 /// Shift+F2 and Shift+F3 on a disk's files.
-#[path = "disk_files.rs"]
 pub(super) mod disk_files;
 
 impl App {

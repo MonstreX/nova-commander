@@ -255,7 +255,7 @@ impl App {
             break_keys: break_keys(),
             wrap: true,
             show_ampersand: true,
-            max_height: Some(usize::from(self.height).saturating_sub(4)),
+            max_height: Some(usize::from(self.layout.height).saturating_sub(4)),
             ..MenuRequest::default()
         };
         let mut shown = PluginMenu::new(request);

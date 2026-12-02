@@ -10,7 +10,7 @@ use crate::plugin_host::tests::{install_probe, load};
 use crate::vfs::VfsPath;
 
 fn manifest(name: &str) -> String {
-    format!(r#"{{"name": "{name}", "version": "1", "api": 14, "library": "probe"}}"#)
+    format!(r#"{{"name": "{name}", "version": "1", "api": 15, "library": "probe"}}"#)
 }
 
 /// The starts told, waited for (at most 10 s) until one is.

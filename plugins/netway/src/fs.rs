@@ -190,6 +190,42 @@ impl Fs {
         self.commands.as_ref()
     }
 
+    /// The sums the server computes (U3e): a shell's programs where the session runs commands, FTP's
+    /// listed ones; none for WebDAV and S3.
+    pub fn sums(&self) -> Vec<crate::remote_sum::Sum> {
+        match (&self.files, self.commands.is_some()) {
+            (_, true) => crate::remote_sum::shell_sums(),
+            (Files::Ftp(ftp), false) => ftp.sums(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// The file `path`'s sum computed by the server.
+    pub async fn checksum(
+        &self,
+        path: &str,
+        sum: crate::remote_sum::Sum,
+    ) -> Result<String, String> {
+        if let (Some(commands), Some(tool)) = (&self.commands, sum.tool) {
+            let ran = commands
+                .run(&crate::remote_sum::shell_line(tool, path))
+                .await?;
+            if ran.status != 0 {
+                return Err(ran.failure());
+            }
+            return crate::remote_sum::shell_sum(&ran.out)
+                .ok_or_else(|| ran.out.trim().to_string());
+        }
+        match &self.files {
+            Files::Ftp(ftp) => ftp.checksum(path, sum).await,
+            _ => Err(msg!(
+                NoRemoteChecksum,
+                "The session's protocol cannot calculate checksums on the server."
+            )
+            .to_string()),
+        }
+    }
+
     /// The session's settings.
     pub fn options(&self) -> &Options {
         &self.options

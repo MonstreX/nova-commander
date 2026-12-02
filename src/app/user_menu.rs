@@ -317,7 +317,9 @@ impl App {
     /// FAR's label: special symbols replaced, then the environment's variables.
     fn shown_label(&self, label: &str, facts: &Facts) -> String {
         let label = expand_label(label, facts);
-        crate::platform::process::expand_variables(&label, &|name| self.environment.get(name))
+        crate::platform::process::expand_variables(&label, &|name| {
+            self.terminal.environment.get(name)
+        })
     }
 
     pub(super) fn handle_user_menu_key(&mut self, mut menu: UserMenu, key: KeyEvent) {
@@ -440,7 +442,7 @@ impl App {
         if self.overlay.is_some() || self.waiting.is_some() {
             return false;
         }
-        if !matches!(self.screen, Screen::Panels) || self.main_view != MainView::Panels {
+        if !matches!(self.screen, Screen::Panels) || self.layout.main_view != MainView::Panels {
             return false;
         }
         let Some(mut menu) = self.user_menu.behind.take() else {

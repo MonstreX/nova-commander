@@ -6,19 +6,6 @@
 
 use crate::NcStr;
 
-/// [`NcPlugin::item_count`](crate::NcPlugin::item_count)'s place, not a menu: one item (its text not
-/// read) when the plugin takes the editor's keys (FAR's `ProcessEditorInputW`, API 10): each key the
-/// editor has done goes to [`NcPlugin::editor_key`](crate::NcPlugin::editor_key), the keys after it
-/// waiting for its end. Not run.
-pub const PLACE_EDITOR_KEYS: u32 = 7;
-/// Not a menu either: the names of the editor's keys the plugin takes before the editor does them
-/// (FAR's `ProcessEditorInputW` returning TRUE, API 14; HlfViewer's F1 in a help file), an item each:
-/// such a key goes to [`NcPlugin::editor_key`](crate::NcPlugin::editor_key) instead of the editor,
-/// which does it only when the plugin hands it back with [`EDITOR_PROCESS_INPUT`]. Only the first
-/// plugin that names a key hears it, and a key handed back is not told to the plugins of
-/// [`PLACE_EDITOR_KEYS`] (FAR's `ECTL_PROCESSINPUT` runs them all again). Not run.
-pub const PLACE_EDITOR_FIRST_KEYS: u32 = 8;
-
 /// FAR's `ECTL_GETINFO`: the editor's state into the answer's [`NcEditorAnswer::info`].
 pub const EDITOR_INFO: u32 = 0;
 /// `ECTL_GETSTRING`: line `line`'s text into the answer's `text`, its break into `text2` (empty for the

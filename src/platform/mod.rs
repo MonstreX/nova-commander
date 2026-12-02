@@ -11,7 +11,9 @@ pub mod files;
 pub mod input;
 pub mod libraries;
 pub mod locale;
+pub mod net;
 pub mod process;
+pub mod program;
 pub mod system;
 pub mod volumes;
 

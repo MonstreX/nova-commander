@@ -20,6 +20,7 @@ mod file_type;
 mod git_bash;
 mod holders;
 mod hotplug;
+mod http;
 mod input;
 mod interpreter;
 mod job;
@@ -101,6 +102,7 @@ pub use file_type::file_type_name;
 pub use git_bash::git_bash;
 pub use holders::{file_holders, may_be_held};
 pub use hotplug::{hotplug_device, remove_hotplug_device};
+pub use http::http_get;
 pub use input::{
     double_click_time, is_altgr_text, key_for_char, keyboard_repeat, universal_name,
     wheel_scroll_chars, wheel_scroll_lines,

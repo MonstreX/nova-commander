@@ -412,7 +412,6 @@ impl Highlighter {
     }
 }
 
-#[path = "highlight_pairs.rs"]
 mod pairs;
 pub use pairs::{CursorRegion, PairMatch};
 

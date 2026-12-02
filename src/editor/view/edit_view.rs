@@ -1,7 +1,7 @@
 //! The editor's view (S2d.4b; FAR's `Editor`): the piece table laid out as lines from the top of the
 //! screen, the cursor on a line and a column of the screen - past the line's end too (FAR's default
 //! "Cursor beyond end of line"), FAR's moves, the screen kept on the cursor. Its edits and blocks are
-//! `edit_ops`. Every step reads what it needs first: one that needs a block not read yet changes
+//! `edit_view::ops`. Every step reads what it needs first: one that needs a block not read yet changes
 //! nothing and names it (the caller reads it and asks again).
 
 use super::blocks::{Bytes, Missing};
@@ -548,39 +548,24 @@ impl super::LineSource for EditView {
     }
 }
 
-#[path = "edit_step.rs"]
 mod step;
 pub use step::Step;
-#[path = "edit_blocks.rs"]
 mod blocks;
-#[path = "edit_code.rs"]
 mod code;
-#[path = "edit_code_marks.rs"]
 mod code_marks;
-#[path = "edit_code_more.rs"]
 mod code_more;
-#[path = "edit_column_ops.rs"]
 mod column_ops;
-#[path = "edit_columns.rs"]
 mod columns;
 pub use columns::Column;
-#[path = "edit_hex.rs"]
 mod hex;
-#[path = "edit_marks.rs"]
 mod marks;
-#[path = "edit_moves.rs"]
 mod moves;
-#[path = "edit_ops.rs"]
 mod ops;
-#[path = "edit_plugin.rs"]
 mod plugin;
 pub use plugin::{Place, Range};
-#[path = "edit_words.rs"]
 mod words;
 pub use marks::Mark;
-#[path = "edit_options.rs"]
 mod options;
-#[path = "edit_screen.rs"]
 mod screen;
 pub use options::EditOptions;
 pub use screen::EditScreen;

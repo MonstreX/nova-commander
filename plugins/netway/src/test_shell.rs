@@ -125,8 +125,25 @@ impl Shell {
             ("chmod", [mode, path]) => self.chmod(mode, path),
             ("chown" | "chgrp", [_, path]) => self.disk(name, path, |at| at.metadata().map(drop)),
             ("touch", [stamp, path]) => self.touch(stamp, path),
+            ("md5sum" | "sha1sum" | "sha256sum" | "sha512sum", [path]) => self.sum(name, path),
             _ => (127, String::new(), format!("sh: 1: {name}: not found\n")),
         }
+    }
+
+    /// `md5sum path` and its kin: `hash  path` as GNU's print it (U3e).
+    fn sum(&self, name: &str, path: &str) -> Ran {
+        let Ok(bytes) = std::fs::read(self.local(path)) else {
+            return failed(format!("{name}: {path}: No such file or directory"));
+        };
+        let digest = |algorithm| ring::digest::digest(algorithm, &bytes).as_ref().to_vec();
+        let sum = match name {
+            "md5sum" => md5::compute(&bytes).0.to_vec(),
+            "sha1sum" => digest(&ring::digest::SHA1_FOR_LEGACY_USE_ONLY),
+            "sha512sum" => digest(&ring::digest::SHA512),
+            _ => digest(&ring::digest::SHA256),
+        };
+        let hex: String = sum.iter().map(|byte| format!("{byte:02x}")).collect();
+        (0, format!("{hex}  {path}\n"), String::new())
     }
 
     fn cd(&mut self, path: &str) -> Ran {

@@ -56,9 +56,7 @@ pub enum Field {
     },
 }
 
-#[path = "options_editor.rs"]
 mod editor_pages;
-#[path = "options_viewer.rs"]
 mod viewer_pages;
 
 fn check(label: &'static str, get: fn(&App) -> bool, set: fn(&mut App, bool)) -> Field {
@@ -143,6 +141,7 @@ fn system() -> Vec<Field> {
             |app| app.prefs.update_environment,
             |app, on| app.prefs.update_environment = on,
         ),
+        super::updates::daily_field(),
         // The program's own (ADR-0010): FAR's operations do not go to the background.
         Field::Number {
             label: msg!(
@@ -249,9 +248,9 @@ fn interface() -> Vec<Field> {
         ),
         check(
             msg!(ConfigKeyBar, "Show &key bar").text(),
-            |app| app.show_key_bar,
+            |app| app.layout.show_key_bar,
             |app, on| {
-                app.show_key_bar = on;
+                app.layout.show_key_bar = on;
                 app.clamp_height_decrement();
             },
         ),
@@ -354,22 +353,22 @@ fn command_line() -> Vec<Field> {
     let default_shell = Field::Choice {
         label: msg!(ConfigDefaultShell, "Default &shell").text(),
         lines: |app| {
-            terminal::available_shells(&app.user_shells)
+            terminal::available_shells(&app.terminal.user_shells)
                 .iter()
                 .map(|shell| shell.title().to_string())
                 .collect()
         },
         get: |app| {
-            terminal::available_shells(&app.user_shells)
+            terminal::available_shells(&app.terminal.user_shells)
                 .iter()
-                .position(|shell| shell.id() == app.shell.id())
+                .position(|shell| shell.id() == app.terminal.shell.id())
                 .unwrap_or(0)
         },
         set: |app, index| {
-            let shell = terminal::available_shells(&app.user_shells)
+            let shell = terminal::available_shells(&app.terminal.user_shells)
                 .into_iter()
                 .nth(index);
-            if let Some(shell) = shell.filter(|shell| *shell != app.shell) {
+            if let Some(shell) = shell.filter(|shell| *shell != app.terminal.shell) {
                 app.choose_guest_shell(shell);
             }
         },

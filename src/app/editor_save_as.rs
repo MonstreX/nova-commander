@@ -165,7 +165,7 @@ impl App {
         let name = screen.path.text().into_owned();
         let page = screen.text.page_number();
         let bom = screen.text.view().is_some_and(|view| view.window().2 > 0);
-        let form = form(&self.code_pages, &name, page, bom);
+        let form = form(&self.config.code_pages, &name, page, bom);
         self.show_dialog(Dialog::Form {
             form,
             action: FormAction::EditorSaveAs,
@@ -179,7 +179,7 @@ impl App {
         if button != Some(SAVE) || name.is_empty() {
             return;
         }
-        let (_, chosen_pages) = pages(&self.code_pages);
+        let (_, chosen_pages) = pages(&self.config.code_pages);
         let chosen = chosen_pages.get(form.chosen(CODE_PAGE)).copied().flatten();
         let Some((source, path)) = self.save_as_paths(&name) else {
             return;

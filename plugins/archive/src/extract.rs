@@ -3,7 +3,7 @@
 //! there (overwrite, skip, rename, append), an encrypted one's password asked once for the archive; its
 //! attributes and times set as it closes; the folders' last. Each failure is asked about (Retry, Ignore,
 //! Ignore All, Cancel) unless errors are ignored, and kept for the log. What asks the user is [`Asks`]
-//! (the plugin's windows, `asking`). 7-Zip's library gives the files in one pass (`extract_library`).
+//! (the plugin's windows, `asking`). 7-Zip's library gives the files in one pass (`extract::library`).
 
 use std::collections::BTreeSet;
 use std::fs::{File, OpenOptions};
@@ -415,7 +415,6 @@ pub fn extract_noting(
     Ok((extraction.log, extraction.skipped))
 }
 
-#[path = "extract_library.rs"]
 pub(crate) mod library;
 
 #[cfg(test)]

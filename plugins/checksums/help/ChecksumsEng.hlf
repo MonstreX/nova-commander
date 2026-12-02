@@ -1,0 +1,145 @@
+.Language=English,English
+.PluginContents=Checksums
+
+
+@Contents
+$ #Checksums#
+ The plugin computes files' checksums (hashes): #CRC32#, #MD5#, #SHA1#,
+#SHA-256#, #SHA-512# and #SHA3-512#. It follows FAR's Integrity Checker
+plugin. #F11# > #Checksums# on a panel of files (a disk's, or a plugin's
+whose items are files) shows its menu:
+
+ #Generate Hashes#  ~Generate~@Generate@ the sums of the selected files and
+                  folders into hash lists or onto the screen.
+ #Validate Files#   ~Check~@Validate@ the files of the hash list under the
+                  cursor against their sums (one file selected);
+                  #Validate Files (params)# asks its parameters first.
+ #Compare Panels#   ~Compare~@Compare@ the selected files with the same names on
+                  the other panel by their sums.
+ #Compare With Clipboard# ~Compare~@Compare@ the file's sum with the one on
+                  the clipboard (one file selected).
+ #Verify Digital Signature# Check the selected files' Authenticode
+                  signatures (Windows only).
+ #Run Benchmark#    ~Time~@Benchmark@ the sums.
+
+ #check:list# on the command line validates the hash list named.
+
+ Its settings are in #Options# > #Plugins configuration# > #Checksums#:
+see ~Configuration~@Config@.
+
+ Hash lists are written as #sha256sum# and its kin write them, a line a
+file (#hash *name#; for CRC32 the SFV form #name crc#), so those tools check
+them too (#sha256sum -c list.sha256#).
+
+   ~Generate~@Generate@
+   ~Validate~@Validate@
+   ~Compare~@Compare@
+   ~Benchmark~@Benchmark@
+   ~Configuration~@Config@
+
+
+@Generate
+$ #Checksums: Generate#
+ The selected files are summed (the one under the cursor when none is
+selected), and the files of the selected folders at every depth when
+#Process directories recursively# is on.
+
+ #Algorithm#       The sum: CRC32, MD5, SHA1, SHA-256, SHA-512, SHA3-512.
+
+ #Output to#       Where the sums go:
+   #Single File#      one list, named in the line under it (relative to
+                    the panel's folder, or a whole path); the one file's
+                    name or the folder's is offered, with the sum's
+                    extension (#.sfv#, #.md5#, #.sha1#, #.sha256#,
+                    #.sha512#, #.sha3#), which another sum chosen follows;
+                    an existing list is asked about before it is replaced;
+   #Separate hash files# a list beside each file, its name and the sum's
+                    extension;
+   #Directory hash files# a list in each folder of the files,
+                    #hashlist# and the sum's extension;
+   #Display#          a window with the sums, its #To Clipboard# copying
+                    them.
+
+ #Store absolute paths# The lists name the files by their whole paths
+                  (else relative to the list's folder).
+
+ #File Encoding#   The lists' code page: UTF-8, the system's ANSI or OEM
+                  one.
+
+ The progress window tells the file, the files and bytes done, the time and
+the speed; #Esc# stops (asking first when the configuration says so). A file
+that cannot be read asks #Skip#, #Skip All#, #Retry# or #Cancel#.
+
+ ~Contents~@Contents@
+
+
+@Validate
+$ #Checksums: Validate#
+ The hash list's files are checked against their sums: the list's lines
+as #sha256sum#, #md5sum# and their kin write them (#hash *name#,
+#hash  name#), the BSD form (#SHA256 (name) = hash#) or SFV's (#name crc#);
+the sum told by the hash's length and, where two have one length, by the
+list's extension. A relative name is found under the list's folder.
+
+ The files missing are told; the others are summed under the progress
+window. The result: "No mismatches found", or the lists of the mismatched
+and the missing files, #To Clipboard# copying them; the mismatched files of
+the panel's folder are selected then.
+
+ #Validate Files (params)# asks first:
+
+ #File Encoding#           The list's code page: UTF-8, ANSI or OEM.
+ #Ignore missing files#    The files not there are not told.
+ #Stop on first mismatch#  The check ends at the first file that differs.
+
+ ~Contents~@Contents@
+
+
+@Compare
+$ #Checksums: Compare#
+ #Compare Panels# compares the active panel's selected files (in the
+selected folders too when #Process directories recursively# is on) with the
+files of the same names under the other panel's folder: the sizes first,
+then the sums by #CRC32#, #SHA1# or #SHA-256#. The result is told as
+~Validate~@Validate@'s: the files that differ, those missing on the other
+panel; the ones that differ are selected.
+
+ #Compare With Clipboard# takes the clipboard's text (its first word, so a
+line of #sha256sum# does) as a sum, the sum told by its length (a menu when
+two sums have it), and tells whether the file's sum is the same; when not,
+both sums.
+
+ ~Contents~@Contents@
+
+
+@Benchmark
+$ #Checksums: Benchmark#
+ #Run Benchmark# times the sums chosen in its dialog over as many megabytes
+as #Data Size# says (1024 by default), each over one random block hashed
+again and again, and tells each one's time and speed. #Esc# stops it.
+
+ ~Contents~@Contents@
+
+
+@Config
+$ #Checksums: Configuration#
+ #Default algorithm#  The sum the dialogs offer first.
+
+ #Remember last used algorithm# The sum chosen last becomes the default.
+
+ #Default output to#  Where Generate puts the sums first.
+
+ #Use prefix#         The command line's prefix (#check:# by default).
+
+ #Confirm abort#      #Esc# asks "Abort calculations?".
+
+ #Clear selection on complete# The files are no longer selected once their
+                    sums are saved.
+
+ #Automatic hashlist extension# A list is named with its sum's extension.
+
+ #Save hashes in uppercase# The sums' letters in upper case.
+
+ #Default hashlist codepage# The lists' code page first offered.
+
+ ~Contents~@Contents@

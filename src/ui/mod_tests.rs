@@ -269,7 +269,7 @@ fn ctrl_o_hides_the_panels_over_the_user_screen_and_brings_them_back() {
     let (temp, mut app) = app(100, 30);
     let ctrl_o = KeyEvent::new(KeyCode::Char('o'), KeyModifiers::CONTROL);
     app.handle_key(ctrl_o);
-    assert_eq!(app.main_view, MainView::Panels);
+    assert_eq!(app.layout.main_view, MainView::Panels);
     let screen = render(&mut app, 100, 30);
     assert!(!screen.contains("╔"));
     assert!(screen.contains("1Help"), "FAR keeps the key bar");
@@ -284,7 +284,7 @@ fn the_guest_shell_fills_the_console_between_the_programs_own_rows() {
     let (_temp, mut app) = app(100, 30);
     let alt_shift_t = KeyEvent::new(KeyCode::Char('T'), KeyModifiers::ALT | KeyModifiers::SHIFT);
     app.handle_key(alt_shift_t);
-    assert_eq!(app.main_view, MainView::Guest);
+    assert_eq!(app.layout.main_view, MainView::Guest);
     let screen = render(&mut app, 100, 30);
     assert!(!screen.contains("╔"));
     assert!(!screen.contains("1Help"));
@@ -309,7 +309,7 @@ fn the_guest_shell_fills_the_console_between_the_programs_own_rows() {
         Some(':'),
         "the clock"
     );
-    let shell = app.guest.as_ref().expect("the guest shell runs");
+    let shell = app.terminal.guest.as_ref().expect("the guest shell runs");
     assert!(lines[29].contains(shell.shell().title()), "{}", lines[29]);
     assert!(lines[29].contains("Alt+Shift+T Panels"), "{}", lines[29]);
     assert_eq!(
@@ -318,7 +318,7 @@ fn the_guest_shell_fills_the_console_between_the_programs_own_rows() {
         "two rows are the program's"
     );
     app.handle_key(alt_shift_t);
-    assert_eq!(app.main_view, MainView::Panels);
+    assert_eq!(app.layout.main_view, MainView::Panels);
     assert!(render(&mut app, 100, 30).contains("1Help"));
 }
 

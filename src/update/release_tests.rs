@@ -1,0 +1,155 @@
+use super::*;
+
+const SUM: &str = "73f4d804a1ddfb606fb98fc75a2251804d25ae2becf4e66381bcbea8a2dab8d5";
+const WINDOWS: &str = "-windows-x64.zip";
+
+fn asset(name: &str, digest: Option<&str>) -> serde_json::Value {
+    serde_json::json!({
+        "name": name,
+        "size": 13_901_902,
+        "browser_download_url": format!("https://github.com/o/r/releases/download/x/{name}"),
+        "digest": digest,
+        "content_type": "application/zip",
+    })
+}
+
+fn release(tag: &str, draft: bool, assets: Vec<serde_json::Value>) -> serde_json::Value {
+    serde_json::json!({
+        "tag_name": tag,
+        "draft": draft,
+        "prerelease": true,
+        "body": "First line\r\nSecond line",
+        "assets": assets,
+    })
+}
+
+fn package(version: &str) -> serde_json::Value {
+    let digest = format!("sha256:{}", SUM.to_ascii_uppercase());
+    asset(&format!("nova-commander-{version}{WINDOWS}"), Some(&digest))
+}
+
+fn newest_of(list: &serde_json::Value, current: &str) -> Option<Release> {
+    let bytes = serde_json::to_vec(list).unwrap();
+    newest(&bytes, &Version::parse(current).unwrap(), WINDOWS).unwrap()
+}
+
+#[test]
+fn the_newest_release_above_the_programs_version_is_chosen_by_semvers_order() {
+    let list = serde_json::json!([
+        release("v0.1.0-alpha.9", false, vec![package("0.1.0-alpha.9")]),
+        release("v0.1.0-alpha.10", false, vec![package("0.1.0-alpha.10")]),
+        release("v0.1.0-alpha.8", false, vec![package("0.1.0-alpha.8")]),
+    ]);
+    let found = newest_of(&list, "0.1.0-alpha.8").unwrap();
+    assert_eq!(
+        found.version,
+        Version::parse("0.1.0-alpha.10").unwrap(),
+        "10 above 9"
+    );
+    assert_eq!(found.notes, "First line\nSecond line");
+    assert_eq!(
+        found.package.name,
+        "nova-commander-0.1.0-alpha.10-windows-x64.zip"
+    );
+    assert_eq!(found.package.size, 13_901_902);
+    assert_eq!(found.package.sha256.as_deref(), Some(SUM), "lower-case");
+    assert!(found.package.url.starts_with("https://github.com/"));
+    assert_eq!(
+        newest_of(&list, "0.1.0-alpha.10"),
+        None,
+        "this one is the newest"
+    );
+    assert_eq!(
+        newest_of(&list, "0.1.0"),
+        None,
+        "a release above its pre-releases"
+    );
+}
+
+#[test]
+fn drafts_bad_tags_and_releases_without_this_systems_package_are_passed_over() {
+    let list = serde_json::json!([
+        release("v0.2.0", true, vec![package("0.2.0")]),
+        release("latest", false, vec![package("9.9.9")]),
+        release(
+            "v0.1.5",
+            false,
+            vec![asset("nova-commander-0.1.5-linux-x86_64.tar.gz", None)]
+        ),
+        release("v0.1.4", false, vec![package("0.1.4")]),
+    ]);
+    let found = newest_of(&list, "0.1.0").unwrap();
+    assert_eq!(found.version, Version::new(0, 1, 4));
+}
+
+#[test]
+fn a_digest_other_than_sha256s_or_malformed_is_none() {
+    assert_eq!(sha256_of(&format!("sha256:{SUM}")).as_deref(), Some(SUM));
+    assert_eq!(sha256_of(&format!("sha512:{SUM}")), None);
+    assert_eq!(sha256_of("sha256:abc"), None);
+    assert_eq!(
+        sha256_of(&format!("sha256:{}", SUM.replace('7', "x"))),
+        None
+    );
+    let list = serde_json::json!([release(
+        "v1.0.0",
+        false,
+        vec![asset("a-windows-x64.zip", None)]
+    )]);
+    assert_eq!(newest_of(&list, "0.1.0").unwrap().package.sha256, None);
+}
+
+#[test]
+fn a_package_not_served_over_https_is_not_taken() {
+    let mut plain = package("1.0.0");
+    plain["browser_download_url"] =
+        "http://example.com/nova-commander-1.0.0-windows-x64.zip".into();
+    let list = serde_json::json!([release("v1.0.0", false, vec![plain])]);
+    assert_eq!(newest_of(&list, "0.1.0"), None);
+}
+
+#[test]
+fn a_tag_without_its_v_counts_and_a_digest_too_long_is_none() {
+    let list = serde_json::json!([release("1.2.3", false, vec![package("1.2.3")])]);
+    let found = newest_of(&list, "0.1.0").unwrap();
+    assert_eq!(found.version, Version::new(1, 2, 3));
+    assert_eq!(sha256_of(&format!("sha256:{SUM}0")), None, "65 digits");
+    assert_eq!(
+        sha256_of(&format!("sha256:{}", &SUM[1..])),
+        None,
+        "63 digits"
+    );
+}
+
+#[test]
+fn of_a_releases_files_the_https_one_of_this_system_is_taken() {
+    let mut plain = package("1.0.0");
+    plain["browser_download_url"] =
+        "http://example.com/nova-commander-1.0.0-windows-x64.zip".into();
+    let list = serde_json::json!([release(
+        "v1.0.0",
+        false,
+        vec![
+            asset("nova-commander-1.0.0-linux-x86_64.tar.gz", None),
+            plain,
+            package("1.0.0"),
+        ]
+    )]);
+    let found = newest_of(&list, "0.1.0").unwrap();
+    assert!(found.package.url.starts_with("https://"), "{found:?}");
+    assert_eq!(found.package.name, "nova-commander-1.0.0-windows-x64.zip");
+    assert_eq!(found.package.sha256.as_deref(), Some(SUM));
+}
+
+#[test]
+fn a_list_that_is_not_the_apis_is_an_error() {
+    let current = Version::new(0, 1, 0);
+    let error = newest(
+        b"{\"message\": \"API rate limit exceeded\"}",
+        &current,
+        WINDOWS,
+    )
+    .unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+    assert_eq!(newest(b"[]", &current, WINDOWS).unwrap(), None);
+}

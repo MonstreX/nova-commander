@@ -251,7 +251,6 @@ pub fn find(
     Ok(None)
 }
 
-#[path = "search_all.rs"]
 mod all;
 pub use all::{FoundLine, find_all, found_lines};
 

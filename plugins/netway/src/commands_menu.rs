@@ -296,6 +296,8 @@ impl NetWay {
             msg!(CanCreateSymlinkHardlink, "Can create symlink/hardlink: {0}").fill(&[&yes(ssh)]),
             msg!(CanDuplicateRemoteFiles, "Can duplicate remote files: {0}")
                 .fill(&[&yes(fs.commands().is_some())]),
+            msg!(CanCalculateChecksum, "Can calculate file checksum: {0}")
+                .fill(&[&yes(!fs.sums().is_empty())]),
             msg!(
                 NativeTextAsciiMode,
                 "Native text (ASCII) mode transfers: {0}"
@@ -343,7 +345,7 @@ impl NetWay {
 
 /// The selected items with whether each is a folder; recursively, a folder's items too (as paths under
 /// the folder).
-async fn selected(
+pub(crate) async fn selected(
     fs: &crate::fs::Fs,
     path: &str,
     targets: &[String],

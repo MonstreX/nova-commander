@@ -555,9 +555,7 @@ impl TextView {
     }
 }
 
-#[path = "dump.rs"]
 mod dump;
-#[path = "dump_edit.rs"]
 mod dump_edit;
 
 impl super::LineSource for TextView {
