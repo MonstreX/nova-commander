@@ -143,7 +143,7 @@ fn error_form(failure: &str, path: &std::path::Path, message: &str) -> Form {
         Line::Centered(failure.to_string()),
         Line::Centered(path.text().into_owned()),
         Line::Separator,
-        Line::Centered(message.to_string()),
+        Line::Wrapped(message.to_string()),
     ];
     let buttons = [
         msg!(HRetry, "&Retry").text(),
@@ -151,5 +151,6 @@ fn error_form(failure: &str, path: &std::path::Path, message: &str) -> Form {
         msg!(HSkipAll, "S&kip all").text(),
         msg!(HCancel, "&Cancel").text(),
     ];
-    message_form(msg!(Error, "Error").text(), &lines, &buttons).warning()
+    let form = message_form(msg!(Error, "Error").text(), &lines, &buttons);
+    form.warning().with_copy_button()
 }

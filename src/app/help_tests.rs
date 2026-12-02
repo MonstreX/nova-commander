@@ -432,6 +432,17 @@ fn a_link_into_a_users_help_file_is_read_ahead_then_followed() {
         std::thread::sleep(std::time::Duration::from_millis(2));
     }
     assert_eq!(window(&app).page.lines[0], " #Other#");
+    // Review R1v.7: back to the user's file is no reading again (gone from the disk, still shown).
+    std::fs::remove_file(&draft).unwrap();
+    std::fs::remove_file(&other).unwrap();
+    app.handle_key(key(KeyCode::Backspace));
+    assert_eq!(window(&app).place.folder, draft);
+    assert_eq!(window(&app).page.lines[0], " #Draft#");
+    let folder = format!("<{}>Contents", temp.path().join("nowhere").display());
+    assert!(
+        app.help_to_read(&folder).is_some(),
+        "a folder of the user's too"
+    );
 }
 
 /// Review H1f: the help opened at a topic its file has not tells so, without the contents in its

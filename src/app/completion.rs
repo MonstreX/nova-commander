@@ -217,9 +217,15 @@ fn files_for(word: &str, dir: &Path, environment: &Environment) -> Vec<String> {
     else {
         return Vec::new();
     };
-    let mut names: Vec<String> = entries
+    let names = entries
         .flatten()
-        .map(|entry| entry.file_name().text().into_owned())
+        .map(|entry| entry.file_name().text().into_owned());
+    matching(names, typed_folder, start)
+}
+
+/// The `names` beginning as `start`, sorted, at most [`MOST_FILES`], each after `typed_folder`.
+fn matching(names: impl Iterator<Item = String>, typed_folder: &str, start: &str) -> Vec<String> {
+    let mut names: Vec<String> = names
         .filter(|name| starts_with_ignoring_case(name, start))
         .collect();
     names.sort_by_key(|name| name.to_lowercase());
@@ -234,23 +240,60 @@ fn files_for(word: &str, dir: &Path, environment: &Environment) -> Vec<String> {
 /// files (FAR waits for it, the dialog stuck meanwhile).
 const DIALOG_WAIT: std::time::Duration = std::time::Duration::from_millis(250);
 
+/// How long a folder's names read for a dialog's path line serve the next keys.
+const DIALOG_KEEP: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// The folder a dialog's path line read last: its names and when, or none while it is being read.
+type Listing = (PathBuf, Option<(Vec<String>, std::time::Instant)>);
+static DIALOG_FOLDER: std::sync::Mutex<Option<Listing>> = std::sync::Mutex::new(None);
+
 /// FAR's `EnumFiles` for a dialog's path line (`DIF_EDITPATH`): the files and folders beginning as the
-/// line does, its whole text the path (relative to `dir`), read on a thread of its own given
-/// [`DIALOG_WAIT`]. The line is not split into words nor quoted as FAR's is: a dialog's path line is
-/// one path.
+/// line does, its whole text the path (relative to `dir`). The folder is read once on a thread of its
+/// own given [`DIALOG_WAIT`], its names serving the next keys for [`DIALOG_KEEP`]; a folder still being
+/// read is not read again (review R1v.7: a thread and a whole folder each key, piled up on a dead
+/// share). The line is not split into words nor quoted as FAR's is: a dialog's path line is one path.
 pub(super) fn dialog_files(text: &str, dir: &Path) -> Vec<String> {
+    let (typed_folder, start) = split_word(text);
+    let expanded = Environment::default().expand(typed_folder);
+    let Some(folder) = folder_to_read(dir, &expanded) else {
+        return Vec::new();
+    };
+    let lock = || {
+        DIALOG_FOLDER
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    };
+    match &*lock() {
+        Some((read, Some((names, at)))) if *read == folder && at.elapsed() < DIALOG_KEEP => {
+            return matching(names.iter().cloned(), typed_folder, start);
+        }
+        Some((read, None)) if *read == folder => return Vec::new(),
+        _ => {}
+    }
+    *lock() = Some((folder.clone(), None));
     let (send, found) = mpsc::channel();
-    let (text, dir) = (text.to_string(), dir.to_path_buf());
     let started = std::thread::Builder::new()
         .name("completion".to_string())
         .spawn(move || {
+            let names: Vec<String> = (read_dir(&folder).into_iter().flatten().flatten())
+                .map(|entry| entry.file_name().text().into_owned())
+                .collect();
+            let mut kept = DIALOG_FOLDER
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            *kept = Some((folder, Some((names.clone(), std::time::Instant::now()))));
+            drop(kept);
             // Nobody left to tell: the dialog stopped waiting.
-            let _ = send.send(files_for(&text, &dir, &Environment::default()));
+            let _ = send.send(names);
         });
-    match started {
+    let names = match started {
         Ok(_) => found.recv_timeout(DIALOG_WAIT).unwrap_or_default(),
-        Err(_) => Vec::new(),
-    }
+        Err(_) => {
+            *lock() = None;
+            Vec::new()
+        }
+    };
+    matching(names.into_iter(), typed_folder, start)
 }
 
 /// The sources that need the disk.

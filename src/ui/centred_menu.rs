@@ -24,6 +24,8 @@ pub struct Centred<'a> {
     pub rows: &'a Cell<usize>,
     /// The lines shifted left (Alt+Left / Alt+Right), kept within the longest line for the app.
     pub shift: &'a Cell<usize>,
+    /// FAR's `VMENU_ENABLEALIGNANNOTATIONS`: all the lines shifted together (`vmenu::Menu`).
+    pub shift_all: bool,
     pub title: &'a str,
     pub bottom_title: &'a str,
     /// The screen's rows the menu leaves free (FAR's `ScrY - n` is `n + 1` here).
@@ -71,6 +73,7 @@ pub fn draw_at(
         bottom_title: menu.bottom_title,
         scroll: Some((top, all.len())),
         shift: 0,
+        shift_all: menu.shift_all,
     };
     let width = (vmenu.natural_width() + MARGIN_COLUMNS).min(usize::from(area.width));
     // FAR's shift is of all the lines, those not shown too.

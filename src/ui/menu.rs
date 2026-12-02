@@ -53,6 +53,7 @@ pub fn draw(
         bottom_title: "",
         scroll: None,
         shift: 0,
+        shift_all: false,
     };
     let width = menu.natural_width();
     let x = dropdown_x(positions[state.menu], width, area);
@@ -143,6 +144,7 @@ mod tests {
             bottom_title: "",
             scroll: None,
             shift: 0,
+            shift_all: false,
         }
         .texts();
         // "Restore selection" is the longest label (17 visible characters).

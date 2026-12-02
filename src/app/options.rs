@@ -71,7 +71,8 @@ pub struct Preferences {
     pub menu_middle: MenuClick,
     pub completion_list: bool,
     pub confirm_interrupt: bool,
-    pub confirm_drag: bool,
+    /// Confirmations > Copy, Move, Drag and drop.
+    pub confirm: crate::settings::confirmations::TransferConfirmations,
     pub confirm_exit: bool,
     pub confirm_connection: bool,
     pub confirm_subst: bool,
@@ -111,7 +112,7 @@ impl Preferences {
             menu_middle: MenuClick::from_id(&settings.menu_middle_click),
             completion_list: settings.completion_list,
             confirm_interrupt: settings.confirm_interrupt,
-            confirm_drag: settings.confirm_drag,
+            confirm: settings.confirm_transfer,
             confirm_exit: settings.confirm_exit,
             confirm_connection: settings.confirm_connection,
             confirm_subst: settings.confirm_subst,
@@ -142,7 +143,7 @@ impl Preferences {
         settings.menu_middle_click = self.menu_middle.id().to_string();
         settings.completion_list = self.completion_list;
         settings.confirm_interrupt = self.confirm_interrupt;
-        settings.confirm_drag = self.confirm_drag;
+        settings.confirm_transfer = self.confirm;
         settings.confirm_exit = self.confirm_exit;
         settings.confirm_connection = self.confirm_connection;
         settings.confirm_subst = self.confirm_subst;

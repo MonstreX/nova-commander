@@ -2,6 +2,7 @@
 //! `WarnCopyDlg`), the read-only file, the low-space warning (ADR-0009 §5) and the error with Retry.
 //! Each button carries the reply it gives.
 
+use super::delete::{Line, message_form};
 use super::elevation_question;
 use super::form::{Control, Form, Item};
 use crate::jobs::transfer::{Answer, FileFacts, Question, Reply};
@@ -138,10 +139,17 @@ fn error(path: &VfsPath, text: &str, held: &[String], retry: bool) -> QuestionDi
             (msg!(CopyRetry, "&Retry").text(), Reply::once(Answer::Retry)),
         );
     }
-    let mut lines = vec![path.to_string()];
-    lines.extend(held.iter().cloned());
-    lines.push(text.to_string());
-    message(msg!(Error, "Error").text(), &lines, &buttons)
+    // FAR's `Message` with an error: the system's text last, under a separator, wrapped.
+    let mut lines = vec![Line::Centered(path.to_string())];
+    lines.extend(held.iter().cloned().map(Line::Centered));
+    lines.extend([Line::Separator, Line::Wrapped(text.to_string())]);
+    let labels: Vec<&str> = buttons.iter().map(|(label, _)| *label).collect();
+    let form = message_form(msg!(Error, "Error").text(), &lines, &labels);
+    QuestionDialog {
+        form: form.warning().with_copy_button(),
+        replies: buttons.into_iter().map(|(_, reply)| reply).collect(),
+        remember: None,
+    }
 }
 
 /// The reply for the pressed button (its item index), or Cancel for Esc.

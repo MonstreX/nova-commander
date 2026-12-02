@@ -81,4 +81,14 @@ impl Form {
             if matches!(lines.get(line), Some(ListLine::Toggle { checked: true, .. }
                 | ListLine::Marked { checked: true, .. })))
     }
+
+    /// Puts or takes off the mark of line `line` of a drop-down list.
+    pub fn set_line_checked(&mut self, index: usize, line: usize, on: bool) {
+        if let Some(Control::DropDown { lines, .. }) = self.control_mut(index)
+            && let Some(ListLine::Toggle { checked, .. } | ListLine::Marked { checked, .. }) =
+                lines.get_mut(line)
+        {
+            *checked = on;
+        }
+    }
 }

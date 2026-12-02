@@ -342,17 +342,21 @@ fn edit(item: &DialogItem, (x, y): (u16, u16), width: u16) -> Item {
     } else {
         line
     };
-    match &item.history {
-        Some(name) if item.kind == ItemKind::Edit => {
-            let mut history = EditHistory::new(name);
-            history.edit_path = item.edit_path;
-            line.with_history(match item.use_last_history {
-                true => history.use_last(),
-                false => history,
-            })
-        }
-        _ => line,
+    // FAR's `DIF_EDITPATH` completes a line with no history too (`dlgedit.cpp`): one with no name.
+    let name = match (&item.history, item.edit_path) {
+        (Some(name), _) => name.as_str(),
+        (None, true) => "",
+        (None, false) => return line,
+    };
+    if item.kind != ItemKind::Edit {
+        return line;
     }
+    let mut history = EditHistory::new(name);
+    history.edit_path = item.edit_path;
+    line.with_history(match item.use_last_history && !name.is_empty() {
+        true => history.use_last(),
+        false => history,
+    })
 }
 
 fn list(item: &DialogItem) -> Control {

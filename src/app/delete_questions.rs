@@ -15,11 +15,17 @@ pub(super) fn question_dialog(question: &Question) -> (Form, Vec<Reply>) {
     // As FAR's `Message` with an error: the system's text last, under a separator.
     let mut lines: Vec<Line> = text.into_iter().map(Line::Centered).collect();
     if let Some(error) = error {
-        lines.extend([Line::Separator, Line::Centered(error)]);
+        lines.extend([Line::Separator, Line::Wrapped(error)]);
     }
     let buttons = question_buttons(question);
     let labels: Vec<&str> = buttons.iter().map(|(label, _)| *label).collect();
-    let form = message_form(title, &lines, &labels).warning();
+    let mut form = message_form(title, &lines, &labels).warning();
+    if matches!(
+        question,
+        Question::Error { .. } | Question::CannotTrash { .. }
+    ) {
+        form = form.with_copy_button();
+    }
     (form, buttons.into_iter().map(|(_, reply)| reply).collect())
 }
 

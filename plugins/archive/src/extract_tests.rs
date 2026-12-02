@@ -406,5 +406,25 @@ fn an_overwrite_asked_takes_the_archives_case() {
     let _ = nc_plugin_sdk::system::set_attributes(&out.join("docs/a.txt"), 0);
 }
 
+/// Review R1v.7 of C10: a link stored as a link is made a link again where links are made (far2l's
+/// arclite), the text it was written as gone, a file there replaced.
+#[test]
+fn a_links_item_is_made_a_link_again() {
+    assert!(!is_link(0o100_644));
+    assert_eq!(is_link(0o120_777), LINKS_MADE);
+    if !LINKS_MADE {
+        return;
+    }
+    let temp = tempfile::tempdir().unwrap();
+    let written = temp.path().join("current.tmp");
+    std::fs::write(&written, "releases/v2").unwrap();
+    let target = temp.path().join("current");
+    std::fs::write(&target, "old").unwrap();
+    relink(&written, &target).unwrap();
+    let leads_to = std::fs::read_link(&target).unwrap();
+    assert_eq!(leads_to, Path::new("releases/v2"));
+    assert!(!written.exists());
+}
+
 #[path = "extract_library_tests.rs"]
 mod library;

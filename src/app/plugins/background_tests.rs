@@ -14,6 +14,21 @@ fn transfer(upload: bool, names: &[&str]) -> TransferRequest {
     }
 }
 
+/// Review R1v.7: the program's Confirmations reach a plugin's copy as they reach the copy dialog's.
+#[test]
+fn a_plugins_copy_follows_the_confirmations() {
+    let request = || request_of("netway", &transfer(false, &["a.txt"])).unwrap();
+    let mut confirm = crate::settings::confirmations::TransferConfirmations::default();
+    let asked = confirmed(request(), confirm, true);
+    assert_eq!((asked.existing, asked.ask_read_only), (Existing::Ask, true));
+    confirm.copy = false;
+    let unasked = confirmed(request(), confirm, false);
+    assert_eq!(
+        (unasked.existing, unasked.ask_read_only),
+        (Existing::Overwrite, false)
+    );
+}
+
 /// Down: the panel's entries into the disk's folder; up: the disk's entries into the panel's folder;
 /// "." and ".." and empty names are no sources.
 #[test]

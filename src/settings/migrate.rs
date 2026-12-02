@@ -26,7 +26,8 @@ fn migrate(value: &mut Value) {
         // `delete.showTotal` became on by default (the owner) after files were saved with it off.
         object.insert("delete.showTotal".to_string(), Value::Bool(true));
     }
-    object.insert(KEY.to_string(), Value::from(CURRENT));
+    // A newer program's file keeps its version: its steps must not run again there (review R1v.7).
+    object.insert(KEY.to_string(), Value::from(version.max(CURRENT)));
 }
 
 #[cfg(test)]
@@ -43,6 +44,8 @@ mod tests {
         let current = read(r#"{"delete.showTotal": false, "settings.version": 1}"#);
         assert!(!current.delete_show_total, "the user's own");
         assert!(current.other.is_empty());
+        let newer = read(r#"{"settings.version": 7}"#);
+        assert_eq!(newer.version, 7, "a newer program's file keeps its version");
         let written = serde_json::to_value(Settings::default()).unwrap();
         assert_eq!(written[KEY], CURRENT, "a new file is current");
     }

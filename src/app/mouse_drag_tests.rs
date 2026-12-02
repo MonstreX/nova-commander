@@ -334,7 +334,7 @@ fn a_menu_or_dialog_in_front_ends_the_drag() {
 #[test]
 fn without_the_confirmation_a_drop_copies_at_once() {
     let (temp, mut app) = app_with_panels();
-    app.prefs.confirm_drag = false;
+    app.prefs.confirm.drag = false;
     let other = temp.path().join("sub");
     let _ = app.panels[1].change_dir(&crate::vfs::VfsPath::local(&other), None);
     press(&mut app, 10, FIRST_FILE_ROW);

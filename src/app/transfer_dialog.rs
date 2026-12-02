@@ -273,7 +273,7 @@ impl App {
         };
         // FAR's `Ask = !Drag || Confirm.Drag`: without the confirmation the operation starts with what
         // its dialog would offer.
-        self.ask_transfer_to(operation, target_dir, self.prefs.confirm_drag);
+        self.ask_transfer_to(operation, target_dir, self.prefs.confirm.drag);
     }
 
     fn ask_transfer(&mut self, operation: Operation) {
@@ -380,6 +380,9 @@ impl App {
         } else {
             let mut form = transfer_form(&prompt, target, move_);
             links::choose_link_line(&mut form, self.prefs.how_copy_symlink);
+            // FAR's `CM_ASKRO` checked by Confirmations > "Overwrite and delete R/O files".
+            let ask_read_only = self.config.delete_settings.confirm_read_only;
+            form.set_line_checked(EXISTING, ASK_READ_ONLY_LINE, ask_read_only);
             form
         };
         // FAR: no filter for a single file.

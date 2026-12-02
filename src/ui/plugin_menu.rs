@@ -40,6 +40,7 @@ pub fn draw(frame: &mut Frame, area: Rect, menu: &PluginMenu) -> Option<MenuArea
             top: &menu.top,
             rows: &menu.rows,
             shift: &menu.shift,
+            shift_all: menu.marks.iter().any(Option::is_some),
             title: &menu.title,
             bottom_title: &menu.bottom,
             rows_left: match kind {

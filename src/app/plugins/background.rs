@@ -42,12 +42,28 @@ pub(super) fn request_of(plugin: &str, transfer: &TransferRequest) -> Option<Req
     })
 }
 
+/// Confirmations > Copy / Move and "Overwrite and delete R/O files" applied as the copy dialog's are
+/// (review R1v.7): off, an existing file is replaced unasked.
+fn confirmed(
+    mut request: Request,
+    confirm: crate::settings::confirmations::TransferConfirmations,
+    ask_read_only: bool,
+) -> Request {
+    if !confirm.overwrite(request.move_) {
+        request.existing = Existing::Overwrite;
+    }
+    request.ask_read_only = ask_read_only;
+    request
+}
+
 impl App {
     /// `plugin`'s copy started as a task in front; false when it names nothing to copy.
     pub(super) fn plugin_transfer(&mut self, plugin: &str, transfer: &TransferRequest) -> bool {
         let Some(request) = request_of(plugin, transfer) else {
             return false;
         };
+        let ask_read_only = self.config.delete_settings.confirm_read_only;
+        let request = confirmed(request, self.prefs.confirm, ask_read_only);
         self.start_in_front(request);
         true
     }

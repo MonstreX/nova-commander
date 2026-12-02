@@ -106,8 +106,8 @@ impl ProcList {
                 self.host.synchro().ask(0);
                 KeyAnswer::pass()
             }
-            _ => match sort::of_key(key) {
-                Some(fixed) => self.sort_by(instance, fixed.mode, fixed.descending),
+            _ => match sort::of_key_from(key, self.instance(instance).sort) {
+                Some((mode, descending)) => self.sort_by(instance, mode, descending),
                 None => KeyAnswer::default(),
             },
         }

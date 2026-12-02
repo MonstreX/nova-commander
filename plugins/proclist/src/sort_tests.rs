@@ -172,3 +172,14 @@ fn the_tree_is_the_plugins_own_sort() {
     assert_eq!(start(TREE), Some((SortBy::Unsorted, false)));
     assert!(!descending(TREE));
 }
+
+/// Owner 2026-12-02: Ctrl+F7 goes from the tree to its flat list (FAR's Unsorted) and back; from
+/// another sort to the flat list; the other keys pick their own.
+#[test]
+fn ctrl_f7_goes_between_the_tree_and_the_flat_list() {
+    assert_eq!(of_key_from("Ctrl+F7", TREE), Some((UNSORTED, false)));
+    assert_eq!(of_key_from("Ctrl+F7", UNSORTED), Some((TREE, false)));
+    assert_eq!(of_key_from("Ctrl+F7", NAME), Some((UNSORTED, false)));
+    assert_eq!(of_key_from("Ctrl+F6", TREE), Some((SIZE, true)));
+    assert_eq!(of_key_from("Ctrl+F12", TREE), None);
+}

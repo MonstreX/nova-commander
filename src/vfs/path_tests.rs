@@ -158,17 +158,20 @@ fn typed_paths_resolve_inside_the_provider_or_leave_it_for_the_os() {
         home.resolve("../x/./y").to_string(),
         "sftp://user@host/home/x/y"
     );
-    // far2l's rule (review R1v E12): on Unix an absolute path that is a local folder leaves the
-    // provider; one that is not stays the provider's.
-    let etc = if cfg!(unix) {
-        "/etc"
+    // far2l's rule (review R1v E12): on Unix an absolute path may be a local folder, which the
+    // caller asks the disk about (`app::typed_local`); the resolve itself is lexical (review R1v.7).
+    assert_eq!(home.resolve("/etc").to_string(), "sftp://user@host/etc");
+    let candidate = home.local_candidate("/etc");
+    if crate::platform::files::SLASH_PATHS_MAY_BE_LOCAL {
+        assert_eq!(candidate, Some(local("/etc")));
     } else {
-        "sftp://user@host/etc"
-    };
-    assert_eq!(home.resolve("/etc").to_string(), etc);
+        assert_eq!(candidate, None);
+    }
+    assert_eq!(home.local_candidate("/"), None, "the root alone stays");
     assert_eq!(
-        home.resolve("/no-such-folder-of-the-tests").to_string(),
-        "sftp://user@host/no-such-folder-of-the-tests"
+        local("/x").local_candidate("/etc"),
+        None,
+        "a local panel's own"
     );
     assert_eq!(
         home.resolve("a\\b").to_string(),

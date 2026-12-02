@@ -470,14 +470,24 @@ const USER_NAMES: [Msg; 11] = [
 fn confirmations() -> Vec<Field> {
     vec![
         check(
+            msg!(SetConfirmCopy, "&Copy").text(),
+            |app| app.prefs.confirm.copy,
+            |app, on| app.prefs.confirm.copy = on,
+        ),
+        check(
+            msg!(SetConfirmMove, "&Move").text(),
+            |app| app.prefs.confirm.move_,
+            |app, on| app.prefs.confirm.move_ = on,
+        ),
+        check(
             msg!(SetConfirmRO, "&Overwrite and delete R/O files").text(),
             |app| app.config.delete_settings.confirm_read_only,
             |app, on| app.config.delete_settings.confirm_read_only = on,
         ),
         check(
             msg!(SetConfirmDrag, "&Drag and drop").text(),
-            |app| app.prefs.confirm_drag,
-            |app, on| app.prefs.confirm_drag = on,
+            |app| app.prefs.confirm.drag,
+            |app, on| app.prefs.confirm.drag = on,
         ),
         check(
             msg!(SetConfirmDelete, "De&lete").text(),

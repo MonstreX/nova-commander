@@ -466,3 +466,24 @@ fn another_key_closes_it_and_does_its_work() {
     assert!(app.completion.is_none());
     assert!(app.overlay.is_some(), "F12 did its work");
 }
+
+/// Review R1v.7: a dialog's path line reads its folder once; the next keys filter its names (the folder
+/// gone meanwhile still lists them), not a thread and a whole folder each.
+#[test]
+fn a_dialog_path_line_reads_its_folder_once_for_the_next_keys() {
+    let temp = tempfile::tempdir().unwrap();
+    let folder = temp.path().join("names");
+    std::fs::create_dir_all(&folder).unwrap();
+    for name in ["alpha", "alps", "beta"] {
+        std::fs::write(folder.join(name), "").unwrap();
+    }
+    let separator = std::path::MAIN_SEPARATOR;
+    let typed = |start: &str| format!("names{separator}{start}");
+    let listed = dialog_files(&typed("al"), temp.path());
+    assert_eq!(listed, [typed("alpha"), typed("alps")]);
+    std::fs::remove_dir_all(&folder).unwrap();
+    assert_eq!(
+        dialog_files(&typed("alp"), temp.path()),
+        [typed("alpha"), typed("alps")]
+    );
+}

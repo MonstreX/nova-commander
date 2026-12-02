@@ -56,6 +56,9 @@ pub struct Menu<'a> {
     /// The lines' characters scrolled off on the left (FAR's `ShiftAllItemsHPos`), with `«` / `»`
     /// where a line goes on past the box.
     pub shift: usize,
+    /// All the lines shifted by `shift` (FAR's `VMENU_ENABLEALIGNANNOTATIONS`, the editor's "All"
+    /// list); else each by as much of it as takes its end to the box's (`bound_stick_to_left`).
+    pub shift_all: bool,
 }
 
 impl Menu<'_> {
@@ -163,7 +166,12 @@ fn draw_menu(buffer: &mut Buffer, rect: Rect, menu: &Menu) {
             // A separator with a title (FAR's history dates).
             draw_title(buffer, rect, y, line.label);
         } else {
-            let text = shifted(&texts[index], menu.shift);
+            let room = usize::from(rect.width).saturating_sub(SERVICE_COLUMNS);
+            let own = match menu.shift_all {
+                true => menu.shift,
+                false => (menu.shift).min(visible_length(&texts[index]).saturating_sub(room)),
+            };
+            let text = shifted(&texts[index], own);
             let selected = index == menu.selected;
             draw_item(
                 buffer,
@@ -173,14 +181,7 @@ fn draw_menu(buffer: &mut Buffer, rect: Rect, menu: &Menu) {
                 line.check,
                 (selected, line.disabled),
             );
-            draw_shift_marks(
-                buffer,
-                rect,
-                y,
-                (&texts[index], &text),
-                menu.shift,
-                selected,
-            );
+            draw_shift_marks(buffer, rect, y, (&texts[index], &text), own, selected);
         }
     }
     if let Some((top, count)) = menu.scroll
@@ -388,6 +389,7 @@ mod tests {
             bottom_title: "",
             scroll: None,
             shift: 0,
+            shift_all: false,
         };
         assert_eq!(menu.natural_width(), "Name Ctrl+F3".len() + SERVICE_COLUMNS);
         let titled = Menu {
@@ -407,6 +409,7 @@ mod tests {
             bottom_title: "+ - *",
             scroll: None,
             shift: 0,
+            shift_all: false,
         };
         let rect = Rect::new(0, 0, 20, 4);
         let mut buffer = Buffer::empty(Rect::new(0, 0, 30, 8));
@@ -436,6 +439,7 @@ mod tests {
             bottom_title: "",
             scroll: None,
             shift: 0,
+            shift_all: false,
         };
         let mut buffer = Buffer::empty(Rect::new(0, 0, 30, 8));
         let area = buffer.area;
@@ -503,6 +507,7 @@ mod tests {
             bottom_title: "",
             scroll: None,
             shift,
+            shift_all: false,
         };
         assert_eq!(menu(0).most_shift(12), 16 - 7);
         let row = |shift: usize, y: u16| -> String {
@@ -514,7 +519,37 @@ mod tests {
         assert_eq!(row(0, 1), "║  abcdefg»║", "the rest past the box");
         assert_eq!(row(3, 1), "║ «defghij»║");
         assert_eq!(row(9, 1), "║ «jklmnop ║", "the end");
-        assert_eq!(row(3, 2), "║ «rt      ║", "a short line shifted too");
+        assert_eq!(
+            row(3, 2),
+            "║  short   ║",
+            "a short line stays (FAR's bound_stick_to_left)"
+        );
+        let long = [line("abcdefghijklmnop", ""), line("abcdefghijk", "")];
+        let row_of = |shift_all: bool| -> String {
+            let menu = Menu {
+                lines: &long,
+                selected: 0,
+                title: "",
+                bottom_title: "",
+                scroll: None,
+                shift: 9,
+                shift_all,
+            };
+            let mut buffer = Buffer::empty(Rect::new(0, 0, 30, 8));
+            let area = buffer.area;
+            draw(&mut buffer, Rect::new(0, 0, 12, 4), &menu, area);
+            (0..12).map(|x| buffer[(x, 2)].symbol()).collect()
+        };
+        assert_eq!(
+            row_of(false),
+            "║ «efghijk ║",
+            "stopped with its end at the box's"
+        );
+        assert_eq!(
+            row_of(true),
+            "║ «jk      ║",
+            "the editor's All list: together"
+        );
         assert_eq!(shifted("a&bc&&d", 1), "&bc&&d", "the hotkey kept");
         assert_eq!(shifted("a&bc&&d", 3), "&&d");
     }

@@ -57,6 +57,7 @@ pub fn draw(
         bottom_title: if locations { "" } else { KEYS },
         scroll: Some((top, all.len())),
         shift: 0,
+        shift_all: false,
     };
     let rect = place(area, panel, menu.side, vmenu.natural_width(), rows);
     // `draw_in_margin` draws nothing smaller.

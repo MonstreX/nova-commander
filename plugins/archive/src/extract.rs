@@ -278,6 +278,8 @@ fn create(target: &Path, action: Overwrite) -> Result<File, Fault> {
 /// item overwriting `target` is written into first, given `target`'s mode and owner.
 fn temp_beside(target: &Path) -> Result<(PathBuf, File), Fault> {
     let name = target.file_name().unwrap_or_default().to_string_lossy();
+    // A long name gives the temporary one no room (255 bytes a name): the short form alone then.
+    let name = if name.len() > 200 { "" } else { &name };
     for attempt in 0..100 {
         let temp = target.with_file_name(format!(
             "{name}.nc-extract-{}-{attempt}.tmp",
@@ -297,17 +299,46 @@ fn temp_beside(target: &Path) -> Result<(PathBuf, File), Fault> {
 }
 
 /// The whole item written into `temp` put in `target`'s place: under the name there as it is spelled
-/// (a file overwritten keeps its case), or the old file deleted first when the archive's case of the
-/// name is to be taken.
+/// (a file overwritten keeps its case), then renamed to the archive's case of the name when that is
+/// to be taken - the old file never deleted before the new one is in its place.
 fn put_in_place(temp: &Path, target: &Path, case: bool) -> Result<(), Fault> {
-    let there = match case {
-        true => {
-            let _ = std::fs::remove_file(target);
-            target.to_path_buf()
-        }
-        false => spelled_there(target),
-    };
-    std::fs::rename(temp, &there).map_err(|error| Fault::system(&error, target))
+    let there = spelled_there(target);
+    std::fs::rename(temp, &there).map_err(|error| Fault::system(&error, target))?;
+    if case && there != target {
+        std::fs::rename(&there, target).map_err(|error| Fault::system(&error, target))?;
+    }
+    Ok(())
+}
+
+/// Whether an item's Unix mode is a symbolic link's, which is made again where links are made
+/// (far2l's arclite; FAR's on Windows writes the link's text as a file).
+pub(crate) fn is_link(mode: u32) -> bool {
+    LINKS_MADE && mode & 0o170_000 == 0o120_000
+}
+
+const LINKS_MADE: bool = cfg!(unix);
+
+/// The link's text written into `written` made a symbolic link at `target` (a file there replaced
+/// only now that the text is whole); no attributes or times set, they would go through the link.
+pub(crate) fn relink(written: &Path, target: &Path) -> Result<(), Fault> {
+    let fault = |error: io::Error| Fault::system(&error, target);
+    let leads_to = std::fs::read(written).map_err(fault)?;
+    let leads_to = PathBuf::from(String::from_utf8_lossy(&leads_to).into_owned());
+    let _ = std::fs::remove_file(written);
+    if std::fs::symlink_metadata(target).is_ok() {
+        std::fs::remove_file(target).map_err(fault)?;
+    }
+    symlink(&leads_to, target).map_err(fault)
+}
+
+#[cfg(unix)]
+fn symlink(leads_to: &Path, link: &Path) -> io::Result<()> {
+    std::os::unix::fs::symlink(leads_to, link)
+}
+
+#[cfg(not(unix))]
+fn symlink(_leads_to: &Path, _link: &Path) -> io::Result<()> {
+    Err(io::ErrorKind::Unsupported.into())
 }
 
 /// `path` with its name as its folder lists it: the very name when it is there, else the one that

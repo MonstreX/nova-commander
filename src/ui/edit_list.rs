@@ -38,6 +38,7 @@ pub fn draw(frame: &mut Frame, area: Rect, list: &EditList) -> Option<MenuArea> 
             top: &list.top,
             rows: &list.rows,
             shift: &list.shift,
+            shift_all: false,
             title: &list.title,
             bottom_title: &list.bottom,
             rows_left: ROWS_LEFT,

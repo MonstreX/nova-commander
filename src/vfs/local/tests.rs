@@ -216,14 +216,20 @@ fn a_folder_fits_the_bin_by_all_its_files_sizes() {
     fs::create_dir_all(folder.join("inner")).unwrap();
     fs::write(folder.join("a"), [0u8; 600]).unwrap();
     fs::write(folder.join("inner").join("b"), [0u8; 500]).unwrap();
-    assert!(folder_fits(&folder, 1100));
-    assert!(
-        !folder_fits(&folder, 1099),
+    let go_on = &mut || false;
+    assert_eq!(folder_fits(&folder, 1100, go_on), Some(true));
+    assert_eq!(
+        folder_fits(&folder, 1099, go_on),
+        Some(false),
         "the inner folder's file counts"
     );
-    assert!(
-        folder_fits(&folder.join("a"), 0),
+    assert_eq!(
+        folder_fits(&folder.join("a"), 0, go_on),
+        Some(true),
         "not a folder: the bin decides"
     );
-    assert!(bin_takes_folder(&VfsPath::parse("sftp://user@host/x")));
+    let remote = VfsPath::parse("sftp://user@host/x");
+    assert_eq!(bin_takes_folder(&remote, go_on), Some(true));
+    // Review R1v.7: Esc stops the walk.
+    assert_eq!(folder_fits(&folder, 1100, &mut || true), None);
 }

@@ -172,28 +172,38 @@ pub fn bin_takes(object: &Path, size: u64) -> bool {
 
 /// Whether the Recycle Bin of `folder`'s volume takes the whole folder: the shell deletes one bigger
 /// than the bin for good with no question (the folder's case of review R1). A link, a provider's folder
-/// or a bin of no known size: yes.
-pub fn bin_takes_folder(folder: &VfsPath) -> bool {
+/// or a bin of no known size: yes. None when `stopped` said so during the walk (review R1v.7: Esc).
+pub fn bin_takes_folder(folder: &VfsPath, stopped: &mut dyn FnMut() -> bool) -> Option<bool> {
     let Some(path) = folder.as_local() else {
-        return true;
+        return Some(true);
     };
     let root = platform::volumes::volume_of(path);
-    platform::volumes::recycle_bin_capacity(&root.text())
-        .is_none_or(|capacity| folder_fits(path, capacity))
+    match platform::volumes::recycle_bin_capacity(&root.text()) {
+        Some(capacity) => folder_fits(path, capacity, stopped),
+        None => Some(true),
+    }
 }
 
 /// Whether the files under `folder` (links not followed) add up to `capacity` bytes at most; the walk
-/// stops as soon as they go past it. What cannot be read counts nothing.
-pub fn folder_fits(folder: &Path, capacity: u64) -> bool {
+/// stops as soon as they go past it, or with none when `stopped` says so at a folder. What cannot be
+/// read counts nothing.
+pub fn folder_fits(
+    folder: &Path,
+    capacity: u64,
+    stopped: &mut dyn FnMut() -> bool,
+) -> Option<bool> {
     let is_folder = |path: &Path| {
         std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir() && !meta.is_symlink())
     };
     if !is_folder(folder) {
-        return true;
+        return Some(true);
     }
     let mut left = capacity;
     let mut folders = vec![folder.to_path_buf()];
     while let Some(next) = folders.pop() {
+        if stopped() {
+            return None;
+        }
         let Ok(entries) = std::fs::read_dir(&next) else {
             continue;
         };
@@ -206,12 +216,12 @@ pub fn folder_fits(folder: &Path, capacity: u64) -> bool {
             } else if !meta.is_symlink() {
                 match left.checked_sub(meta.len()) {
                     Some(rest) => left = rest,
-                    None => return false,
+                    None => return Some(false),
                 }
             }
         }
     }
-    true
+    Some(true)
 }
 
 /// Whether `path` is on a network drive or share (FAR's "Network drives autorefresh" asks).

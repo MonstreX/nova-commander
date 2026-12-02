@@ -30,15 +30,13 @@ pub(super) fn take_read(place: &Path) -> Option<Option<HelpFile>> {
     Some(read.remove(at).1)
 }
 
-/// Whether opening `place` must read it off the screen's thread first: a help file outside the
-/// program's folder, not read ahead yet.
+/// Whether opening `place` must read it off the screen's thread first: a help file or a folder
+/// outside the program's folder (where the plugins' are too), not read ahead yet.
 pub(super) fn to_read(place: &Path, program: &Path) -> bool {
     let read = READ
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    is_help_file(place)
-        && !place.starts_with(program)
-        && !read.iter().any(|(path, _)| path == place)
+    !place.starts_with(program) && !read.iter().any(|(path, _)| path == place)
 }
 
 fn keep(place: PathBuf, file: Option<HelpFile>) {
@@ -57,7 +55,9 @@ impl HelpWindow {
             return false;
         }
         let (place, _) = target(link, &self.place.folder, program);
-        place != self.place.folder && to_read(&place, program)
+        place != self.place.folder
+            && to_read(&place, program)
+            && !self.read.iter().any(|(path, _)| *path == place)
     }
 }
 
@@ -69,8 +69,12 @@ impl App {
             msg!(HelpReading, "Reading the help file").to_string(),
             place.display().to_string(),
         ];
+        let language = crate::lang::chosen().help;
         self.wait_for(lines, move || {
-            let file = HelpFile::read(&place);
+            let file = match is_help_file(&place) {
+                true => HelpFile::read(&place),
+                false => crate::help::open(&place, &language),
+            };
             Box::new(move |app: &mut App| {
                 keep(place, file);
                 let program = app.program_folder();

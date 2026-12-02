@@ -202,6 +202,54 @@ fn a_crc_failure_over_a_file_keeps_the_old_file() {
     assert_eq!(names, ["top.txt"], "no temporary file left");
 }
 
+/// Review R1v.7 of C14: Cancel to the CRC error, or Esc while the item decodes, over a file there
+/// keeps the old file, its attributes too, and leaves no temporary file.
+#[test]
+fn cancel_or_esc_over_a_file_keeps_the_old_file() {
+    let temp = tempfile::tempdir().unwrap();
+    let names = |out: &Path| -> Vec<_> {
+        (std::fs::read_dir(out).unwrap())
+            .map(|entry| entry.unwrap().file_name())
+            .collect()
+    };
+    let mut bytes = SEVEN.to_vec();
+    bytes[41] ^= 0x55;
+    let mut opened = library_opened(temp.path(), &bytes);
+    let out = temp.path().join("out");
+    std::fs::create_dir_all(&out).unwrap();
+    let old = out.join("top.txt");
+    std::fs::write(&old, "good old text").unwrap();
+    let mut read_only = std::fs::metadata(&old).unwrap().permissions();
+    read_only.set_readonly(true);
+    std::fs::set_permissions(&old, read_only).unwrap();
+    let chosen = nodes(&opened, &["top.txt"]);
+    let mut asks = Scripted::default();
+    asks.overwrites
+        .push_back(Some((Overwrite::Overwrite, false)));
+    asks.choices.push_back(Choice::Cancel);
+    let cancelled = extract(&mut opened, &chosen, &options(&out), &mut asks);
+    assert_eq!(cancelled, Err(Abort));
+    assert_eq!(std::fs::read(&old).unwrap(), b"good old text");
+    assert!(std::fs::metadata(&old).unwrap().permissions().readonly());
+    let _ = nc_plugin_sdk::system::set_attributes(&old, 0);
+    assert_eq!(names(&out), ["top.txt"], "no temporary file left");
+
+    let mut opened = library_opened(temp.path(), include_bytes!("../testdata/big.7z"));
+    let big = out.join("big.bin");
+    std::fs::write(&big, "good old data").unwrap();
+    let chosen = nodes(&opened, &["big.bin"]);
+    let mut asks = Scripted {
+        stop_after: Some(4),
+        ..Scripted::default()
+    };
+    asks.overwrites
+        .push_back(Some((Overwrite::Overwrite, false)));
+    let stopped = extract(&mut opened, &chosen, &options(&out), &mut asks);
+    assert_eq!(stopped, Err(Abort));
+    assert_eq!(std::fs::read(&big).unwrap(), b"good old data");
+    assert_eq!(names(&out).len(), 2, "{:?}", names(&out));
+}
+
 /// One file of a solid block: the progress is the library's, of the whole block it decodes (not of the
 /// file's size); the file passed over is not written.
 #[test]

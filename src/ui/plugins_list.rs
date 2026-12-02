@@ -41,6 +41,7 @@ pub fn draw(
         top,
         rows: &shown,
         shift: &std::cell::Cell::new(0),
+        shift_all: false,
         title,
         bottom_title: PLUGINS_KEYS.text(),
         rows_left: PLUGIN_MENU_ROWS_LEFT,

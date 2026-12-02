@@ -139,6 +139,7 @@ mod transfer_question;
 #[cfg(test)]
 mod transfer_tests;
 pub mod tree_panel;
+mod typed_local;
 mod user_menu;
 mod user_menu_edit;
 mod user_menu_run;

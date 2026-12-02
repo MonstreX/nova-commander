@@ -77,12 +77,12 @@ impl App {
         let mut requests = Vec::new();
         for target in &answers.targets {
             // The dialog dealt with quotes and spaces: what is left is the name exactly.
-            let target = base.resolve_exact(target);
+            let target = super::typed_local::resolve_typed(&base, target);
             requests.push(Request {
                 sources: sources.to_vec(),
                 target,
                 move_,
-                existing: existing_mode(answers.existing),
+                existing: existing_mode(answers.existing, self.prefs.confirm.overwrite(move_)),
                 ask_read_only: answers.ask_read_only,
                 keep: answers.keep(),
                 link: answers.link,
@@ -482,14 +482,17 @@ impl App {
 }
 
 /// The line chosen in "Already existing files".
-fn existing_mode(line: usize) -> Existing {
+/// The dialog's "Already existing files" line; its "Ask" replaces unasked with Confirmations > Copy
+/// (or Move) off, as FAR's `ShellCopyFile` (`!Confirm.Copy` makes `overwrite::yes`).
+fn existing_mode(line: usize, confirm: bool) -> Existing {
     match line {
         1 => Existing::Overwrite,
         2 => Existing::Skip,
         3 => Existing::Rename,
         4 => Existing::Append,
         5 => Existing::OnlyNewer,
-        _ => Existing::Ask,
+        _ if confirm => Existing::Ask,
+        _ => Existing::Overwrite,
     }
 }
 

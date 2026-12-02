@@ -265,6 +265,17 @@ impl VfsPath {
         }
     }
 
+    /// far2l's `IntChDir` on Unix: a typed absolute path (not the root alone) on a provider's panel
+    /// is the local path it would be if that is a folder (review R1v E12: `cd /home` stayed in an
+    /// archive); whether it is one is the caller's to ask, off the screen's thread (review R1v.7).
+    pub fn local_candidate(&self, input: &str) -> Option<Self> {
+        let typed = crate::platform::files::SLASH_PATHS_MAY_BE_LOCAL
+            && input.starts_with('/')
+            && !input.trim_end_matches('/').is_empty();
+        (typed && matches!(self, Self::Mounted { .. }))
+            .then(|| Self::Local(resolve_local(Path::new(""), input)))
+    }
+
     /// [`resolve`](Self::resolve) of a name already freed of quotes and spaces around it: spaces that
     /// are left belong to it (`a ` is not `a`).
     pub fn resolve_exact(&self, input: &str) -> Self {
@@ -274,7 +285,7 @@ impl VfsPath {
         }
         match self {
             Self::Local(base) => Self::Local(resolve_local(base, input)),
-            Self::Mounted { .. } if has_os_prefix(input) || is_local_folder(input) => {
+            Self::Mounted { .. } if has_os_prefix(input) => {
                 Self::Local(resolve_local(Path::new(""), input))
             }
             Self::Mounted {
@@ -360,15 +371,6 @@ fn has_os_prefix(input: &str) -> bool {
         Path::new(input).components().next(),
         Some(Component::Prefix(_))
     )
-}
-
-/// far2l's `IntChDir` on Unix: a typed absolute path (not the root alone) that is a local folder is the
-/// disk's, not the provider's (review R1v E12: `cd /home` stayed in an archive).
-fn is_local_folder(input: &str) -> bool {
-    cfg!(unix)
-        && input.starts_with('/')
-        && !input.trim_end_matches('/').is_empty()
-        && Path::new(input).is_dir()
 }
 
 /// `/a/./b/../c//d` -> `/a/c/d`; `\` counts as `/` (typed input and parsed text only).

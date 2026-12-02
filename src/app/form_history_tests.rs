@@ -190,9 +190,10 @@ fn a_read_only_line_or_one_without_histories_opens_nothing() {
     assert!(off.open_history().is_none());
 }
 
-/// FAR's `Dialogs.AutoComplete`: typing opens the history's lines starting with the text (no dates), the
-/// line keeping the keys; Down puts a line into the edit and Enter closes the list on it; Enter with
-/// none moved to is the dialog's; Esc closes the list only; Ctrl+Down shows the whole history.
+/// FAR's `Dialogs.AutoComplete` (`AutoCompleteProc`, `ModalList` off): typing opens an empty line for
+/// the text and the history's lines starting with it (no dates), the line keeping the keys; Down puts a
+/// line into the edit, Up back on the empty one what was typed; Enter closes the list and is the
+/// dialog's; Esc closes the list only; Ctrl+Down shows the whole history.
 #[test]
 fn typing_lists_the_history_lines_starting_with_it() {
     let mut form = form("");
@@ -205,24 +206,36 @@ fn typing_lists_the_history_lines_starting_with_it() {
             .collect()
     };
     press(&mut form, KeyCode::Char('*'), KeyModifiers::NONE);
-    assert_eq!(shown(&form).len(), 3, "every line starts with *");
+    assert_eq!(
+        shown(&form).len(),
+        4,
+        "the typed line, then every line: all start with *"
+    );
     press(&mut form, KeyCode::Char('.'), KeyModifiers::NONE);
     press(&mut form, KeyCode::Char('R'), KeyModifiers::NONE);
     assert_eq!(
         shown(&form),
-        [format!("{:?}", ListLine::Choice("*.rs".into()))]
+        [
+            format!("{:?}", ListLine::Choice(String::new())),
+            format!("{:?}", ListLine::Choice("*.rs".into()))
+        ]
     );
     assert_eq!(form.edit_text(0), "*.R", "the typing is the line's");
     press(&mut form, KeyCode::Down, KeyModifiers::NONE);
     assert_eq!(form.edit_text(0), "*.rs");
+    press(&mut form, KeyCode::Up, KeyModifiers::NONE);
+    assert_eq!(form.edit_text(0), "*.R", "the empty line: what was typed");
+    press(&mut form, KeyCode::Down, KeyModifiers::NONE);
     assert_eq!(
         press(&mut form, KeyCode::Enter, KeyModifiers::NONE),
-        FormOutcome::Stay
+        FormOutcome::Button(1),
+        "the dialog's Enter, with the line put in"
     );
+    assert_eq!(form.edit_text(0), "*.rs");
     assert!(form.open_history().is_none());
 
     press(&mut form, KeyCode::Backspace, KeyModifiers::NONE);
-    assert_eq!(shown(&form).len(), 1, "*.r again");
+    assert_eq!(shown(&form).len(), 2, "*.r again");
     press(&mut form, KeyCode::Esc, KeyModifiers::NONE);
     assert!(form.open_history().is_none(), "Esc closed the list only");
     press(&mut form, KeyCode::Char('x'), KeyModifiers::NONE);
@@ -262,6 +275,7 @@ fn typing_in_a_path_line_lists_the_files_too() {
     assert_eq!(
         lines,
         [
+            ListLine::Choice(String::new()),
             ListLine::Choice("alpine".into()),
             ListLine::Section(files),
             ListLine::Choice("alpha.txt".into()),
@@ -269,7 +283,19 @@ fn typing_in_a_path_line_lists_the_files_too() {
         ]
     );
     press(&mut form, KeyCode::Down, KeyModifiers::NONE);
+    assert_eq!(
+        form.edit_text(0),
+        "alpine",
+        "from the typed line to the first"
+    );
+    press(&mut form, KeyCode::Down, KeyModifiers::NONE);
     assert_eq!(form.edit_text(0), "alpha.txt", "the separator passed over");
+    press(&mut form, KeyCode::Down, KeyModifiers::NONE);
+    press(&mut form, KeyCode::Down, KeyModifiers::NONE);
+    assert_eq!(form.edit_text(0), "al", "round the end to what was typed");
+    // A click on a line (the mouse's `set_open_line`, then its Enter) puts the line in first.
+    form.set_open_line(4);
+    assert_eq!(form.edit_text(0), "alps.txt");
     press(&mut form, KeyCode::Esc, KeyModifiers::NONE);
     for _ in 0..12 {
         press(&mut form, KeyCode::Backspace, KeyModifiers::NONE);

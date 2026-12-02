@@ -254,7 +254,10 @@ impl Deletion<'_> {
     /// FAR's `RemoveToRecycleBin` with its question; a folder bigger than the bin is asked about first
     /// (the shell would delete it for good with no question).
     fn trash(&mut self, provider: &dyn Provider, path: &VfsPath, folder: bool) -> Step<Trashed> {
-        let result = if folder && !vfs::local::bin_takes_folder(path) {
+        let host = &mut self.host;
+        let fits = !folder
+            || vfs::local::bin_takes_folder(path, &mut || host.cancelled()).ok_or(Cancelled)?;
+        let result = if !fits {
             Err(io::Error::other(TOO_BIG_FOR_BIN.to_string()))
         } else {
             self.removal(provider, path, Removal::Trash)?

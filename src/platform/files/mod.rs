@@ -167,6 +167,10 @@ pub const NAMES_DIFFER_BY_CASE: bool = super::os::NAMES_DIFFER_BY_CASE;
 /// Unix's `readdir` gives them as the file system keeps them (ext4: by hash).
 pub const LISTS_IN_NAME_ORDER: bool = cfg!(windows);
 
+/// far2l's `IntChDir`: whether an absolute path typed on a provider's panel may be a local folder
+/// (Unix's start with `/`); Windows' have a drive or a share, which leave the provider by themselves.
+pub const SLASH_PATHS_MAY_BE_LOCAL: bool = cfg!(unix);
+
 /// Whether a read-only file must be made writable to be deleted (Windows' attribute); on Unix who may
 /// delete is the folder's permission.
 pub const READ_ONLY_BLOCKS_DELETE: bool = cfg!(windows);

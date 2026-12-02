@@ -366,24 +366,24 @@ fn a_dialogs_lines_are_kept_by_its_name_and_an_emptied_one_leaves_the_file() {
 }
 
 /// Two copies never read and write the file at once (one's lines would be lost): a save waits while
-/// another copy's lock is there, takes over one left by a copy that died, and leaves none behind.
+/// another copy holds the lock; one let go (a copy that ended or died: the system lets its lock go)
+/// is taken, a lock file left behind being no lock.
 #[test]
-fn a_save_waits_for_another_copys_lock_and_takes_over_a_dead_ones() {
+fn a_save_waits_for_another_copys_lock_and_takes_it_once_let_go() {
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("history.json");
     let lock = lock_path(&path);
     let mut pending = Pending::default();
     pending.take(Change::Add(List::Commands.into(), entry(NOW, "one")));
     let held = fs::File::create(&lock).unwrap();
+    held.lock().unwrap();
     assert!(matches!(
         save_pending(&path, &pending),
         Err(Failure::Now(_))
     ));
     assert!(!path.exists(), "not written while another copy saves");
-    let long_ago = SystemTime::now() - LOCK_STALE * 2;
-    held.set_modified(long_ago).unwrap();
     drop(held);
+    assert!(lock.exists(), "a lock file left behind");
     assert!(save_pending(&path, &pending).is_ok());
     assert_eq!(texts(&load(&path).unwrap().commands), ["one"]);
-    assert!(!lock.exists(), "the lock goes with the save");
 }

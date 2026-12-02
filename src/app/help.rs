@@ -70,6 +70,9 @@ pub struct HelpWindow {
     /// A link into another help file of the user's, followed once that file is read ahead
     /// (`help_read`).
     read_first: Option<String>,
+    /// The user's help files read ahead for this window, kept for Alt+F1 and a link's contents
+    /// (review R1v.7 of B2: those read them again on the screen's thread).
+    read: Vec<(PathBuf, HelpFile)>,
 }
 
 /// The program's name in the help's title (FAR's `Help - Far`).
@@ -227,7 +230,7 @@ impl HelpWindow {
         let file = match (&self.file, same) {
             (Some(file), true) => Some(file.clone()),
             _ if plugins => plugins_file(&self.plugin_folders, &language),
-            _ => open_place(&place.folder, &language),
+            _ => open_place(&place.folder, &language, &mut self.read),
         };
         let before = std::mem::replace(&mut self.place, place);
         let before_file = std::mem::replace(&mut self.file, file);
@@ -328,13 +331,26 @@ fn target(link: &str, current: &Path, program: &Path) -> (PathBuf, String) {
     crate::help::link::parse(link, current, program)
 }
 
-/// The help file of a place: the file itself when it is one (FAR's `FHELP_CUSTOMFILE`; read ahead
-/// off the screen's thread when it is the user's, `help_read`), else the folder's in `language`.
-fn open_place(place: &Path, language: &str) -> Option<HelpFile> {
-    if !read::is_help_file(place) {
-        return crate::help::open(place, language);
+/// The help file of a place: the file itself when it is one (FAR's `FHELP_CUSTOMFILE`), else the
+/// folder's in `language`; the user's read ahead off the screen's thread (`help_read`) and kept in
+/// `read` for the window's life.
+fn open_place(
+    place: &Path,
+    language: &str,
+    read: &mut Vec<(PathBuf, HelpFile)>,
+) -> Option<HelpFile> {
+    if let Some((_, file)) = read.iter().find(|(path, _)| path == place) {
+        return Some(file.clone());
     }
-    read::take_read(place).unwrap_or_else(|| HelpFile::read(place))
+    let file = match read::take_read(place) {
+        Some(file) => file,
+        None if !read::is_help_file(place) => return crate::help::open(place, language),
+        None => HelpFile::read(place),
+    };
+    if let Some(file) = &file {
+        read.push((place.to_path_buf(), file.clone()));
+    }
+    file
 }
 
 /// Shift+F2's topic: the help files' contents of the plugins loaded (their `folders`).
@@ -431,11 +447,12 @@ impl App {
                 .filter_map(|loaded| loaded.library.parent().map(Path::to_path_buf))
                 .collect(),
             read_first: None,
+            read: Vec::new(),
         };
         window.fit(self.screen_size());
         let (folder, name) = target(topic, &program, &program);
         // The file read once, its topic shown from it (it was read twice).
-        match open_place(&folder, &crate::lang::chosen().help) {
+        match open_place(&folder, &crate::lang::chosen().help, &mut window.read) {
             None => window.message = Some(cannot_open(&folder)),
             Some(file) => {
                 window.file = Some(file);

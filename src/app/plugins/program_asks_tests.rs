@@ -152,7 +152,10 @@ fn a_confirmation_is_the_users_setting() {
         asked(&mut app, "DeleteFolder"),
         PanelAnswer::Confirms(Some(false))
     );
-    assert_eq!(asked(&mut app, "Copy"), PanelAnswer::Confirms(None));
+    app.prefs.confirm.copy = false;
+    assert_eq!(asked(&mut app, "Copy"), PanelAnswer::Confirms(Some(false)));
+    assert_eq!(asked(&mut app, "Move"), PanelAnswer::Confirms(Some(true)));
+    assert_eq!(asked(&mut app, "NoSuchOne"), PanelAnswer::Confirms(None));
 }
 
 /// FAR's `ProcessName(PN_CMPNAMELIST)`: the program's masks, its groups and exclusions; masks with errors

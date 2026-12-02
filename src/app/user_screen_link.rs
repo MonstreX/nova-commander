@@ -253,7 +253,7 @@ impl App {
             return true;
         }
         let panel = &mut self.panels[self.command_side().index()];
-        let path = panel.path.resolve(target);
+        let path = super::typed_local::resolve_typed(&panel.path, target.trim().trim_matches('"'));
         match panel.change_dir(&path, None) {
             Ok(_) => true,
             Err(error) => {

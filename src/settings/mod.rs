@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::vfs::local::ops;
 
 mod code_pages;
+pub mod confirmations;
 mod defaults;
 mod dialogs;
 mod editor;
@@ -286,9 +287,6 @@ pub struct Settings {
     /// FAR's Confirmations.
     #[serde(rename = "confirmations.interrupt")]
     pub confirm_interrupt: bool,
-    /// FAR's Confirmations > "Drag and drop" (`Confirm.Drag`): a drop shows the copy or move dialog.
-    #[serde(rename = "confirmations.drag")]
-    pub confirm_drag: bool,
     #[serde(rename = "confirmations.exit")]
     pub confirm_exit: bool,
     #[serde(rename = "confirmations.removeConnection")]
@@ -310,6 +308,8 @@ pub struct Settings {
     /// The dialogs' edit histories, the menus' scroll bar (`settings::dialogs`).
     #[serde(flatten)]
     pub dialog_switches: DialogSwitches,
+    #[serde(flatten)]
+    pub confirm_transfer: confirmations::TransferConfirmations,
     /// The info panel's sections and description files (`infoPanel.*`).
     #[serde(flatten)]
     pub info_panel: InfoPanelSettings,

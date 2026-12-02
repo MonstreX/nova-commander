@@ -10,6 +10,8 @@ use super::line_edit;
 use super::line_input::LineInput;
 use super::masked_input::MaskedInput;
 
+#[path = "form_copy.rs"]
+mod copy;
 #[path = "form_history.rs"]
 mod history;
 #[path = "form_links.rs"]
@@ -296,6 +298,9 @@ pub struct Form {
     pub focus: usize,
     /// FAR's warning dialog (`MSG_WARNING`): the warning colours.
     pub warning: bool,
+    /// A message's whole text for Ctrl+C / Ctrl+Ins, and its "Copy" button (`form_copy`).
+    pub copy_text: Option<String>,
+    pub copy_button: Option<usize>,
 }
 
 /// What a key did to a form.
@@ -317,6 +322,8 @@ impl Form {
             items,
             focus: 0,
             warning: false,
+            copy_text: None,
+            copy_button: None,
         };
         form.apply_links();
         form.focus = form.items.iter().position(Item::focusable).unwrap_or(0);
@@ -342,11 +349,13 @@ impl Form {
     /// The line under the cursor of the focused drop-down list, or history list, while it is open.
     pub fn set_open_line(&mut self, line: usize) {
         let focus = self.focus;
-        if let Some(list) = self
-            .history_mut(focus)
-            .and_then(|history| history.open.as_mut())
+        if let Some(history) = self.history_mut(focus)
+            && let Some(list) = history.open.as_mut()
         {
             list.cursor = line;
+            if history.completing.is_some() {
+                self.put_typing_line(line);
+            }
         } else if let Some(Control::DropDown {
             open: Some(list), ..
         }) = self.control_mut(focus)

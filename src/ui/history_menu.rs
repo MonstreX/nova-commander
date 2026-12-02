@@ -39,6 +39,7 @@ pub fn draw(frame: &mut Frame, area: Rect, menu: &HistoryMenu) -> Option<MenuAre
             top: &menu.top,
             rows: &menu.rows,
             shift: &menu.shift,
+            shift_all: false,
             title: &title,
             bottom_title: "",
             rows_left: ROWS_LEFT,

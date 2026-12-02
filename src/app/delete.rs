@@ -402,45 +402,65 @@ fn listed_names(request: &Request, show_selected: usize) -> Vec<String> {
 pub(super) enum Line {
     Centered(String),
     Left(String),
+    /// The system's error text: centred lines wrapped at the message's width (FAR's `wrapped_text`
+    /// of `MessageImpl`), never cut (owner 2026-12-02: a cut reason could not be read).
+    Wrapped(String),
     Separator,
 }
 
+impl Line {
+    fn text(&self) -> &str {
+        match self {
+            Self::Centered(text) | Self::Left(text) | Self::Wrapped(text) => text,
+            Self::Separator => "",
+        }
+    }
+}
+
 /// FAR's `Message` / `DialogBuilder` look: the lines, a separator, the buttons in a centred row; as
-/// wide as the longest line within FAR's limits, long lines cut in the middle.
+/// wide as the longest line within FAR's limits (never narrower than its buttons), long lines cut in
+/// the middle, an error text wrapped. Ctrl+C / Ctrl+Ins copies it whole (FAR's `Message`).
 pub(super) fn message_form(title: &str, lines: &[Line], buttons: &[&str]) -> Form {
     let buttons_width: usize = (buttons.iter())
         .map(|label| label.chars().count() + 5)
         .sum();
-    let longest = lines
-        .iter()
-        .map(|line| match line {
-            Line::Centered(text) | Line::Left(text) => text.chars().count(),
-            Line::Separator => 0,
-        })
+    let longest = (lines.iter().map(|line| line.text().chars().count()))
         .chain([buttons_width, title.chars().count() + 4])
         .max()
         .unwrap_or(0);
+    // FAR's `MAX_MESSAGE_WIDTH = max(ScrX - 10, BtnLength)`: the buttons always fit.
+    let most = MAX_WIDTH.max(u16::try_from(buttons_width + 10).unwrap_or(u16::MAX));
     let width = u16::try_from(longest + 10)
-        .unwrap_or(MAX_WIDTH)
-        .clamp(MIN_WIDTH, MAX_WIDTH);
+        .unwrap_or(most)
+        .clamp(MIN_WIDTH, most);
     let text_width = usize::from(width) - 10;
+    let centred = |text: String, y: u16| {
+        let x = 5 + text_width.saturating_sub(text.chars().count()) / 2;
+        Item::new(u16::try_from(x).unwrap_or(5), y, Control::Label(text))
+    };
     let mut items = Vec::new();
     let mut y = 2u16;
     for line in lines {
-        items.push(match line {
-            Line::Centered(text) => {
-                let text = truncate_center(text, text_width);
-                let x = 5 + (text_width - text.chars().count()) / 2;
-                Item::new(u16::try_from(x).unwrap_or(5), y, Control::Label(text))
-            }
-            Line::Left(text) => Item::new(5, y, Control::Label(truncate_center(text, text_width))),
-            Line::Separator => Item::new(0, y, Control::Separator),
-        });
-        y += 1;
+        let shown = match line {
+            Line::Centered(text) => vec![centred(truncate_center(text, text_width), y)],
+            Line::Left(text) => vec![Item::new(
+                5,
+                y,
+                Control::Label(truncate_center(text, text_width)),
+            )],
+            Line::Wrapped(text) => (wrapped(text, text_width).into_iter().zip(y..))
+                .map(|(part, at)| centred(part, at))
+                .collect(),
+            Line::Separator => vec![Item::new(0, y, Control::Separator)],
+        };
+        y += u16::try_from(shown.len()).unwrap_or(1);
+        items.extend(shown);
     }
+    let mut copy = vec![title.to_string(), String::new()];
+    copy.extend(lines.iter().map(|line| line.text().to_string()));
     // No buttons: the box closes under the lines (a plugin's window kept while it works).
     if buttons.is_empty() {
-        return Form::new(title, width, y + 2, items);
+        return Form::new(title, width, y + 2, items).copyable(copy.join("\n"));
     }
     items.push(Item::new(0, y, Control::Separator));
     items.extend(buttons.iter().enumerate().map(|(index, label)| {
@@ -453,7 +473,33 @@ pub(super) fn message_form(title: &str, lines: &[Line], buttons: &[&str]) -> For
             },
         )
     }));
-    Form::new(title, width, y + 4, items)
+    Form::new(title, width, y + 4, items).copyable(copy.join("\n"))
+}
+
+/// FAR's `wrapped_text`: `text` in lines of `width` characters at most, broken at spaces (a word
+/// longer than a line cut where the line ends).
+pub(super) fn wrapped(text: &str, width: usize) -> Vec<String> {
+    let width = width.max(1);
+    let mut lines = Vec::new();
+    let mut line = String::new();
+    for word in text.split(' ').filter(|word| !word.is_empty()) {
+        let mut word: Vec<char> = word.chars().collect();
+        let used = line.chars().count();
+        if used > 0 && used + 1 + word.len() > width {
+            lines.push(std::mem::take(&mut line));
+        }
+        while word.len() > width {
+            lines.push(word.drain(..width).collect());
+        }
+        if !line.is_empty() {
+            line.push(' ');
+        }
+        line.extend(word);
+    }
+    if !line.is_empty() || lines.is_empty() {
+        lines.push(line);
+    }
+    lines
 }
 
 /// FAR's `QuoteOuterSpace`: a name with a space at either end is shown in quotes.

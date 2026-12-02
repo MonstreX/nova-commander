@@ -310,36 +310,35 @@ enum Failure {
     Lasting(io::Error),
 }
 
-/// A lock file older than this is a copy's that died while saving.
-const LOCK_STALE: std::time::Duration = std::time::Duration::from_secs(10);
 /// How long a save waits for another copy's.
 const LOCK_TRIES: u32 = 50;
 const LOCK_WAIT: std::time::Duration = std::time::Duration::from_millis(10);
 
 /// One copy of the program at a time reads and writes the file: another's save between this one's
-/// reading and writing would be lost. A lock file beside it (made only when there is none), removed
-/// when dropped.
-struct SaveLock(PathBuf);
+/// reading and writing would be lost. The system's lock of a file beside it (`File::try_lock`), which
+/// goes with the copy holding it, a dead one's too (review R1v.7: two copies could both take over a
+/// lock file left behind). The file itself stays: removing it would let a copy lock another one.
+struct SaveLock(fs::File);
+
+impl Drop for SaveLock {
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
 
 impl SaveLock {
     /// `WouldBlock` while another copy holds it past the wait.
     fn take(path: &Path) -> io::Result<Self> {
-        let lock = lock_path(path);
+        let file = fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(lock_path(path))?;
         for _ in 0..LOCK_TRIES {
-            match fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&lock)
-            {
-                Ok(_) => return Ok(Self(lock)),
-                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
-                    if is_stale(&lock) {
-                        let _ = fs::remove_file(&lock);
-                    } else {
-                        std::thread::sleep(LOCK_WAIT);
-                    }
-                }
-                Err(error) => return Err(error),
+            match file.try_lock() {
+                Ok(()) => return Ok(Self(file)),
+                Err(fs::TryLockError::WouldBlock) => std::thread::sleep(LOCK_WAIT),
+                Err(fs::TryLockError::Error(error)) => return Err(error),
             }
         }
         Err(io::Error::new(
@@ -349,21 +348,10 @@ impl SaveLock {
     }
 }
 
-impl Drop for SaveLock {
-    fn drop(&mut self) {
-        let _ = fs::remove_file(&self.0);
-    }
-}
-
 fn lock_path(path: &Path) -> PathBuf {
     let mut name = path.as_os_str().to_owned();
     name.push(".lock");
     PathBuf::from(name)
-}
-
-fn is_stale(lock: &Path) -> bool {
-    let modified = fs::metadata(lock).and_then(|meta| meta.modified());
-    modified.is_ok_and(|time| time.elapsed().is_ok_and(|age| age > LOCK_STALE))
 }
 
 /// Puts what is pending into the file. Missing, the file is empty.

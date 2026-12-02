@@ -1224,7 +1224,9 @@ $ #Confirmations#
  In the #Confirmations# dialog you can switch on or off confirmations for
 following operations:
 
- - ^<wrap>overwrite and delete files with "read only" attribute;
+ - ^<wrap>overwrite destination files when performing file copying;
+ - overwrite destination files when performing file moving;
+ - overwrite and delete files with "read only" attribute;
  - ~drag and drop~@DragAndDrop@ files;
  - ~delete~@DeleteFile@ files;
  - delete non-empty folders;

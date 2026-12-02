@@ -74,6 +74,44 @@ fn use_filter_is_off_enables_filter_and_none_for_a_single_file() {
 }
 
 #[test]
+fn also_ask_on_read_only_files_follows_the_confirmation() {
+    use crate::app::transfer_dialog::{ASK_READ_ONLY_LINE, EXISTING};
+    let (_temp, mut app) = app();
+    app.panels[0].go_to_name("sub");
+    press(&mut app, KeyCode::F(5), KeyModifiers::NONE);
+    assert!(form(&mut app).line_checked(EXISTING, ASK_READ_ONLY_LINE));
+    press(&mut app, KeyCode::Esc, KeyModifiers::NONE);
+    // FAR's `CM_ASKRO` checked by `Confirm.RO`.
+    app.config.delete_settings.confirm_read_only = false;
+    press(&mut app, KeyCode::F(6), KeyModifiers::NONE);
+    assert!(!form(&mut app).line_checked(EXISTING, ASK_READ_ONLY_LINE));
+}
+
+/// far2l's `HowCopySymlink`: the "With symlinks" line F5 was left with is the next dialog's (review
+/// R1v.7: nothing tested the keeping); FAR's check box keeps nothing.
+#[test]
+fn f5_keeps_the_with_symlinks_line_it_was_left_with() {
+    let (temp, mut app) = app();
+    app.panels[0].go_to_name("a.txt");
+    press(&mut app, KeyCode::F(5), KeyModifiers::NONE);
+    let target = temp.path().join("target").display().to_string();
+    form(&mut app).set_edit_text(super::super::transfer_dialog::TARGET, &target);
+    let links = super::super::transfer_dialog::LINK_CONTENTS;
+    let drop_down = form(&mut app).control_mut(links);
+    if let Some(crate::app::form::Control::DropDown { chosen, .. }) = drop_down {
+        *chosen = 2;
+    }
+    let before = app.prefs.how_copy_symlink;
+    form(&mut app).focus_item(COPY_BUTTON);
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    let kept = match crate::platform::files::LINK_COPY_CHOICE {
+        true => 2,
+        false => before,
+    };
+    assert_eq!(app.prefs.how_copy_symlink, kept);
+}
+
+#[test]
 fn filter_opens_copys_menu_and_the_copy_leaves_out_what_it_marks() {
     let (temp, mut app) = app();
     app.panels[0].go_to_name("sub");

@@ -291,6 +291,17 @@ pub fn of_key(key: &str) -> Option<&'static Fixed> {
     FIXED.iter().find(|one| one.key == Some(key))
 }
 
+/// The sort a key picks while `current` is: Ctrl+F7 goes between the tree and its flat list (FAR's
+/// Unsorted, the processes as they are read; owner 2026-12-02: the list without its branches at a
+/// key), every other key its own; with whether it starts descending.
+pub fn of_key_from(key: &str, current: u32) -> Option<(u32, bool)> {
+    let fixed = of_key(key)?;
+    if fixed.mode == UNSORTED && current == UNSORTED {
+        return Some((TREE, false));
+    }
+    Some((fixed.mode, fixed.descending))
+}
+
 /// Whether a menu's chosen mode starts descending: a counter always (FAR's `!IsStatic`).
 pub fn descending(mode: u32) -> bool {
     (FIXED.iter().find(|one| one.mode == mode)).is_none_or(|one| one.descending)

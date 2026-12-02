@@ -36,6 +36,27 @@ fn first_status(app: &App) -> Option<Status> {
 }
 
 #[test]
+fn without_the_copys_confirmation_an_existing_file_is_replaced_unasked() {
+    let temp = tempfile::tempdir().unwrap();
+    let source = temp.path().join("src");
+    std::fs::create_dir_all(&source).unwrap();
+    std::fs::write(source.join("a.txt"), "new").unwrap();
+    std::fs::write(temp.path().join("a.txt"), "old").unwrap();
+    let mut app = app_in(&source);
+    app.prefs.confirm.copy = false;
+    select_all_files(&mut app);
+    let sources = app.active_panel().targets();
+    app.start_transfer(&sources, &answers(".."), Operation::Copy);
+    finish_transfer(&mut app);
+    assert!(app.overlay.is_none(), "no question about the existing file");
+    let replaced = std::fs::read_to_string(temp.path().join("a.txt")).unwrap();
+    assert_eq!(replaced, "new");
+    assert_eq!(existing_mode(0, false), Existing::Overwrite);
+    assert_eq!(existing_mode(0, true), Existing::Ask);
+    assert_eq!(existing_mode(2, false), Existing::Skip);
+}
+
+#[test]
 fn f2_sends_a_task_to_the_background_and_f12_brings_it_and_its_question_back() {
     let (temp, mut app) = conflicting_copy();
     assert!(app.shown_task.is_some());

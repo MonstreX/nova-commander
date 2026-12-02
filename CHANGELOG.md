@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.0-alpha.7 - 2026-12-02
+
+- **Error messages show the whole reason**: the system's text is wrapped over several lines (as FAR's)
+  instead of being cut in the middle; Ctrl+C / Ctrl+Ins copy the message, and the error questions of
+  copying, deleting and attributes have a "Copy" button that puts the whole text into the clipboard.
+- **Process list**: Ctrl+F7 switches between the process tree and a flat list.
+- **Confirmations > Copy and Move** as FAR's: switched off, an existing file is replaced without a
+  question (plugins' background copies too); "Overwrite and delete R/O files" sets the copy dialog's
+  "Also ask on R/O files".
+- **Dialogs' autocomplete as FAR's**: an empty first line stands for what is typed, Enter goes to the
+  dialog with the line chosen, a click on a line takes it; a plugin's path line with no history
+  completes files too.
+- **Long menu lines** shift each only until its end shows (the editor's "All" list together), as FAR's.
+- Fixes found by a review: an extraction cancelled over a file keeps the old file; the help no longer
+  reads a user's help file again on Back; Esc stops the Recycle Bin check of a big folder; the history's
+  save lock is the system's; on Linux `cd /folder` on a plugin's panel asks the disk off the screen's
+  thread and symbolic links in archives are extracted as links.
+
 ## 0.1.0-alpha.6 - 2026-12-02
 
 - **Autocomplete in dialogs**, as FAR's: typing in an edit line with a history lists its lines

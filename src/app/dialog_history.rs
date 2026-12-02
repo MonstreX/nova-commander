@@ -24,7 +24,8 @@ impl App {
             history.auto_complete = self.prefs.dialogs.auto_complete;
             // A path line completes names relative to where commands run (FAR's current folder).
             history.folder = history.edit_path.then(|| folder.clone());
-            history.entries = Some(self.dialog_lines(&history.name));
+            // A path line with no history (an empty name) completes files only.
+            history.entries = (!history.name.is_empty()).then(|| self.dialog_lines(&history.name));
         }
         form.fill_last_history();
         // The option only gives the arrow and the list.
@@ -80,7 +81,7 @@ impl App {
     /// that a form shown again does not do them twice, then its lines' texts.
     pub(super) fn keep_form_histories(&mut self, form: &mut Form, closed: bool) {
         for item in &mut form.items {
-            let Some(history) = item.history.as_deref_mut() else {
+            let Some(history) = item.history.as_deref_mut().filter(|h| !h.name.is_empty()) else {
                 continue;
             };
             let key = Key::Dialog(history.name.clone());

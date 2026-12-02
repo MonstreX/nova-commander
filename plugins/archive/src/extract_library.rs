@@ -61,6 +61,16 @@ struct Current {
     temp: Option<(PathBuf, bool)>,
 }
 
+impl Current {
+    /// The item let go unfinished (a stop, Cancel to its error): what was written goes - the
+    /// temporary file beside an old one, which stays whole (review R1v.7 of C14), or the new file.
+    fn discard(self) {
+        drop(self.file);
+        let written = (self.temp.as_ref()).map_or(&self.target, |(temp, _)| temp);
+        let _ = std::fs::remove_file(written);
+    }
+}
+
 /// The extraction answering the library.
 struct Through<'a, 'b> {
     extraction: &'a mut Extraction<'b>,
@@ -96,16 +106,13 @@ impl Through<'_, '_> {
         } else {
             path.clone()
         };
-        if matches!(
-            action,
-            Overwrite::Overwrite | Overwrite::OverwriteCase | Overwrite::Append
-        ) {
-            let _ = set_attributes(&target, 0);
-        }
-        // A file there to overwrite stays whole until the item's data is (review R1v C14: a wrong
-        // password or a CRC error replaced a good file with what was decoded).
+        // A file there to overwrite stays whole, its attributes too, until the item's data is
+        // (review R1v C14: a wrong password or a CRC error replaced a good file with what was decoded).
         let aside = matches!(action, Overwrite::Overwrite | Overwrite::OverwriteCase)
             && std::fs::symlink_metadata(&target).is_ok();
+        if action == Overwrite::Append {
+            let _ = set_attributes(&target, 0);
+        }
         let made = ex.attempt(true, || match aside {
             true => temp_beside(&target).map(|(temp, file)| (file, Some(temp))),
             false => create(&target, action).map(|file| (file, None)),
@@ -185,12 +192,23 @@ impl Through<'_, '_> {
             return Ok(());
         };
         drop(file);
+        if words.is_none() && crate::extract::is_link(self.extraction.opened.items[item].mode) {
+            // far2l's arclite (`get_symlink`, `sdc_symlink`): the item's data is where the link leads.
+            let written = written.clone();
+            let made =
+                (self.extraction).attempt(true, || crate::extract::relink(&written, &target))?;
+            if !matches!(made, Tried::Done(())) {
+                let _ = std::fs::remove_file(&written);
+            }
+            return Ok(());
+        }
         if let Some((temp, case)) = temp {
             // The data failed: the old file stays as it was.
             if words.is_some() {
                 let _ = std::fs::remove_file(&temp);
                 return Ok(());
             }
+            let _ = set_attributes(&target, 0);
             let placed = self
                 .extraction
                 .attempt(true, || put_in_place(&temp, &target, case))?;
@@ -288,8 +306,7 @@ pub(super) fn extract_files(
     let result = archive.extract(&indices, false, &mut through);
     // A file left half written by a stop goes (arclite's cache as it is destroyed).
     if let Some(current) = through.current.take() {
-        drop(current.file);
-        let _ = std::fs::remove_file(&current.target);
+        current.discard();
     }
     match result {
         Ok(()) => Ok(()),

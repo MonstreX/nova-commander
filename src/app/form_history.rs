@@ -127,10 +127,13 @@ impl EditHistory {
         shown
     }
 
-    /// The typing list: the lines starting with what is typed, no dates (FAR's `AutoComplete`), then
-    /// the files beginning so (FAR's `EnumFiles`), a separator between them (`AddSeparatorOrSetTitle`).
+    /// The typing list: an empty first line standing for what is typed (FAR's `AddItem({}, 0)`), the
+    /// lines starting with it, no dates (FAR's `AutoComplete`), then the files beginning so (FAR's
+    /// `EnumFiles`), a separator between them (`AddSeparatorOrSetTitle`).
     fn typing_lines(&self, completing: &Completing) -> Shown {
         let mut shown = Shown::default();
+        shown.lines.push(ListLine::Choice(String::new()));
+        shown.entries.push(None);
         // Case aside on every system, as the command line's (far2l's `History`'s `StrCmpNI` too).
         let typed = completing.typed.to_lowercase();
         for (index, line) in self.entries.iter().flatten().enumerate() {
@@ -139,7 +142,7 @@ impl EditHistory {
                 shown.entries.push(Some(index));
             }
         }
-        if !shown.lines.is_empty() && !completing.files.is_empty() {
+        if shown.lines.len() > 1 && !completing.files.is_empty() {
             let title = crate::app::completion::FILES.text().to_string();
             shown.lines.push(ListLine::Section(title));
             shown.entries.push(None);
@@ -269,12 +272,12 @@ impl Form {
         Some(FormOutcome::Stay)
     }
 
-    /// A key while the typing list is open: Up, Down, PgUp and PgDn move in it and put its line into the
-    /// edit; Esc closes it; Enter after a move closes it on that line, else it goes to the dialog, as Tab
-    /// does; every other key is the line's, the list following what it types (`complete_from_history`).
+    /// A key while the typing list is open (FAR's `AutoCompleteProc`, `ModalList` off): Up, Down, PgUp
+    /// and PgDn move in it, round its ends, and put its line into the edit (the empty first one what was
+    /// typed); Esc closes it; Enter and Tab close it and go to the dialog with the line as it is; every
+    /// other key is the line's, the list following what it types (`complete_from_history`).
     fn completion_key(&mut self, key: KeyEvent) -> Option<FormOutcome> {
-        let focus = self.focus;
-        let history = self.history_mut(focus)?;
+        let history = self.history_mut(self.focus)?;
         let moves = matches!(
             key.code,
             KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown
@@ -283,29 +286,37 @@ impl Form {
             let shown = history.lines();
             let open = history.open.as_mut()?;
             move_cursor(&shown.lines, open, key);
-            let text = match shown.lines.get(open.cursor) {
-                Some(ListLine::Choice(text)) => Some(text.clone()),
-                _ => None,
-            };
-            if let (Some(completing), Some(text)) = (history.completing.as_mut(), &text) {
-                completing.picked = Some(text.clone());
-            }
-            if let Some(text) = text {
-                self.set_edit_text(focus, &text);
-            }
+            let at = open.cursor;
+            self.put_typing_line(at);
             return Some(FormOutcome::Stay);
         }
-        let picked =
-            (history.completing.as_ref()).is_some_and(|completing| completing.picked.is_some());
         let close = matches!(key.code, KeyCode::Esc | KeyCode::Enter | KeyCode::Tab);
         if close {
             (history.open, history.completing) = (None, None);
         }
         match key.code {
             KeyCode::Esc => Some(FormOutcome::Stay),
-            KeyCode::Enter if picked => Some(FormOutcome::Stay),
             _ => None,
         }
+    }
+
+    /// The typing list's line `at` put into the focused edit (FAR's `DN_LISTCHANGE`: the empty first
+    /// line gives back what was typed); a click on a line puts it in so before its Enter.
+    pub(super) fn put_typing_line(&mut self, at: usize) {
+        let focus = self.focus;
+        let Some(history) = self.history_mut(focus) else {
+            return;
+        };
+        let shown = history.lines();
+        let Some(completing) = history.completing.as_mut() else {
+            return;
+        };
+        let text = match shown.lines.get(at) {
+            Some(ListLine::Choice(text)) if !text.is_empty() => text.clone(),
+            _ => completing.typed.clone(),
+        };
+        completing.picked = Some(text.clone());
+        self.set_edit_text(focus, &text);
     }
 
     /// FAR's `Dialogs.AutoComplete` after a key: when it changed the focused line's text, the lines of
@@ -343,8 +354,8 @@ impl Form {
         // FAR's condition: more than one line, or one that is not what is typed already.
         let lines = history.lines().lines;
         let only_typed = matches!(lines.as_slice(),
-            [ListLine::Choice(only)] if only.to_lowercase() == text.to_lowercase());
-        let any = history.completing.is_some() && !lines.is_empty() && !only_typed;
+            [_, ListLine::Choice(only)] if only.to_lowercase() == text.to_lowercase());
+        let any = history.completing.is_some() && lines.len() > 1 && !only_typed;
         history.open = any.then(|| OpenList::at(0));
         if !any {
             history.completing = None;

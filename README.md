@@ -5,7 +5,7 @@
 A console file manager in the style of [FAR Manager](https://github.com/FarGroup/FarManager), written in Rust:
 two panels, an embedded terminal, a built-in viewer and editor, native plugins.
 
-> **Alpha.** Version 0.1.0-alpha.6 is an early public build. It is used daily by its author, but expect
+> **Alpha.** Version 0.1.0-alpha.7 is an early public build. It is used daily by its author, but expect
 > rough edges; please report what you find in the issues.
 
 ## Why
@@ -86,7 +86,8 @@ the Font tab.
 
 Alpha: the file manager, the viewer, the editor and the shipped plugins are complete enough for daily use.
 Linux and the languages (English, Russian) came with alpha.3, the program's help (F1) with alpha.4, the plugins' help
-with alpha.5, dialogs' autocomplete with alpha.6; next comes whatever daily use brings up.
+with alpha.5, dialogs' autocomplete with alpha.6, whole error texts with a copy button with alpha.7; next comes
+whatever daily use brings up.
 
 ## License
 

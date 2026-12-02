@@ -170,7 +170,8 @@ impl App {
                 if first.is_empty() {
                     return None;
                 }
-                let folder = self.operation_base(sources).resolve_exact(&first);
+                let base = self.operation_base(sources);
+                let folder = crate::app::typed_local::resolve_typed(&base, &first);
                 folder.as_local().map(Path::to_path_buf)
             }
         }

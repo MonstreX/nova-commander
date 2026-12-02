@@ -33,6 +33,8 @@ absolutely necessary.
 
  #Ctrl+F3#..#Ctrl+F12# Sort the panel
 
+ #Ctrl+F7#       Switch between the process tree and the flat list
+
  #Alt+Shift+F9#  Call the ~Configuration~@Config@ dialog.
 
  See also: ~Performance Counters~@PerfCounters@ help

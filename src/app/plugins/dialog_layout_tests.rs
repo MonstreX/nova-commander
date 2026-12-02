@@ -459,6 +459,20 @@ fn a_line_with_a_history_leaves_a_column_for_its_arrow() {
     assert!(without.history.is_none());
 }
 
+/// Review R1v.7: FAR's `DIF_EDITPATH` with no history still completes the line's files (a history of
+/// no name, no arrow and no lines kept).
+#[test]
+fn a_path_line_with_no_history_completes_files() {
+    let mut path = item(ItemKind::Edit, "");
+    path.edit_path = true;
+    let laid = lay_out(&request(vec![path, item(ItemKind::Edit, "")]), 100);
+    let form = &laid.form;
+    let (with, without) = (&form.items[laid.items[0]], &form.items[laid.items[1]]);
+    assert_eq!(with.width, without.width, "no arrow");
+    let history = with.history.as_deref().unwrap();
+    assert!(history.name.is_empty() && history.edit_path);
+}
+
 #[test]
 fn a_dialog_given_a_size_has_its_items_at_their_own_places() {
     let place = |kind, text: &str, place| DialogItem {
