@@ -1,0 +1,154 @@
+.Language=English,English
+.PluginContents=Pictures
+.Options CtrlColorChar=\
+
+@Contents
+$^#Pictures#
+ The plugin shows pictures in the console: BMP, DDS, EXR, farbfeld, GIF,
+HDR, ICO, JPEG, PNG and APNG, PNM, QOI, TGA, TIFF and WebP, told by their
+bytes, not their names. It follows PictureView by Skakov Pavel and Maximus5
+(BSD license), its keys and its texts.
+
+ A picture is drawn in character cells: each cell holds two pixels, one
+above the other, in their own colours (24 bits). It is decoded in the
+background; meanwhile the window says so and #Esc# closes it. The picture
+after it in the panel is decoded ahead, so the next one comes at once.
+
+ A picture opens by #Enter# or #Ctrl+PgDn# on its file, by #F3# when the
+setting says so (#Ctrl+Shift+F3# is always the program's viewer), by #F11# >
+#Pictures# on the file under the cursor, or by the command line's
+#pic:<file># (a relative name from the panel's folder). The quick view
+(#Ctrl+Q#) shows it fitted in the panel with three lines about it.
+
+ The other pictures of the panel are gone through in the panel's order;
+folders, files of the ignored extensions and files no decoder reads are
+skipped. When the window closes the panel's cursor stands on the last
+picture shown.
+
+  ~Keys~@Keys@
+  ~The mouse~@Mouse@
+  ~Settings~@Config@
+  ~Templates~@Templates@
+
+@Keys
+$^#Keys#
+ #Esc#, #F10#, #F3#, #Enter#   Close the picture.
+ #Alt+F4#
+
+ #PgDn#, #Space#, #N#, #]#        The next picture.
+ #PgUp#, #BS#, #B#, #[#           The previous picture.
+ #Home#, #R#                 The first picture.
+ #End#, #E#                  The last picture.
+
+ #Ctrl# with these keys goes through the pages of a TIFF or the frames of an
+animation instead; stepping through the frames stops the animation.
+
+ #0#...#9#, #Enter#            Go to the page (the frame) of the number typed;
+                           two seconds after the last digit it goes by
+                           itself.
+
+ #Ins#                       Mark the file in the panel.
+ #Del#                       Unmark it.
+
+ #Space# marks the file before going to the next one when "Mark by Space" is
+set.
+
+ #Arrows#                    Scroll the picture by a sixteenth of the screen.
+
+ #Gray +#, #+#                 The next zoom level up (to 10000%).
+ #Gray -#, #-#                 The next zoom level down (to 1%).
+ #Gray /#, #/#                 Automatic zoom, or 100% from it.
+ #Gray *#, #*#                 Fit, then fill the screen, then 100%.
+ #Ctrl+Gray *#               100%.
+ #Shift+Gray *#              Fit the screen.
+ #Alt+Gray *#                Fill the screen.
+
+ #F#                         Full screen, or the title line above the
+                           picture.
+ #F5#                        Decode the picture again.
+ #F9#, #Alt+Shift+F9#          The ~settings~@Config@.
+ #F1#                        This help.
+
+ An animation (GIF, APNG, WebP) plays by itself. The console's title and
+the title line tell the picture by the title ~template~@Templates@.
+
+@Mouse
+$^#The mouse#
+ #Wheel#                     The next (down) or the previous (up) picture.
+ #Ctrl+wheel#                The next or the previous page.
+ #Alt+wheel#                 Zoom at the cursor, as "Mouse zoom mode" says.
+ #Wheel# with the left button held, too.
+ #Shift+wheel#               Zoom about the screen's centre.
+
+ #Left button#               Drag the picture.
+ #Double click#              Full screen, or the title line.
+ #Middle button#             Automatic zoom, or 100% from it.
+ #Right button#              Close the picture.
+
+@Config
+$^#Settings#
+ Options > Plugins configuration > #Pictures#, or #F9# in the picture's
+window, opens a menu of PictureView's tabs; each opens its page.
+
+ #Main#
+ #Process actions, prefix# - the command line's prefix (#pic#), and where
+the plugin comes in: #Enter archive# (Enter and Ctrl+PgDn on a file),
+#QuickView#, #View# (F3, off by default).
+ #Advance decoding of neighbor images# - the next picture decoded ahead.
+ #Fullscreen on startup# - no title line when the window opens.
+ #Loop jumping# - past the last picture the first, before the first the
+last.
+ #Mark by Space# - Space marks the picture before going to the next.
+ #Free positioning# - the picture may be moved off the screen.
+ #Display module# - what the picture is drawn by. #Auto#: the terminal's
+own pixels where the program finds it draws them (sixel in Windows
+Terminal, foot, mlterm and mintty; kitty's protocol in kitty, WezTerm and
+Ghostty), else character cells; #Cells#: always cells, two pixels in each
+(half blocks in 24-bit colours); #Sixel#, #Kitty#: that protocol, for a
+terminal the program does not know. In pixels 100% is one picture pixel a
+screen pixel; the quick view stays in cells.
+
+ #Types#
+ #Ignored extensions# - files never looked at, comma-separated.
+ #Formats read# - each format may be turned off.
+ #Reset# puts PictureView's lists back.
+
+ #Misc#
+ #Autosize on image load# - a picture fitted as it opens, else at 100%.
+ #Minimal size#, #Maximal size# - the bounds of the automatic zoom, in
+percent.
+ #Keep zoom and pos between pictures# - the zoom and the place stay as the
+next picture comes: #from image center#, #from image edges# (its top left
+corner stays), or #keep zoom only#.
+ #Mouse zoom mode# - the wheel zooms about the screen's centre, brings the
+point under the cursor to the centre, or keeps it under the cursor.
+
+ #OSD#
+ The ~templates~@Templates@ of the title and of the quick view's three
+lines; #Reset# puts PictureView's back.
+
+ The colours are the theme's roles #plugins.pictures.*#: the background,
+the title line and the quick view's lines. Smooth scrolling and zooming are
+not kept: the picture moves by whole cells.
+
+@Templates
+$^#Templates#
+ A template is text with codes: a backslash and a letter.
+
+ #\\B#  bits of a pixel        #\\C#  compression
+ #\\D#  decoder                #\\E#  timings
+ #\\F#  format                 #\\H#  height
+ #\\I#  number of the file     #\\M#  comments
+ #\\N#  file name              #\\NLnn# name cut to nn characters
+ #\\P#  page of pages          #\\Q#  folder
+ #\\R#  display                #\\T#  decoding time, ms
+ #\\W#  width                  #\\Z#  zoom, percent
+ #\\\\#  a backslash
+
+ #\\{X...\\}# shows its text only when the fact X is there: #C# compression,
+#F# format, #I# several files, #M# comments, #P# several pages, #S# the file
+marked, #T# decoded, #W# the width known; a lower-case letter shows it only
+when the fact is not there. They nest.
+
+ A quick view line starting with #$# is centred, one starting with ## is
+put to the right.

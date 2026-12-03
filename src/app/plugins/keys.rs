@@ -68,6 +68,12 @@ pub(super) enum WaitKind {
         next: Vec<usize>,
         temp: Option<std::path::PathBuf>,
     },
+    /// F3 on a file of its view masks (API 17, `plugins::viewing`); `next` the plugins to ask after it,
+    /// then the program's viewer.
+    View {
+        path: std::path::PathBuf,
+        next: Vec<usize>,
+    },
     /// Alt+F7's found files; `next` the plugins to ask after it (`plugins::opening`).
     FindList {
         found: Vec<crate::vfs::Entry>,
@@ -185,8 +191,10 @@ impl App {
     /// FAR's do there), or disk work holds the keys: the wait ends, the keys after it go on. True when
     /// that happened.
     pub(super) fn expire_plugin_key(&mut self) -> bool {
-        let expired =
-            self.plugins.key_wait.is_some() && (self.overlay.is_some() || self.is_waiting());
+        // The plugin's own window (API 17) is such a window: the keys are its own.
+        let window = matches!(self.screen, Screen::Plugin(_));
+        let expired = self.plugins.key_wait.is_some()
+            && (self.overlay.is_some() || self.is_waiting() || window);
         if !expired {
             return false;
         }

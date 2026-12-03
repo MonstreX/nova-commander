@@ -298,6 +298,7 @@ fn the_commands_menu_has_the_three_histories() {
         [
             "&Find file",
             "&History",
+            "&Video mode",
             "Fi&nd folder",
             "File vie&w history",
             "F&olders history"

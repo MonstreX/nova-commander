@@ -32,7 +32,10 @@ const LABELS: [Msg; 7] = [
     msg!(QuickViewMFTOverhead, "MFT overhead:"),
 ];
 
-pub fn draw(frame: &mut Frame, area: Rect, view: &QuickView, focused: bool) {
+/// The plugins' colour roles, by plugin (for a file a plugin draws).
+pub type Roles = std::collections::HashMap<String, Vec<(String, String)>>;
+
+pub fn draw(frame: &mut Frame, area: Rect, view: &QuickView, focused: bool, roles: &Roles) {
     let block = Block::bordered()
         .border_type(BorderType::Double)
         .border_style(theme::panel_border())
@@ -68,6 +71,18 @@ pub fn draw(frame: &mut Frame, area: Rect, view: &QuickView, focused: bool) {
             }
             let rows = Rect::new(area.x + 1, area.y + 1, area.width - 2, area.height - 4);
             draw_text(buffer, rows, text);
+        }
+        Showing::Plugin { type_name, shown } => {
+            if let Some(type_name) = type_name {
+                let label = truncate_left(&format!(" {type_name} "), inner);
+                let x = area.x + area.width.saturating_sub(width_of(&label)) / 2;
+                set_text(buffer, x, separator, &label, theme::selected_info());
+            }
+            let rows = Rect::new(area.x + 1, area.y + 1, area.width - 2, area.height - 4);
+            if let (Some(cells), Some(plugin)) = (&shown.frame, &shown.plugin) {
+                let own = roles.get(plugin).map_or(&[][..], Vec::as_slice);
+                super::plugin_window::draw_cells(buffer, rows, cells, (plugin, own));
+            }
         }
         Showing::Folder { seen, .. } => {
             let numbers = crate::platform::locale::number_format();

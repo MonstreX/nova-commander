@@ -55,6 +55,9 @@ impl Event {
             | Self::Synchro { plugin, .. }
             | Self::PanelAsk { plugin, .. }
             | Self::EditorAsk { plugin, .. }
+            | Self::Window { plugin, .. }
+            | Self::Colors { plugin, .. }
+            | Self::OpenFile { plugin, .. }
             | Self::Configured { plugin, .. } => plugin,
         }
     }

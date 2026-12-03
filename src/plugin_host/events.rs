@@ -4,7 +4,7 @@
 use std::sync::mpsc::Sender;
 
 use super::windows::{self, Answer, MessageRequest, Request};
-use super::{PluginItems, disk_files, editor_requests, ffi, panel_requests};
+use super::{PluginItems, disk_files, editor_requests, ffi, panel_requests, plugin_window};
 use crate::vfs::VfsPath;
 
 /// What a plugin asks of the program, or what happened to its call.
@@ -127,6 +127,24 @@ pub enum Event {
         plugin: String,
         serial: u64,
         result: Result<Option<crate::vfs::transfer_settings::TransferSettings>, String>,
+    },
+    /// The plugin's own window (API 17, ADR-0038); its thread waits in it, hearing the program through
+    /// `talk` (the window gone without [`plugin_window::WindowMessage::Close`]: closed too).
+    Window {
+        plugin: String,
+        request: plugin_window::WindowRequest,
+        talk: Sender<plugin_window::WindowMessage>,
+    },
+    /// The plugin's colour roles: each a name and its default (`"yellow on blue"`).
+    Colors {
+        plugin: String,
+        roles: Vec<(String, String)>,
+    },
+    /// The program's viewer or editor on a file; the plugin waits for `reply`, sent as it closes.
+    OpenFile {
+        plugin: String,
+        request: plugin_window::OpenFileRequest,
+        reply: Sender<plugin_window::OpenFileEnd>,
     },
     /// A configuration of the plugin ended (FAR's `ConfigureW`): `Ok` with its items read again when it
     /// said the settings changed (the plugins' panels shown are read again too, FAR's

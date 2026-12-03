@@ -82,6 +82,8 @@ pub fn resolve(name: &str, read_file: &dyn Fn(&str) -> Option<String>) -> Theme 
 pub struct Theme {
     pub name: String,
     styles: Vec<Style>,
+    /// The plugins' colour roles the theme gives, by `plugins.<plugin>.<role>`.
+    plugins: std::collections::HashMap<String, Style>,
     look: Look,
     console: ConsolePalette,
     /// What could not be read from the theme's files.
@@ -133,6 +135,7 @@ impl Theme {
         Self {
             name: name.to_string(),
             styles,
+            plugins: colors.plugins,
             look: Look::default(),
             console: ConsolePalette::default(),
             problems: colors.problems,
@@ -179,6 +182,23 @@ pub fn look() -> Look {
 /// What the console's own colours should be in the theme in use.
 pub fn console_palette() -> ConsolePalette {
     CURRENT.with(|current| current.borrow().console)
+}
+
+/// The style the theme in use gives a plugin's colour role `role` of plugin `plugin` (ADR-0038 §3);
+/// none: the plugin's default stands.
+pub fn plugin_style(plugin: &str, role: &str) -> Option<Style> {
+    let name = format!("{}{plugin}.{role}", spec::PLUGINS);
+    CURRENT.with(|current| current.borrow().plugins.get(&name).copied())
+}
+
+/// A plugin's default colours (`"yellow on blue"`, ADR-0038 §3) as a style; none when unreadable.
+pub fn parse_style(spec: &str) -> Option<Style> {
+    spec::parse_spec(spec, &std::collections::HashMap::new()).ok()
+}
+
+/// A colour by its name (FAR's 16, `0`-`255`, `#rrggbb`).
+pub fn parse_color_name(name: &str) -> Option<ratatui::style::Color> {
+    spec::parse_color(name, &std::collections::HashMap::new()).ok()
 }
 
 /// The style of `role` in the theme in use.

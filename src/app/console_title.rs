@@ -20,6 +20,7 @@ impl App {
         match &self.screen {
             Screen::Viewer(viewer) => Some(file_title(msg!(InViewer, "view").text(), &viewer.path)),
             Screen::Editor(editor) => Some(file_title(msg!(InEditor, "edit").text(), &editor.path)),
+            Screen::Plugin(window) => Some(window.title.clone()),
             Screen::Panels => None,
         }
     }

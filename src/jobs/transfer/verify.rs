@@ -133,7 +133,10 @@ impl Run<'_> {
         }
         self.set_verified(None);
         match compared {
-            Ok(true) => Ok(()),
+            Ok(true) => {
+                self.report.verified += 1;
+                Ok(())
+            }
             Ok(false) => Err(io::Error::other(DIFFERS)),
             Err(error) => Err(error),
         }

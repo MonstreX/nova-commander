@@ -1,0 +1,108 @@
+//! The quick view of a file a plugin shows its own way (API 17, ADR-0038 §5; PictureView's quick view):
+//! the plugins of the file's view masks asked in their order to draw it in the quick view's area, on
+//! their threads, their answers looked for at the program's ticks; one not ready is asked again, one
+//! passing gives way to the next, none left: the program's own quick view of the file.
+
+use std::path::PathBuf;
+use std::sync::mpsc::{Receiver, TryRecvError};
+
+use crate::plugin_host::plugin_window::Frame;
+use crate::plugin_host::{PluginHost, QuickViewed};
+
+/// A file the plugins are asked to show.
+#[derive(Debug)]
+pub struct PluginShown {
+    path: PathBuf,
+    /// The plugins still to ask, the one asked first.
+    plugins: Vec<usize>,
+    /// The area asked for, in cells.
+    size: (u16, u16),
+    answer: Option<Receiver<QuickViewed>>,
+    /// What the plugin drew, and whose (its colour roles').
+    pub frame: Option<Frame>,
+    pub plugin: Option<String>,
+}
+
+/// What a pump did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pumped {
+    /// Nothing new.
+    Same,
+    /// A new frame to draw.
+    Drawn,
+    /// Every plugin passed: the program's quick view.
+    Passed,
+}
+
+impl PluginShown {
+    /// The file `path` for `plugins` (the first asked first).
+    pub fn new(path: PathBuf, plugins: Vec<usize>) -> Self {
+        Self {
+            path,
+            plugins,
+            size: (0, 0),
+            answer: None,
+            frame: None,
+            plugin: None,
+        }
+    }
+
+    /// The first plugin asked to draw the file in `size` cells; false when none is left to ask.
+    fn ask(&mut self, host: &PluginHost, size: (u16, u16)) -> bool {
+        while let Some(&plugin) = self.plugins.first() {
+            if let Some(answer) = host.quick_view(plugin, &self.path, size) {
+                self.answer = Some(answer);
+                self.size = size;
+                return true;
+            }
+            self.plugins.remove(0);
+        }
+        false
+    }
+
+    /// The plugins' answer looked for, the area now `size` cells (a new size asked again).
+    pub fn pump(&mut self, host: &PluginHost, size: (u16, u16)) -> Pumped {
+        // Nothing asked yet, the last answer not ready, or the area's size changed: asked (again).
+        if self.answer.is_none() {
+            if self.frame.is_some() && size == self.size {
+                return Pumped::Same;
+            }
+            if !self.ask(host, size) {
+                return Pumped::Passed;
+            }
+        }
+        let Some(answer) = &self.answer else {
+            return Pumped::Same;
+        };
+        let viewed = match answer.try_recv() {
+            Ok(viewed) => viewed,
+            Err(TryRecvError::Empty) => return Pumped::Same,
+            Err(TryRecvError::Disconnected) => QuickViewed::Pass,
+        };
+        self.answer = None;
+        match viewed {
+            QuickViewed::Drawn(frame) => {
+                self.plugin = (self.plugins.first())
+                    .and_then(|&index| host.plugins.get(index))
+                    .map(|plugin| plugin.name.clone());
+                self.frame = Some(frame);
+                Pumped::Drawn
+            }
+            // Asked again at the next pump.
+            QuickViewed::NotReady => Pumped::Same,
+            QuickViewed::Pass => {
+                self.plugins.remove(0);
+                self.frame = None;
+                if self.ask(host, size) {
+                    Pumped::Same
+                } else {
+                    Pumped::Passed
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "quick_view_plugin_tests.rs"]
+mod tests;

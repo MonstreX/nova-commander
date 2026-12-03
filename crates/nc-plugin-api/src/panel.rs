@@ -352,6 +352,10 @@ pub const OPEN_COMMANDS: u32 = 3;
 /// without any window (no progress, no password, no menu, no error), from the search's thread; a panel
 /// opened is walked by the search, then closed. A file it cannot open so: [`KEY_PASS`](crate::KEY_PASS).
 pub const OPEN_SEARCH: u32 = 4;
+/// F3 on a file of the plugin's [`PLACE_VIEW_MASKS`](crate::PLACE_VIEW_MASKS) (API 17, ADR-0038): the
+/// plugin shows it in its window ([`NcHost::window`](crate::NcHost::window)) and answers nothing, or
+/// [`KEY_PASS`](crate::KEY_PASS) for the program's viewer.
+pub const OPEN_VIEW: u32 = 5;
 
 /// [`NcPlugin::process_host_file`]'s `*done`: the plugin changed something (FAR's `ProcessHostFileW`
 /// returning TRUE): the selection goes, both panels are read again.

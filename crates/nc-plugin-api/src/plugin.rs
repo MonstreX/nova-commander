@@ -266,6 +266,19 @@ pub struct NcPlugin {
         algorithm: *mut NcStr,
         sum: *mut NcStr,
     ) -> i32,
+    /// The disk's file `path` (one of the plugin's [`PLACE_VIEW_MASKS`](crate::PLACE_VIEW_MASKS)) as the
+    /// plugin shows it in the quick view's area: `width` * `height` cells at `cells` (the host's, all
+    /// blank), row by row (API 17, ADR-0038 §5). A quiet call, never a window, returned at once:
+    /// [`VIEW_DRAWN`](crate::VIEW_DRAWN), [`VIEW_NOT_READY`](crate::VIEW_NOT_READY) (asked again at the
+    /// program's next tick), [`VIEW_PASS`](crate::VIEW_PASS) (the program's quick view); else why in
+    /// `last_error`.
+    pub view: unsafe extern "C" fn(
+        state: *mut c_void,
+        path: NcStr,
+        width: u32,
+        height: u32,
+        cells: *mut NcCell,
+    ) -> i32,
 }
 
 /// [`NcPlugin::write`]'s modes.

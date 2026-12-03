@@ -364,10 +364,17 @@ fn draw_status(buffer: &mut Buffer, layout: &Layout, spec: &ModeSpec, panel: &Pa
             style,
         );
     }
+    let width = usize::from(area.width - 2);
+    // A notice stands in the current entry's place until a key (`app::notice`).
+    if let Some(notice) = &panel.notice {
+        let text = format::fit(notice, width);
+        let y = layout.bottom() - 1;
+        set_text(buffer, area.x + 1, y, &text, theme::panel_highlight());
+        return;
+    }
     let Some(entry) = panel.current() else {
         return;
     };
-    let width = usize::from(area.width - 2);
     // A link's target, read for this one entry only (the listing does not read it).
     let mut entry = entry.clone();
     if entry.points_elsewhere()

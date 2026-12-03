@@ -1,0 +1,16 @@
+[package]
+name = "dbf"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "DBF tables: dBase, FoxPro and Visual FoxPro tables shown, searched, edited, exported (FAR's LookDBF)"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+nc-plugin-sdk = { path = "../../crates/nc-plugin-sdk" }
+
+[dev-dependencies]
+tempfile = "3.27.0"

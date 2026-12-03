@@ -1,7 +1,7 @@
 {
   "name": "probe",
   "version": "0.1.0",
-  "api": 16,
+  "api": 18,
   "library": "probe",
   "test": true
 }

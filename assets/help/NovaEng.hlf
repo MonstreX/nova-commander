@@ -465,6 +465,12 @@ to the same data.
 
  Display ~commands history~@History@                                    #Alt+F8#
 
+ Toggles the size of the console window                             #Alt+F9#
+ Toggles between the current size and the maximum possible size of the
+console window; in Windows Terminal its window is maximized or restored, in
+another terminal it is asked to be (one that does not take it stays as it is).
+Works in every window, a dialog's and a menu's too.
+
  Configure ~plugins~@Plugins@.                                    #Alt+Shift+F9#
 
  Perform ~find folder~@FindFolder@ command                                #Alt+F10#
@@ -1132,6 +1138,9 @@ $ #Menus: commands menu#
 
  #History#              Display the ~previous commands~@History@.
 
+ #Video mode#           Maximize the console's window or restore its size
+                      (#Alt+F9#).
+
  #Find folder#          Search for a folder in the ~folders tree~@FindFolder@.
 
  #File view history#    Display ~file view and edit history~@HistoryViews@.
@@ -1618,7 +1627,11 @@ keeps its last write time.
 
  #Verify the copies# reads each copied file back and compares it with its
 source; a mismatch is told and the copy never stays under the real name. A
-move deletes the source only after the check has passed.
+move deletes the source only after the check has passed. When every copy
+matches, the result ("Verified: 3 files, all the same as their sources") is
+shown in the target panel's status line until a key is pressed. A copy to or
+from a server is compared by the SHA-256 sum the server counts itself; where
+it counts none, the copy is read back.
 
  To copy only the files that match the user defined criteria, check
 the #Use filter# checkbox, then press the #Filter# button to open the
@@ -2745,6 +2758,7 @@ moving the first character (byte) of a row to the last position of the previous 
  #F8#                 ^<wrap>Switch between OEM and ANSI code pages
  #Shift+F8#           ^<wrap>Select code page using the ~Code pages~@CodePagesMenu@ menu
  #Alt+F8#             ^<wrap>~Change current position~@ViewerGotoPos@
+ #Alt+F9#             ^<wrap>Maximize or restore the size of the console window
  #Alt+Shift+F9#       ^<wrap>Open ~Viewer settings~@ViewerSettings@ dialog
  #Numpad5,F3,F10,Esc# ^<wrap>Quit viewer
  #Ctrl+F10#           ^<wrap>Jump to the current file on the active file panel
@@ -2982,6 +2996,7 @@ then a "~Path to the file to edit does not exist~@WarnEditorPath@" warning will 
  #F8#                      Toggle OEM/ANSI code page
  #Shift+F8#                Select ~code page~@CodePagesMenu@
  #Alt+F8#                  ~Go to~@EditorGotoPos@ specified line and column
+ #Alt+F9#                  Maximize or restore the size of the console window
  #Alt+Shift+F9#            Call ~Editor settings~@EditorSettings@ dialog
  #F10, F4, Esc#            Quit
  #Shift+F10#               Save and quit

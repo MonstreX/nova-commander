@@ -46,6 +46,7 @@ mod text;
 mod thread_io;
 mod trash;
 mod vhd;
+mod video_mode;
 mod watch;
 
 use std::ffi::OsStr;
@@ -69,7 +70,7 @@ pub use console::{
     console_code_pages, console_colors, console_cursor_column, console_cursor_size, console_title,
     console_window, flash_console_window, forget_variables, pass_ctrl_c_to_children,
     put_back_title, remember_title, reopen_in_plain_console, set_console_code_pages,
-    set_console_cursor_size, survive_ctrl_break, without_console,
+    set_console_cursor_size, shown_by_windows_terminal, survive_ctrl_break, without_console,
 };
 pub use console_input::{
     READS_CONSOLE, begin_console_input, end_console_input, read_console, set_console_mouse,
@@ -148,6 +149,7 @@ pub use text::fuzzy_fold;
 pub use thread_io::break_thread_io;
 pub use trash::move_to_trash;
 pub use vhd::{detach_virtual_disk, virtual_disk_file};
+pub use video_mode::toggle_console_maximized;
 pub use watch::watch_dir;
 
 /// Names that differ only by case are one name (NTFS and FAT as Windows uses them).

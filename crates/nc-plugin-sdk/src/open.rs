@@ -29,6 +29,9 @@ pub enum OpenHow {
     /// (no progress, password, menu or error) or passed; a panel opened is walked by the search, then
     /// closed.
     Search,
+    /// F3 on a file of its view masks (`OPEN_VIEW`, API 17): shown in its window, or passed on to the
+    /// program's viewer.
+    View,
 }
 
 impl OpenHow {
@@ -39,6 +42,7 @@ impl OpenHow {
             api::OPEN_EXTRACT => Self::Extract,
             api::OPEN_COMMANDS => Self::Commands,
             api::OPEN_SEARCH => Self::Search,
+            api::OPEN_VIEW => Self::View,
             _ => Self::Enter,
         }
     }

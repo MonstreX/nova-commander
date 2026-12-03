@@ -13,8 +13,9 @@ pub use super::os::{
     git_bash, open_url, open_with_association, pass_ctrl_c_to_children, posix_shells,
     process_alive, process_folder, process_image, processes, program_start, prompt_mark,
     put_back_title, remember_title, reopen_in_plain_console, set_console_code_pages,
-    set_console_cursor_size, shells, survive_ctrl_break, switch_to_window, system_environment,
-    system_folder, take_environment_change, task_windows, terminate_process, without_console,
+    set_console_cursor_size, shells, shown_by_windows_terminal, survive_ctrl_break,
+    switch_to_window, system_environment, system_folder, take_environment_change, task_windows,
+    terminate_process, toggle_console_maximized, without_console,
 };
 
 /// The sign the command interpreter's variables are written with: cmd's `%NAME%`, the POSIX shells'

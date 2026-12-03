@@ -104,6 +104,7 @@ fn answering(jobs: Receiver<Job>) -> std::thread::JoinHandle<Vec<String>> {
                 | Job::Items { .. }
                 | Job::Language(_)
                 | Job::SearchOpen { .. }
+                | Job::QuickView { .. }
                 | Job::EditorKey { .. } => {}
             }
         }
@@ -280,6 +281,7 @@ fn a_plugin_slower_than_a_look_is_waited_for_until_it_answers() {
                 | Job::Items { .. }
                 | Job::Language(_)
                 | Job::SearchOpen { .. }
+                | Job::QuickView { .. }
                 | Job::EditorKey { .. } => {}
             }
         }

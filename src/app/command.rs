@@ -37,6 +37,9 @@ pub enum Command {
     OpenMenu,
     /// Shift+F10: FAR's menu bar at the item chosen last.
     OpenLastMenuItem,
+    /// Alt+F9 (Commands > Video mode): the console's window maximized or back to its size (FAR's
+    /// `SetVideoMode`).
+    VideoMode,
     View,
     Edit,
     Copy,

@@ -38,8 +38,13 @@ fn damaging(victim: PathBuf, times: u32, replies: &[Reply]) -> (Script, Rc<Cell<
     (host, damaged)
 }
 
+/// No troubles; the files verified counted on their own.
 fn clean(report: &Report) {
-    assert_eq!(report, &Report::default());
+    let troubles = Report {
+        verified: 0,
+        ..report.clone()
+    };
+    assert_eq!(troubles, Report::default());
 }
 
 fn a_differing_copy_was_asked_about(host: &Script) {
@@ -70,7 +75,9 @@ fn files_of_any_length_pass_the_check() {
         let (source, target) = source_and_target(temp.path(), &content);
 
         let plan = verifying(request(&[source], &target, false, Existing::Ask));
-        clean(&run(&plan, &mut Script::default()));
+        let report = run(&plan, &mut Script::default());
+        clean(&report);
+        assert_eq!(report.verified, 1, "counted for the notice");
 
         assert_eq!(fs::read(target.join("a.txt")).unwrap(), content, "{length}");
     }
@@ -82,12 +89,14 @@ fn nothing_is_read_back_unless_asked() {
     let (source, target) = source_and_target(temp.path(), b"text");
     let (mut host, damaged) = damaging(target.join("a.txt"), 1, &[]);
 
-    clean(&run(
+    let report = run(
         &request(&[source], &target, false, Existing::Ask),
         &mut host,
-    ));
+    );
+    clean(&report);
 
     assert_eq!(damaged.get(), 0);
+    assert_eq!(report.verified, 0, "nothing verified");
 }
 
 #[test]
@@ -106,6 +115,7 @@ fn a_copy_that_differs_is_asked_about_and_skip_leaves_no_copy() {
 
     a_differing_copy_was_asked_about(&host);
     assert_eq!(report.failures.len(), 1, "{report:?}");
+    assert_eq!(report.verified, 0, "a copy that differs is not counted");
     assert_eq!(
         names(&target),
         Vec::<String>::new(),
@@ -125,12 +135,14 @@ fn retry_copies_again_and_checks_again() {
     let (source, target) = source_and_target(temp.path(), b"text");
     let (mut host, damaged) = damaging(target.join("a.txt"), 1, &[Reply::once(Answer::Retry)]);
 
-    clean(&run(
+    let report = run(
         &verifying(request(&[source], &target, false, Existing::Ask)),
         &mut host,
-    ));
+    );
+    clean(&report);
 
     assert_eq!(damaged.get(), 1);
+    assert_eq!(report.verified, 1, "counted once, after the retry");
     assert_eq!(read(&target.join("a.txt")), "text");
 }
 

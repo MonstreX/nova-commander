@@ -1,0 +1,463 @@
+.Language=English,English
+.PluginContents=DBF tables
+.Options CtrlColorChar=\
+
+@Contents
+$^#DBF tables#
+ The plugin shows, searches, edits and exports the tables of dBase III, IV
+and 5, FoxPro and Visual FoxPro (#*.dbf#) with their memo files. It follows
+LookDBF by Alex Boltunov and Andrew Nefedkin (BSD license), its keys and its
+texts.
+
+ A table opens by #F3# on a #*.dbf# file (#Ctrl+Shift+F3# shows it in the
+program's viewer instead), by #F11# > #DBF tables# on the file under the
+cursor, or by the ~command line~@Command@ #dbf:#. The quick view (#Ctrl+Q#)
+shows a table's first records.
+
+  ~Key functions~@Functions@
+  ~Status line~@Status@
+  ~Edit~@Edit@
+  ~Search and replace~@Search@
+  ~Condition search~@Cond@
+  ~Search by more than two conditions~@Cond3@
+  ~Export~@Export@
+  ~Import~@Import@
+  ~Command line~@Command@
+  ~Code pages~@Tables@
+  ~Configuration~@Config@
+  ~Template~@Templ@
+  ~Dummy fields~@Dummy@
+  ~Colours~@Colors@
+  ~System field _NullFlags~@_NullFlags@
+
+@Functions
+$ #Key functions#
+ #Moving#
+   #Up#, #Down#, #PgUp#, #PgDn#  - over the records
+   #Left#, #Right#, #Home#, #End# - over the fields
+     #Ctrl+Home# - to the first field of the first record
+      #Ctrl+End# - to the last field of the last record
+     #Ctrl+PgUp# - to the current field of the first record
+     #Ctrl+PgDn# - to the current field of the last record
+           #Tab# - to the next field (on to the next record)
+     #Shift+Tab# - to the previous field
+        #Alt+F8# - up -N, down +N, or to the record number N
+
+ #Columns#
+     #Ctrl+Left# - move the column left
+    #Ctrl+Right# - move the column right
+    #Shift+Left# - narrow the column
+   #Shift+Right# - widen the column
+     #Shift+Del# - hide the column
+     #Shift+Ins# - show a hidden column
+   #Shift+Enter# - rename the column
+ #Alt+Left#, #Alt+Right# - scroll a wide value
+      #Alt+Home# - scroll to its left end
+       #Alt+End# - scroll to its right end
+
+ #Changes#
+       #Ctrl+F2# - remove the records flagged deleted (pack)
+      #Shift+F2# - edit the table's header
+            #F4# - ~edit or append~@Edit@ a record
+         #Enter# - ~edit~@Edit@ the current field
+      #Ctrl+Del# - make the current field ~null~@_NullFlags@
+           #Del# - set or clear the record's deletion flag
+        #Ctrl+D# - flag all the marked records deleted
+        #Ctrl+I# - clear the deletion flag of all the marked records
+
+ #Search#
+     #F7#, #Ctrl+F# - ~search~@Search@ a text
+        #Alt+F7# - ~search by conditions~@Cond@
+ #F3#, #Shift+F7# - search on
+       #Ctrl+F7# - ~replace~@Search@
+
+ #Marks#
+   #Space#, #Ins# - mark or unmark the current record
+        #Grey +# - mark all the records
+        #Grey -# - unmark all the records
+        #Grey *# - invert the marks
+   #Ctrl+Grey *# - mark all the records flagged deleted
+ #Shift+Down#, #Shift+Up# - mark the current record and move
+ #Ctrl+Down#, #Ctrl+Up# - to the next or the previous marked record
+            #F5# - all the records or the marked ones only
+            #F6# - the sums of the shown number fields of the marked records
+
+ #Other#
+            #F1# - this help
+            #F2# - the table's structure (#Enter# goes to the field)
+            #F3# - the current memo field in the viewer
+            #F4# - the current memo field in the editor
+ #Ctrl+Ins#, #Ctrl+C# - copy the current field to the clipboard
+            #F8# - Windows' or DOS' coding
+      #Shift+F8# - the second ~code page~@Tables@
+            #F9# - ~export~@Export@
+      #Shift+F9# - ~import~@Import@
+        #Alt+F1# - the ~configuration~@Config@
+      #Shift+F6# - save the ~template~@Templ@
+        #Alt+F6# - let the ~template~@Templ@ go
+       #Ctrl+F6# - let the ~template~@Templ@ go and delete it
+     #Shift+F10# - save the ~template~@Templ@ and close
+     #Esc#, #F10# - close
+
+ #Mouse#
+ A click on a cell makes it current; on the current record at the top or the
+bottom row it scrolls a record (a double click a page). The right button marks
+or unmarks the record. A click on the left half of the names' row goes to the
+first column, on the right half to the last one. On the key bar a click
+presses its key, the wheel scrolls.
+
+  ~Contents~@Contents@
+
+@Status
+$ #Status line#
+ The top line shows, from the left:
+
+ - the table's file name;
+ - the coding: #Win# (the system's Windows page), #Alt# (a ~second page~@Tables@
+chosen) or #DOS#;
+ - how many records are marked and how many columns hidden;
+ - the search: #A# case ignored, #a# case sensitive; #!# in the current field,
+#‼# in all of them; then the sample in #<># (the conditions in #[]# after
+#Alt+F7#);
+ - the current column's number and how many there are;
+ - the current record's number and how many there are (a click on the first
+goes to the first record, on the second to the last one).
+
+ Under it the fields' names: an arrow beside a name tells its value is
+scrolled. A record flagged deleted has #*# before it; with record numbers
+(the ~configuration~@Config@ or #/n#) its number stands before it.
+
+  ~Contents~@Contents@
+
+@Edit
+$ #Edit#
+$^\34Note!\-
+$^The table is changed as soon as a change is accepted.
+$^\34Make a copy before editing!\-
+
+ #Enter# edits the current field in a line over it: the first key typed
+replaces the value, #Left#, #Right#, #Home#, #End#, #BS#, #Del#, #Ctrl+Y# edit
+it, #Enter# writes it, #Esc# drops it.
+
+ #F4# shows the record's shown fields in a dialog, a page at a time:
+#[ Save ]# writes them, #[ Append ]# adds them as a new record.
+
+ #Hidden fields# are not in the dialog. #[ Save ]# leaves them as they are,
+#[ Append ]# leaves them empty.
+
+ #Date and date-time fields# are typed in the editing format of the
+~configuration~@Config@. A wrong one (a 14th month, a 25th hour) is written
+empty.
+
+ #Integer, double and currency fields# are typed as they are shown; what
+cannot be read is written empty.
+
+ A table opened by the ~command line~@Command@ without #/e#, or one that
+cannot be written, is viewed only: its editing keys say "File change is
+forbidden!".
+
+  ~Contents~@Contents@
+
+@Search
+$ #Search and replace#
+$^\34Note!\-
+$^The table is changed as soon as a replace is made.
+$^\34Make a copy before replacing!\-
+
+ #Hidden fields# are neither searched nor replaced in.
+
+ #F7# searches a sample right and down from the current field: in the current
+field or in all the shown ones, case sensitive or not, whole words only; with
+#Inversion# it finds the fields that do not hold it. #[ Find first ]# goes to
+the next field holding it, #[ Select found recs ]# and #[ Unselect found recs ]#
+mark or unmark all the records holding it from the current one down. #F3# or
+#Shift+F7# searches on.
+
+ #Ctrl+F7# replaces from the start of the table to its end, in all the
+records, the marked ones only or the unmarked ones only. When a field holds
+the sample several times, each is replaced. With #Prompt on replace# each
+replace is asked: #Yes#, #No# or #All#.
+
+ #Dates, date-times, integers, doubles and currencies# are searched in their
+text and replaced in it; the text is read back for the table. What cannot be
+read (a 14th month, a 65th minute) is written empty. A date's and a
+date-time's text is the one shown (the ~configuration~@Config@'s "View"
+formats); a replace that changes its length is refused.
+
+ #Masks#
+ The first masking character (#?# by default) stands for any one character,
+the second (#%# by default) for any run of characters, none too. They are
+changed in the search and the replace dialogs for the session, or in the
+~configuration~@Config@ for good.
+
+ The same masks in the replacing text keep the characters under them; a
+replacing text longer than the sample puts blanks where there are none.
+
+ #The run mask#
+ 1. At a sample's start or end it does not change what is found: #a#, #%a#,
+#a%# and #%a%# find the same fields. In a replace it does:
+   #a#   - the character "a" only;
+   #%a#  - from the field's start to "a";
+   #a%#  - from "a" to the field's end;
+   #%a%# - the whole field.
+
+ 2. A sample is matched from the left: the match starts as far left as it can
+and ends as soon as it can. The sample #a%b# in #1a2a3a1b2b3b# finds (and
+replaces) #a2a3a1b#.
+
+  ~Contents~@Contents@
+
+@Cond
+$ #Condition search#
+ #Hidden fields# are not searched.
+
+ #Alt+F7# searches down from the current record for the records where a
+field relates to a value (#=#, #<>#, #>#, #>=#, #<#, #<=#), or where two such
+conditions hold together. The value is read as the field's kind: numbers by
+their decimals, dates and date-times in the editing format of the
+~configuration~@Config@.
+
+ #Joining two conditions# (A the first, B the second; #N/A# the first one
+only):
+
+   ┌───┬───┬───────┬───────┬───────┬───────┐
+   │ A │ B │A AND B│ A OR B│A XOR B│ANXOR B│
+   ├───┼───┼───────┼───────┼───────┼───────┤
+   │Yes│Yes│  Yes  │  Yes  │   No  │  Yes  │
+   ├───┼───┼───────┼───────┼───────┼───────┤
+   │Yes│No │   No  │  Yes  │  Yes  │   No  │
+   ├───┼───┼───────┼───────┼───────┼───────┤
+   │No │Yes│   No  │  Yes  │  Yes  │   No  │
+   ├───┼───┼───────┼───────┼───────┼───────┤
+   │No │No │   No  │   No  │   No  │  Yes  │
+   └───┴───┴───────┴───────┴───────┴───────┘
+
+ #Masks#
+ With #=# and #<># a text field's value may hold the masks of the
+~search~@Search@: #%a%# is a text holding "a" anywhere, #?%a%# one holding it
+from the second character on. #ab%# is a text starting with "ab"; #ab# alone
+is the text "ab". Trailing blanks are dropped from the field and the value.
+With the other relations, and in other fields, the masks are plain
+characters.
+
+  ~Contents~@Contents@
+
+@Cond3
+$ #Search by more than two conditions#
+ Two conditions at most are searched at once; more are searched in steps,
+with #[ Select found recs ]# and #[ Unselect found recs ]#. For the records of
+a table of the fields A, B, C, D where
+
+    #A>1 and B>2 and C>3 and D>4#
+
+ 1) search #A>1 AND B>2# and press #[ Select found recs ]#;
+ 2) search #C<=3 OR D<=4# and press #[ Unselect found recs ]#.
+
+ The marked records are those wanted.
+
+  ~Contents~@Contents@
+
+@Export
+$ #Export#
+ #F9# writes the marked records (all of them when none is marked) of the shown
+fields into a text file (#.txt#), an HTML table (#.htm#) or a DBF table
+(#.dbf#), in the table's coding, DOS' or Windows'. A name without a folder
+goes beside the table; the table itself is never written over.
+
+ #Actual records only# leaves the records flagged deleted out. The columns'
+names are written as renamed (#Shift+Enter#). #[ Save empty database ]# writes
+the head only.
+
+ #Sorting#
+ Up to three fields sort the records, each up (#0 → 99#) or down
+(#99 → 0#): the second among the records equal by the first, the third among
+those equal by both. #N/A# ends the keys. Records equal by all the keys keep
+their order. Numbers, integers, currencies, doubles and date-times sort by
+value, the others by their bytes.
+
+ #Text file#
+ #Save field names# writes the names' line first. #Save spaces# pads the
+columns to their widths (numbers to the right); a column narrowed with
+#Shift+Left# cuts its values then. Without it the values are written trimmed.
+Dates and date-times are written in the export's formats, as wide as their
+format at least: to cut them change the formats.
+
+ #Separator# puts a character between the columns: the box line #│# by
+default (the broken bar #¦# in a Windows coding). Two characters that are hex
+digits are the code of a byte.
+
+ #HTML table#
+ "Save spaces" and "Separator" do not count: the values are trimmed; an empty
+cell is written as #&nbsp;#, so that browsers draw it. The text is escaped.
+
+ #DBF table#
+ The fields keep their kinds and lengths; a renamed one takes the first ten
+characters of its name (DBF's limit). #File type# with two hex digits gives the
+new table's kind (its first byte), else it is the table's. Dummy fields are
+left out.
+
+  ~Contents~@Contents@
+
+@Import
+$ #Import#
+ #Shift+F9# appends the records of another DBF table to this one. Each field
+takes the value of the other table's field of the same name, kind, length and
+decimals; the others stay empty. The cursor goes to the first record added.
+
+  ~Contents~@Contents@
+
+@Command
+$ #Command line#
+ #dbf:[options] <file>#
+
+ #Options#
+   #/d# - DOS' coding (Windows' by default)
+   #/n# - record numbers shown
+   #/m# - a memo full screen (it always is: the program's viewer shows it)
+   #/e# - editing allowed: #Enter#, #F4#, #Del#, #Ctrl+D#, #Ctrl+I# and the
+        other changes
+
+ Blanks may stand between the prefix, the options and the file name, not
+between #/# and its letter. Each option starts with #/#:
+
+   right: #dbf: /d/e example.dbf#
+   wrong: #dbf: /de example.dbf#
+
+ #/d# and #/n# go over the ~configuration~@Config@'s values.
+
+  ~Contents~@Contents@
+
+@Tables
+$ #Code pages#
+ A table's text is shown in one of two codings: DOS' (the system's OEM page,
+866 for Russian) or Windows' (the system's ANSI page, 1251 for Russian); #F8#
+switches them.
+
+ #Shift+F8# (or the ~configuration~@Config@) puts another page in Windows'
+place: one of the single-byte pages the program converts, such as KOI8-R. The
+status line says #Alt# then, #Win# with the system's page. The page is kept
+in the ~template~@Templ@ too.
+
+  ~Contents~@Contents@
+
+@Config
+$ #Configuration#
+ #Options > Plugins configuration > DBF tables#, or #Alt+F1# in a table, sets
+the values a table opens with; #Alt+F1# applies them at once and makes the
+columns anew. What the keys change in a table lasts for the session (or its
+~template~@Templ@).
+
+ #Default coding# - DOS' or Windows' coding as a table opens (the
+~command line~@Command@'s #/d# goes over it; #F8# switches in a table).
+
+ #Show records numbers# - the records' numbers before them (#/n# goes over
+it).
+
+ #Export separator# - the ~export~@Export@'s character between the columns;
+two hex digits are a byte's code. The export's dialog changes it for the
+session.
+
+ #Autosave template# - the ~template~@Templ@ written as a table closes.
+
+ #Masking characters# - the ~search's and replace's~@Search@ masks. Their
+dialogs change them for the session.
+
+ #Table# - the second ~code page~@Tables@.
+
+ #Memo:# - the table and memo extension pairs: #TTT:MMM# groups split by
+commas, #TTT# the table's extension, #MMM# its memo's. A table whose extension
+is in none has its memo as #.fpt# (FoxPro) or #.dbt# (the others). By default
+Visual FoxPro's: #DBC:DCT# database, #FRX:FRT# report, #SCX:SCT# form,
+#MNX:MNT# menu, #VCX:VCT# class library, #PJX:PJT# project. A blank counts as a
+character of an extension.
+
+ #Date and date-time formats#
+ The formats of the D (date) and T (date-time) fields, each for showing
+(#View#), for editing and the conditions (#Edit#) and for the export
+(#Export#). The export's dialog changes its formats for the session.
+
+ #dd# - the day; one #d# is the letter d, #ddd# the day and a d
+ #mm# - the month
+ #yy# - the year's last two digits; #yyyy# the whole year
+ #hh# - the hours
+ #mi# - the minutes
+ #se# - the seconds
+ #iii# - the milliseconds, #ii# the hundredths, #i# the tenths
+
+ Upper case letters are the same. A part left out of the editing format
+cannot be typed and takes its default: the year 2000 (#yy# over 50 is 19yy,
+else 20yy), January, the first day, zero for the time.
+
+  ~Contents~@Contents@
+
+@Templ
+$ #Template#
+ A template keeps how a table is shown, for each table on its own: beside the
+table, in a file of its name with the extension #.tmp#. A table opens with its
+template when it has one; one made for another table is deleted.
+
+ #Shift+F6# saves it, as does closing with #Autosave template# in the
+~configuration~@Config@, or #Shift+F10#. #Alt+F6# lets it go (the columns
+anew, the first record on top, the coding and the flags as the table opened);
+#Ctrl+F6# deletes it too.
+
+ #What it keeps#
+   1. the coding and the second ~code page~@Tables@;
+   2. the record numbers shown or not;
+   3. the autosave;
+   4. the masks;
+   5. the date and date-time formats;
+   6. the search's sample and switches, the conditions;
+   7. the columns: their widths, the hidden ones, the names, the order;
+   8. the current column and record.
+
+  ~Contents~@Contents@
+
+@Dummy
+$ #Dummy fields#
+ A table's header gives its record's length and its fields with their
+lengths. A table whose fields are longer than its record is damaged and is not
+opened. When they are shorter, each record has a tail the fields do not cover,
+usually blanks.
+
+ The tail is shown as dummy fields of the kind "##", named "##1", "##2" and
+on, as text fields. They are exported to text and HTML; the DBF ~export~@Export@
+leaves them out.
+
+  ~Contents~@Contents@
+
+@Colors
+$ #Colours#
+ The table's colours are the theme's (~Options > Themes~@:Themes@): in a
+theme of your own the roles #plugins.dbf.<role>#:
+
+ #key_numbers#, #key_names#        - the key bar's numbers and names
+ #headers#                         - the fields' names
+ #text#                            - the records
+ #current_record#, #current_field# - the cursor's record and field
+ #marked#, #marked_current_record#, #marked_current_field# - the same marked
+ #file_name#, #code_page#, #search# - the status line's file, coding, search
+ #field_numbers#, #record_numbers# - its column and record numbers
+ #marked_count#, #hidden_count#    - its marked and hidden counts
+ #edit_unchanged#, #edit_text#, #edit_marked# - #Enter#'s line: the value
+                                   untouched, edited, on a marked record
+
+  ~Contents~@Contents@
+
+@_NullFlags
+$ #System field _NullFlags#
+ Visual FoxPro keeps two things in the system field #_NullFlags#, which is
+not shown:
+
+ #No value (null)#
+ A field may be nullable (bit 1 of its descriptor's 18th byte); the
+structure (#F2#) says #Null# then. A field without a value shows #Null#, its
+bit set in #_NullFlags#. Editing it clears the bit and writes the value typed;
+#Ctrl+Del# makes it null.
+
+ #Variable length fields#
+ Visual FoxPro 9's #V# (VarChar) and #Q# (VarBinary) fields take their
+longest length in the file. A shorter value sets the field's bit in
+#_NullFlags# and keeps its length in the field's last byte.
+
+  ~Contents~@Contents@

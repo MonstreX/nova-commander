@@ -56,4 +56,10 @@ pub const ABI: u64 = layouts!(
     NcPut,
     NcText,
     NcTransferSettings,
+    NcCell,
+    NcColorRole,
+    NcWindowEvent,
+    NcWindowAnswer,
+    NcWindow,
+    NcPicture,
 );

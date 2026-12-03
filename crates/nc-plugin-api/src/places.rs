@@ -36,3 +36,8 @@ pub const PLACE_EDITOR_KEYS: u32 = 7;
 /// plugin that names a key hears it, and a key handed back is not told to the plugins of
 /// [`PLACE_EDITOR_KEYS`] (FAR's `ECTL_PROCESSINPUT` runs them all again). Not run.
 pub const PLACE_EDITOR_FIRST_KEYS: u32 = 8;
+/// Not a menu: the masks of the files the plugin shows its own way (API 17, ADR-0038), an item each, in
+/// the program's masks: F3 on such a file goes to [`NcPlugin::open_file`](crate::NcPlugin::open_file)
+/// with [`OPEN_VIEW`](crate::OPEN_VIEW) first (Ctrl+Shift+F3 never), the quick view asks
+/// [`NcPlugin::view`](crate::NcPlugin::view). Not run.
+pub const PLACE_VIEW_MASKS: u32 = 9;

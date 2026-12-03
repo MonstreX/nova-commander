@@ -79,6 +79,30 @@ fn an_upload_takes_up_where_its_filepart_ends() {
     assert_eq!(host.progress.file_done, WHOLE.len() as u64);
 }
 
+/// Review of 3715898: a copy whose check passed but whose `.filepart` could not take its name counts as
+/// verified once after a Retry, and not at all when skipped.
+#[test]
+fn a_check_counts_only_when_its_file_ends_copied() {
+    let temp = tempfile::tempdir().unwrap();
+    let file = local_file(&temp, "v.bin", WHOLE);
+    for (session, answer, counted) in [
+        ("resume-verify-retry", Answer::Retry, 1),
+        ("resume-verify-skip", Answer::Skip, 0),
+    ] {
+        let root = tree::root(session);
+        let denied = std::io::ErrorKind::PermissionDenied;
+        tree::fail_call("rename", &root.join("v.bin.filepart"), denied, 1);
+        let mut request = resuming(copy_into(&[&file], &root), Resume::On);
+        request.keep.verify = true;
+        let mut host = Script {
+            replies: VecDeque::from([Reply::once(answer)]),
+            ..Script::default()
+        };
+        let report = run(&request, &mut host);
+        assert_eq!(report.verified, counted, "{session}: {report:?}");
+    }
+}
+
 #[test]
 fn a_download_takes_up_where_its_filepart_ends() {
     let root = tree::root("resume-down");

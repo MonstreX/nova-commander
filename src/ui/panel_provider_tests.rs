@@ -278,6 +278,42 @@ fn the_parent_row_shows_its_dots_in_a_first_own_column() {
     );
 }
 
+/// A notice (owner 2026-12-03: the verification's result) stands in the status line in place of the
+/// current entry's, cut to the line; gone, the entry's line is back.
+#[test]
+fn a_notice_stands_in_the_status_line() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut panel = Panel::new(VfsPath::local(temp.path()));
+    panel.entries = vec![with_texts("readme.txt", &[], "")];
+    panel.cursor = 0;
+    let mode = PanelModes::default().spec(ViewMode::Full).clone();
+    let status = |panel: &mut Panel| {
+        let mut terminal = Terminal::new(TestBackend::new(40, 8)).unwrap();
+        terminal
+            .draw(|frame| {
+                let look = Look {
+                    focused: true,
+                    highlighting: None,
+                    now: std::time::SystemTime::now(),
+                    mode: &mode,
+                };
+                draw(frame, frame.area(), panel, &look, 40);
+            })
+            .unwrap();
+        (0..40)
+            .map(|x| terminal.backend().buffer()[(x, 6)].symbol().to_string())
+            .collect::<String>()
+    };
+    panel.notice = Some(format!("Verified: 3 files, {}", "x".repeat(60)));
+    let shown = status(&mut panel);
+    assert!(shown.starts_with("║Verified: 3 files, xxx"), "{shown}");
+    assert!(!shown.contains("readme"), "{shown}");
+    assert_eq!(shown.chars().count(), 40, "cut to the line");
+    panel.notice = None;
+    let back = status(&mut panel);
+    assert!(back.contains("readme.txt"), "{back}");
+}
+
 /// The rows of a panel with ".." and one entry in a plugin's mode "C0,C1" of `widths`.
 fn own_mode_rows(widths: &str) -> Vec<String> {
     let temp = tempfile::tempdir().unwrap();

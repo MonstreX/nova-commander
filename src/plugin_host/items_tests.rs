@@ -20,6 +20,35 @@ fn the_items_are_asked_again_and_a_change_is_told() {
     assert_eq!(host.plugins[0].commands, ["One", "Two"]);
 }
 
+/// Review M9: one plugin asked for its items by its name (its window closed), the answer taken as it
+/// comes; a name no plugin has asks none.
+#[test]
+fn one_plugin_is_asked_for_its_items_by_name() {
+    let plugins = plugins_with_probe(|_| {});
+    let commands = plugins.path().join("probe").join("commands.txt");
+    std::fs::write(&commands, "One").unwrap();
+    let mut host = load(plugins.path(), &|_| true);
+    let name = host.plugins[0].name.clone();
+    std::fs::write(&commands, "One\nTwo").unwrap();
+    host.ask_items_of("no such plugin");
+    assert!(
+        host.plugins[0].items_asked.is_none(),
+        "another name: not asked"
+    );
+    assert!(!host.pump_items());
+    assert_eq!(host.plugins[0].commands, ["One"]);
+    host.ask_items_of(&name);
+    assert!(host.plugins[0].items_asked.is_some(), "asked");
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    while !host.pump_items() {
+        assert!(std::time::Instant::now() < deadline, "the answer");
+        let _ = host.take_event();
+        std::thread::yield_now();
+    }
+    assert_eq!(host.plugins[0].commands, ["One", "Two"]);
+    assert!(host.plugins[0].items_asked.is_none(), "answered");
+}
+
 #[test]
 #[cfg(any(windows, target_os = "linux"))]
 fn a_busy_plugin_is_waited_for_a_while_only_and_its_answer_taken_later() {
@@ -62,7 +91,7 @@ fn a_busy_plugin_takes_none_of_the_others_wait() {
     let temp = tempfile::tempdir().unwrap();
     for (folder, name, commands) in [("a", "one", "Stubborn"), ("b", "two", "Old")] {
         let manifest =
-            format!(r#"{{"name": "{name}", "version": "1", "api": 16, "library": "probe"}}"#);
+            format!(r#"{{"name": "{name}", "version": "1", "api": 18, "library": "probe"}}"#);
         let place = super::super::tests::install_probe(temp.path(), folder, &manifest);
         std::fs::write(place.join("commands.txt"), commands).unwrap();
     }

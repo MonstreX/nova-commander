@@ -149,7 +149,7 @@ fn shift_f2_lists_the_plugins_help_and_enter_opens_one() {
     };
     for name in ["hlpzeta", "hlpalign", "hlpquiet", "hlpbare"] {
         let manifest =
-            format!(r#"{{"name": "{name}", "version": "1", "api": 16, "library": "probe"}}"#);
+            format!(r#"{{"name": "{name}", "version": "1", "api": 18, "library": "probe"}}"#);
         install_probe(&plugins, name, &manifest);
     }
     help("hlpzeta", ".PluginContents=Zeta plugin");

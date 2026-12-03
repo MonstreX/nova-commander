@@ -274,7 +274,7 @@ fn the_menus_filter_does_nothing_on_the_info_panel() {
     app.handle_overlay_key(
         Overlay::Menu(crate::app::MenuState {
             menu: 2,
-            item: 12,
+            item: 13,
             no_tree: false,
             provider_modes: [0; 2],
         }),

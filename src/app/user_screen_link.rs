@@ -318,6 +318,13 @@ impl App {
         if let Some(line) = self.take_typed_line() {
             return self.start_detached(line, mode);
         }
+        // FAR: Shift+Enter on ".." opens the current folder, not the parent.
+        let panel = self.active_panel();
+        if panel.current().is_some_and(|entry| entry.is_parent)
+            && let Some(folder) = panel.path.as_local().map(Path::to_path_buf)
+        {
+            return self.open_by_system(folder, msg!(UserOpen, "Open").text());
+        }
         self.classify_current(move |app, path, program| match program {
             Some(ProgramStart::File) => {
                 app.start_detached(path.text().into_owned(), StartMode { file: true, ..mode })

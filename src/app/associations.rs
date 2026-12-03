@@ -125,7 +125,12 @@ impl App {
         let settings = &self.config.viewer_settings;
         let external = (mode == AssocMode::AltView) != settings.use_external;
         let command = settings.external_command.clone();
-        if !(external && self.run_external(&command, AssocMode::View)) {
+        if external && self.run_external(&command, AssocMode::View) {
+            return;
+        }
+        // A plugin that shows the file its own way where the program's viewer would (API 17,
+        // PictureView's viewer hook; review I5: it went before the external viewer); Ctrl+Shift+F3 never.
+        if !self.view_by_plugins() {
             self.open_viewer();
         }
     }

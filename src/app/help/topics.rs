@@ -124,6 +124,8 @@ impl App {
             Screen::Viewer(_) => Topic::Viewer,
             Screen::Editor(_) => Topic::Editor,
             Screen::Panels => self.panels_topic(),
+            // Its F1 is its plugin's (ADR-0038).
+            Screen::Plugin(_) => return,
         };
         self.open_help(topic.name());
     }

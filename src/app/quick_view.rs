@@ -16,6 +16,7 @@ use super::App;
 use super::associations::AssocMode;
 use super::command::Side;
 use super::metasymbols::PanelFacts;
+use super::quick_view_plugin::{PluginShown, Pumped};
 use super::quick_view_text::{FileText, viewer_move};
 use crate::editor::view::Move;
 use crate::jobs::folder_info::{Counted, InfoCount};
@@ -47,6 +48,11 @@ pub enum Showing {
     File {
         type_name: Option<String>,
         text: Box<FileText>,
+    },
+    /// A disk's file of plugins' view masks, drawn by them (API 17, ADR-0038 §5).
+    Plugin {
+        type_name: Option<String>,
+        shown: Box<PluginShown>,
     },
 }
 
@@ -174,20 +180,36 @@ impl App {
         };
         let shown = self.panels[side.index()].visible;
         let target = self.quick_view_target(side).filter(|_| shown);
+        let size = self.quick_view_cells(side);
+        let new = target.filter(|(path, _)| {
+            let view = self.quick_view.as_ref();
+            view.and_then(|view| view.shown.as_ref())
+                .is_none_or(|shown| shown.path != *path)
+        });
+        // A disk's file of plugins' view masks: theirs first.
+        let viewing = (new.as_ref())
+            .filter(|(_, folder)| !folder)
+            .and_then(|(path, _)| path.as_local())
+            .and_then(|local| local.file_name())
+            .map(|name| self.plugins_viewing(&name.text()))
+            .unwrap_or_default();
         let Some(view) = &mut self.quick_view else {
             return false;
         };
         let mut changed = false;
-        if let Some((path, folder)) = target
-            && view.shown.as_ref().is_none_or(|shown| shown.path != path)
-        {
+        if let Some((path, folder)) = new {
+            let name = path.file_name().unwrap_or_default();
             let what = if folder {
                 Showing::Folder {
                     count: InfoCount::start(path.clone()),
                     seen: Counted::default(),
                 }
+            } else if let (false, Some(local)) = (viewing.is_empty(), path.as_local()) {
+                Showing::Plugin {
+                    type_name: view.type_name(&name),
+                    shown: Box::new(PluginShown::new(local.to_path_buf(), viewing)),
+                }
             } else {
-                let name = path.file_name().unwrap_or_default();
                 Showing::File {
                     type_name: view.type_name(&name),
                     text: Box::new(FileText::open(path.clone())),
@@ -196,16 +218,45 @@ impl App {
             view.shown = Some(Shown { path, what });
             changed = true;
         }
-        match view.shown.as_mut().map(|shown| &mut shown.what) {
-            Some(Showing::Folder { count, seen }) => {
+        let Some(shown) = view.shown.as_mut() else {
+            return changed;
+        };
+        match &mut shown.what {
+            Showing::Folder { count, seen } => {
                 let now = count.now();
                 changed |= now != *seen;
                 *seen = now;
             }
-            Some(Showing::File { text, .. }) => changed |= text.pump(),
-            None => {}
+            Showing::File { text, .. } => changed |= text.pump(),
+            Showing::Plugin {
+                type_name,
+                shown: by,
+            } => {
+                match by.pump(&self.plugins.host, size) {
+                    Pumped::Same => {}
+                    Pumped::Drawn => changed = true,
+                    // None of them: the program's own quick view of the file.
+                    Pumped::Passed => {
+                        shown.what = Showing::File {
+                            type_name: type_name.take(),
+                            text: Box::new(FileText::open(shown.path.clone())),
+                        };
+                        changed = true;
+                    }
+                }
+            }
         }
         changed
+    }
+
+    /// The quick view's area for a file's contents on `side`, in cells: inside its frame, above its
+    /// separator and name (as last drawn; 40 x 20 before).
+    fn quick_view_cells(&self, side: Side) -> (u16, u16) {
+        self.mouse.areas[side.index()]
+            .as_ref()
+            .map_or((40, 20), |area| {
+                (area.width.saturating_sub(2), area.height.saturating_sub(4))
+            })
     }
 
     /// FAR's `QuickView::ProcessKey` on an active quick view: F3 and Num5 view the other panel's item,
@@ -300,7 +351,7 @@ impl App {
     pub fn quick_view_next_page(&self) -> Option<&'static str> {
         match &self.quick_view.as_ref()?.shown.as_ref()?.what {
             Showing::File { text, .. } => Some(text.next_code_page()),
-            Showing::Folder { .. } => None,
+            Showing::Folder { .. } | Showing::Plugin { .. } => None,
         }
     }
 
@@ -313,7 +364,7 @@ impl App {
         match view.shown.as_ref()? {
             Shown {
                 path,
-                what: Showing::File { .. },
+                what: Showing::File { .. } | Showing::Plugin { .. },
             } => path.file_name(),
             _ => None,
         }

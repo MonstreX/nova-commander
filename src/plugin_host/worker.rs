@@ -61,7 +61,8 @@ pub(super) enum Job {
     /// answer comes as [`Event::Key`]).
     OpenFile {
         path: PathBuf,
-        alternative: bool,
+        /// How it is offered (`OPEN_*`: Enter, Ctrl+PgDn, F3).
+        how: u32,
         folder: Option<PathBuf>,
         side: usize,
         serial: u64,
@@ -159,6 +160,13 @@ pub(super) enum Job {
         path: PathBuf,
         reply: Sender<Option<String>>,
     },
+    /// A disk's file of its view masks drawn in the quick view's area of `size` cells (API 17,
+    /// ADR-0038 §5); the quick view looks for the answer at its ticks.
+    QuickView {
+        path: PathBuf,
+        size: (u16, u16),
+        reply: Sender<ffi::QuickViewed>,
+    },
 }
 
 /// A plugin's thread: it loads the library, then runs the jobs sent to it until the host drops.
@@ -202,6 +210,7 @@ impl std::fmt::Debug for Job {
             Self::Synchro(param) => write!(formatter, "Synchro({param})"),
             Self::EditorKey { key, .. } => write!(formatter, "EditorKey({key})"),
             Self::SearchOpen { path, .. } => write!(formatter, "SearchOpen({})", path.display()),
+            Self::QuickView { path, .. } => write!(formatter, "QuickView({})", path.display()),
         }
     }
 }

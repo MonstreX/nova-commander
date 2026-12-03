@@ -6,7 +6,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use crate::api::{
     NcStr, PLACE_COMMANDS, PLACE_CONFIG, PLACE_DISKS, PLACE_EDITOR, PLACE_EDITOR_FIRST_KEYS,
-    PLACE_EDITOR_KEYS, PLACE_FILE_MASKS, PLACE_FIND_LIST, PLACE_PREFIXES,
+    PLACE_EDITOR_KEYS, PLACE_FILE_MASKS, PLACE_FIND_LIST, PLACE_PREFIXES, PLACE_VIEW_MASKS,
 };
 use crate::{CHANGED, Plugin, State, panic_text, state};
 
@@ -29,6 +29,7 @@ pub(crate) unsafe extern "C" fn item_count<P: Plugin>(raw: *mut c_void, place: u
         PLACE_EDITOR => plugin.editor_items(),
         PLACE_EDITOR_KEYS if plugin.takes_editor_keys() => vec![String::new()],
         PLACE_EDITOR_FIRST_KEYS => plugin.editor_first_keys(),
+        PLACE_VIEW_MASKS => plugin.view_masks(),
         _ => Vec::new(),
     }))
     .unwrap_or_default();

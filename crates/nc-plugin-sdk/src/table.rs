@@ -7,7 +7,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use crate::api::{self, API_VERSION, NcHost, NcPlugin, NcPluginInfo, NcStr};
 use crate::{
     Host, Kept, Plugin, State, editor, files, get, items, keys, lang, open, own_ops, panel,
-    program, put, state, transfer,
+    program, put, state, transfer, window,
 };
 
 unsafe extern "C" fn info<P: Plugin>(raw: *mut c_void) -> NcPluginInfo {
@@ -101,6 +101,7 @@ pub unsafe fn entry<P: Plugin>(host: *const NcHost) -> *const NcPlugin {
         language: lang::language::<P>,
         transfer_settings: transfer::transfer_settings::<P>,
         checksum: transfer::checksum::<P>,
+        view: window::view::<P>,
     }));
     let state = Box::into_raw(Box::new(State {
         table,

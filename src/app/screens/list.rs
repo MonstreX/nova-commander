@@ -135,6 +135,7 @@ impl App {
         let mut lines = vec![task.target.text().into_owned()];
         if let Some(report) = task.report() {
             lines.extend(report_lines(report));
+            lines.extend(crate::app::notice::verified_line(report));
         }
         let (failed, topic) = (task.status() == Status::Failed, report_topic(task.report()));
         let retry = task.retry_request();

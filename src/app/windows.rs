@@ -55,7 +55,7 @@ fn unsaved(screen: &Screen) -> bool {
     match screen {
         Screen::Viewer(viewer) => viewer.typed_bytes().is_some_and(|bytes| !bytes.is_empty()),
         Screen::Editor(editor) => editor.text.is_changed(),
-        Screen::Panels => false,
+        Screen::Panels | Screen::Plugin(_) => false,
     }
 }
 
@@ -63,6 +63,14 @@ fn line_of(id: u64, screen: &Screen) -> Option<WindowLine> {
     let (kind, path) = match screen {
         Screen::Viewer(viewer) => (msg!(ScreensView, "View").text(), &viewer.path),
         Screen::Editor(editor) => (msg!(ScreensEdit, "Edit").text(), &editor.path),
+        Screen::Plugin(window) => {
+            return Some(WindowLine {
+                id,
+                kind: msg!(ScreensPlugin, "Plugin").text(),
+                modified: false,
+                name: window.title.clone(),
+            });
+        }
         Screen::Panels => return None,
     };
     Some(WindowLine {
@@ -76,7 +84,7 @@ fn line_of(id: u64, screen: &Screen) -> Option<WindowLine> {
 impl App {
     /// Every window with its number, the one in front first, then those behind from the one in front
     /// most lately (FAR's `m_windows` from its end).
-    fn all_windows(&self) -> impl Iterator<Item = (u64, &Screen)> {
+    pub(super) fn all_windows(&self) -> impl Iterator<Item = (u64, &Screen)> {
         let behind = self.windows.behind.iter().rev();
         std::iter::once((self.windows.front, &self.screen))
             .chain(behind.map(|(id, screen)| (*id, screen)))
@@ -105,7 +113,7 @@ impl App {
             match screen {
                 Screen::Viewer(viewer) => viewer.syntax_again(),
                 Screen::Editor(editor) => editor.text.syntax_mut().again(),
-                Screen::Panels => {}
+                Screen::Panels | Screen::Plugin(_) => {}
             }
         }
     }
@@ -149,11 +157,21 @@ impl App {
 
     /// Whether a viewer or an editor has `path` open (a plugin's file's copy stays while one has).
     pub(super) fn window_open_on(&self, path: &std::path::Path) -> bool {
-        (self.all_windows()).any(|(_, screen)| match screen {
+        self.window_on_file(path).is_some()
+    }
+
+    /// The viewer or the editor that has `path` open, the one in front first.
+    pub(super) fn window_on_file(&self, path: &std::path::Path) -> Option<u64> {
+        let on = |screen: &Screen| match screen {
             Screen::Viewer(viewer) => viewer.path == path,
             Screen::Editor(editor) => editor.path == path,
-            Screen::Panels => false,
-        })
+            Screen::Panels | Screen::Plugin(_) => false,
+        };
+        let front = self.front_window();
+        if on(&self.screen) {
+            return Some(front);
+        }
+        (self.all_windows()).find_map(|(id, screen)| on(screen).then_some(id))
     }
 
     /// FAR's `GetCanLoseFocus` of the window in front: false for a modal viewer or editor, and while
@@ -161,6 +179,11 @@ impl App {
     pub fn front_can_lose_focus(&self) -> bool {
         // The key after Ctrl+O only ends the user screen (review C7: F12 or Ctrl+Tab went on).
         if self.layout.backdrop {
+            return false;
+        }
+        // A plugin's window waits for its plugin's call, as FAR's modal plugins (ADR-0038): nothing is
+        // switched to while one is up, a viewer it opened too.
+        if self.plugin_window_up() {
             return false;
         }
         match &self.screen {
@@ -175,6 +198,7 @@ impl App {
                     && editor.pending.is_none()
                     && !self.edits_extracted(&editor.path)
             }
+            Screen::Plugin(_) => false,
         }
     }
 
@@ -188,7 +212,7 @@ impl App {
         match &self.screen {
             Screen::Viewer(viewer) => viewer.holds_paint(),
             Screen::Editor(editor) => editor.text.syntax().holds_paint(),
-            Screen::Panels => false,
+            Screen::Panels | Screen::Plugin(_) => false,
         }
     }
 
@@ -350,7 +374,7 @@ impl App {
                     self.close_editor();
                 }
                 Screen::Viewer(_) => self.ask_viewer_bytes(),
-                Screen::Panels => {}
+                Screen::Panels | Screen::Plugin(_) => {}
             }
             return;
         }
@@ -379,6 +403,21 @@ impl App {
         }
         self.finish_quit();
         true
+    }
+}
+
+std::thread_local! {
+    /// The tests' Alt+F9 presses, counted instead of the console's window changed.
+    pub(super) static VIDEO_MODE_TOGGLES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Alt+F9 (FAR's `SetVideoMode`): the console's window maximized or back to its size; in the tests
+/// only counted (the window running them stays as it is).
+pub(super) fn toggle_video_mode() {
+    if cfg!(test) {
+        VIDEO_MODE_TOGGLES.with(|count| count.set(count.get() + 1));
+    } else {
+        crate::platform::process::toggle_console_maximized();
     }
 }
 

@@ -14,7 +14,7 @@ use crate::plugin_host::run::opened;
 fn probe_named(name: &str, disks: &str) -> (tempfile::TempDir, PluginHost) {
     let temp = tempfile::tempdir().unwrap();
     let manifest =
-        format!(r#"{{"name": "{name}", "version": "1", "api": 16, "library": "probe"}}"#);
+        format!(r#"{{"name": "{name}", "version": "1", "api": 18, "library": "probe"}}"#);
     let place = install_probe(temp.path(), name, &manifest);
     std::fs::write(place.join("disks.txt"), disks).unwrap();
     let host = load(temp.path(), &|_| true);

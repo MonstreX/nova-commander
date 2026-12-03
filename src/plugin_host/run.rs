@@ -31,6 +31,7 @@ fn items(loaded: &Loaded) -> PluginItems {
         configs: loaded.quiet_items(PLACE_CONFIG),
         prefixes: loaded.quiet_items(PLACE_PREFIXES),
         file_masks: loaded.quiet_items(PLACE_FILE_MASKS),
+        view_masks: loaded.quiet_items(nc_plugin_api::PLACE_VIEW_MASKS),
         find_list: !loaded.quiet_items(PLACE_FIND_LIST).is_empty(),
         editor: loaded.quiet_items(PLACE_EDITOR),
         editor_keys: EditorKeys {
@@ -145,6 +146,10 @@ fn run_job(loaded: &Loaded, plugin: &str, job: Job) -> Option<Event> {
             side,
             serial,
         } => Some(created(loaded, plugin, &files, (side, serial))),
+        Job::QuickView { path, size, reply } => {
+            let _ = reply.send(loaded.quick_view(&path, size));
+            None
+        }
         Job::SearchOpen { path, reply } => {
             super::search_open::answer(loaded, &path, &reply);
             None
@@ -334,13 +339,13 @@ fn asked(loaded: &Loaded, plugin: &str, job: Job) -> Option<Event> {
         ),
         Job::OpenFile {
             path,
-            alternative,
+            how,
             folder,
             side,
             serial,
         } => (
             (side, serial),
-            loaded.open_file(&path, u32::from(alternative), folder.as_deref()),
+            loaded.open_file(&path, how, folder.as_deref()),
         ),
         Job::FindList {
             found,

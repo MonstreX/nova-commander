@@ -12,7 +12,7 @@ use crate::vfs::VfsPath;
 fn rows(view: &QuickView, width: u16, height: u16) -> Vec<String> {
     let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
     terminal
-        .draw(|frame| draw(frame, frame.area(), view, true))
+        .draw(|frame| draw(frame, frame.area(), view, true, &Roles::new()))
         .unwrap();
     let buffer = terminal.backend().buffer();
     (0..height)

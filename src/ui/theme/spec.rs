@@ -34,6 +34,8 @@ impl ThemeFile {
 #[derive(Clone, Debug)]
 pub struct Colors {
     pub given: Vec<Option<Style>>,
+    /// The plugins' colour roles a theme gives (ADR-0038 §3): `plugins.<plugin>.<role>`.
+    pub plugins: HashMap<String, Style>,
     pub problems: Vec<String>,
 }
 
@@ -41,6 +43,7 @@ impl Colors {
     pub fn empty() -> Self {
         Self {
             given: vec![None; Role::ALL.len()],
+            plugins: HashMap::new(),
             problems: Vec::new(),
         }
     }
@@ -50,6 +53,15 @@ impl Colors {
         let mut roles: Vec<(&String, &String)> = file.colors.iter().collect();
         roles.sort();
         for (name, spec) in roles {
+            if name.starts_with(PLUGINS) {
+                match parse_spec(spec, &file.palette) {
+                    Ok(style) => drop(self.plugins.insert(name.clone(), style)),
+                    Err(error) => self
+                        .problems
+                        .push(format!("{}: {name}: {error}", file.name)),
+                }
+                continue;
+            }
             let Some(role) = Role::from_name(name) else {
                 self.problems
                     .push(format!("{}: unknown role \"{name}\"", file.name));
@@ -65,6 +77,9 @@ impl Colors {
         self
     }
 }
+
+/// The start of a plugin's colour role in a theme (ADR-0038 §3).
+pub const PLUGINS: &str = "plugins.";
 
 /// `"<fg> on <bg>"`, `"<fg>"` or `"on <bg>"`.
 pub fn parse_spec(spec: &str, palette: &HashMap<String, String>) -> Result<Style, String> {

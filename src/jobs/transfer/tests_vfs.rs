@@ -38,8 +38,10 @@ pub(super) fn copy_into(sources: &[&VfsPath], target: &VfsPath) -> Request {
 
 /// Nothing failed, left out or stopped (a new name beside the source is no trouble).
 pub(super) fn clean(report: &Report) {
+    // Where the cursor goes and what was verified are no troubles.
     let troubles = Report {
         renamed: None,
+        verified: 0,
         ..report.clone()
     };
     assert_eq!(troubles, Report::default());

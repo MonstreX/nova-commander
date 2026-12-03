@@ -36,12 +36,15 @@ mod panel_keys;
 mod program_calls;
 mod settings_calls;
 mod transfer_calls;
+mod view_calls;
+mod window_calls;
 
 pub use get_calls::{GetFiles, PutFiles};
 pub(super) use open_calls::exact;
 pub use panel_calls::{FileAnswer, FileCall, MOST_READ, sort_code, start_sort as sort_mode};
 pub use panel_keys::{KeyAnswer, KeyGo, KeyPress};
 pub use transfer_calls::SettingsAsk;
+pub use view_calls::QuickViewed;
 
 /// The most items a plugin puts in one of the program's menus; more are not asked for.
 const MOST_ITEMS: usize = 1000;
@@ -250,6 +253,9 @@ impl Loaded {
             texts: language_calls::texts,
             paste: program_calls::paste,
             encode: open_calls::encode,
+            window: window_calls::window,
+            colors: window_calls::colors,
+            open_file: window_calls::open_file,
         }));
         // SAFETY: the exported entry has the ABI's signature (the plugin was built against it); a function
         // pointer and a data pointer have one size on the systems the program runs on.

@@ -29,6 +29,7 @@ mod terminal_start;
 mod text;
 mod trash;
 mod variables;
+mod video_mode;
 mod volumes;
 mod watch;
 
@@ -76,6 +77,7 @@ pub use terminal_start::reopen_in_plain_console;
 pub use text::{from_local_time, local_time};
 pub use trash::{can_recycle, has_recycle_bin, move_to_trash, recycle_bin_capacity};
 pub use variables::expand_variables;
+pub use video_mode::toggle_console_maximized;
 pub use volumes::{
     disk_size, drive_kind, free_space, on_local_disk, search_roots, system_facts, volume_facts,
     volume_of,

@@ -246,7 +246,8 @@ impl App {
         };
         let serial = self.wait_for_plugin(kind, &plugin_name, side, key);
         let to = (side.index(), serial);
-        (self.plugins.host).open_file(plugin, (&path, alternative), folder.as_deref(), to);
+        let how = u32::from(alternative);
+        (self.plugins.host).open_file(plugin, (&path, how), folder.as_deref(), to);
         true
     }
 
@@ -317,6 +318,9 @@ impl App {
     fn passed_on(&mut self, wait: &KeyWait) -> bool {
         match &wait.kind {
             WaitKind::File { .. } => self.file_passed(wait),
+            WaitKind::View { path, next } => {
+                self.view_passed(wait.side, path.clone(), next.clone())
+            }
             // Not a share it goes up from: FAR's `ChangeDisk`, while the panels are as they were.
             WaitKind::ShareUp if self.still_where(wait) => self.open_drive_menu(wait.side),
             WaitKind::ShareUp => {}
@@ -372,7 +376,8 @@ impl App {
         let enter = KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE);
         let serial = self.wait_for_plugin(kind, &plugin_name, side, enter);
         let to = (side.index(), serial);
-        (self.plugins.host).open_file(index, (archive, false), far_folder.as_deref(), to);
+        let how = nc_plugin_api::OPEN_ENTER;
+        (self.plugins.host).open_file(index, (archive, how), far_folder.as_deref(), to);
     }
 
     /// The archive of a found object opened: over the archive's entry `name`, in `folder` inside it

@@ -22,6 +22,7 @@ mod places;
 mod plugin;
 mod texts;
 mod transfer;
+mod window;
 
 pub use abi::ABI;
 pub use dialog::*;
@@ -35,6 +36,7 @@ pub use places::*;
 pub use plugin::*;
 pub use texts::*;
 pub use transfer::*;
+pub use window::*;
 
 /// The version of this ABI. A plugin built for another version is not loaded. 2 (ADR-0019 §5): the host's
 /// [`NcHost::progress`] and [`NcHost::cancelled`]; 3 (ADR-0016 §10, addendum P6): the panels
@@ -55,8 +57,13 @@ pub use transfer::*;
 /// ([`NcHost::paste`]), a text written in a code page ([`NcHost::encode`]); 16 (ADR-0037, U5a): a
 /// panel's copies by the program ([`PANEL_PROGRAM_COPIES`]) with the plugin's transfer settings
 /// ([`NcPlugin::transfer_settings`], [`NcTransferSettings`], [`TRANSFER_ASK`]), the server's sum of a
-/// file ([`NcPlugin::checksum`]), the rights set ([`NcTimes::rights`]).
-pub const API_VERSION: u32 = 16;
+/// file ([`NcPlugin::checksum`]), the rights set ([`NcTimes::rights`]); 17 (ADR-0038, U6a): a plugin's
+/// own window ([`NcHost::window`], [`NcWindow`], [`NcCell`]), its colour roles ([`NcHost::colors`]),
+/// the program's viewer and editor on a file ([`NcHost::open_file`]), a plugin's view of a file in F3
+/// and the quick view ([`PLACE_VIEW_MASKS`], [`OPEN_VIEW`], [`NcPlugin::view`]); 18 (ADR-0038 §7,
+/// U6j): a window's picture in real pixels, sixel or kitty's ([`NcPicture`],
+/// [`NcWindowEvent::picture`]).
+pub const API_VERSION: u32 = 18;
 
 /// The name of the function a plugin library exports: [`EntryFn`].
 pub const ENTRY: &str = "nc_plugin_entry";

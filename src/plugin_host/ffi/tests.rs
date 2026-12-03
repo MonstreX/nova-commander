@@ -276,6 +276,7 @@ fn table(version: u32, size: usize) -> NcPlugin {
         language: no_language,
         transfer_settings: no_transfer_settings,
         checksum: no_checksum,
+        view: no_view,
     }
 }
 
@@ -299,6 +300,16 @@ unsafe extern "C" fn no_checksum(
     _sum: *mut NcStr,
 ) -> i32 {
     nc_plugin_api::ERROR_UNSUPPORTED
+}
+
+unsafe extern "C" fn no_view(
+    _state: *mut c_void,
+    _path: NcStr,
+    _width: u32,
+    _height: u32,
+    _cells: *mut nc_plugin_api::NcCell,
+) -> i32 {
+    nc_plugin_api::VIEW_PASS
 }
 
 #[test]

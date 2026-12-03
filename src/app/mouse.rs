@@ -143,7 +143,7 @@ pub(super) struct Hold {
 
 impl App {
     /// A mouse record; true when the screen may have changed.
-    pub fn handle_mouse(&mut self, mouse: Mouse) -> bool {
+    pub(super) fn mouse_input(&mut self, mouse: Mouse) -> bool {
         // Explorer's menu pending: the buttons let go take it, wherever they are let go.
         let context_menu = !mouse.buttons.any() && std::mem::take(&mut self.mouse.context_menu);
         if self.mouse.enabled

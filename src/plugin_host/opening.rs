@@ -86,20 +86,40 @@ impl PluginHost {
     pub fn open_file(
         &self,
         plugin: usize,
-        (path, alternative): (&Path, bool),
+        (path, how): (&Path, u32),
         folder: Option<&Path>,
         (side, serial): (usize, u64),
     ) {
         if let Some(plugin) = self.plugins.get(plugin) {
             let job = Job::OpenFile {
                 path: PathBuf::from(path),
-                alternative,
+                how,
                 folder: folder.map(Path::to_path_buf),
                 side,
                 serial,
             };
             plugin.send_waited(serial, job);
         }
+    }
+
+    /// The disk's file `path` drawn by the plugin `plugin` in the quick view's `size` cells (API 17):
+    /// its answer comes on the receiver, looked at by the quick view's ticks; none when the plugin is
+    /// gone.
+    pub fn quick_view(
+        &self,
+        plugin: usize,
+        path: &Path,
+        size: (u16, u16),
+    ) -> Option<std::sync::mpsc::Receiver<super::ffi::QuickViewed>> {
+        let plugin = self.plugins.get(plugin)?;
+        let (reply, answer) = std::sync::mpsc::channel();
+        let job = Job::QuickView {
+            path: PathBuf::from(path),
+            size,
+            reply,
+        };
+        plugin.worker.send(job)?;
+        Some(answer)
     }
 
     /// Shift+F1's `sources` (paths on a disk, taken from `from`) put into a new panel of the plugin

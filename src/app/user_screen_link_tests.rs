@@ -85,6 +85,31 @@ fn shift_enter_runs_nothing_where_the_interpreter_cannot_stand() {
     );
 }
 
+/// FAR: Shift+Enter on ".." opens the panel's own folder, not the parent. The folder is gone here, so
+/// the opening fails and says so: had the parent (which is there) been asked, nothing would.
+#[cfg(windows)]
+#[test]
+fn shift_enter_on_the_parent_entry_opens_the_current_folder() {
+    let temp = tempfile::tempdir().unwrap();
+    let inner = temp.path().join("inner");
+    std::fs::create_dir(&inner).unwrap();
+    let mut app = app_in(&inner);
+    assert!(
+        app.active_panel()
+            .current()
+            .is_some_and(|entry| entry.is_parent)
+    );
+    std::fs::remove_dir(&inner).unwrap();
+
+    app.run_in_new_window();
+    crate::app::waiting::finish_waiting(&mut app);
+
+    let Some(super::super::Overlay::Dialog(Dialog::Message { error, .. })) = &app.overlay else {
+        panic!("the gone folder was not asked");
+    };
+    assert!(*error);
+}
+
 /// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
 #[cfg(windows)]
 #[test]

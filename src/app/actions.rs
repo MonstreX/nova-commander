@@ -52,6 +52,7 @@ impl App {
             Command::Filter => self.open_filters_menu(),
             Command::FindFile => self.open_find_file(),
             Command::FindFolder => self.open_folder_tree(),
+            Command::VideoMode => super::windows::toggle_video_mode(),
             Command::EditNew => self.ask_edit_new(),
             Command::ChooseTheme => self.choose_theme(),
             Command::Languages => self.choose_languages(),

@@ -15,7 +15,7 @@ const PROGRESS_REDRAW: Duration = Duration::from_millis(200);
 /// The steps in their order: problems found at the start reported first; the command line's output, the
 /// tasks and the panels before the work that waits on them; what was remembered before what reads it;
 /// the dialogs held back once the work that held them has ended; the guest's screen last.
-const PUMPS: [Pump; 31] = [
+const PUMPS: [Pump; 32] = [
     |app| {
         app.report_theme_problems();
         false
@@ -58,6 +58,8 @@ const PUMPS: [Pump; 31] = [
     // After the editor's save: quitting goes on once the window it asked about is answered.
     App::pump_quitting,
     App::pump_plugins,
+    // After the plugins' events: a window of a plugin's opened there asks its first frame.
+    App::pump_plugin_window,
     // far2l's task list read again each second.
     App::pump_process_list,
     // `sudo`'s password for the helper, asked over what is in front.

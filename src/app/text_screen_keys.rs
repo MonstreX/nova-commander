@@ -60,7 +60,7 @@ impl App {
                     &mut self.config.editor_settings.show_title_bar,
                 ),
             ),
-            Screen::Panels => return,
+            Screen::Panels | Screen::Plugin(_) => return,
         };
         let (own, all) = if keys { (own.0, all.0) } else { (own.1, all.1) };
         *own = !*own;

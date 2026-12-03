@@ -339,11 +339,12 @@ impl App {
             return;
         };
         let title = task.kind.title();
+        let target = task.target.clone();
         let report = task.report().cloned().unwrap_or_default();
         let retry = task.retry_request();
         // Seen ending in front: it needs no place in the Screens list.
         self.tasks.remove(id);
-        self.finish_operation(title, &report, retry);
+        self.finish_operation((title, &target), &report, retry);
         self.go_to_renamed(report.renamed.as_ref());
         if let Some((_, place)) = self.work.attributes_menu.take_if(|(task, _)| *task == id)
             && !self.screen_busy()

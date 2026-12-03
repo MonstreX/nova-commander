@@ -10,6 +10,13 @@ far2l-source/
 # Integrity Checker's sources, the checksums plugin's model (GPL: its behaviour only, ADR-0035):
 # git clone --depth 1 https://github.com/lazyhamster/IntChecker intchecker-source
 intchecker-source/
+# LookDBF's sources, the dbf plugin's model (BSD-3: its behaviour and texts; U6):
+# git clone --depth 1 https://github.com/Vertigo093i/Far-LookDBF lookdbf-source
+lookdbf-source/
+# PictureView 3's sources, the pictures plugin's model (BSD-3: its behaviour and texts; U6):
+# git clone --depth 1 --filter=blob:none --sparse https://github.com/FarPluginsArchive/farplug-Maximus-archive picview-source
+# (then: git -C picview-source sparse-checkout set PicView3)
+picview-source/
 # Colorer's sources (MIT: its engine is ported, ADR-0024) and its schemes (LGPL: shipped as data):
 # git clone --depth 1 https://github.com/colorer/Colorer-library colorer-source
 # git clone --depth 1 https://github.com/colorer/FarColorer farcolorer-source

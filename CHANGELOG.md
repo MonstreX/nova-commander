@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.1.0-alpha.10 - 2026-12-03
+
+- **DBF tables** (a new plugin after FAR's LookDBF): F3 or Enter on a `.dbf` file opens the table in a
+  window of its own - dBase III / IV / 5, FoxPro and Visual FoxPro with their memo files, code pages,
+  null flags and variable-length fields. LookDBF's keys: moving, hiding, narrowing and renaming
+  columns, marking records, sums of the numeric fields, the structure (F2); editing a field or a
+  record, deleting and restoring, packing; search with masks and by up to two conditions, replace;
+  export to text, HTML or a new DBF table, sorted by up to three fields, and import of another table;
+  templates beside the table, the `dbf:` prefix with LookDBF's options, help in English and Russian.
+- **Pictures** (a new plugin after FAR's PictureView): BMP, GIF, JPEG, PNG and APNG, WebP, TIFF with
+  its pages, ICO, TGA, QOI, PNM, DDS, HDR, EXR and farbfeld open in a window of their own, decoded in
+  the background; animations play. Drawn in character cells with 24-bit colours everywhere, and in real
+  pixels where the terminal draws them (sixel in Windows Terminal, foot, mlterm, mintty; kitty's
+  protocol in kitty, WezTerm, Ghostty). PictureView's keys and mouse: the panel's next and previous
+  pictures, fit / fill / 100% / zoom, scrolling and dragging, marking files, full screen, the title and
+  quick view templates; quick view (Ctrl+Q) shows pictures too. Settings under PictureView's names,
+  help in English and Russian.
+- **Alt+F9** maximizes the console's window or gives it back its size, as in FAR, from any window
+  (Commands > Video mode too); in Windows Terminal its window is maximized.
+- Shift+Enter on ".." opens the panel's own folder in Explorer, as in FAR.
+- A file a plugin opens in the viewer or the editor shows the plugin's title and code page, and the
+  editor's question about a read-only file no longer leaves the plugin waiting.
+- Plugins are built for plugin API 18 (a plugin's own window, its view of a file in F3 and quick view,
+  real pixels).
+
 ## 0.1.0-alpha.9 - 2026-12-03
 
 - **NetWay copies like the disks**: F5 / F6 on a connected session (SFTP, FTP, SCP, WebDAV, S3) go

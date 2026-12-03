@@ -28,6 +28,7 @@ mod own_ops;
 mod panel;
 mod panels;
 mod panics;
+mod picture;
 mod program;
 mod put;
 mod settings;
@@ -35,6 +36,7 @@ pub mod sevenzip;
 pub mod system;
 mod table;
 mod transfer;
+mod window;
 
 pub use dialog::{Closed, Controls, Dialog, DialogEvent, DialogItem, ItemKind, Value, shown_width};
 pub use editor::{Block, EditorInfo, EditorLine, Position, Selection};
@@ -53,6 +55,10 @@ pub use program::{Screen, Synchro, Transfer};
 pub use put::PutRequest;
 pub use table::entry;
 pub use transfer::{NameCase, Resume, SettingsRequest, TextMode, TransferSettings};
+pub use window::{
+    Color, Frame, Graphics, MouseAction, MouseEvent, Picture, Protocol, Reply, Style, Viewed,
+    Window,
+};
 
 pub(crate) use kept::Kept;
 pub use panics::keep_panics;
@@ -122,6 +128,19 @@ pub trait Plugin: 'static {
     /// on such a file comes to [`Plugin::open_file`]. Asked as [`Plugin::prefixes`] is.
     fn file_masks(&self) -> Vec<String> {
         Vec::new()
+    }
+
+    /// The masks of the files it shows its own way (API 17): F3 on such a file comes to
+    /// [`Plugin::open_file`] with [`OpenHow::View`] (passed: the program's viewer), the quick view to
+    /// [`Plugin::quick_view`]. Asked as [`Plugin::prefixes`] is.
+    fn view_masks(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// The disk's file `path` of its view masks in the quick view's area: `frame` blank. A quiet call:
+    /// no window, answered at once ([`Viewed::NotReady`] while it reads the file elsewhere).
+    fn quick_view(&mut self, _path: &std::path::Path, _frame: &mut Frame<'_>) -> Viewed {
+        Viewed::Pass
     }
 
     /// `prefix:command` run from the command line (FAR's `OpenW` with `OPEN_COMMANDLINE`), `folder` the
@@ -462,7 +481,7 @@ struct State<P> {
     plugin: P,
     kept: Kept,
     /// The items of each place as the last `item_count` of that place told them.
-    labels: [Vec<String>; 9],
+    labels: [Vec<String>; 10],
     /// The entries the last `list` handed out (their texts in `kept`).
     entries: Vec<api::NcEntry>,
     /// The modes the last `panel_info` handed out (their texts in `kept`).

@@ -168,6 +168,9 @@ pub(crate) fn host(version: u32) -> NcHost {
         texts: crate::lang::tests::no_texts,
         paste: crate::program::tests::no_paste,
         encode: crate::program::tests::no_encode,
+        window: crate::window::tests::no_window,
+        colors: crate::window::tests::no_colors,
+        open_file: crate::window::tests::no_open_file,
     }
 }
 

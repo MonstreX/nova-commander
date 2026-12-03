@@ -1,0 +1,18 @@
+[package]
+name = "pictures"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Pictures: images shown in the console, zoomed, scrolled, paged and animated (FAR's PictureView)"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+nc-plugin-sdk = { path = "../../crates/nc-plugin-sdk" }
+image = { version = "0.25", default-features = false, features = ["bmp", "dds", "exr", "ff", "gif", "hdr", "ico", "jpeg", "png", "pnm", "qoi", "tga", "tiff", "webp"] }
+tiff = "0.11"
+
+[dev-dependencies]
+tempfile = "3.27.0"

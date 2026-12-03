@@ -316,19 +316,27 @@ impl App {
     }
 
     /// What is still marked was skipped, failed or not reached: it stays marked, as in FAR.
+    /// Nothing else to tell: the verification's result in the status line of the panel showing
+    /// `target` until a key (owner 2026-12-03).
     pub(super) fn finish_operation(
         &mut self,
-        title: &str,
+        (title, target): (&str, &Path),
         report: &Report,
         retry: Option<Request>,
     ) {
         self.reread_panels();
-        let lines = report_lines(report);
-        if !lines.is_empty() {
-            let failed = !report.failures.is_empty();
-            let topic = report_topic(Some(report));
-            self.show_dialog(report_dialog(title, lines, failed, retry, topic));
+        let mut lines = report_lines(report);
+        let verified = super::notice::verified_line(report);
+        if lines.is_empty() {
+            if let Some(line) = verified {
+                self.show_notice(target, line);
+            }
+            return;
         }
+        lines.extend(verified);
+        let failed = !report.failures.is_empty();
+        let topic = report_topic(Some(report));
+        self.show_dialog(report_dialog(title, lines, failed, retry, topic));
     }
 
     /// One item renamed or copied to a bare name: the active panel on its folder read again onto the

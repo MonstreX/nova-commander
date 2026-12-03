@@ -15,6 +15,7 @@ mod find_results;
 mod folder_tree;
 mod form;
 mod format;
+pub mod graphics;
 mod guest_frame;
 mod help;
 mod highlight;
@@ -27,6 +28,7 @@ mod panel_cells;
 mod panel_names;
 mod panel_title;
 mod plugin_menu;
+mod plugin_window;
 mod plugins_list;
 mod popup;
 mod quick_search;
@@ -269,6 +271,10 @@ fn draw_screen(frame: &mut Frame, area: Rect, app: &mut App) -> Option<Position>
         }
         Screen::Viewer(viewer) => text_view::draw_viewer(frame, area, viewer, held),
         Screen::Editor(editor) => text_view::draw_editor(frame, area, editor, held),
+        Screen::Plugin(window) => {
+            let colors = app.plugin_windows.colors.get(&window.plugin);
+            plugin_window::draw(frame, area, window, colors.map(Vec::as_slice))
+        }
         Screen::Panels => draw_main(frame, area, app),
     }
 }
@@ -391,7 +397,8 @@ fn draw_panels(frame: &mut Frame, area: Rect, app: &mut App) {
         } else if let (Some(rect), Some(view)) = (rect, &app.quick_view)
             && view_side == Some(index)
         {
-            quick_view::draw(frame, rect, view, index == active);
+            let roles = &app.plugin_windows.colors;
+            quick_view::draw(frame, rect, view, index == active, roles);
             app.mouse.areas[index] = Some(panel_area(rect, None));
         } else if let Some(rect) = rect {
             let shown = &app.panels[index];

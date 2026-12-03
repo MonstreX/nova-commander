@@ -23,6 +23,8 @@ pub struct PluginItems {
     pub prefixes: Vec<String>,
     /// The masks of the files it opens (Enter, Ctrl+PgDn).
     pub file_masks: Vec<String>,
+    /// The masks of the files it shows its own way in F3 and the quick view (API 17).
+    pub view_masks: Vec<String>,
     /// It takes Alt+F7's found files (FAR's `SetFindListW`).
     pub find_list: bool,
     /// In the editor's plugin commands menu (F11 in the editor, API 10).
@@ -63,6 +65,16 @@ impl PluginHost {
     pub fn language_changed(&self, name: &str) {
         for plugin in &self.plugins {
             plugin.worker.send(Job::Language(name.to_string()));
+        }
+    }
+
+    /// Plugin `name` asked for its items anew, its answer taken by [`PluginHost::pump_items`] (its
+    /// window closed: its settings may have changed there, review M9). One asked already stays asked.
+    pub fn ask_items_of(&mut self, name: &str) {
+        if let Some(plugin) = (self.plugins.iter_mut())
+            .find(|plugin| plugin.name == name && plugin.items_asked.is_none())
+        {
+            plugin.ask_items();
         }
     }
 
@@ -126,6 +138,7 @@ impl Plugin {
         self.configs = items.configs;
         self.prefixes = items.prefixes;
         self.file_masks = items.file_masks;
+        self.view_masks = items.view_masks;
         self.find_list = items.find_list;
         self.editor = items.editor;
         self.editor_keys = items.editor_keys;
@@ -139,6 +152,7 @@ impl Plugin {
             configs: self.configs.clone(),
             prefixes: self.prefixes.clone(),
             file_masks: self.file_masks.clone(),
+            view_masks: self.view_masks.clone(),
             find_list: self.find_list,
             editor: self.editor.clone(),
             editor_keys: self.editor_keys.clone(),

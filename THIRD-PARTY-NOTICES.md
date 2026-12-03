@@ -102,6 +102,17 @@ use, each under the MIT License or the Apache License 2.0 at the user's choice (
 normal --format "{p} {l}"`). It follows the behaviour of Integrity Checker, a FAR Manager plugin
 (github.com/lazyhamster/IntChecker, GPL 3); none of its code is taken.
 
+The plugin DBF tables (`plugins\dbf`) follows the behaviour, keys and texts of LookDBF, a FAR Manager plugin
+(github.com/Vertigo093i/Far-LookDBF; Copyright (c) 2003, Alexei Boltunov; Copyright (c) 2016, Andrew
+Nefedkin; the BSD 3-Clause License, its text as Far Manager's above); none of its code is taken.
+
+The plugin Pictures (`plugins\pictures`) follows the behaviour, keys and texts of PictureView, a FAR Manager
+plugin (Copyright (c) 2009 Skakov Pavel; Copyright (c) 2010 Maximus5; the BSD 3-Clause License, its text
+as Far Manager's above); none of its code is taken. It links `image`, `tiff` and the decoders they use,
+each under the MIT License, the Apache License 2.0, the zlib License or the Unlicense at the user's choice
+where several are given (`cargo tree -p pictures -e normal --format "{p} {l}"`), and `exr` and `lebe`
+under the BSD 3-Clause License (below).
+
 ### Apache License 2.0
 
 ```
@@ -352,6 +363,41 @@ Copyright (c) 2016-2021 Henry de Valence. All rights reserved.
 Copyright (c) 2017-2019 isis agora lovecruft. All rights reserved.
 Copyright (c) 2016-2017 Isis Agora Lovecruft, Henry de Valence. All rights reserved.
 Copyright (c) 2016-2024 Isis Agora Lovecruft. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+1. Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright
+notice, this list of conditions and the following disclaimer in the
+documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS
+IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
+TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED
+TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+### BSD 3-Clause License (`exr`, `lebe`)
+
+```
+Copyright (c) Contributors to the OpenEXR Project. All rights reserved.
+Copyright (c) Contributors to the exrs Project. All rights reserved.
+Copyright (c) 2022 Contributors to the lebe Project. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are

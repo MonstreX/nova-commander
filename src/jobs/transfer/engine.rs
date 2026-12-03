@@ -519,10 +519,14 @@ impl Run<'_> {
     ) -> Result<Option<T>, Stopped> {
         let objects: Vec<&VfsPath> = std::iter::once(path).chain(also).collect();
         loop {
+            // A check passed in a step that then failed (a `.filepart` not renamed) counts nothing:
+            // the step is retried or skipped whole (review of 3715898).
+            let verified = self.report.verified;
             let error = match op(self) {
                 Ok(value) => return Ok(Some(value)),
                 Err(error) => error,
             };
+            self.report.verified = verified;
             // A listing the task's cancel stopped (review of 19-2): the cancel, not a failure.
             let interrupted = error.kind() == io::ErrorKind::Interrupted
                 && self

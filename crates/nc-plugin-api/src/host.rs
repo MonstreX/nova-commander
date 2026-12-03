@@ -224,6 +224,29 @@ pub struct NcHost {
         bytes: *mut *const u8,
         len: *mut usize,
     ) -> i32,
+    /// The plugin's own full-screen window (API 17, ADR-0038): shown until its handler closes it or the
+    /// program does, the plugin's thread waiting in the call while the handler hears its events (as a
+    /// dialog's). 0 closed, -1 not shown (asked while the plugin starts, from another thread, the
+    /// window unreadable).
+    pub window: unsafe extern "C" fn(context: *mut c_void, window: *const NcWindow) -> i32,
+    /// The plugin's colour roles (API 17, ADR-0038 §3): `count` of them at `roles`, each a theme's name
+    /// and its default; a cell's `COLOR_ROLE | n` is role `n` of the last call, as the theme gives it
+    /// or else its default. 0, -1 from another thread.
+    pub colors:
+        unsafe extern "C" fn(context: *mut c_void, roles: *const NcColorRole, count: usize) -> i32,
+    /// The program's viewer or editor (`how`: [`OPEN_FILE_VIEW`], [`OPEN_FILE_EDIT`], maybe with
+    /// [`OPEN_FILE_CODE_PAGE`]) on the disk's file `path` (API 17; FAR's `Viewer` / `Editor`, modal), shown
+    /// over what is in front, the plugin's thread waiting until it closes; `title` its name (empty: the
+    /// file's). The answer in `*answer` when not null ([`OPEN_FILE_SAVED`]). 0, -1 not opened or from
+    /// another thread.
+    pub open_file: unsafe extern "C" fn(
+        context: *mut c_void,
+        path: NcStr,
+        title: NcStr,
+        how: u32,
+        code_page: u32,
+        answer: *mut u32,
+    ) -> i32,
 }
 
 /// [`NcHost::transfer`]'s flags: from the disk into the panel.

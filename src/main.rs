@@ -245,6 +245,8 @@ fn run(
     let mut focused = true;
     let mut input = Reader::default();
     let mut block_cursor = false;
+    let mut painter = ui::graphics::Painter::default();
+    app.plugin_windows.graphics = find_graphics();
     // A signal from outside (SIGTERM, SIGHUP) ends the loop as F10 does, without its questions.
     while !app.should_quit() && !platform::process::quit_signalled() {
         dirty |= app.tick();
@@ -253,6 +255,8 @@ fn run(
             save_setup(&mut app, settings_path, load_error.is_none());
         }
         signals.update(&mut app, focused)?;
+        // An animation's next picture encoded on its thread.
+        dirty |= painter.ready();
         let now = current_minute();
         if now != minute {
             // The clock in the corner.
@@ -262,7 +266,7 @@ fn run(
         // A viewer or an editor just opened is shown once its text is coloured (FAR's way: no plain
         // frame first); the screen before it stays meanwhile.
         if dirty && !app.holds_paint() {
-            if !draw(terminal, &mut app)? {
+            if !draw(terminal, &mut app, &mut painter)? {
                 break;
             }
             // After drawing: a draw is what takes up the theme chosen or moved over.
@@ -300,18 +304,44 @@ fn run(
 
 /// The screen drawn; false when the terminal went away under a signal from outside (the program then
 /// ends as told, its settings saved: review of the Linux implementation B3).
-fn draw(terminal: &mut DefaultTerminal, app: &mut App) -> io::Result<bool> {
+fn draw(
+    terminal: &mut DefaultTerminal,
+    app: &mut App,
+    painter: &mut ui::graphics::Painter,
+) -> io::Result<bool> {
+    let mut wanted = None;
     let drawn = terminal.draw(|frame| {
         ui::draw(frame, app);
         if app.console_palette {
             ui::theme::console_palette().paint_exact(frame.buffer_mut());
         }
+        wanted = ui::graphics::wanted(app, frame.buffer_mut());
     });
     match drawn {
-        Ok(_) => Ok(true),
-        Err(_) if platform::process::quit_signalled() => Ok(false),
-        Err(error) => Err(error),
+        Ok(_) => {}
+        Err(_) if platform::process::quit_signalled() => return Ok(false),
+        Err(error) => return Err(error),
     }
+    // A plugin's picture in real pixels over its cells (ADR-0038 §7); a sixel one gone takes the
+    // screen drawn anew, which the painter then knows is clear.
+    if painter.paint(wanted.as_ref(), terminal.backend_mut())? {
+        terminal.clear()?;
+        return draw(terminal, app, painter);
+    }
+    Ok(true)
+}
+
+/// What the terminal draws pixels by: its environment and a cell's pixels as it reports them.
+fn find_graphics() -> plugin_host::plugin_window::Graphics {
+    let cell = ratatui::crossterm::terminal::window_size()
+        .ok()
+        .and_then(|size| {
+            let cell = |pixels: u16, cells: u16| pixels.checked_div(cells).unwrap_or(0);
+            let found = (cell(size.width, size.columns), cell(size.height, size.rows));
+            (found.0 > 0 && found.1 > 0).then_some(found)
+        });
+    let shown_by = platform::process::shown_by_windows_terminal();
+    ui::graphics::detect(&|name| std::env::var(name).ok(), cell, shown_by)
 }
 
 /// What the input queued did: whether the screen may have changed, whether the terminal is gone.

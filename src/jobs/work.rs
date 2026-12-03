@@ -43,6 +43,8 @@ pub struct Report {
     pub renamed: Option<VfsPath>,
     /// An item copied or moved onto or into itself: its report opens FAR's `ErrCopyItSelf` on F1.
     pub onto_itself: bool,
+    /// "Verify the copies": the files whose copy was read back (or summed) and found the same.
+    pub verified: u64,
 }
 
 /// What the UI and the worker share.

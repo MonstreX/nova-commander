@@ -90,6 +90,9 @@ pub struct Panel {
     /// Counts the changes of `entries`, so that their totals are kept until they change (review R32).
     pub(super) entries_version: u64,
     pub(super) kept: super::panel_totals::Kept,
+    /// A notice shown in the status line in place of the current entry's until a key is pressed
+    /// (`app::notice`).
+    pub notice: Option<String>,
 }
 
 /// What `Panel::poll` found.
@@ -148,6 +151,7 @@ impl Panel {
             sort_groups: super::highlighting::SortGroups::default(),
             entries_version: 0,
             kept: super::panel_totals::Kept::default(),
+            notice: None,
         };
         panel.reload();
         panel

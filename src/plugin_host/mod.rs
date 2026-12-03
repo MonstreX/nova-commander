@@ -20,6 +20,7 @@ pub mod names;
 mod opening;
 pub mod panel_requests;
 mod plugin_files;
+pub mod plugin_window;
 mod provider;
 mod run;
 mod search_open;
@@ -37,7 +38,7 @@ use crate::platform;
 pub use calls::CallProgress;
 pub use events::Event;
 use ffi::{HostContext, PLACE_COMMANDS, PLACE_CONFIG, PLACE_DISKS};
-pub use ffi::{KeyAnswer, KeyGo, KeyPress, sort_code, sort_mode};
+pub use ffi::{KeyAnswer, KeyGo, KeyPress, QuickViewed, sort_code, sort_mode};
 pub use live::Started;
 use log::PluginLog;
 use manifest::Manifest;
@@ -81,6 +82,8 @@ pub struct Plugin {
     pub prefixes: Vec<String>,
     /// The masks of the files it opens.
     pub file_masks: Vec<String>,
+    /// The masks of the files it shows its own way (F3, the quick view; API 17).
+    pub view_masks: Vec<String>,
     /// It takes Alt+F7's found files.
     pub find_list: bool,
     /// Its items in the editor's plugin commands menu.
@@ -196,6 +199,7 @@ impl Start {
             configs: told.items.configs,
             prefixes: told.items.prefixes,
             file_masks: told.items.file_masks,
+            view_masks: told.items.view_masks,
             find_list: told.items.find_list,
             editor: told.items.editor,
             editor_keys: told.items.editor_keys,

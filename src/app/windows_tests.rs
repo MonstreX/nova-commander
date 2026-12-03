@@ -56,6 +56,7 @@ fn front(app: &App) -> String {
         Screen::Panels => "Panels".to_string(),
         Screen::Viewer(viewer) => format!("View {}", name(&viewer.path)),
         Screen::Editor(editor) => format!("Edit {}", name(&editor.path)),
+        Screen::Plugin(window) => format!("Plugin {}", window.title),
     }
 }
 
@@ -584,3 +585,6 @@ fn quitting_saves_on_yes_and_goes_on_to_the_viewers_bytes() {
 
 #[path = "windows_tests_quit.rs"]
 mod quit;
+
+#[path = "windows_tests_video.rs"]
+mod video;

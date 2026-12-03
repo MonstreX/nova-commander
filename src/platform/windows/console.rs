@@ -115,6 +115,22 @@ fn given_a_terminal_tab() -> bool {
     )
 }
 
+/// Whether Windows Terminal shows this console (its window owns the console's hidden one): the classic
+/// console started from a terminal's tab inherits `WT_SESSION` but draws no pixels (review I9).
+pub fn shown_by_windows_terminal() -> Option<bool> {
+    // SAFETY: GetConsoleWindow takes no arguments; GetAncestor fails on a null window.
+    let owner = unsafe { GetAncestor(GetConsoleWindow(), GA_ROOTOWNER) };
+    if owner.is_null() {
+        return None;
+    }
+    let mut class = [0u16; 64];
+    let size = i32::try_from(class.len()).unwrap_or(0);
+    // SAFETY: `class` holds `size` characters and outlives the call.
+    let length = unsafe { GetClassNameW(owner, class.as_mut_ptr(), size) };
+    let length = usize::try_from(length).unwrap_or(0).min(class.len());
+    Some(String::from_utf16_lossy(&class[..length]) == TERMINAL_WINDOW)
+}
+
 /// Alone in the console (no shell it was started from), not one of the terminal's own profiles (they
 /// set `WT_SESSION`), in a window of Windows Terminal (not another pseudo console).
 fn is_terminal_tab(attached: u32, in_a_profile: bool, owner_class: &str) -> bool {

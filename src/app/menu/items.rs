@@ -144,7 +144,7 @@ const FILES_ITEMS: [MenuItem; 15] = [
     ),
 ];
 
-const COMMANDS_ITEMS: [MenuItem; 19] = [
+const COMMANDS_ITEMS: [MenuItem; 20] = [
     item(
         msg!(MenuFindFile, "&Find file"),
         "Alt+F7",
@@ -154,6 +154,11 @@ const COMMANDS_ITEMS: [MenuItem; 19] = [
         msg!(MenuHistory, "&History"),
         "Alt+F8",
         Command::History(List::Commands),
+    ),
+    item(
+        msg!(MenuVideoMode, "&Video mode"),
+        "Alt+F9",
+        Command::VideoMode,
     ),
     item(
         msg!(MenuFindFolder, "Fi&nd folder"),

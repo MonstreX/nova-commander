@@ -33,7 +33,7 @@ fn what_was_only_not_kept_is_a_message_not_an_error() {
     let temp = tempfile::tempdir().unwrap();
     let mut app = app_in(temp.path());
 
-    app.finish_operation("Copy", &report(0, 1), None);
+    app.finish_operation(("Copy", temp.path()), &report(0, 1), None);
 
     assert!(matches!(
         app.overlay,
@@ -75,7 +75,11 @@ fn a_report_with_something_to_retry_offers_it() {
     let temp = tempfile::tempdir().unwrap();
     let mut app = app_in(temp.path());
 
-    app.finish_operation("Copy", &report(1, 0), Some(a_retry(temp.path())));
+    app.finish_operation(
+        ("Copy", temp.path()),
+        &report(1, 0),
+        Some(a_retry(temp.path())),
+    );
 
     assert!(matches!(
         the_report(&app),
@@ -89,7 +93,7 @@ fn a_report_with_nothing_to_retry_is_the_plain_error() {
     let temp = tempfile::tempdir().unwrap();
     let mut app = app_in(temp.path());
 
-    app.finish_operation("Copy", &report(1, 0), None);
+    app.finish_operation(("Copy", temp.path()), &report(1, 0), None);
 
     assert!(matches!(
         the_report(&app),

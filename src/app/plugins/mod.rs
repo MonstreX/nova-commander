@@ -15,6 +15,7 @@ use super::{App, Overlay, Side};
 use crate::plugin_host::windows::{Answer, MessageRequest, Request};
 use crate::plugin_host::{Event, LoadFailure, PluginHost};
 
+mod answers;
 mod menu;
 
 pub(super) mod message;
@@ -47,11 +48,12 @@ mod panels;
 mod program_asks;
 mod settling;
 mod share_up;
+mod viewing;
 
 mod config;
 
 pub(in crate::app) use menu::MenuOutcome;
-pub use menu::{MenuKind, PLUGIN_MENU_ROWS_LEFT, PluginMenu};
+pub use menu::{MenuKind, PLUGIN_MENU_ROWS_LEFT, PluginMenu, key_name};
 
 /// What waits to be shown.
 #[derive(Debug)]
@@ -311,6 +313,7 @@ impl App {
             } => self.plugin_editor_ask(&plugin, request, reply),
             Event::Setting { plugin, key, value } => self.keep_plugin_setting(&plugin, &key, value),
             Event::Synchro { plugin, param } => self.plugins.host.synchro(&plugin, param),
+            Event::Colors { plugin, roles } => self.keep_plugin_colors(plugin, roles),
             Event::Configured {
                 plugin,
                 result,
@@ -397,10 +400,14 @@ impl App {
             | Event::EditorAsk { .. }
             | Event::Setting { .. }
             | Event::Synchro { .. }
+            | Event::Colors { .. }
             | Event::Configured { .. }) => {
                 let _ = self.take_at_once(event);
             }
             Event::Put { plugin, done } => self.put_ended(&plugin, done),
+            event @ (Event::Window { .. } | Event::OpenFile { .. }) => {
+                self.plugin_window_event(event)
+            }
             event @ Event::Got { .. } => self.plugin_got(event),
             event @ Event::Settled { .. } => self.plugin_settled(event),
             event @ (Event::Made { .. } | Event::Processed { .. }) => self.own_ended(event),
@@ -493,90 +500,6 @@ impl App {
                 ..
             }))
         )
-    }
-
-    /// A plugin's message closed by a button (its item) or Esc; a window without buttons by Esc; a
-    /// dialog's button or Esc (`plugins::dialog`).
-    pub(super) fn finish_plugin_form(
-        &mut self,
-        kind: PluginForm,
-        form: &super::form::Form,
-        item: Option<usize>,
-    ) {
-        match (kind, item) {
-            (PluginForm::Dialog, item) => self.finish_plugin_dialog(form, item),
-            (PluginForm::Message { first_button }, Some(item)) => {
-                self.answer_plugin(Answer::Button(item.saturating_sub(first_button)));
-            }
-            (PluginForm::Message { .. }, None) => self.answer_plugin(Answer::Esc),
-            // Esc on a plugin's window without buttons reaches the plugin: its call is asked to stop
-            // (ADR-0019 §5; FAR's plugins look with `CheckForEsc`).
-            (PluginForm::Busy, _) => {
-                if let Some(plugin) = self.plugins.busy.take() {
-                    self.plugins.host.stop_call(&plugin, self.plugins.busy_call);
-                }
-            }
-            (PluginForm::Input { .. }, None) => self.answer_plugin(Answer::Esc),
-            (PluginForm::Input { .. }, Some(item)) if item > message::INPUT_OK => {
-                self.answer_plugin(Answer::Esc);
-            }
-            (
-                PluginForm::Input {
-                    enable_empty,
-                    expand_env,
-                },
-                Some(_),
-            ) => {
-                let typed = form.edit_text(message::INPUT_LINE).to_string();
-                // FAR's `GetString`: an empty line without `FIB_ENABLEEMPTY` is no answer.
-                let answer = if typed.is_empty() && !enable_empty {
-                    Answer::Esc
-                } else if expand_env {
-                    let environment = &self.terminal.environment;
-                    let expanded = crate::platform::process::expand_variables(&typed, &|name| {
-                        environment.get(name)
-                    });
-                    Answer::Text(expanded)
-                } else {
-                    Answer::Text(typed)
-                };
-                self.answer_plugin(answer);
-            }
-        }
-    }
-
-    /// The keys of a plugin's menu.
-    pub(super) fn handle_plugin_menu_key(&mut self, mut menu: Box<PluginMenu>, key: KeyEvent) {
-        // The program's own menus take the long lines' keys first; a plugin's after its break keys.
-        if menu.kind() != MenuKind::Plugin && super::vmenu_keys::shift_key(key, &menu.shift) {
-            return self.overlay = Some(Overlay::PluginMenu(menu));
-        }
-        match menu.kind() {
-            MenuKind::Commands | MenuKind::Config => return self.plugin_commands_key(menu, key),
-            MenuKind::Tasks => return self.task_list_menu_key(menu, key),
-            MenuKind::Processes => return self.process_list_key(menu, key),
-            MenuKind::ViewerMode => return self.viewer_mode_key(menu, key),
-            MenuKind::CodePages => return self.code_page_menu_key(menu, key),
-            MenuKind::Colorer => return self.colorer_menu_key(menu, key),
-            MenuKind::FoundAll => return self.found_all_key(menu, key),
-            MenuKind::Completion => return self.completion_key(menu, key),
-            MenuKind::Plugin => {}
-        }
-        match menu.handle_key(key) {
-            MenuOutcome::Stay => self.overlay = Some(Overlay::PluginMenu(menu)),
-            MenuOutcome::Esc => self.answer_plugin(Answer::Esc),
-            MenuOutcome::Chosen { item, key } => self.answer_plugin(Answer::Chosen { item, key }),
-        }
-    }
-
-    /// The user's answer to the window a plugin waits for.
-    pub(super) fn answer_plugin(&mut self, answer: Answer) {
-        self.plugins.reply_of = None;
-        if let Some(reply) = self.plugins.reply.take() {
-            let _ = reply.send(answer);
-        }
-        // A dialog under the window comes back at once: keys typed next are its.
-        self.restore_plugin_dialog();
     }
 }
 

@@ -97,6 +97,7 @@ mod mouse_terminal;
 #[cfg(test)]
 mod mouse_tests;
 mod name_cases;
+mod notice;
 mod options;
 mod options_pages;
 mod overlay;
@@ -110,12 +111,14 @@ mod panel_selection;
 mod panel_sizes;
 mod panel_totals;
 mod persist;
+pub mod plugin_window;
 mod plugins;
 mod popup;
 mod provider_ops;
 mod pumps;
 mod quick_search;
 mod quick_view;
+mod quick_view_plugin;
 mod quick_view_text;
 #[cfg(test)]
 mod reading_tests;
@@ -221,6 +224,8 @@ pub enum Screen {
     Panels,
     Viewer(Box<Viewer>),
     Editor(Box<EditorScreen>),
+    /// A plugin's own window (API 17, ADR-0038).
+    Plugin(Box<plugin_window::PluginWindow>),
 }
 
 /// What the main screen shows (ADR-0006).
@@ -260,6 +265,8 @@ pub struct App {
     viewer_search: viewer::search::SearchParams,
     /// The screen's size and what it shows: the main view, the panels' heights and widths, the key bar.
     pub layout: app_state::Layout,
+    /// The plugins' colour roles and the files they opened in the viewer or the editor.
+    pub plugin_windows: plugin_window::PluginWindows,
     /// Hidden and system files are listed (Ctrl+H).
     pub show_hidden: bool,
     /// Disk work the keys wait for (`waiting`).
@@ -332,6 +339,7 @@ impl App {
             panel_modes: persist::panel_modes(settings),
             find: find::FindState::saved(settings),
             positions: None,
+            plugin_windows: plugin_window::PluginWindows::default(),
             viewer_search: viewer::search::SearchParams::default(),
             layout: app_state::Layout {
                 main_view: MainView::Panels,
@@ -449,6 +457,8 @@ impl App {
             return;
         };
         self.mouse.forget_front();
+        // A notice in a status line goes at the next key, which still does what it does.
+        self.dismiss_notice();
         let key = keyboard::normalize(key, &keyboard::SYSTEM);
         self.dispatch_key(key);
     }
@@ -456,11 +466,19 @@ impl App {
     /// A key, once it is an action: to work that runs (it waits), F3's count, a dialog, a task in
     /// front, the screen.
     fn dispatch_key(&mut self, key: KeyEvent) {
+        // Alt+F9 in every window, a dialog's and a menu's too (FAR's `Manager::ProcessKey`).
+        if key.code == ratatui::crossterm::event::KeyCode::F(9)
+            && key.modifiers == ratatui::crossterm::event::KeyModifiers::ALT
+        {
+            windows::toggle_video_mode();
+            return;
+        }
         if self.editor_input_key(key)
             || self.hold_plugin_key(key)
             || self.hold_key(key)
             || self.counting_key(key)
             || self.plugin_dialog_key(key)
+            || self.plugin_window_key(key)
             || self.task_list_key(key)
             || self.switch_screen_key(key)
             || self.window_key(key)
@@ -490,6 +508,8 @@ impl App {
             },
             Screen::Viewer(_) => self.viewer_key(key),
             Screen::Editor(_) => self.editor_key(key),
+            // Its keys went to its plugin above.
+            Screen::Plugin(_) => {}
         }
     }
 

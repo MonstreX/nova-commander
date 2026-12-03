@@ -58,6 +58,15 @@ pub fn console_window() -> usize {
     0
 }
 
+/// Alt+F9: no window of the system's to maximize here.
+pub fn toggle_console_maximized() {}
+
+/// The system cannot tell which terminal shows the program here (WSL in Windows Terminal draws its
+/// pixels too).
+pub fn shown_by_windows_terminal() -> Option<bool> {
+    None
+}
+
 /// A terminal's title cannot be read back (xterm's query is off almost everywhere): it is kept on the
 /// terminal's own stack instead (`remember_title`).
 pub fn console_title() -> Option<String> {

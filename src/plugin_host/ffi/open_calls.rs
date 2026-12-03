@@ -120,7 +120,7 @@ fn folder_text(folder: Option<&Path>) -> String {
 }
 
 /// The system's number for the plugin's page; none for one the system has not.
-fn page_number(code_page: u32) -> Option<u32> {
+pub(super) fn page_number(code_page: u32) -> Option<u32> {
     match code_page {
         CODE_PAGE_ANSI => Some(ansi_code_page()),
         CODE_PAGE_OEM => Some(oem_code_page()),

@@ -260,19 +260,20 @@ mod tests {
             outcome,
             MenuOutcome::Run(Command::SetViewMode(Side::Left, ViewMode::Detailed))
         ));
-        assert_eq!(MENUS[2].items[11].hotkey(), Some('d'));
-        assert_eq!(MENUS[2].items[12].hotkey(), Some('i'));
-        assert_eq!(MENUS[2].items[15].hotkey(), Some('l'), "FAR's Task list");
-        assert_eq!(MENUS[2].items[15].command(), Some(Command::TaskList));
-        assert_eq!(MENUS[2].items[17].hotkey(), Some('g'));
+        assert_eq!(MENUS[2].items[12].hotkey(), Some('d'));
+        assert_eq!(MENUS[2].items[13].hotkey(), Some('i'));
+        assert_eq!(MENUS[2].items[16].hotkey(), Some('l'), "FAR's Task list");
+        assert_eq!(MENUS[2].items[16].command(), Some(Command::TaskList));
+        assert_eq!(MENUS[2].items[18].hotkey(), Some('g'));
         assert_eq!(
-            MENUS[2].items[18].hotkey(),
+            MENUS[2].items[19].hotkey(),
             Some('e'),
             "Choose shell: L is FAR's Task list, C its Compare folders"
         );
         assert_eq!(MENUS[2].items[0].hotkey(), Some('f'));
         assert_eq!(MENUS[2].items[1].hotkey(), Some('h'));
-        assert_eq!(MENUS[2].items[2].hotkey(), Some('n'), "FAR's Find folder");
+        assert_eq!(MENUS[2].items[2].hotkey(), Some('v'), "FAR's Video mode");
+        assert_eq!(MENUS[2].items[3].hotkey(), Some('n'), "FAR's Find folder");
         assert_eq!(MenuItem::Separator.hotkey(), None);
     }
 

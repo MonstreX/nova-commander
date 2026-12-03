@@ -298,7 +298,7 @@ impl super::App {
         let shown = match &self.screen {
             super::Screen::Viewer(viewer) => viewer.text().page_number(),
             super::Screen::Editor(editor) => editor.text.page_number(),
-            super::Screen::Panels => return,
+            super::Screen::Panels | super::Screen::Plugin(_) => return,
         };
         let again = match (pressed, entry.kind, entry.page) {
             (None, Kind::Auto, _) => return self.page_chosen(None),
@@ -350,7 +350,7 @@ impl super::App {
         let behind = match &mut self.screen {
             super::Screen::Viewer(viewer) => viewer.menu_behind.take(),
             super::Screen::Editor(editor) => editor.menu_behind.take(),
-            super::Screen::Panels => None,
+            super::Screen::Panels | super::Screen::Plugin(_) => None,
         };
         let Some(page) = behind else {
             return false;
@@ -371,7 +371,7 @@ impl super::App {
                     self.editor_page_refused();
                 }
             }
-            super::Screen::Panels => {}
+            super::Screen::Panels | super::Screen::Plugin(_) => {}
         }
     }
 
@@ -380,7 +380,7 @@ impl super::App {
         match &mut self.screen {
             super::Screen::Viewer(viewer) => viewer.menu_behind = Some(page),
             super::Screen::Editor(editor) => editor.menu_behind = Some(page),
-            super::Screen::Panels => {}
+            super::Screen::Panels | super::Screen::Plugin(_) => {}
         }
     }
 
