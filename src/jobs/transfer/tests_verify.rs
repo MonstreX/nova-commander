@@ -312,6 +312,7 @@ fn a_copy_behind_a_provider_is_read_back_too() {
         },
         link: None,
         retrying: Vec::new(),
+        transfer_settings: None,
         filter: None,
     };
     let mut host = Script::answering(&[Reply::once(Answer::Skip)]);

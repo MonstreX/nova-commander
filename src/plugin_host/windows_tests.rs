@@ -5,7 +5,8 @@
 
 use super::tests::{load, next_event, probe_with_markers};
 use super::windows::{
-    Change, DialogEventKind, DialogMessage, Handled, InputRequest, ItemValue, MenuLine, MenuRequest,
+    Answer, Change, DialogEventKind, DialogMessage, Handled, InputRequest, ItemValue, MenuLine,
+    MenuRequest, Request,
 };
 use super::*;
 use std::time::Duration;

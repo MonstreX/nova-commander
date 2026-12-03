@@ -7,9 +7,10 @@
 use super::worker::Job;
 use super::{Event, PluginHost, ffi};
 use crate::vfs::VfsPath;
+use crate::vfs::transfer_settings::TransferSettings;
 
 pub use super::ffi::{
-    GET_EDIT, GET_SILENT, GET_VIEW, GetFiles, HOST_FILE_CHANGED, HOST_FILE_UNSELECT,
+    GET_EDIT, GET_SILENT, GET_VIEW, GetFiles, HOST_FILE_CHANGED, HOST_FILE_UNSELECT, SettingsAsk,
 };
 
 impl PluginHost {
@@ -81,6 +82,29 @@ impl PluginHost {
             instance: instance.to_string(),
             path: folder.to_string(),
             names,
+            serial,
+        };
+        plugin.send_waited(serial, job)
+    }
+
+    /// The transfer settings of a copy out of or into the plugin's panel at `path` for the press
+    /// `serial` (API 16, ADR-0037): its defaults, or (`how.ask`) its dialog over `given`; false when no
+    /// plugin's panel is there.
+    pub fn transfer_settings(
+        &self,
+        path: &VfsPath,
+        how: SettingsAsk,
+        given: TransferSettings,
+        serial: u64,
+    ) -> bool {
+        let (Some(plugin), Some((instance, _))) = (self.plugin_of(path), path.session_path())
+        else {
+            return false;
+        };
+        let job = Job::Settings {
+            instance: instance.to_string(),
+            how,
+            given,
             serial,
         };
         plugin.send_waited(serial, job)

@@ -162,16 +162,6 @@ fn reserved_without(chars: &[char], at: usize) -> bool {
     is_reserved(&without)
 }
 
-/// A target typed in the copy dialog split as WinSCP's `ExtractFilePath` (`remote`: `UnixExtractFilePath`)
-/// and the name after it, the file mask: `C:\out\*.bak` as `C:\out\` and `*.bak`.
-pub fn split_target(text: &str, remote: bool) -> (String, String) {
-    let separators: &[char] = if remote { &['/'] } else { &['\\', '/', ':'] };
-    match text.rfind(separators) {
-        Some(at) => (text[..=at].to_string(), text[at + 1..].to_string()),
-        None => (String::new(), text.to_string()),
-    }
-}
-
 #[cfg(test)]
 #[path = "copy_names_tests.rs"]
 mod tests;

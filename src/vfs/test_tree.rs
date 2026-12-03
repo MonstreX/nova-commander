@@ -8,8 +8,10 @@ use std::io::{self, Cursor, Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, Once, PoisonError};
 
+use sha2::Digest;
+
 use super::{Capabilities, Entry, Provider, Removal, VfsPath, WriteMode};
-use crate::platform::files::{Attributes, LinkKind};
+use crate::platform::files::{Attributes, FileTimes, LinkKind};
 
 const READ_ONLY: u32 = 0x1;
 const DIRECTORY: u32 = 0x10;
@@ -44,6 +46,12 @@ struct State {
     write_limits: HashMap<String, usize>,
     /// Objects a look at them does not find, as if they appeared just after it.
     hidden: Vec<String>,
+    /// A server's rights given (`path rights modified=..`): the tree keeps no times but takes them.
+    given: Vec<String>,
+    /// The sessions (`tree://s/`) whose files have SHA-256 sums, and whether those are right.
+    sums: HashMap<String, bool>,
+    /// Every object asked about (`stat`), in order: a server's question each.
+    stats: Vec<String>,
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
@@ -92,7 +100,10 @@ impl Provider for Tree {
     }
 
     fn stat(&self, path: &VfsPath) -> io::Result<Entry> {
-        with(|state| state.take_call_failure("stat", path))?;
+        with(|state| {
+            state.stats.push(path.to_string());
+            state.take_call_failure("stat", path)
+        })?;
         let node = with(|state| {
             let key = path.to_string();
             let hidden = state.hidden.contains(&key);
@@ -130,6 +141,52 @@ impl Provider for Tree {
 
     fn remove(&self, path: &VfsPath, how: Removal) -> io::Result<()> {
         with(|state| state.remove(path, how))
+    }
+
+    /// A file's SHA-256 sum in a session that has them (`sums`), logged.
+    fn checksum(
+        &self,
+        path: &VfsPath,
+        algorithms: &[&str],
+    ) -> io::Result<Option<(String, String)>> {
+        let key = path.to_string();
+        let (right, bytes) = with(|state| {
+            state.log.push(format!("checksum {key}"));
+            let right = (state.sums.iter())
+                .find_map(|(session, right)| key.starts_with(session.as_str()).then_some(*right));
+            (right, state.contents.get(&key).cloned().unwrap_or_default())
+        });
+        let Some(right) = right.filter(|_| algorithms.contains(&"SHA-256")) else {
+            return Ok(None);
+        };
+        let sum = match right {
+            true => sha2::Sha256::digest(&bytes)
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect(),
+            false => "0".repeat(64),
+        };
+        Ok(Some(("SHA-256".to_string(), sum)))
+    }
+
+    /// No times kept but with a server's rights, which are noted with whether a time came along; a
+    /// failure set for the call comes first (a server refusing the times).
+    fn set_times(
+        &self,
+        path: &VfsPath,
+        times: &FileTimes,
+        _attributes: Option<Attributes>,
+        rights: Option<u16>,
+    ) -> io::Result<()> {
+        with(|state| {
+            state.take_call_failure("set-times", path)?;
+            let Some(rights) = rights else {
+                return Err(io::ErrorKind::Unsupported.into());
+            };
+            let modified = times.modified.is_some();
+            (state.given).push(format!("{path} {rights:o} modified={modified}"));
+            Ok(())
+        })
     }
 }
 
@@ -469,6 +526,35 @@ pub fn exists(path: &VfsPath) -> bool {
 pub fn entry_of(path: &VfsPath) -> Entry {
     let node = with(|state| state.nodes.get(&path.to_string()).copied());
     node.map_or_else(Entry::default, |node| entry(path, node))
+}
+
+/// `session`'s files have SHA-256 sums: right ones, or (`right` false) ones that never match.
+pub fn sums(session: &str, right: bool) {
+    with(|state| state.sums.insert(format!("tree://{session}/"), right));
+}
+
+/// The server's rights given in `session`, in order (`tree://s/a 640 modified=true`).
+pub fn given(session: &str) -> Vec<String> {
+    let prefix = format!("tree://{session}/");
+    with(|state| {
+        let given = state.given.iter();
+        given
+            .filter(|line| line.starts_with(&prefix))
+            .cloned()
+            .collect()
+    })
+}
+
+/// The objects of `session` asked about (`stat`), in order.
+pub fn stats(session: &str) -> Vec<String> {
+    let prefix = format!("tree://{session}/");
+    with(|state| {
+        let stats = state.stats.iter();
+        stats
+            .filter(|path| path.starts_with(&prefix))
+            .cloned()
+            .collect()
+    })
 }
 
 /// The calls made in `session`, in order (`list tree://s/a`, `remove-file ...`, `trash ...`).

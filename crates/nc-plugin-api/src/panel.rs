@@ -80,7 +80,13 @@ pub struct NcTimes {
     pub flags_given: u32,
     /// The source's own attribute bits (Windows' `FILE_ATTRIBUTE_*`), given with the flags; 0: none told.
     pub attributes: u32,
+    /// The Unix rights to set (the low 12 bits, API 16: the transfer settings' "Set permissions",
+    /// ADR-0037) with [`RIGHTS_GIVEN`] among them; 0: none told.
+    pub rights: u32,
 }
+
+/// [`NcTimes::rights`]: the rights are given (rights of 0 are rights too).
+pub const RIGHTS_GIVEN: u32 = 0x1_0000;
 
 impl NcTimes {
     /// Nothing given: no times, no flags.
@@ -92,6 +98,7 @@ impl NcTimes {
         flags: 0,
         flags_given: 0,
         attributes: 0,
+        rights: 0,
     };
 }
 
@@ -307,6 +314,11 @@ pub const PANEL_MAKES_FOLDERS: u32 = 256;
 /// is left (API 8; FAR's NetBox's upload at `EE_SAVE`): with [`PANEL_TAKES_PATHS`] the program hands
 /// the saved copy to [`NcPlugin::put`](crate::NcPlugin::put) with `GET_EDIT` while the editor stays.
 pub const PANEL_PUTS_ON_SAVE: u32 = 512;
+/// F5 / F6 out of the panel and into it open the program's copy dialog and run on its engine through
+/// the file calls (API 16, ADR-0037), [`PANEL_GIVES_FILES`] and [`PANEL_TAKES_PATHS`] notwithstanding
+/// (they then serve F3 / F4, Enter, the editor's saves and Shift+F1 only); the dialog's "Transfer
+/// settings" are the plugin's ([`NcPlugin::transfer_settings`](crate::NcPlugin::transfer_settings)).
+pub const PANEL_PROGRAM_COPIES: u32 = 1024;
 
 /// [`NcPlugin::get`]'s `mode` (FAR's `OPM_*` of `GetFilesW`): no windows but the errors' (`OPM_SILENT`).
 ///

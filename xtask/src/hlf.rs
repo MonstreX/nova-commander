@@ -11,9 +11,12 @@ pub const HELP_DIR: [&str; 2] = ["assets", "help"];
 pub const PLUGIN_HELP_DIR: &str = "help";
 /// The mark the index takes the place of.
 const INDEX_MARK: &str = "<%INDEX%>";
+/// The mark the program's version takes the place of (FAR's `M4_MACRO_GET(FULLVERSION)` in its
+/// help's contents).
+const VERSION_MARK: &str = "<%VERSION%>";
 
-/// The `.hlf` files of `from` laid out in `to`, their index filled.
-pub fn lay_out(from: &Path, to: &Path) -> Result<(), String> {
+/// The `.hlf` files of `from` laid out in `to`, their index filled and `version` put in its marks.
+pub fn lay_out(from: &Path, to: &Path, version: &str) -> Result<(), String> {
     let Ok(files) = std::fs::read_dir(from) else {
         return Ok(());
     };
@@ -23,12 +26,17 @@ pub fn lay_out(from: &Path, to: &Path) -> Result<(), String> {
             let text = std::fs::read_to_string(&path)
                 .map_err(|error| format!("{}: {error}", path.display()))?;
             let target = to.join(file.file_name());
-            std::fs::write(&target, fill_index(&text))
+            std::fs::write(&target, fill_version(&fill_index(&text), version))
                 .map_err(|error| format!("{}: {error}", target.display()))?;
             super::laid(&target);
         }
     }
     Ok(())
+}
+
+/// `text` with each `<%VERSION%>` the program's `version`.
+pub fn fill_version(text: &str, version: &str) -> String {
+    text.replace(VERSION_MARK, version)
 }
 
 /// The title of a topic's `$ #Title#` line (`mkhlf.awk`'s `^\$[ ^]#(.+)#`, what follows the last

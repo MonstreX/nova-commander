@@ -35,6 +35,7 @@ pub mod custom_command;
 pub mod digest;
 mod download;
 pub mod endurance;
+pub mod engine_settings;
 pub mod file_masks;
 pub mod fs;
 pub mod ftp;
@@ -315,9 +316,11 @@ impl nc_plugin_sdk::Plugin for NetWay {
         }
     }
 
-    /// NetBox's `OPIF_SHOWPRESERVECASE`; F5 / F6 out of either panel and into it its own (`GetFilesEx`,
-    /// `PutFilesEx`); on the sessions F7 and F8 too (`MakeDirectoryEx`, `DeleteFilesEx`); a connected
-    /// session's edited file back at each save with "Upload after every save" (its `EE_SAVE`).
+    /// NetBox's `OPIF_SHOWPRESERVECASE`; F5 / F6 out of a connected session's panel and into it the
+    /// program's dialog and engine through the file calls (ADR-0037), the sessions' own (`GetFilesEx`,
+    /// `PutFilesEx`), as the viewer's and the editor's copies of a session's files; on the sessions F7
+    /// and F8 too (`MakeDirectoryEx`, `DeleteFilesEx`); a connected session's edited file back at each
+    /// save with "Upload after every save" (its `EE_SAVE`).
     fn panel_flags(&self, instance: &str) -> PanelFlags {
         let sessions = !instance.starts_with(REMOTE_PREFIX);
         let on_save = !sessions && options::editor_options(&self.host).upload_on_save;
@@ -328,6 +331,7 @@ impl nc_plugin_sdk::Plugin for NetWay {
             gives_files: true,
             takes_paths: true,
             puts_on_save: on_save,
+            program_copies: !sessions,
             ..PanelFlags::default()
         }
     }
@@ -405,6 +409,31 @@ impl nc_plugin_sdk::Plugin for NetWay {
         times: &nc_plugin_sdk::Times,
     ) -> Result<(), Error> {
         self.file_set_times(instance, path, times)
+    }
+
+    /// ADR-0037: the program's copy dialog asks the transfer settings of NetBox's copy; resume only
+    /// where the protocol writes on at a file's end (SFTP, FTP's APPE), as WinSCP's; no text mode for
+    /// a server whose lines end in CR/LF already (the session's "EOL type"), as NetBox's own copy.
+    fn transfer_settings(
+        &mut self,
+        instance: &str,
+        request: &nc_plugin_sdk::SettingsRequest,
+    ) -> Result<nc_plugin_sdk::TransferSettings, Error> {
+        let remote = self.remotes.get(instance);
+        let server = engine_settings::Server {
+            appends: remote.is_some_and(|remote| matches!(remote.fs.protocol(), "SFTP" | "FTP")),
+            crlf: remote.is_some_and(|remote| remote.fs.crlf()),
+        };
+        engine_settings::answer(&self.host, request, server)
+    }
+
+    fn checksum(
+        &mut self,
+        instance: &str,
+        path: &str,
+        algorithms: &[&str],
+    ) -> Result<(String, String), Error> {
+        self.file_checksum(instance, path, algorithms)
     }
 
     fn panel_key(

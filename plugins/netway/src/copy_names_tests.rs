@@ -151,24 +151,3 @@ fn a_listing_keeps_every_name_of_one_item() {
         assert!(crate::fs::valid_name(name), "{name:?}");
     }
 }
-
-/// The dialog's target: its folder with its separator, then the mask.
-#[test]
-fn the_target_splits_into_the_folder_and_the_mask() {
-    let split = |text: &str, remote| {
-        let (folder, mask) = split_target(text, remote);
-        (folder, mask)
-    };
-    assert_eq!(split(r"C:\out\", false), (r"C:\out\".into(), String::new()));
-    assert_eq!(
-        split(r"C:\out\*.bak", false),
-        (r"C:\out\".into(), "*.bak".into())
-    );
-    assert_eq!(split("C:new.txt", false), ("C:".into(), "new.txt".into()));
-    assert_eq!(split("name.txt", false), (String::new(), "name.txt".into()));
-    assert_eq!(
-        split("/home/user/", true),
-        ("/home/user/".into(), String::new())
-    );
-    assert_eq!(split("/home/a:b", true), ("/home/".into(), "a:b".into()));
-}

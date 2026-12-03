@@ -101,6 +101,14 @@ pub(super) enum Job {
         path: String,
         serial: u64,
     },
+    /// A copy's transfer settings of a panel asked for the press `serial` (API 16: its defaults, or its
+    /// dialog over `given`; its end comes as [`Event::Settled`](super::Event::Settled)).
+    Settings {
+        instance: String,
+        how: ffi::SettingsAsk,
+        given: crate::vfs::transfer_settings::TransferSettings,
+        serial: u64,
+    },
     /// Entries of a panel's folder handed to the plugin's commands on the file the panel was opened
     /// from, for the press `serial` (FAR's `ProcessHostFileW`, Shift+F3; its end comes as
     /// [`Event::Processed`]).
@@ -174,6 +182,9 @@ impl std::fmt::Debug for Job {
             Self::Get { path, files, .. } => write!(formatter, "Get({path}, {:?})", files.names),
             Self::Delete { path, names, .. } => write!(formatter, "Delete({path}, {names:?})"),
             Self::MakeFolder { path, .. } => write!(formatter, "MakeFolder({path})"),
+            Self::Settings { instance, how, .. } => {
+                write!(formatter, "Settings({instance}, {how:?})")
+            }
             Self::HostFile { path, names, .. } => write!(formatter, "HostFile({path}, {names:?})"),
             Self::DiskFile { path, purpose, .. } => {
                 write!(formatter, "DiskFile({}, {purpose:?})", path.display())

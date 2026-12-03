@@ -230,6 +230,9 @@ pub struct NcHost {
 pub const TRANSFER_UPLOAD: u32 = 1;
 /// Moved: the sources removed once copied.
 pub const TRANSFER_MOVE: u32 = 2;
+/// [`NcPlugin::transfer_settings`]'s flags beside the two above: the plugin's dialog over the
+/// settings given (API 16); without it, its defaults written with no window.
+pub const TRANSFER_ASK: u32 = 4;
 
 /// [`NcHost::plugins_control`]'s actions: whether the plugin is loaded (FAR's `PCTL_FINDPLUGIN`).
 pub const PLUGINS_FIND: u32 = 0;

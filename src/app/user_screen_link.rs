@@ -22,6 +22,15 @@ impl App {
         self.terminal.environment.exit_code()
     }
 
+    /// FAR's version and copyright at the start (`ShowVersion`): the user screen opened with them, so
+    /// Ctrl+O and hidden panels show them above the command line.
+    pub fn show_version(&mut self) {
+        if let Some(screen) = self.user_screen() {
+            // Only the screen's own parser takes them: nothing is sent to the console that could fail.
+            let _ = screen.show_text(&super::about::banner());
+        }
+    }
+
     /// The console's title `title` asked for, once.
     pub fn take_user_title(&mut self) -> Option<String> {
         self.terminal.environment.take_title()

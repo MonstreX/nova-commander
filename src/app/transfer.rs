@@ -87,6 +87,7 @@ impl App {
                 keep: answers.keep(),
                 link: answers.link,
                 retrying: Vec::new(),
+                transfer_settings: answers.transfer_settings.clone().map(Box::new),
                 filter: self.copy_filter(answers.use_filter),
             });
         }

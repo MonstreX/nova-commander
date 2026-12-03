@@ -201,7 +201,8 @@ fn package(
         &root.join("assets").join("colorer").join("hrc"),
         &folder.join("hrc"),
     )?;
-    languages(root, folder)?;
+    let version = program_version(root)?;
+    languages(root, folder, &version)?;
     let entries = std::fs::read_dir(root.join("plugins")).map_err(|error| error.to_string())?;
     let mut laid_out = Vec::new();
     for entry in entries.flatten() {
@@ -242,7 +243,7 @@ fn package(
         std::fs::create_dir_all(&place).map_err(|error| error.to_string())?;
         copy(&manifest_path, &place.join("plugin.json"))?;
         copy(&built.join(&file), &place.join(&file))?;
-        plugin_languages(&entry.path(), &place)?;
+        plugin_languages(&entry.path(), &place, &version)?;
         laid_out.push(entry.file_name().to_string_lossy().into_owned());
     }
     write_manifest(folder)?;
@@ -251,9 +252,30 @@ fn package(
     Ok(laid_out)
 }
 
+/// The program's version as its help shows it (FAR's `FULLVERSION`, "3.0.6226.0 x64"): the root
+/// `Cargo.toml`'s `[package]` version, then the architecture by FAR's names, as the program's own
+/// `app::about` names it.
+fn program_version(root: &Path) -> Result<String, String> {
+    let path = root.join("Cargo.toml");
+    let text =
+        std::fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+    let version = text
+        .lines()
+        .skip_while(|line| line.trim() != "[package]")
+        .take_while(|line| !line.starts_with('[') || line.trim() == "[package]")
+        .find_map(|line| line.strip_prefix("version = \"")?.strip_suffix('"'))
+        .ok_or_else(|| format!("{}: no [package] version", path.display()))?;
+    let architecture = match std::env::consts::ARCH {
+        "x86_64" => "x64",
+        "aarch64" => "ARM64",
+        other => other,
+    };
+    Ok(format!("{version} {architecture}"))
+}
+
 /// The language files beside the program (ADR-0033, FAR's place): the English one made from the code,
 /// the others the repository's.
-fn languages(root: &Path, folder: &Path) -> Result<(), String> {
+fn languages(root: &Path, folder: &Path, version: &str) -> Result<(), String> {
     let english = lng::english_file(&lng::code_texts(&root.join("src"))?, lng::ENGLISH_FILE);
     let path = folder.join(lng::ENGLISH_FILE);
     std::fs::write(&path, english).map_err(|error| format!("{}: {error}", path.display()))?;
@@ -267,12 +289,12 @@ fn languages(root: &Path, folder: &Path) -> Result<(), String> {
     }
     // The help files beside them (ADR-0034, FAR's place), their index filled.
     let help = (hlf::HELP_DIR.iter()).fold(root.to_path_buf(), |path, part| path.join(part));
-    hlf::lay_out(&help, folder)
+    hlf::lay_out(&help, folder, version)
 }
 
 /// A plugin's language files beside its library (ADR-0033, L3; FAR's `AlignEng.lng`): its English one
 /// made from its code's `msg!` (none when it has no texts or no code), the others its `lang` folder's.
-fn plugin_languages(source: &Path, place: &Path) -> Result<(), String> {
+fn plugin_languages(source: &Path, place: &Path, version: &str) -> Result<(), String> {
     let name = source
         .file_name()
         .map(|name| name.to_string_lossy().into_owned());
@@ -298,7 +320,7 @@ fn plugin_languages(source: &Path, place: &Path) -> Result<(), String> {
         }
     }
     // Its help files beside them (ADR-0034, FAR's place).
-    hlf::lay_out(&source.join(hlf::PLUGIN_HELP_DIR), place)
+    hlf::lay_out(&source.join(hlf::PLUGIN_HELP_DIR), place, version)
 }
 
 /// Linux's way into the desktop's application menu: the script that adds the program's desktop entry

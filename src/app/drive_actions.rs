@@ -363,6 +363,10 @@ impl App {
                 action: InputAction::VolumeLabel { place, .. },
                 ..
             } => self.back_to_drive_menu(*place),
+            Dialog::Confirm {
+                action: ConfirmAction::BackToDialog(back),
+                ..
+            } => self.show_dialog((**back).clone()),
             // Esc on the question about tasks that do not stop: Back.
             Dialog::Confirm {
                 action: ConfirmAction::QuitNotStopping,

@@ -37,6 +37,7 @@ pub(super) fn request_of(plugin: &str, transfer: &TransferRequest) -> Option<Req
         ask_read_only: true,
         keep: Keep::default(),
         retrying: Vec::new(),
+        transfer_settings: None,
         link: None,
         filter: None,
     })

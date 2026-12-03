@@ -93,6 +93,7 @@ fn answering(jobs: Receiver<Job>) -> std::thread::JoinHandle<Vec<String>> {
                 | Job::Get { .. }
                 | Job::Delete { .. }
                 | Job::MakeFolder { .. }
+                | Job::Settings { .. }
                 | Job::HostFile { .. }
                 | Job::DiskFile { .. }
                 | Job::Create { .. }
@@ -267,6 +268,7 @@ fn a_plugin_slower_than_a_look_is_waited_for_until_it_answers() {
                 | Job::Get { .. }
                 | Job::Delete { .. }
                 | Job::MakeFolder { .. }
+                | Job::Settings { .. }
                 | Job::HostFile { .. }
                 | Job::DiskFile { .. }
                 | Job::Create { .. }
@@ -321,6 +323,16 @@ fn a_file_is_read_whole_and_anywhere_its_length_its_entry() {
     assert!(
         heard.contains(&"File(/a, Read { offset: 1, size: 3 })".to_string()),
         "{heard:?}"
+    );
+    let whole_reads = heard.iter().filter(|job| job.contains("Read { offset: "));
+    let from_start: Vec<&String> = whole_reads
+        .filter(|job| job.contains("offset: 0") || job.contains("offset: 5"))
+        .collect();
+    assert_eq!(
+        from_start.len(),
+        1,
+        "read whole in one call: a short answer is its end, not asked again (a server opens the \
+         file anew for each): {heard:?}"
     );
 }
 

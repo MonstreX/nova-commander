@@ -240,10 +240,38 @@ pub struct NcPlugin {
     /// The language chosen changed (Options > Languages; FAR's `ReloadLanguage`, API 12): the plugin
     /// reads its texts again ([`NcHost::texts`]); the program asks its items again as its menus open.
     pub language: unsafe extern "C" fn(state: *mut c_void),
+    /// The transfer settings of a copy out of or into the panel `instance` the program copies
+    /// ([`PANEL_PROGRAM_COPIES`], API 16, ADR-0037), into `*settings`: `flags` [`TRANSFER_UPLOAD`] into
+    /// the panel, [`TRANSFER_MOVE`] moved; without [`TRANSFER_ASK`] the plugin's defaults (a quiet call,
+    /// no window), with it the plugin's dialog over the settings given and the user's choice written
+    /// back. 0 done, [`ERROR_CANCELLED`] Esc, [`ERROR_UNSUPPORTED`] it has none (the program's
+    /// [`NcTransferSettings::DEFAULT`]), else why in `last_error`.
+    pub transfer_settings: unsafe extern "C" fn(
+        state: *mut c_void,
+        instance: NcStr,
+        flags: u32,
+        settings: *mut NcTransferSettings,
+    ) -> i32,
+    /// The sum of the file `path` of the panel `instance` as the server counts it (API 16, ADR-0037:
+    /// "Verify the copies" without reading the copy back): `algorithms` the names the program can count
+    /// too, best first, separated by commas, as the program names them (`SHA-256,SHA-512,SHA-384,SHA-224`);
+    /// the one used in `*algorithm` by the same name, the sum in
+    /// hexadecimal in `*sum` (the plugin's, valid until its next call). [`ERROR_UNSUPPORTED`]: none of
+    /// them (the program reads the copy back).
+    pub checksum: unsafe extern "C" fn(
+        state: *mut c_void,
+        instance: NcStr,
+        path: NcStr,
+        algorithms: NcStr,
+        algorithm: *mut NcStr,
+        sum: *mut NcStr,
+    ) -> i32,
 }
 
 /// [`NcPlugin::write`]'s modes.
 pub const WRITE_NEW: u32 = 0;
+/// Its data added at the file's end; with no `WRITE_NEW` before it in the copy (API 16, ADR-0037: a
+/// `.filepart` resumed) at the end of the file the panel already has.
 pub const WRITE_APPEND: u32 = 1;
 /// No more is written to it: it is whole (API 9).
 pub const WRITE_END: u32 = 2;

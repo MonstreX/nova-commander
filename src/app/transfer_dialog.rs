@@ -12,11 +12,13 @@ use crate::vfs::VfsPath;
 
 mod forms;
 mod links;
+mod remote;
 mod targets;
 
 use forms::{link_form, transfer_form};
 use links::link_choice;
 pub use links::link_types;
+pub use remote::{RemoteSide, settle_dialog};
 pub use targets::split_targets;
 pub(super) use targets::unquote;
 
@@ -113,6 +115,8 @@ pub struct TransferAnswers {
     pub link: Option<NewLink>,
     /// FAR's "Use filter": Copy's filter takes what goes.
     pub use_filter: bool,
+    /// A server's side's transfer settings (ADR-0037), not the form's: its plugin's dialog's.
+    pub transfer_settings: Option<crate::vfs::transfer_settings::TransferSettings>,
 }
 
 impl TransferAnswers {
@@ -157,6 +161,7 @@ impl TransferAnswers {
             verify: form.is_checked(VERIFY),
             link: None,
             use_filter: form.is_checked(USE_FILTER),
+            transfer_settings: None,
         }
     }
 
@@ -181,6 +186,7 @@ impl TransferAnswers {
             verify: false,
             link: kind.or(Some(NewLink::Hard)),
             use_filter: form.is_checked(LINK_USE_FILTER),
+            transfer_settings: None,
         }
     }
 }
@@ -195,43 +201,49 @@ impl App {
         button: Option<usize>,
     ) {
         let FormAction::Transfer {
-            sources,
-            operation,
-            to_plugin,
-        } = action
+            operation, remote, ..
+        } = &action
         else {
             return;
         };
+        let operation = *operation;
         if super::transfer_filter::is_filter_button(operation, button) {
-            let action = FormAction::Transfer {
-                sources,
-                operation,
-                to_plugin,
-            };
             return self.open_copy_filters(form, action);
         }
         if button == Some(operation.tree_button()) {
-            let action = FormAction::Transfer {
-                sources,
-                operation,
-                to_plugin,
-            };
             let dialog = Dialog::Form {
                 form: form.clone(),
                 action,
             };
             return self.open_target_tree(dialog, super::tree_panel::TreeMode::Active);
         }
+        if remote.is_some() && button == Some(remote::SETTINGS_BUTTON) {
+            let dialog = Dialog::Form {
+                form: form.clone(),
+                action,
+            };
+            return self.settle_transfer(dialog, true, true);
+        }
         if button != Some(operation.button()) {
             return;
         }
+        let FormAction::Transfer {
+            sources,
+            to_plugin,
+            remote,
+            ..
+        } = action
+        else {
+            return;
+        };
         let mut answers = TransferAnswers::from_form(form, operation);
+        answers.transfer_settings = remote.map(|side| side.settings);
         if let Some(line) = links::link_line(form).filter(|_| operation != Operation::Link) {
             self.prefs.how_copy_symlink = line;
         }
         let moving = operation == Operation::Move;
         match to_plugin.filter(|target| answers.targets == [target.text.clone()]) {
-            Some(target) if target.takes_paths => {
+            Some(target) if target.takes_paths && !target.program_copies => {
                 return self.put_into(&target.dir, &sources, moving);
             }
             Some(target) => answers.targets = vec![target.dir.to_string()],
@@ -332,8 +344,18 @@ impl App {
         self.offer_transfer(dialog, ask);
     }
 
-    /// The dialog up, or (`ask` false) its button pressed at once.
-    fn offer_transfer(&mut self, dialog: Dialog, ask: bool) {
+    /// The dialog up, or (`ask` false) its button pressed at once; with a server's side once its
+    /// plugin's transfer settings are there (ADR-0037).
+    pub(super) fn offer_transfer(&mut self, dialog: Dialog, ask: bool) {
+        if let Dialog::Form {
+            action: FormAction::Transfer {
+                remote: Some(_), ..
+            },
+            ..
+        } = &dialog
+        {
+            return self.settle_transfer(dialog, false, ask);
+        }
         match dialog {
             Dialog::Form {
                 form,
@@ -354,7 +376,7 @@ impl App {
         to_plugin: Option<PluginTarget>,
     ) {
         let dialog = self.transfer_dialog(operation, sources, target, has_files, to_plugin);
-        self.show_dialog(dialog);
+        self.offer_transfer(dialog, true);
     }
 
     fn transfer_dialog(
@@ -389,14 +411,44 @@ impl App {
         let no_tree = self.prefs.tree.turn_off_completely;
         let tree = &mut form.items[operation.tree_button()];
         (tree.hidden, tree.disabled) = (no_tree, no_tree);
+        let remote = (operation != Operation::Link)
+            .then(|| self.remote_side(&sources, to_plugin.as_ref()))
+            .flatten();
+        if let Some(side) = &remote {
+            remote::show_settings(&mut form, &side.settings);
+        }
         Dialog::Form {
             form,
             action: FormAction::Transfer {
                 sources,
                 operation,
                 to_plugin,
+                remote: remote.map(Box::new),
             },
         }
+    }
+
+    /// The server's side of a copy (ADR-0037): the target's panel when the program copies into it,
+    /// else the sources' when the program copies out of it (the active panel shows them).
+    fn remote_side(
+        &self,
+        sources: &[VfsPath],
+        to_plugin: Option<&PluginTarget>,
+    ) -> Option<RemoteSide> {
+        let side = |path: &VfsPath, upload| RemoteSide {
+            path: path.clone(),
+            upload,
+            settings: crate::vfs::transfer_settings::TransferSettings::default(),
+        };
+        if let Some(target) = to_plugin.filter(|target| target.program_copies) {
+            return Some(side(&target.dir, true));
+        }
+        let active = self.active_panel();
+        let from_it = sources
+            .iter()
+            .any(|source| source.parent().as_ref() == Some(&active.path));
+        (active.look.program_copies && from_it && self.plugins.host.is_plugin_panel(&active.path))
+            .then(|| side(&active.path, false))
     }
 }
 
@@ -407,6 +459,8 @@ pub struct PluginTarget {
     pub text: String,
     pub dir: VfsPath,
     pub takes_paths: bool,
+    /// The program copies into it (ADR-0037): its `takes_paths` is not for F5 / F6.
+    pub program_copies: bool,
 }
 
 /// FAR's `MCopyFile` / `MCopyFiles`, the move and the link ones: `Copy "a.txt" to:`, `Copy 3 items

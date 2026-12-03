@@ -314,6 +314,46 @@ fn key_names_are_read_as_plugins_write_them() {
     assert_eq!(parse(""), None);
 }
 
+/// The owner's report 2026-12-02: NetWay's Alt+Shift+W opened the quick search with a Russian layout.
+/// FAR names a letter with Alt by its key (`CalcKeyCode`), so Alt+Shift+Ц is Alt+Shift+W there.
+#[test]
+fn a_letter_with_alt_in_another_layout_is_its_latin_key() {
+    let russian = |ch: char| match ch {
+        'ц' => Some(('w', false)),
+        'Ц' => Some(('w', true)),
+        'ф' => Some(('a', false)),
+        'х' => Some(('[', false)),
+        _ => None,
+    };
+    let matches = |name: &str, ch: char, modifiers| {
+        parse(name).is_some_and(|wanted| {
+            wanted.matches_in(KeyEvent::new(KeyCode::Char(ch), modifiers), russian)
+        })
+    };
+    let alt_shift = KeyModifiers::ALT | KeyModifiers::SHIFT;
+    assert!(matches("Alt+Shift+W", 'Ц', alt_shift));
+    assert!(matches("Alt+Shift+W", 'ц', alt_shift), "CapsLock on");
+    assert!(matches("Alt+W", 'ц', KeyModifiers::ALT));
+    assert!(
+        !matches("Alt+Shift+W", 'ц', KeyModifiers::ALT),
+        "Shift counts"
+    );
+    assert!(!matches("Alt+Shift+A", 'Ц', alt_shift), "another key");
+    assert!(
+        !matches("W", 'ц', KeyModifiers::NONE),
+        "typed text is the layout's"
+    );
+    assert!(
+        !matches("Shift+W", 'Ц', KeyModifiers::SHIFT),
+        "only with Alt"
+    );
+    assert!(!matches("Alt+[", 'х', KeyModifiers::ALT), "letters only");
+    assert!(
+        matches("Alt+Shift+W", 'W', alt_shift),
+        "the Latin layout as before"
+    );
+}
+
 #[test]
 fn characters_compare_as_typed() {
     let matches = |name: &str, code, modifiers| {

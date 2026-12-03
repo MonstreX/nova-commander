@@ -94,6 +94,17 @@ fn unsupported() -> std::io::Error {
 }
 
 impl FsFile {
+    /// The open file's length where reading past it costs: an SFTP file read at its end asks for many
+    /// pieces at once (the read-ahead), each answered "end of file" in a packet of its own, and the
+    /// server's next answer waits behind them (Nagle: 10-25 ms a small file). Asked of the open handle
+    /// in place of that last read; none for the other protocols, whose end comes with the stream.
+    pub async fn known_size(&self) -> Option<u64> {
+        match self {
+            Self::Sftp(file) => file.metadata().await.ok().and_then(|meta| meta.size),
+            _ => None,
+        }
+    }
+
     pub async fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
         match self {
             Self::Sftp(file) => file.read(buffer).await,
@@ -450,6 +461,22 @@ impl Fs {
             Files::WebDav(dav) => Ok(FsFile::WebDav(Box::new(dav.file(path, true)))),
             Files::S3(s3) => Ok(FsFile::S3(Box::new(s3.file(path, Some(size))))),
         }
+    }
+
+    /// The file `path` made anew, refused by the server in the same request when something is there
+    /// (SFTP's `EXCLUDE`: no question asked first, one less wait a file); none for the other protocols,
+    /// whose caller looks first.
+    pub async fn create_new(&self, path: impl AsRef<str>) -> Option<FsResult<FsFile>> {
+        let Files::Sftp(sftp) = &self.files else {
+            return None;
+        };
+        let flags = OpenFlags::CREATE | OpenFlags::EXCLUDE | OpenFlags::WRITE;
+        let opened = sftp.open_with_flags(path.as_ref(), flags).await;
+        Some(
+            opened
+                .map(|file| FsFile::Sftp(Box::new(file)))
+                .map_err(FsError::from),
+        )
     }
 
     /// The file `path` open for writing where it is (append, resume: not over SCP).

@@ -67,6 +67,9 @@ pub enum ConfirmAction {
     Drive(DriveAction, MenuPlace),
     /// A message of the drive menu: the menu comes back.
     BackToDriveMenu(MenuPlace),
+    /// A message over a dialog: the dialog comes back as it was (a plugin's failure over the copy
+    /// dialog's "Transfer settings...").
+    BackToDialog(Box<Dialog>),
     /// The report of a copy or move: the second button tries again what errors left out.
     RetrySkipped(Box<Request>),
     /// far2l's question on a link whose new target does not exist (`SetAttrSymlinkWarn`): Skip (and Esc)
@@ -290,6 +293,8 @@ pub enum FormAction {
         /// The passive panel a plugin's: its target text, left as it is, copies into it (FAR's
         /// `ToPlugin`).
         to_plugin: Option<super::transfer_dialog::PluginTarget>,
+        /// A server's side, its plugin's transfer settings (ADR-0037).
+        remote: Option<Box<super::transfer_dialog::RemoteSide>>,
     },
     /// A question of a running copy or move: each button's reply, and the "Remember choice" item.
     Answer {

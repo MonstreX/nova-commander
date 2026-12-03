@@ -47,6 +47,7 @@ impl Event {
             | Self::Put { plugin, .. }
             | Self::Got { plugin, .. }
             | Self::Made { plugin, .. }
+            | Self::Settled { plugin, .. }
             | Self::Processed { plugin, .. }
             | Self::DiskFile { plugin, .. }
             | Self::Created { plugin, .. }

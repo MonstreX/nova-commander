@@ -268,8 +268,26 @@ pub fn items(params: &CopyParams, attrs: Attrs, temporary: bool) -> Vec<DialogIt
     items.extend(rights_items(params.rights, rights_on));
     items.extend(rights_options(params, attrs, temporary));
     items.extend(other_items(params));
+    if attrs.engine {
+        for item in ENGINE_OWNS {
+            if let Some(shown) = items.get_mut(item) {
+                shown.disabled = true;
+            }
+        }
+    }
     items
 }
+
+/// What the program's engine has its own of ([`Attrs::engine`]): the total size, the file mask with
+/// its label, the temporary folder.
+const ENGINE_OWNS: [usize; 6] = [
+    CALCULATE,
+    FILE_MASK - 1,
+    FILE_MASK,
+    USE_TEMP,
+    TEMP_LABEL,
+    TEMP_DIR,
+];
 
 /// The rights' options (add X, ignore errors, the archive bit) and the common options.
 fn rights_options(params: &CopyParams, attrs: Attrs, temporary: bool) -> Vec<DialogItem> {
@@ -497,7 +515,7 @@ fn follow(controls: &mut Controls, changed: usize, attrs: Attrs) {
     controls.enable(ADD_X, rights_on && !all_x);
     let time = checked(controls, PRESERVE_TIME);
     controls.enable(IGNORE, ignore_enabled(rights_on, time, attrs));
-    let temp = checked(controls, USE_TEMP);
+    let temp = checked(controls, USE_TEMP) && !attrs.engine;
     controls.enable(TEMP_LABEL, temp);
     controls.enable(TEMP_DIR, temp);
 }
@@ -510,9 +528,47 @@ pub fn ask(
     attrs: Attrs,
     temporary: bool,
 ) -> Option<CopyParams> {
-    let dialog = Dialog::new(title, items(params, attrs, temporary))
-        .size(79, 23)
-        .fit_texts();
+    ask_with(host, title, params, attrs, (temporary, false)).map(|(params, _)| params)
+}
+
+/// The check box the program's copy dialog's "Transfer settings..." adds after Cancel (NetBox's copy
+/// dialog's "Use same settings next time", the program's having none): the settings kept as defaults.
+pub const REUSE: usize = OK + 2;
+
+/// The item of [`REUSE`].
+pub fn reuse_item() -> DialogItem {
+    at(
+        DialogItem::check(
+            msg!(UseSameSettingsNextTime2, "Use same settin&gs next time").text(),
+            false,
+        ),
+        RIGHT,
+        18,
+    )
+}
+
+/// [`ask`] from the program's copy dialog: the parameters and whether they are kept as the defaults.
+pub fn ask_reusable(
+    host: &Host,
+    title: &str,
+    params: &CopyParams,
+    attrs: Attrs,
+) -> Option<(CopyParams, bool)> {
+    ask_with(host, title, params, attrs, (false, true))
+}
+
+fn ask_with(
+    host: &Host,
+    title: &str,
+    params: &CopyParams,
+    attrs: Attrs,
+    (temporary, reusable): (bool, bool),
+) -> Option<(CopyParams, bool)> {
+    let mut shown = items(params, attrs, temporary);
+    if reusable {
+        shown.push(reuse_item());
+    }
+    let dialog = Dialog::new(title, shown).size(79, 23).fit_texts();
     let closed = host.dialog_with(&dialog, |event, controls| match event {
         DialogEvent::Changed(item) => {
             follow(controls, item, attrs);
@@ -532,7 +588,8 @@ pub fn ask(
         },
         _ => true,
     });
-    (closed.button == Some(OK)).then(|| params_of(&closed.values, params))
+    let reuse = (closed.values.get(REUSE)).is_some_and(|value| reusable && value.checked());
+    (closed.button == Some(OK)).then(|| (params_of(&closed.values, params), reuse))
 }
 
 #[cfg(test)]

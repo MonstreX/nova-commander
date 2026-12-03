@@ -99,6 +99,11 @@ impl UserScreen {
         )
     }
 
+    /// `text` onto the screen as the program's own lines (FAR's version at the start).
+    pub fn show_text(&mut self, text: &str) -> io::Result<()> {
+        self.pty.show(text.as_bytes())
+    }
+
     /// The command line that runs, or waits to run.
     pub fn running_line(&self) -> Option<&str> {
         match &self.engine {

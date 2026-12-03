@@ -13,7 +13,7 @@ use crate::vfs::{Entry, provider_for};
 
 const RIGHTS: &str = "access rights";
 const TIMES: &str = "timestamps";
-const ATTRIBUTES: &str = "attributes";
+pub(super) const ATTRIBUTES: &str = "attributes";
 /// Why access rights are not kept behind a provider.
 const ONLY_ON_DISK: &str = "only a disk has them";
 
@@ -28,7 +28,7 @@ pub(super) fn times_of(entry: &Entry) -> FileTimes {
 }
 
 impl Run<'_> {
-    fn not_kept(&mut self, path: &VfsPath, what: &str, why: impl Display) {
+    pub(super) fn not_kept(&mut self, path: &VfsPath, what: &str, why: impl Display) {
         (self.report.not_kept).push(format!("{path}: {what} not kept: {why}"));
     }
 
@@ -50,7 +50,9 @@ impl Run<'_> {
         if keep.rights == Rights::Copy {
             self.not_kept(written, RIGHTS, ONLY_ON_DISK);
         }
-        let wanted = if keep.timestamps {
+        let wanted = if !self.keeps_time() {
+            FileTimes::default()
+        } else if keep.timestamps {
             *times
         } else {
             FileTimes {
@@ -58,22 +60,32 @@ impl Run<'_> {
                 ..FileTimes::default()
             }
         };
-        self.give_times(written, &wanted, Some(entry.attributes));
+        let marks = self.server_marks(written, entry.attributes);
+        let rights = self.server_rights(written, false);
+        self.give_times(written, &wanted, Some(marks), rights);
     }
 
-    /// `path` given its times and marks through its provider (a disk takes the marks by themselves:
-    /// each failure under its own name); a failure reported, but for a provider that keeps none when
-    /// nobody asked for the times (no news on every file).
-    fn give_times(&mut self, path: &VfsPath, times: &FileTimes, attributes: Option<Attributes>) {
+    /// `path` given its times, marks and a server's rights through its provider (a disk takes the marks
+    /// by themselves: each failure under its own name); a failure reported, but for a provider that
+    /// keeps none when nobody asked for the times (no news on every file) and for a server's rights
+    /// with "Ignore permission errors".
+    fn give_times(
+        &mut self,
+        path: &VfsPath,
+        times: &FileTimes,
+        attributes: Option<Attributes>,
+        rights: Option<u16>,
+    ) {
         let on_disk = sides::disk(path);
         let (through_provider, by_themselves) = match on_disk {
             Some(_) => (None, attributes),
             None => (attributes, None),
         };
         let given = provider_for(path)
-            .and_then(|provider| provider.set_times(path, times, through_provider));
+            .and_then(|provider| provider.set_times(path, times, through_provider, rights));
         match given {
             Ok(()) => {}
+            Err(error) if self.ignores_rights_errors(rights, &error) => {}
             Err(error)
                 if error.kind() == std::io::ErrorKind::Unsupported
                     && !self.request.keep.timestamps => {}
@@ -145,7 +157,7 @@ impl Run<'_> {
         };
         if let Some((from, to)) = disks(source, created) {
             if keep.timestamps {
-                self.new_folders.push((created.clone(), times, None));
+                self.new_folders.push((created.clone(), times, None, None));
             }
             if let Err(error) = files::copy_folder_attributes(&from, &to) {
                 self.not_kept(created, ATTRIBUTES, error);
@@ -159,8 +171,10 @@ impl Run<'_> {
         }
         let marked = (entry.attributes.is_read_only() || entry.attributes.is_hidden())
             || entry.attributes.is_system();
-        if keep.timestamps || marked {
-            (self.new_folders).push((created.clone(), times, Some(entry.attributes)));
+        let rights = self.server_rights(created, true);
+        if keep.timestamps || marked || rights.is_some() {
+            let marks = self.server_marks(created, entry.attributes);
+            (self.new_folders).push((created.clone(), times, Some(marks), rights));
         }
         if keep.rights == Rights::Copy {
             self.not_kept(created, RIGHTS, ONLY_ON_DISK);
@@ -173,8 +187,8 @@ impl Run<'_> {
         for (source, folder) in std::mem::take(&mut self.new_folder_rights) {
             self.apply_on_disk(&source, &folder, None);
         }
-        for (folder, times, attributes) in std::mem::take(&mut self.new_folders) {
-            self.give_times(&folder, &times, attributes);
+        for (folder, times, attributes, rights) in std::mem::take(&mut self.new_folders) {
+            self.give_times(&folder, &times, attributes, rights);
         }
     }
 }

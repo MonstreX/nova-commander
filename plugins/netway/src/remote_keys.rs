@@ -141,7 +141,7 @@ impl NetWay {
         let no_edits = (self.remotes.get(instance)).is_none_or(|remote| remote.edits.is_empty());
         let synchronized = (self.remotes.get(instance)).is_some_and(|remote| remote.synchronized);
         let items = commands_items(no_edits, synchronized);
-        let menu = Menu::new(msg!(NetboxCommands, "NetBox commands").text(), items)
+        let menu = Menu::new(msg!(NetwayCommands, "NetWay commands").text(), items)
             .help("Commands")
             .wrap();
         let chosen = self.host.menu(&menu).and_then(|chosen| chosen.item);

@@ -69,7 +69,6 @@ pub fn copy_param_entries(params: &CopyParams) -> Vec<(&'static str, String)> {
         ("ClearArchive", flag(params.clear_archive)),
         ("CPSLimit", params.speed_limit.to_string()),
         ("NewerOnly", flag(params.newer_only)),
-        ("Queue", flag(params.queue)),
     ]
 }
 
@@ -140,7 +139,6 @@ pub fn copy_params_from(value: &dyn Fn(&str) -> Option<String>) -> CopyParams {
         clear_archive: read_flag(value("ClearArchive"), base.clear_archive),
         speed_limit: read_number(value("CPSLimit"), base.speed_limit),
         newer_only: read_flag(value("NewerOnly"), base.newer_only),
-        queue: read_flag(value("Queue"), base.queue),
         file_mask: String::new(),
     }
 }

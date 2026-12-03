@@ -80,6 +80,13 @@ pub(super) enum WaitKind {
     ShareUp,
     /// Files written out by the plugin (`plugins::getting`): for the viewer or the editor, else F5 / F6.
     Get(super::getting::Getting),
+    /// A copy dialog's server's transfer settings (`plugins::settling`, ADR-0037): `dialog` back with
+    /// them, or (`show` false) its copy started at once; `ask` its dialog of them, not its defaults.
+    Settings {
+        dialog: Box<crate::app::dialog::Dialog>,
+        show: bool,
+        ask: bool,
+    },
     /// Shift+F1's files of `folder` for a new panel of the plugin's; `next` the plugins to ask after it
     /// (`plugins::to_new`).
     ToNew {

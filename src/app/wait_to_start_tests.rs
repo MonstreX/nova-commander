@@ -70,6 +70,7 @@ fn esc_before_a_copy_starts_leaves_no_task() {
         keep: Keep::default(),
         link: None,
         retrying: Vec::new(),
+        transfer_settings: None,
         filter: None,
     };
     let release = hold_next_work();

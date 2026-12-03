@@ -35,11 +35,13 @@ mod panel_control_calls;
 mod panel_keys;
 mod program_calls;
 mod settings_calls;
+mod transfer_calls;
 
 pub use get_calls::{GetFiles, PutFiles};
 pub(super) use open_calls::exact;
 pub use panel_calls::{FileAnswer, FileCall, MOST_READ, sort_code, start_sort as sort_mode};
 pub use panel_keys::{KeyAnswer, KeyGo, KeyPress};
+pub use transfer_calls::SettingsAsk;
 
 /// The most items a plugin puts in one of the program's menus; more are not asked for.
 const MOST_ITEMS: usize = 1000;

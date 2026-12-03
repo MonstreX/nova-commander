@@ -290,6 +290,33 @@ impl BreakKey {
     }
 
     pub(super) fn matches(self, key: KeyEvent) -> bool {
+        self.matches_in(key, crate::app::keyboard::SYSTEM.key_for_char)
+    }
+
+    /// `matches` with the layouts' `lookup`: a character of another layout typed with Alt is its Latin
+    /// key, as FAR names a letter with Alt or Ctrl by its key whatever the layout types there
+    /// (`keyboard.cpp`'s `CalcKeyCode`: `Modif | KeyCode` for 'A'..'Z'), so Alt+Shift+Ц is NetWay's
+    /// Alt+Shift+W with a Russian layout.
+    fn matches_in(self, key: KeyEvent, lookup: crate::app::keyboard::KeyLookup) -> bool {
+        if self.matches_typed(key) {
+            return true;
+        }
+        let KeyCode::Char(ch) = key.code else {
+            return false;
+        };
+        if ch.is_ascii() || !key.modifiers.contains(KeyModifiers::ALT) {
+            return false;
+        }
+        lookup(ch).is_some_and(|(latin, _)| {
+            latin.is_ascii_alphabetic()
+                && self.matches_typed(KeyEvent {
+                    code: KeyCode::Char(latin),
+                    ..key
+                })
+        })
+    }
+
+    fn matches_typed(self, key: KeyEvent) -> bool {
         let modifiers =
             key.modifiers & (KeyModifiers::CONTROL | KeyModifiers::ALT | KeyModifiers::SHIFT);
         // Alt+Shift+digit by the key, whatever character Shift makes of it (FAR's VK '0'..'9').

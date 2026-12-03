@@ -69,6 +69,12 @@ fn workspace() -> (Temp, PathBuf, PathBuf, PathBuf) {
     write(&root.join("plugins").join("notes.txt"), "not a plugin");
     write(&root.join("LICENSE"), "the licence");
     write(&root.join("THIRD-PARTY-NOTICES.md"), "the notices");
+    // The program's version in its help (a dependency's `version` after it is not the program's).
+    write(
+        &root.join("Cargo.toml"),
+        "[package]\nname = \"nova-commander\"\nversion = \"9.8.7-beta.1\"\n\n[dependencies]\n\
+         semver = { version = \"1\" }\n",
+    );
     let schemes = root.join("assets").join("colorer").join("hrc");
     write(&schemes.join("catalog.xml"), "the catalog");
     write(&schemes.join("base").join("c.hrc"), "c's scheme");
@@ -171,6 +177,30 @@ fn the_package_lists_its_languages_help_schemes_and_plugins_files_too() {
     for not_written in ["hrc/mine.hrc", "plugins/probe/plugin.json", &probe] {
         assert!(!names.contains(&not_written), "{not_written} in {names:?}");
     }
+}
+
+/// FAR's help shows its version under the contents' title (`M4_MACRO_GET(FULLVERSION)`): the program's
+/// version and architecture put in the laid out file's mark.
+#[test]
+fn the_help_gets_the_programs_version_in_its_mark() {
+    let (_temp, root, built, folder) = workspace();
+    write(
+        &root.join("assets").join("help").join("NovaEng.hlf"),
+        "@Contents\n$^#Nova Commander#\n$^#<%VERSION%>#\n",
+    );
+    package(&root, &built, &folder, Plugins::Real).unwrap();
+    let architecture = match std::env::consts::ARCH {
+        "x86_64" => "x64",
+        "aarch64" => "ARM64",
+        other => other,
+    };
+    assert_eq!(
+        read(&folder.join("NovaEng.hlf")),
+        format!("@Contents\n$^#Nova Commander#\n$^#9.8.7-beta.1 {architecture}#\n")
+    );
+    write(&root.join("Cargo.toml"), "[workspace]\nversion = \"1\"\n");
+    let error = package(&root, &built, &folder, Plugins::Real).unwrap_err();
+    assert!(error.contains("no [package] version"), "{error}");
 }
 
 #[test]

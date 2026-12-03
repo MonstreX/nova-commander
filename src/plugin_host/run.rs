@@ -137,6 +137,7 @@ fn run_job(loaded: &Loaded, plugin: &str, job: Job) -> Option<Event> {
         job @ (Job::Get { .. }
         | Job::Delete { .. }
         | Job::MakeFolder { .. }
+        | Job::Settings { .. }
         | Job::Put { .. }
         | Job::HostFile { .. }) => Some(own_files(loaded, plugin, job)),
         Job::Create {
@@ -270,6 +271,16 @@ fn own_files(loaded: &Loaded, plugin: &str, job: Job) -> Event {
             plugin,
             serial,
             result: loaded.make_folder(&instance, &path, ""),
+        },
+        Job::Settings {
+            instance,
+            how,
+            given,
+            serial,
+        } => Event::Settled {
+            plugin,
+            serial,
+            result: loaded.transfer_settings(&instance, how, &given),
         },
         Job::HostFile {
             instance,

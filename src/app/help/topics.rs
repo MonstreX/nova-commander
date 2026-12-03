@@ -303,6 +303,7 @@ fn confirm_topic(action: &ConfirmAction) -> Option<Topic> {
         | ConfirmAction::QuitNotStopping
         | ConfirmAction::Drive(..)
         | ConfirmAction::BackToDriveMenu(_)
+        | ConfirmAction::BackToDialog(_)
         | ConfirmAction::RetrySkipped(_)
         | ConfirmAction::LinkTargetMissing(..)
         | ConfirmAction::ClearHistory(_)

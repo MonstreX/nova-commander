@@ -105,7 +105,7 @@ impl Run<'_> {
         skip: u64,
         past_the_cache: bool,
     ) -> io::Result<bool> {
-        let mut original = provider_for(source)?.open_read(source)?;
+        let mut original = self.open_source(source, copy, false)?;
         let mut written = open_copy(copy, past_the_cache)?;
         io::copy(&mut written.reader.by_ref().take(skip), &mut io::sink())?;
         let Run { host, stopped, .. } = self;
@@ -116,11 +116,13 @@ impl Run<'_> {
         })
     }
 
-    /// The copy reads as its source does, from `skip` on; an error otherwise.
+    /// The copy reads as its source does, from `skip` on (with a server's side, its sum is the same as
+    /// the disk's side's); an error otherwise.
     pub(super) fn verify(&mut self, source: &VfsPath, copy: &VfsPath, skip: u64) -> io::Result<()> {
         self.set_verified(Some(0));
+        let summed = self.verify_by_sum(source, copy, skip);
         // Skipping cannot start at an offset that is not a whole number of sectors.
-        let mut compared = self.compare(source, copy, skip, skip == 0);
+        let mut compared = summed.unwrap_or_else(|| self.compare(source, copy, skip, skip == 0));
         if skip == 0
             && compared
                 .as_ref()

@@ -1,6 +1,7 @@
 //! Walking the sources: refusals, moves by rename, folders merged into, links, the choice for an
 //! existing name, and the error question with Retry. Files themselves are `file`'s.
 
+use std::collections::HashSet;
 use std::io;
 
 use super::sides::{self, disks};
@@ -54,8 +55,8 @@ pub(super) struct Run<'a> {
     /// Something of the selected object at hand was skipped or failed: it keeps its mark.
     pub(super) incomplete: bool,
     /// The folders made, with the times they get at the end ("Preserve all timestamps") and, made through
-    /// a provider, their source's marks.
-    pub(super) new_folders: Vec<(VfsPath, FileTimes, Option<Attributes>)>,
+    /// a provider, their source's marks and a server's rights.
+    pub(super) new_folders: Vec<(VfsPath, FileTimes, Option<Attributes>, Option<u16>)>,
     /// The folders made on a disk with "Copy" rights, by their sources: given them at the end too.
     pub(super) new_folder_rights: Vec<(VfsPath, VfsPath)>,
     /// How many followed links lie above what is at hand: it stays where it is on a move.
@@ -65,6 +66,12 @@ pub(super) struct Run<'a> {
     /// The selected object at hand, and the object within it, for "Retry skipped".
     pub(super) top: Option<VfsPath>,
     pub(super) current: Option<(VfsPath, VfsPath)>,
+    /// The `.filepart` being written (a server's resume): taken up where it ends, kept when it fails.
+    pub(super) partial: Option<VfsPath>,
+    /// A server's file as its folder's listing gave it ([`sides::listed_file`]), for its copy next.
+    pub(super) listed: Option<(VfsPath, Entry)>,
+    /// A file next written anew, unasked, into a server's folder this copy made ([`Run::child`]).
+    pub(super) fresh: Option<VfsPath>,
     pub(super) report: Report,
 }
 
@@ -90,6 +97,9 @@ pub fn run(request: &Request, host: &mut dyn Host) -> Report {
         walking: Vec::new(),
         top: None,
         current: None,
+        partial: None,
+        listed: None,
+        fresh: None,
         report: Report::default(),
     };
     if !request.retrying.is_empty() {
@@ -118,9 +128,9 @@ pub fn run(request: &Request, host: &mut dyn Host) -> Report {
     for source in &request.sources {
         let destination = match source.file_name() {
             Some(name) if into => {
-                if !run.name_fits(source, &name, &request.target) {
+                let Some(name) = run.fitting_name(source, &name, &request.target) else {
                     continue;
-                }
+                };
                 request.target.join(&name)
             }
             Some(_) => request.target.clone(),
@@ -180,7 +190,7 @@ impl Run<'_> {
             self.stopped = true;
             return Err(Stopped);
         }
-        let Some(entry) = self.attempt(source, |_| sides::stat(source))? else {
+        let Some(entry) = self.attempt(source, |run| run.entry_of(source))? else {
             return Ok(());
         };
         if self.request.filters_out(&entry) {
@@ -294,9 +304,10 @@ impl Run<'_> {
     ) -> Flow {
         // Read before anything is written into the target, which may be inside it through a link.
         let stop = self.host.stop_flag();
-        let Some(names) = self.attempt(source, |_| sides::names(source, &stop))? else {
+        let Some(entries) = self.attempt(source, |_| sides::entries(source, &stop))? else {
             return Ok(());
         };
+        let mut made = None; // A server's folder made here: holds only what this walk writes.
         match sides::leads_to_folder(destination) {
             Ok(true) => {}
             Ok(false) => {
@@ -318,12 +329,11 @@ impl Run<'_> {
                     return Ok(());
                 }
                 self.keep_new_folder(source, destination, entry);
+                made = destination.as_local().is_none().then(HashSet::new);
             }
         }
-        for name in names {
-            if self.name_fits(source, &name, destination) {
-                self.item(&source.join(&name), &destination.join(&name))?;
-            }
+        for entry in entries {
+            self.child(source, entry, destination, made.as_mut())?;
         }
         let stop = self.host.stop_flag();
         if self.moves() && sides::names(source, &stop).is_ok_and(|names| names.is_empty()) {
@@ -337,16 +347,6 @@ impl Run<'_> {
             })?;
         }
         Ok(())
-    }
-
-    /// A name a provider gave, about to become part of a path, must be one name there: `..\\x` or
-    /// `C:\\x` from a listing would write outside the target, `a:b` into a file's stream.
-    fn name_fits(&mut self, source: &VfsPath, name: &str, destination: &VfsPath) -> bool {
-        let fits = source.as_local().is_some() || destination.accepts_name(name);
-        if !fits {
-            self.fail(source, &texts::NOT_A_NAME.fill(&[&name]));
-        }
-        fits
     }
 
     /// A link is copied as a link; one that exists is replaced through a temporary link. Only a disk

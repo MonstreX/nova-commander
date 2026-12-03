@@ -274,10 +274,32 @@ fn table(version: u32, size: usize) -> NcPlugin {
         process_host_file: no_host_file,
         editor_key: no_editor_key,
         language: no_language,
+        transfer_settings: no_transfer_settings,
+        checksum: no_checksum,
     }
 }
 
 unsafe extern "C" fn no_language(_state: *mut c_void) {}
+
+unsafe extern "C" fn no_transfer_settings(
+    _state: *mut c_void,
+    _instance: NcStr,
+    _flags: u32,
+    _settings: *mut nc_plugin_api::NcTransferSettings,
+) -> i32 {
+    nc_plugin_api::ERROR_UNSUPPORTED
+}
+
+unsafe extern "C" fn no_checksum(
+    _state: *mut c_void,
+    _instance: NcStr,
+    _path: NcStr,
+    _algorithms: NcStr,
+    _algorithm: *mut NcStr,
+    _sum: *mut NcStr,
+) -> i32 {
+    nc_plugin_api::ERROR_UNSUPPORTED
+}
 
 #[test]
 fn a_table_of_this_version_and_exactly_this_size_is_taken() {
@@ -491,3 +513,7 @@ mod own_ops;
 #[cfg(windows)]
 #[path = "disk_files_tests.rs"]
 mod disk_files;
+
+#[cfg(windows)]
+#[path = "transfer_calls_tests.rs"]
+mod transfer_calls;

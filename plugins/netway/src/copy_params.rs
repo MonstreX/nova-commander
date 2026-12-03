@@ -54,9 +54,6 @@ pub struct CopyParams {
     pub file_mask: String,
     /// "New and updated file(s) only": a target there taken over only by a newer source, unasked.
     pub newer_only: bool,
-    /// "Transfer on background (add to queue)" (WinSCP's `Queue`): the copy handed to the program's
-    /// background tasks (S6.8c).
-    pub queue: bool,
     pub preserve_time: bool,
     pub transfer_mode: TransferMode,
     /// The automatic mode's masks of text files.
@@ -90,7 +87,6 @@ impl Default for CopyParams {
         Self {
             file_mask: String::new(),
             newer_only: false,
-            queue: false,
             preserve_time: true,
             transfer_mode: TransferMode::Binary,
             ascii_mask: ASCII_MASK.to_string(),
@@ -119,9 +115,21 @@ pub struct Attrs {
     pub no_preserve_read_only: bool,
     pub no_clear_archive: bool,
     pub no_ignore_perm_errors: bool,
+    /// The program's engine copies (ADR-0037): it has its own filter, "Only newer file(s)" and totals
+    /// and no temporary folder, so the file mask, "New and updated files only", "Calculate total size"
+    /// and the temporary folder are neither shown in the line nor changed in the dialog.
+    pub engine: bool,
 }
 
 impl Attrs {
+    /// The same for the program's engine (see [`Attrs::engine`]).
+    pub fn for_engine(self) -> Self {
+        Self {
+            engine: true,
+            ..self
+        }
+    }
+
     /// A download's: no rights set, no archive attribute cleared, no permission errors ignored.
     pub fn download() -> Self {
         Self {
@@ -364,7 +372,7 @@ impl CopyParams {
                 msg!(PreserveReadOnly, "Preserve read-only").to_string(),
             ),
             (
-                !self.calculate_size,
+                !self.calculate_size && !attrs.engine,
                 msg!(DoNotCalculateTransferSize, "Do not calculate transfer size").to_string(),
             ),
             (
@@ -372,7 +380,7 @@ impl CopyParams {
                 msg!(ClearArchiveAttribute, "Clear 'Archive' attribute").to_string(),
             ),
             (
-                !self.include_mask.is_empty(),
+                !self.include_mask.is_empty() && !attrs.engine,
                 msg!(FileMask, "File mask: {0}").fill(&[&self.include_mask]),
             ),
             (
@@ -381,7 +389,7 @@ impl CopyParams {
                     .fill(&[&(self.speed_limit / 1024)]),
             ),
             (
-                self.newer_only,
+                self.newer_only && !attrs.engine,
                 msg!(NewAndUpdatedFilesOnly, "New and updated files only").to_string(),
             ),
         ];

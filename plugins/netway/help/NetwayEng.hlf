@@ -18,7 +18,7 @@ deleted with the program's keys, as on the disk's: see
    ~Stored sessions~@Sessions@
    ~Session dialog~@SessionDialog@
    ~Working on the server~@Connected@
-   ~NetBox commands~@Commands@
+   ~NetWay commands~@Commands@
    ~Command line~@CommandLine@
    ~Configuration~@Config@
 
@@ -54,7 +54,7 @@ saved passwords. #Enter# on a #.netbox# file connects to its session.
 
 @SessionDialog
 $ #NetWay: Session dialog#
- The session dialog has NetBox's tabs, chosen on its top line:
+ The session dialog has NetBox's set of tabs, chosen on its top line:
 
  #Session#      The file protocol (SFTP with SCP as its fallback, SCP, FTP,
               WebDAV, S3) and its encryption, the host name and port, the
@@ -74,10 +74,12 @@ it was.
 @Connected
 $ #NetWay: Working on the server#
  A connected session's panel works as a folder of the disk: #F5# and #F6#
-copy and move both ways in NetBox's copy dialog (its #Transfer settings# with
-the transfer mode, file names, permissions and times), #F3# and #F4# view and
-edit a file (uploaded again when saved), #F7# makes a folder, #F8# deletes.
-A copy can go on in the background while the panel is free to browse. A
+copy and move both ways in the program's copy dialog, as between disks - its
+#Transfer settings...# button holds the session's transfer mode, file names,
+permissions, times, speed limit and resume, and "Verify the copies" uses the
+server's checksum where it has one. #F3# and #F4# view and edit a file
+(uploaded again when saved), #F7# makes a folder, #F8# deletes. A copy goes
+on in the background like any other while the panel is free to browse. A
 connection the server dropped is opened again by itself.
 
  Its own keys:
@@ -94,14 +96,14 @@ connection the server dropped is opened again by itself.
  #Alt+Shift+F12#   ~Open directory~@OpenDirectory@: the last folders and
                  the bookmarks.
  #Ctrl+Alt+B#      Synchronize browsing: the other panel follows.
- #Alt+Shift+W#     The ~NetBox commands~@Commands@ menu.
+ #Alt+Shift+W#     The ~NetWay commands~@Commands@ menu.
 
  ~Contents~@Contents@
 
 
 @Commands
-$ #NetWay: NetBox commands#
- #Alt+Shift+W# on a connected panel shows NetBox's commands:
+$ #NetWay: NetWay commands#
+ #Alt+Shift+W# on a connected panel shows the commands (NetBox's set):
 
  #View/change file attributes#     As #Ctrl+A#.
  #Create/edit link#                As #Alt+F6#.
@@ -163,7 +165,7 @@ directories#) and in them (#Execute recursively#), its output in the viewer
  #!?prompt?default!# a value asked for
  #!!#              an exclamation mark
 
- ~NetBox commands~@Commands@
+ ~NetWay commands~@Commands@
 
 
 @OpenDirectory
@@ -198,7 +200,7 @@ $ #NetWay: Command line#
 @Config
 $ #NetWay: Configuration#
  #Options# > #Plugins configuration# > #NetWay# (or #Configure# in the
-~NetBox commands~@Commands@) shows the plugin's settings, again after each
+~NetWay commands~@Commands@) shows the plugin's settings, again after each
 until #Esc#:
 
  #Transfer settings#        The default settings of a copy: the transfer

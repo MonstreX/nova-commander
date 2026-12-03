@@ -141,6 +141,7 @@ impl Task {
         Some(Request {
             sources: skipped.iter().map(|item| item.source.clone()).collect(),
             retrying: skipped.clone(),
+            // A server's settings too (U5 review: a retried upload lost its resume, text mode, rights).
             ..request.clone()
         })
     }

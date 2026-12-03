@@ -120,6 +120,12 @@ fn the_server_lists_makes_moves_and_transfers() {
         assert_eq!(read, b"eta", "resumed from the offset");
         let entry = ftp.entry("/srv/moved/b.txt").await?;
         assert_eq!(entry.size, 4);
+        // The root and a folder of it are folders (the program's copy into a server's root asks of "/").
+        let root = ftp.entry("/").await?;
+        assert!(root.is_dir && root.name == "/", "{root:?}");
+        let srv = ftp.entry("/srv/").await?;
+        assert!(srv.is_dir && srv.name == "srv", "{srv:?}");
+        assert!(ftp.entry("").await.is_err(), "no path is no entry");
         ftp.remove("/srv/moved/b.txt").await?;
         ftp.rmdir("/srv/moved").await?;
         assert_eq!(ftp.canonicalize("/srv").await?, "/srv");

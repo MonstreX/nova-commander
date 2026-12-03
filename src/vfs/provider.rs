@@ -85,14 +85,27 @@ pub trait Provider: Send + Sync {
     }
 
     /// Gives one object the times that are not `None` and, given, the hidden, system and read-only
-    /// marks of `attributes` (an object a copy put in: a plugin's `set_times`, FAR's `PutFiles`).
+    /// marks of `attributes` (an object a copy put in: a plugin's `set_times`, FAR's `PutFiles`) and a
+    /// server's access rights `rights` (its plugin's transfer settings, ADR-0037; a disk takes none).
     fn set_times(
         &self,
         path: &VfsPath,
         _times: &FileTimes,
         _attributes: Option<Attributes>,
+        _rights: Option<u16>,
     ) -> io::Result<()> {
         Err(unsupported(format!("{path} keeps no times given to it")))
+    }
+
+    /// The sum of the file `path` computed where it is, in one of `algorithms` (best first, as
+    /// `SHA-256`): the algorithm and the sum in lower-case hexadecimal; none where nothing computes
+    /// one of them (a server's, ADR-0037: "Verify the copies" without reading the copy back).
+    fn checksum(
+        &self,
+        _path: &VfsPath,
+        _algorithms: &[&str],
+    ) -> io::Result<Option<(String, String)>> {
+        Ok(None)
     }
 
     /// Starts watching `dir` for changes (the "change notifications" capability, ADR-0013 §4); a

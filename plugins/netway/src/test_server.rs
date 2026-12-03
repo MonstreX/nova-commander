@@ -454,6 +454,8 @@ impl russh_sftp::server::Handler for Sftp {
             .write(pflags.contains(OpenFlags::WRITE))
             .create(pflags.contains(OpenFlags::CREATE))
             .truncate(pflags.contains(OpenFlags::TRUNCATE))
+            // OpenSSH's O_EXCL: nothing there, or refused.
+            .create_new(pflags.contains(OpenFlags::EXCLUDE))
             .open(self.local(&filename))
             .map_err(|error| status(&error))?;
         self.opened += 1;

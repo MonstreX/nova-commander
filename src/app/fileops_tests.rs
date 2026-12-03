@@ -58,6 +58,7 @@ fn a_retry(root: &Path) -> Request {
             top: source,
             inside_link: false,
         }],
+        transfer_settings: None,
         filter: None,
     }
 }
@@ -192,6 +193,7 @@ pub(in crate::app) fn answers(target: &str) -> TransferAnswers {
         verify: false,
         link: None,
         use_filter: false,
+        transfer_settings: None,
     }
 }
 

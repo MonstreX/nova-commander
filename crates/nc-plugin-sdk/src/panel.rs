@@ -11,7 +11,7 @@ use crate::api::{
     ERROR_EXISTS, ERROR_NOT_FOUND, ERROR_OTHER, ERROR_UNSUPPORTED, MODE_ALIGN_EXTENSIONS,
     MODE_CASE_CONVERSION, MODE_DETAILED_STATUS, MODE_FULL_SCREEN, NcEntry, NcPanelInfo,
     NcPanelMode, NcStr, NcTimes, PANEL_NAMES_ONLY, PANEL_PRESERVE_CASE, PANEL_RIGHT_ALIGN_NAMES,
-    PANEL_TAKES_PATHS, START_MODE_NONE, TIME_NONE,
+    PANEL_TAKES_PATHS, RIGHTS_GIVEN, START_MODE_NONE, TIME_NONE,
 };
 use crate::panels::time;
 use crate::{Kept, Plugin, panic_text, state};
@@ -120,6 +120,8 @@ pub struct Times {
     /// When its data or attributes last changed (FAR's `ChangeTime`).
     pub changed: Option<SystemTime>,
     pub attributes: Option<Attributes>,
+    /// The Unix rights to set (API 16: the transfer settings' "Set permissions"); `None`: not told.
+    pub rights: Option<u16>,
 }
 
 impl Times {
@@ -137,6 +139,7 @@ impl Times {
                 read_only: flag(ENTRY_READ_ONLY),
                 bits: raw.attributes,
             }),
+            rights: (raw.rights & RIGHTS_GIVEN != 0).then_some((raw.rights & 0o7777) as u16),
         }
     }
 }
@@ -172,6 +175,10 @@ pub struct PanelFlags {
     /// [`GetMode::edit`](crate::GetMode)) at each save in the editor, not only once the editor is left
     /// (FAR's NetBox's upload at `EE_SAVE`); with [`PanelFlags::takes_paths`].
     pub puts_on_save: bool,
+    /// F5 / F6 out of it and into it go through the program's copy dialog and engine (API 16,
+    /// ADR-0037), [`PanelFlags::gives_files`] and [`PanelFlags::takes_paths`] notwithstanding; the
+    /// dialog's transfer settings are [`Plugin::transfer_settings`](crate::Plugin::transfer_settings).
+    pub program_copies: bool,
 }
 
 impl PanelFlags {
@@ -187,6 +194,7 @@ impl PanelFlags {
             (self.deletes, crate::api::PANEL_DELETES),
             (self.makes_folders, crate::api::PANEL_MAKES_FOLDERS),
             (self.puts_on_save, crate::api::PANEL_PUTS_ON_SAVE),
+            (self.program_copies, crate::api::PANEL_PROGRAM_COPIES),
         ]
         .iter()
         .filter(|(on, _)| *on)

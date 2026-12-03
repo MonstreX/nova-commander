@@ -52,8 +52,11 @@ pub use transfer::*;
 /// [`NcPlugin::language`]); 13 (ADR-0034, H1d): F1's help topics of a menu and a dialog
 /// ([`NcMenu::help`], [`NcDialog::help`]); 14 (ADR-0034, H1e): the editor's keys a plugin takes before
 /// the editor does them ([`PLACE_EDITOR_FIRST_KEYS`]); 15 (ADR-0035, U3a): the clipboard's text read
-/// ([`NcHost::paste`]), a text written in a code page ([`NcHost::encode`]).
-pub const API_VERSION: u32 = 15;
+/// ([`NcHost::paste`]), a text written in a code page ([`NcHost::encode`]); 16 (ADR-0037, U5a): a
+/// panel's copies by the program ([`PANEL_PROGRAM_COPIES`]) with the plugin's transfer settings
+/// ([`NcPlugin::transfer_settings`], [`NcTransferSettings`], [`TRANSFER_ASK`]), the server's sum of a
+/// file ([`NcPlugin::checksum`]), the rights set ([`NcTimes::rights`]).
+pub const API_VERSION: u32 = 16;
 
 /// The name of the function a plugin library exports: [`EntryFn`].
 pub const ENTRY: &str = "nc_plugin_entry";

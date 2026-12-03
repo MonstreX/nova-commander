@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use super::*;
-use crate::api::{PLACE_COMMANDS, PLACE_DISKS};
+use crate::api::{API_VERSION, PLACE_COMMANDS, PLACE_DISKS};
 
 pub(crate) struct Counter {
     runs: usize,

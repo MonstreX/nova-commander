@@ -3,7 +3,7 @@
 //! abandoned (API 9's `WRITE_ABORT`) never sent.
 
 use super::*;
-use crate::background_files::{Files, stat};
+use crate::background_files::{Files, stat, wanted};
 use nc_plugin_sdk::{ErrorKind, WriteMode};
 
 /// `path` read through `files` in pieces of `piece` bytes from `offset` to its end.
@@ -82,6 +82,47 @@ fn a_session_is_read_by_offset_and_written_as_it_comes() {
         .runtime
         .wait(stat(&session.sftp, "/srv/none"), &|| false);
     assert_eq!(none.unwrap().unwrap_err().kind, ErrorKind::NotFound);
+}
+
+/// SFTP: read up to the length the open file has (asked of it, not by reading past its end), whatever
+/// the room - a small file in one call, a file filling the room exactly then nothing, an empty one.
+#[test]
+fn a_session_reads_up_to_the_files_length() {
+    let folders = Folders::new();
+    let srv = folders.root().join("srv");
+    let small: Vec<u8> = (0..2048u32).map(|at| (at % 249) as u8).collect();
+    fs::write(srv.join("small.bin"), &small).unwrap();
+    fs::write(srv.join("exact.bin"), vec![7u8; 4096]).unwrap();
+    fs::write(srv.join("empty.bin"), b"").unwrap();
+    let session = folders.session();
+    let mut files = Files::default();
+    let mut read = |path: &str, offset: u64, room: usize| {
+        let mut buffer = vec![0; room];
+        let count = done(
+            &session,
+            files.read(&session.sftp, path, offset, &mut buffer),
+        );
+        buffer.truncate(count);
+        buffer
+    };
+    assert_eq!(read("/srv/small.bin", 0, 1 << 20), small);
+    assert_eq!(read("/srv/small.bin", 2048, 1 << 20), b"", "past its end");
+    assert_eq!(read("/srv/small.bin", 100, 8), small[100..108]);
+    assert_eq!(read("/srv/exact.bin", 0, 4096), vec![7u8; 4096]);
+    assert_eq!(read("/srv/exact.bin", 4096, 4096), b"", "the one kept open");
+    assert_eq!(read("/srv/empty.bin", 0, 4096), b"");
+}
+
+/// A read asks up to the known end; a length of zero (a pseudo-file's) or none known asks for the room.
+#[test]
+fn a_read_asks_up_to_the_known_end_and_zero_is_none() {
+    assert_eq!(wanted(Some(10), 0, 64), 10);
+    assert_eq!(wanted(Some(10), 4, 64), 6);
+    assert_eq!(wanted(Some(10), 10, 64), 0, "at its end");
+    assert_eq!(wanted(Some(10), 12, 64), 0, "past it");
+    assert_eq!(wanted(Some(100), 0, 64), 64);
+    assert_eq!(wanted(Some(0), 0, 64), 64, "/proc's zero");
+    assert_eq!(wanted(None, 5, 64), 64);
 }
 
 /// S3 must know a file's size first: the pieces are kept on the disk and sent whole at the end (nothing
@@ -187,33 +228,4 @@ fn a_failed_write_leaves_nothing_open() {
     done(&session, files.end(fs, "/srv/x.txt"));
     assert!(!files.writes());
     assert_eq!(fs::read_to_string(srv.join("x.txt")).unwrap(), "one two");
-}
-
-/// An upload's sources named from the folder that holds them all; on two disks none holds them.
-#[test]
-fn an_uploads_sources_are_named_from_their_common_folder() {
-    use crate::background_panel::common_folder;
-    use std::path::PathBuf;
-    let base = std::env::temp_dir().join("a");
-    let one = [base.join("x.txt"), base.join("y.txt")];
-    assert_eq!(
-        common_folder(&one),
-        Some((base.clone(), vec!["x.txt".into(), "y.txt".into()]))
-    );
-    let deeper = [base.join("b").join("x.txt"), base.join("c").join("y.txt")];
-    let (folder, names) = common_folder(&deeper).unwrap();
-    assert_eq!(folder, base);
-    assert_eq!(
-        names,
-        [
-            PathBuf::from("b").join("x.txt"),
-            PathBuf::from("c").join("y.txt")
-        ]
-        .map(|name| name.display().to_string())
-    );
-    if cfg!(windows) {
-        let disks = [PathBuf::from(r"C:\a\x.txt"), PathBuf::from(r"D:\a\y.txt")];
-        assert_eq!(common_folder(&disks), None);
-    }
-    assert_eq!(common_folder(&[]), None);
 }

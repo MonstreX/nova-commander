@@ -38,6 +38,7 @@ impl Plugin for Refs {
             deletes: instance == "own",
             makes_folders: instance == "own",
             puts_on_save: instance == "own",
+            program_copies: instance == "own",
         }
     }
 
@@ -94,8 +95,10 @@ fn a_panel_of_references_tells_its_flag_and_start_mode() {
             | crate::api::PANEL_GIVES_FILES
             | crate::api::PANEL_DELETES
             | crate::api::PANEL_MAKES_FOLDERS
-            | crate::api::PANEL_PUTS_ON_SAVE,
-        "its real names its own, its files given, deleted and made by it, put back at each save"
+            | crate::api::PANEL_PUTS_ON_SAVE
+            | crate::api::PANEL_PROGRAM_COPIES,
+        "its real names its own, its files given, deleted and made by it, put back at each save, \
+         its copies the program's"
     );
     assert_eq!(info("panic").start_mode, START_MODE_NONE, "a panic: none");
     // SAFETY: the table's own state, released once.

@@ -152,6 +152,7 @@ fn transfer(sources: &[PathBuf], target: &Path, move_: bool) -> transfer::Reques
         ask_read_only: true,
         keep: transfer::Keep::default(),
         retrying: Vec::new(),
+        transfer_settings: None,
         link: None,
         filter: None,
     }

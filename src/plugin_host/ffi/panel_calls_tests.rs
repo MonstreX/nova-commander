@@ -411,7 +411,7 @@ fn what_an_object_put_in_keeps_is_handed_with_its_marks_only_when_given() {
     };
     // A folder's attributes: its folder bit is not a mark.
     let marks = Attributes::from_windows_bits(SYSTEM | READ_ONLY | DIRECTORY);
-    let raw = raw_times(&times, Some(marks));
+    let raw = raw_times(&times, Some(marks), None);
     assert_eq!(
         (raw.modified, raw.created, raw.accessed, raw.changed),
         (1_500, TIME_NONE, TIME_NONE, -2_000)
@@ -421,10 +421,16 @@ fn what_an_object_put_in_keeps_is_handed_with_its_marks_only_when_given() {
         (ENTRY_SYSTEM | ENTRY_READ_ONLY, 1)
     );
     let hidden = Attributes::from_windows_bits(HIDDEN);
-    assert_eq!(raw_times(&times, Some(hidden)).flags, ENTRY_HIDDEN);
-    let none = raw_times(&FileTimes::default(), None);
+    assert_eq!(raw_times(&times, Some(hidden), None).flags, ENTRY_HIDDEN);
+    let none = raw_times(&FileTimes::default(), None, None);
     assert_eq!(
-        (none.modified, none.flags, none.flags_given),
-        (TIME_NONE, 0, 0)
+        (none.modified, none.flags, none.flags_given, none.rights),
+        (TIME_NONE, 0, 0, 0)
+    );
+    let rights = raw_times(&times, None, Some(0o10_750)).rights;
+    assert_eq!(
+        rights,
+        0o750 | nc_plugin_api::RIGHTS_GIVEN,
+        "a server's rights"
     );
 }

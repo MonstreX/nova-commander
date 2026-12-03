@@ -26,7 +26,12 @@ enum Done {
 impl Run<'_> {
     pub(super) fn file(&mut self, source: &VfsPath, destination: &VfsPath, entry: &Entry) -> Flow {
         let size = entry.size;
-        let action = match sides::stat(destination) {
+        let looked = if self.fresh_target(destination) {
+            Err(io::ErrorKind::NotFound.into())
+        } else {
+            sides::stat(destination)
+        };
+        let action = match looked {
             Err(_) => Action::New(destination.clone()),
             Ok(existing) if sides::is_real_folder(&existing) => {
                 self.fail(destination, &super::texts::FOLDER_EXISTS);
@@ -62,6 +67,7 @@ impl Run<'_> {
         match (&done, &written) {
             (Done::Copied, Some(written)) => {
                 self.keep_file_metadata(source, written, entry);
+                self.clear_archive(source, written, entry);
             }
             (Done::Moved, Some(written)) => self.after_rename(written),
             _ => {}
@@ -102,7 +108,14 @@ impl Run<'_> {
                 return Ok(Done::Skipped);
             }
         }
-        self.copy_contents_or_skip(source, path)
+        let Some(part) = self.partial_of(source, path, size) else {
+            return self.copy_contents_or_skip(source, path);
+        };
+        let copied = self.attempt(source, |run| {
+            run.through_partial(&part, |run| run.copy_contents(source, &part))?;
+            run.rename(&part, path, false)
+        })?;
+        Ok(copied.map_or(Done::Skipped, |()| Done::Copied))
     }
 
     fn copy_contents_or_skip(&mut self, source: &VfsPath, path: &VfsPath) -> Result<Done, Stopped> {
@@ -165,10 +178,13 @@ impl Run<'_> {
     /// Through the providers, a new file in chunks. What did not finish never stays under the name:
     /// the file was made here (`New` fails on anything that existed).
     fn stream(&mut self, source: &VfsPath, path: &VfsPath) -> io::Result<()> {
-        let mut input = provider_for(source)?.open_read(source)?;
+        if self.partial.as_ref() == Some(path) {
+            return self.stream_partial(source, path);
+        }
+        let mut input = self.open_source(source, path, true)?;
         let target = provider_for(path)?;
         let mut output = target.open_write(path, WriteMode::New)?;
-        let result = self.pump(&mut input, &mut output);
+        let result = self.pump(&mut input, &mut output, 0);
         drop(output);
         // Under a stop of its own: the task's stop that came must not break the cleanup.
         if let Err(error) = &result
@@ -185,14 +201,20 @@ impl Run<'_> {
         result
     }
 
-    /// Input to output with progress; a cancel between chunks stops the operation.
-    fn pump(&mut self, input: &mut dyn Read, output: &mut dyn Write) -> io::Result<()> {
+    /// Input to output with progress, `start` bytes of the file there before; a cancel between chunks
+    /// stops the operation.
+    pub(super) fn pump(
+        &mut self,
+        input: &mut dyn Read,
+        output: &mut dyn Write,
+        start: u64,
+    ) -> io::Result<()> {
         let base = self.bytes_before_file();
         let Run { host, stopped, .. } = self;
         copy_stream(input, output, &mut |done| {
             host.progress(&mut |progress| {
-                progress.file_done = done;
-                progress.bytes_done = base + done;
+                progress.file_done = start + done;
+                progress.bytes_done = base + start + done;
             });
             *stopped = host.cancelled();
             !*stopped
@@ -244,7 +266,7 @@ impl Run<'_> {
                 self.ask_after_error(target, &message, false)?;
                 Ok(Done::Skipped)
             }
-            _ => self.replace_safely(source, target),
+            _ => self.replace_safely(source, target, size),
         }
     }
 
@@ -253,12 +275,22 @@ impl Run<'_> {
     /// complete copy written under its name, then removed (FAR hands such a plugin the file to overwrite
     /// itself). From then on a source from elsewhere is written in place at once: only a source in the
     /// same panel might be the target under another name (a plugin that ignores case).
-    fn replace_safely(&mut self, source: &VfsPath, target: &VfsPath) -> Result<Done, Stopped> {
+    fn replace_safely(
+        &mut self,
+        source: &VfsPath,
+        target: &VfsPath,
+        size: u64,
+    ) -> Result<Done, Stopped> {
         if self.no_rename && !source.same_mount(target) {
             return self.replace_in_place(source, target);
         }
-        let temp = sides::temp_sibling(target);
-        let copied = self.attempt(source, |run| run.copy_contents(source, &temp));
+        // A server's resume: the `.filepart` is the temporary copy.
+        let part = self.partial_of(source, target, size);
+        let temp = part.clone().unwrap_or_else(|| sides::temp_sibling(target));
+        let copied = self.attempt(source, |run| match &part {
+            Some(part) => run.through_partial(part, |run| run.copy_contents(source, part)),
+            None => run.copy_contents(source, &temp),
+        });
         if !matches!(copied, Ok(Some(()))) {
             // A failed or cancelled copy removed itself; the old file was never touched.
             return Ok(copied?.map_or(Done::Skipped, |()| Done::Copied));
@@ -379,7 +411,7 @@ impl Run<'_> {
     }
 
     fn append_contents(&mut self, source: &VfsPath, target: &VfsPath) -> io::Result<()> {
-        let mut input = provider_for(source)?.open_read(source)?;
+        let mut input = self.open_source(source, target, true)?;
         match sides::disk(target) {
             Some(on_disk) => self.append_on_disk(&mut input, source, target, &on_disk),
             None => self.append_through_provider(&mut input, source, target),
@@ -420,7 +452,7 @@ impl Run<'_> {
         target: &VfsPath,
         old_length: u64,
     ) -> io::Result<()> {
-        self.pump(input, output)?;
+        self.pump(input, output, 0)?;
         if self.request.keep.verify {
             self.verify(source, target, old_length)?;
         }

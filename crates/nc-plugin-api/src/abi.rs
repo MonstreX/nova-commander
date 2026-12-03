@@ -55,4 +55,5 @@ pub const ABI: u64 = layouts!(
     NcGet,
     NcPut,
     NcText,
+    NcTransferSettings,
 );

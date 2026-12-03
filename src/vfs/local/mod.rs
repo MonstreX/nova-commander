@@ -133,6 +133,7 @@ impl Provider for LocalProvider {
         path: &VfsPath,
         times: &FileTimes,
         attributes: Option<Attributes>,
+        _rights: Option<u16>,
     ) -> io::Result<()> {
         let exact = exact(path)?;
         // Both, whichever fails: the times' failure told first.

@@ -336,6 +336,7 @@ impl App {
             (ConfirmAction::Drive(_, place) | ConfirmAction::BackToDriveMenu(place), _) => {
                 self.back_to_drive_menu(place);
             }
+            (ConfirmAction::BackToDialog(dialog), _) => return self.show_dialog(*dialog),
             _ => {}
         }
         self.reread_panels();

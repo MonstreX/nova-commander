@@ -19,6 +19,25 @@ struct Reading {
     path: String,
     file: FsFile,
     at: u64,
+    /// Its length as it was opened, where reading past it costs ([`FsFile::known_size`]).
+    size: Option<u64>,
+}
+
+impl Reading {
+    /// How much of a `room`-byte buffer a read asks for: up to the known end, past it nothing.
+    fn wanted(&self, room: usize) -> usize {
+        wanted(self.size, self.at, room)
+    }
+}
+
+/// What a read at `at` of a file `size` bytes long asks for of `room`: up to its end, past it nothing; a
+/// size of zero is none known (U5 review: `/proc`'s and `/sys`'s files say it and hold more, read to
+/// their end as before).
+pub(crate) fn wanted(size: Option<u64>, at: u64, room: usize) -> usize {
+    size.filter(|size| *size > 0).map_or(room, |size| {
+        let left = size.saturating_sub(at);
+        usize::try_from(left).map_or(room, |left| left.min(room))
+    })
 }
 
 /// A file of the disk's temporary folder that holds what is written until its end; removed when let go.
@@ -146,16 +165,19 @@ impl Files {
                 if offset > 0 {
                     file.seek(SeekFrom::Start(offset)).await.map_err(failed)?;
                 }
+                let size = file.known_size().await;
                 Reading {
                     path: path.to_string(),
                     file,
                     at: offset,
+                    size,
                 }
             }
         };
+        let wanted = reading.wanted(buffer.len());
         let mut done = 0;
-        while done < buffer.len() {
-            let count = reading.file.read(&mut buffer[done..]).await;
+        while done < wanted {
+            let count = reading.file.read(&mut buffer[done..wanted]).await;
             match count.map_err(failed)? {
                 0 => break,
                 count => done += count,
@@ -183,8 +205,21 @@ impl Files {
             (WriteMode::New, before) => {
                 // One written before it and never ended or abandoned: let go, never sent as a file.
                 drop(before);
-                absent(fs, path).await?;
-                Self::started(fs, path).await?
+                match fs.create_new(path).await {
+                    Some(Ok(file)) => Writing::Streamed {
+                        path: path.to_string(),
+                        file,
+                    },
+                    // Refused: what is there says why (SFTP's version 3 has no "it exists" status).
+                    Some(Err(error)) => {
+                        absent(fs, path).await?;
+                        return Err(failed(error));
+                    }
+                    None => {
+                        absent(fs, path).await?;
+                        Self::started(fs, path).await?
+                    }
+                }
             }
             (_, Some(writing)) if writing.path() == path => writing,
             (_, before) => {

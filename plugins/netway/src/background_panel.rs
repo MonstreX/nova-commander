@@ -1,14 +1,13 @@
-//! The program's file calls on a connected panel (API 9, S6.8b): its background tasks (a copy handed to
-//! it, ADR-0023 addendum S6.8a) read, write, make, rename and remove through a connection of the panel's
-//! own (WinSCP's queue opens its own too), opened at the first call with the user and password that
+//! The program's file calls on a connected panel (API 9, S6.8b): its copies (F5 / F6, ADR-0037) and
+//! other tasks read, write, make, rename and remove through a connection of the panel's own (WinSCP's
+//! queue opens its own too), opened at the first call with the user and password that
 //! logged in - questions refused, as the panel's silent reopening does - so the panel stays free to
 //! browse; its open files kept between the calls ([`Files`]). A connection the server dropped is opened
 //! again at the next call (as the panel's, S6.6k); Esc stops the plugin's wait (its task's stop).
 
-use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use nc_plugin_sdk::{Error, ErrorKind, FileEntry, PutRequest, Times, Transfer, WriteMode, msg};
+use nc_plugin_sdk::{Error, ErrorKind, FileEntry, Times, WriteMode, msg};
 use russh_sftp::protocol::FileAttributes;
 
 use crate::NetWay;
@@ -140,51 +139,6 @@ impl NetWay {
         Ok(())
     }
 
-    /// NetBox's "Transfer on background" (S6.8c): the entries `names` of the server's `folder` copied
-    /// (moved) into the disk's folder `disk`, or (`upload`) the disk's entries into `folder`, handed to
-    /// the program's background tasks.
-    pub(crate) fn handed_over(
-        &self,
-        instance: &str,
-        (folder, disk): (&str, &str),
-        names: &[String],
-        (upload, moving): (bool, bool),
-    ) -> Result<(), Error> {
-        let transfer = Transfer {
-            instance: instance.to_string(),
-            folder: folder.to_string(),
-            names: names.to_vec(),
-            disk: disk.to_string(),
-            upload,
-            moving,
-        };
-        match self.host.background_transfer(&transfer) {
-            true => Ok(()),
-            false => Err(failed(msg!(
-                TheCopyCouldNotBe,
-                "The copy could not be handed to the program"
-            ))),
-        }
-    }
-
-    /// An upload handed over as one task (one at a time is started): the disk's sources named from the
-    /// folder that holds them all (a panel's selection: its folder); sources on several disks refused.
-    pub(crate) fn handed_up(
-        &self,
-        instance: &str,
-        target: &str,
-        request: &PutRequest,
-    ) -> Result<(), Error> {
-        let Some((disk, names)) = common_folder(&request.sources) else {
-            return Err(failed(msg!(
-                TheFilesToCopyAre,
-                "The files to copy are on more than one disk"
-            )));
-        };
-        let disk = disk.display().to_string();
-        self.handed_over(instance, (target, &disk), &names, (true, request.moving))
-    }
-
     /// One entry, through the panel's own connection (opened again when the server dropped it): the
     /// quick view asks every second, and that is no reason to open another.
     pub(crate) fn file_stat(&mut self, instance: &str, path: &str) -> Result<FileEntry, Error> {
@@ -290,44 +244,52 @@ impl NetWay {
         })
     }
 
-    /// The modification time kept where the protocol keeps one (WebDAV and S3: none, as WinSCP).
+    /// The server's sum of `path` in the first of `algorithms` its session counts ("Verify the copies",
+    /// ADR-0037): a shell's `sha256sum` and its kin, FTP's `HASH` or `XSHA256`; none for WebDAV and S3.
+    pub(crate) fn file_checksum(
+        &mut self,
+        instance: &str,
+        path: &str,
+        algorithms: &[&str],
+    ) -> Result<(String, String), Error> {
+        self.on_background(instance, async |fs, _| {
+            let sums = fs.sums();
+            let chosen = algorithms
+                .iter()
+                .find_map(|name| (sums.iter()).find(|sum| sum.name.eq_ignore_ascii_case(name)));
+            let Some(&sum) = chosen else {
+                return Err(Error::new(
+                    ErrorKind::Unsupported,
+                    msg!(NoSumAsked, "The server counts none of the sums asked for."),
+                ));
+            };
+            let counted = fs.checksum(path, sum).await.map_err(failed)?;
+            Ok((sum.name.to_string(), counted))
+        })
+    }
+
+    /// The modification time kept where the protocol keeps one (WebDAV and S3: none, as WinSCP), with
+    /// the rights the transfer settings give (ADR-0037) in the same call, as WinSCP's upload sets them.
     pub(crate) fn file_set_times(
         &mut self,
         instance: &str,
         path: &str,
         times: &Times,
     ) -> Result<(), Error> {
-        let Some(modified) = times.modified.and_then(crate::copy_work::unix_seconds) else {
+        let seconds = (times.modified.and_then(crate::copy_work::unix_seconds))
+            .and_then(|modified| u32::try_from(modified).ok());
+        let rights = times.rights.map(u32::from);
+        if seconds.is_none() && rights.is_none() {
             return Ok(());
-        };
-        let Ok(seconds) = u32::try_from(modified) else {
-            return Ok(());
-        };
+        }
         self.on_background(instance, async |fs, _| {
             let attributes = FileAttributes {
-                mtime: Some(seconds),
-                atime: Some(seconds),
+                mtime: seconds,
+                atime: seconds,
+                permissions: rights,
                 ..FileAttributes::empty()
             };
             (fs.set_metadata(path, attributes).await).map_err(failed)
         })
     }
-}
-
-/// The folder that holds all of `sources` and their names from it (`sub\name` for one deeper); none
-/// when they are on more than one disk (no folder holds them all).
-pub(crate) fn common_folder(sources: &[PathBuf]) -> Option<(PathBuf, Vec<String>)> {
-    let mut folder: PathBuf = sources.first()?.parent()?.to_path_buf();
-    for source in sources {
-        while !source.starts_with(&folder) {
-            folder = folder.parent()?.to_path_buf();
-        }
-    }
-    let names = (sources.iter())
-        .map(|source| {
-            let name: &Path = source.strip_prefix(&folder).unwrap_or(source);
-            name.display().to_string()
-        })
-        .collect();
-    Some((folder, names))
 }

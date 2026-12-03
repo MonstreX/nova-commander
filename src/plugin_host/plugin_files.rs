@@ -24,6 +24,9 @@ pub(super) struct Reader {
     line: Line,
     path: VfsPath,
     offset: u64,
+    /// A read came back short: the file's end (the ABI's `read`), asked no more (a server would open
+    /// the file again only to find nothing there).
+    ended: bool,
 }
 
 impl Reader {
@@ -32,16 +35,22 @@ impl Reader {
             line: line.clone(),
             path: path.clone(),
             offset: 0,
+            ended: false,
         }
     }
 }
 
 impl io::Read for Reader {
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-        let data = read(&self.line, &self.path, self.offset, buffer.len())?;
+        if self.ended || buffer.is_empty() {
+            return Ok(0);
+        }
+        let asked = buffer.len().min(MOST_READ);
+        let data = read(&self.line, &self.path, self.offset, asked)?;
         let count = data.len().min(buffer.len());
         buffer[..count].copy_from_slice(&data[..count]);
         self.offset += count as u64;
+        self.ended = count < asked;
         Ok(count)
     }
 }

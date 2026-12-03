@@ -22,8 +22,13 @@ mod job;
 mod link_contents;
 mod make_links;
 mod metadata;
+mod resume;
 mod retry;
+mod server;
+mod server_names;
+mod shaping;
 mod sides;
+mod sums;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -126,6 +131,9 @@ pub struct Request {
     pub keep: Keep,
     /// "Retry skipped": just these, each to its place, instead of walking `sources`.
     pub retrying: Vec<Skipped>,
+    /// A server's transfer settings (ADR-0037: its plugin's, a panel the program copies); none for
+    /// disks.
+    pub transfer_settings: Option<Box<crate::vfs::transfer_settings::TransferSettings>>,
     /// Alt+F6: links of this kind instead of copies (`move_` is false).
     pub link: Option<NewLink>,
     /// FAR's "Use filter": Copy's filter, and the time its dates are counted from.

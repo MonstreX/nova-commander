@@ -572,6 +572,7 @@ SetAttrWrite="за&писи:"
 // Dialogs: the program's own lines and far2l's attributes (the hotkeys free in their dialogs).
 CMLItems0=""
 CopyVerifyTheCopies="Пров&ерять копии"
+CopyTransferSettings="&Настройки передачи..."
 FileFilterAttr2="Атрибу&ты"
 FilterBlockDevice="Б&лочное устройство"
 FilterBrokenLink="&Битая ссылка"

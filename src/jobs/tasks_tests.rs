@@ -15,6 +15,7 @@ fn copy_request(source: &Path, target: &Path) -> Request {
         keep: crate::jobs::transfer::Keep::default(),
         link: None,
         retrying: Vec::new(),
+        transfer_settings: None,
         filter: None,
     }
 }
@@ -39,6 +40,11 @@ fn a_task_that_left_something_out_can_give_a_task_for_it_with_its_settings() {
     let missing = temp.path().join("gone.txt");
     let mut request = copy_request(&missing, temp.path());
     request.keep.verify = true;
+    let settings = crate::vfs::transfer_settings::TransferSettings {
+        name_case: crate::vfs::transfer_settings::NameCase::Lower,
+        ..Default::default()
+    };
+    request.transfer_settings = Some(Box::new(settings));
     let mut tasks = TaskList::new(Duration::from_secs(30));
     let id = tasks.add(request.clone());
     pump_until(&mut tasks, |tasks| {
@@ -56,6 +62,10 @@ fn a_task_that_left_something_out_can_give_a_task_for_it_with_its_settings() {
     assert_eq!(retry.retrying.len(), 1);
     assert_eq!(retry.retrying[0].source, request.sources[0]);
     assert!(retry.keep.verify, "the settings come along");
+    assert_eq!(
+        retry.transfer_settings, request.transfer_settings,
+        "a server's settings too (U5 review)"
+    );
 }
 
 #[cfg(windows)]

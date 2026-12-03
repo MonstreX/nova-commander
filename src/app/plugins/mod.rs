@@ -45,6 +45,7 @@ mod panel_actions;
 mod panel_control;
 mod panels;
 mod program_asks;
+mod settling;
 mod share_up;
 
 mod config;
@@ -401,6 +402,7 @@ impl App {
             }
             Event::Put { plugin, done } => self.put_ended(&plugin, done),
             event @ Event::Got { .. } => self.plugin_got(event),
+            event @ Event::Settled { .. } => self.plugin_settled(event),
             event @ (Event::Made { .. } | Event::Processed { .. }) => self.own_ended(event),
             event @ (Event::Created { .. } | Event::DiskFile { .. }) => self.own_ended(event),
             Event::Key {

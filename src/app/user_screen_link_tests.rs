@@ -37,6 +37,30 @@ fn run(app: &mut App, line: &str) {
     app.run_command_line();
 }
 
+/// FAR's `ShowVersion`: the user screen starts with the version, the copyright and an empty line, the
+/// cursor (where the command line stands) under them; nothing is run for it.
+#[test]
+fn the_start_shows_the_version_and_copyright_on_the_user_screen() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut app = app_in(temp.path());
+    assert!(app.terminal.user_screen.is_none());
+
+    app.show_version();
+
+    let screen = app.terminal.user_screen.as_ref().expect("the user screen");
+    let rows: Vec<String> = screen.screen().rows(0, 100).take(3).collect();
+    assert_eq!(
+        rows,
+        [
+            crate::app::about::version_string(),
+            crate::app::about::COPYRIGHT.to_string(),
+            String::new()
+        ]
+    );
+    assert_eq!(screen.screen().cursor_position(), (3, 0));
+    assert!(!screen.has_command());
+}
+
 #[cfg(windows)]
 #[test]
 fn shift_enter_runs_nothing_where_the_interpreter_cannot_stand() {

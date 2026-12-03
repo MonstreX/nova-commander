@@ -1,8 +1,8 @@
-//! F5 / F6, F3 / F4 of a connected session's panel (NetBox's `GetFilesEx` / `GetFilesRemote`,
-//! `PutFilesEx` / `UploadFiles`, `OperationProgress`, `CancelConfiguration`): the panel gives its files
-//! and takes a disk's paths. F5 / F6 to a disk ask NetBox's copy dialog; a disk's files into the panel
-//! ask it after the program's; the default transfer settings are the configuration's (S6.5c). The
-//! viewer's, the editor's and Find file's copies come with no questions and NetBox's settings for them
+//! F3 / F4 of a connected session's panel (NetBox's `GetFilesEx` / `GetFilesRemote`, `PutFilesEx` /
+//! `UploadFiles`, `OperationProgress`, `CancelConfiguration`): the panel gives the viewer, the editor and
+//! Find file their copies and takes the edited one back; its F5 / F6 are the program's dialog and engine
+//! through the file calls (ADR-0037), so any other copy asked of it is refused. The viewer's, the
+//! editor's and Find file's copies come with no questions and NetBox's settings for them
 //! (`EditViewCopyParam`), the copy dialog only when the configuration asks ("Display download options
 //! dialog"); the editor's copy goes back with the download's settings (`FLastEditCopyParam`), at each
 //! save with "Upload after every save" (API 8), asked only with "Display upload options dialog" and no
@@ -15,7 +15,7 @@ use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use nc_plugin_sdk::{Error, ErrorKind, GetRequest, Host, Message, Msg, PutRequest, msg};
+use nc_plugin_sdk::{Error, ErrorKind, GetMode, GetRequest, Host, Message, Msg, PutRequest, msg};
 
 use crate::NetWay;
 use crate::ask::{Asker, Question, Reply};
@@ -34,6 +34,30 @@ pub const CANCEL_QUESTION: Msg = msg!(CancelCurrentOperation, "Cancel current op
 
 fn cancelled() -> Error {
     Error::new(ErrorKind::Cancelled, msg!(Cancelled, "Cancelled"))
+}
+
+/// A copy other than the viewer's and the editor's: the program's own (ADR-0037), never asked of NetWay.
+fn by_the_program() -> Error {
+    Error::new(
+        ErrorKind::Unsupported,
+        msg!(
+            CopiedByTheProgram,
+            "The program copies the files of a connected session"
+        ),
+    )
+}
+
+/// A copy out of the panel NetWay still makes itself: the viewer's, the editor's (Enter's too, asked as
+/// the editor's), the quick view's and Find file's; F5 / F6 (none of them, `silent` alone or not) are the
+/// program's.
+fn its_own_get(mode: GetMode) -> bool {
+    mode.view || mode.edit || mode.quick_view || mode.find
+}
+
+/// A copy into the panel NetWay still makes itself: the editor's copy put back; F5 / F6 are the
+/// program's.
+fn its_own_put(mode: GetMode) -> bool {
+    mode.edit
 }
 
 /// NetBox's `EditViewCopyParam`: the viewer's and the editor's copies keep their names as they are, never
@@ -260,35 +284,20 @@ impl NetWay {
             return Ok(());
         }
         let mode = request.mode;
-        let temporary = mode.view || mode.edit || mode.quick_view || mode.find;
-        let mut params = options::copy_params(&self.host);
-        if temporary {
-            edit_view_params(&mut params);
+        if !its_own_get(mode) {
+            return Err(by_the_program());
         }
-        let mut target = request.destination.clone();
+        let mut params = options::copy_params(&self.host);
+        edit_view_params(&mut params);
+        let target = request.destination.clone();
         // NetBox's `GetFilesRemote`: the viewer's and the editor's copies with the dialog only when the
         // configuration asks for it ("Display download options dialog").
-        let asked =
-            (mode.view || mode.edit) && !options::editor_options(&self.host).download_default;
-        if mode.with_dialog() || asked {
+        if (mode.view || mode.edit) && !options::editor_options(&self.host).download_default {
             let copying = Copying {
                 upload: false,
                 moving: request.moving,
-                names: &names,
-                temporary,
             };
-            let folder = request.destination.display().to_string();
-            let base = request.folder.as_deref();
-            let confirmed = copy_dialog::ask(&self.host, &copying, &folder, &params, base)
-                .ok_or_else(cancelled)?;
-            if !temporary {
-                target = copy_dialog::local_folder(&confirmed.folder, base);
-            }
-            params = confirmed.params;
-            if params.queue && !temporary {
-                let disk = target.display().to_string();
-                return self.handed_over(instance, (path, &disk), &names, (false, request.moving));
-            }
+            params = copy_dialog::ask(&self.host, copying, &params).ok_or_else(cancelled)?;
         }
         if mode.edit {
             self.last_edit = Some(params.clone());
@@ -301,7 +310,7 @@ impl NetWay {
         }
         let shown = Shown {
             moving: request.moving,
-            temporary,
+            temporary: true,
             remote_source: true,
             operation: None,
         };
@@ -324,52 +333,36 @@ impl NetWay {
         if request.sources.is_empty() {
             return Ok(());
         }
+        if !its_own_put(request.mode) {
+            return Err(by_the_program());
+        }
         if !self.reopen(instance, path) {
             return Err(cancelled());
         }
-        let edit = request.mode.edit;
-        let mut target = path.to_string();
         // NetBox's `UploadFiles`: the editor's copy with the download's settings (`FLastEditCopyParam`),
         // asked only when the configuration says so and the copy goes back at the editor's leaving.
         let editor = options::editor_options(&self.host);
-        let (mut params, asked) = match edit {
-            true => {
-                let mut last = options::copy_params(&self.host);
-                edit_view_params(&mut last);
-                let last = self.last_edit.clone().unwrap_or(last);
-                (last, !editor.upload_same && !editor.upload_on_save)
-            }
-            false => (options::copy_params(&self.host), !request.mode.silent),
-        };
-        if asked {
-            let names: Vec<String> = (request.sources.iter())
-                .map(|source| source.display().to_string())
-                .collect();
+        let mut params = self.last_edit.clone().unwrap_or_else(|| {
+            let mut last = options::copy_params(&self.host);
+            edit_view_params(&mut last);
+            last
+        });
+        if !editor.upload_same && !editor.upload_on_save {
             let copying = Copying {
                 upload: true,
                 moving: request.moving,
-                names: &names,
-                temporary: edit,
             };
-            let confirmed = copy_dialog::ask(&self.host, &copying, path, &params, None)
-                .ok_or_else(cancelled)?;
-            if !edit {
-                target = remote_folder(&confirmed.folder, path);
-            }
-            params = confirmed.params;
-            if params.queue && !edit {
-                return self.handed_up(instance, &target, request);
-            }
+            params = copy_dialog::ask(&self.host, copying, &params).ok_or_else(cancelled)?;
         }
         let shown = Shown {
             moving: request.moving,
-            temporary: edit,
+            temporary: true,
             remote_source: false,
             operation: None,
         };
         let work = Work::Upload {
             sources: &request.sources,
-            target: &target,
+            target: path,
         };
         self.transfer(instance, shown, params, work)
     }

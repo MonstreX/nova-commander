@@ -41,6 +41,9 @@ pub struct PanelLook {
     /// A file edited after F4 goes back at each save in the editor (API 8; FAR's NetBox's `EE_SAVE`), not
     /// only once the editor is left.
     pub puts_on_save: bool,
+    /// F5 / F6 out of the panel and into it go through the program's copy dialog and engine (API 16,
+    /// ADR-0037), `gives_files` and `takes_paths` notwithstanding; its plugin's transfer settings.
+    pub program_copies: bool,
     /// The provider's own keys on the panel with their key bar labels (FAR's `ProcessPanelInput` keys,
     /// `KeyBar`).
     pub keys: Vec<PanelKey>,

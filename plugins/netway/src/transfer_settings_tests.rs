@@ -47,6 +47,34 @@ fn the_items_stand_where_netbox_puts_them() {
     assert_eq!(items[OK].text, "&Ok");
 }
 
+/// From the program's copy dialog: "Use same settings next time" after Cancel, on a row of its own
+/// beside the temporary folder's, its hotkey none of the dialog's others.
+#[test]
+fn the_reuse_box_comes_last_where_nothing_stands() {
+    let mut items = items(&CopyParams::default(), Attrs::default(), false);
+    items.push(reuse_item());
+    assert_eq!(items.len(), REUSE + 1);
+    let reuse = &items[REUSE];
+    assert_eq!(reuse.kind, ItemKind::Check);
+    assert_eq!(reuse.text, "Use same settin&gs next time");
+    assert_eq!(reuse.state, 0, "unchecked");
+    let (x, y, _, _) = reuse.place;
+    let row_taken = (items[..REUSE].iter())
+        .any(|item| item.place.1 == y && item.place.0 >= x && item.kind != ItemKind::Box);
+    assert!(!row_taken, "nothing else on its row's right half");
+    let hotkey = |text: &str| {
+        let at = text.find('&')?;
+        text[at + 1..]
+            .chars()
+            .next()
+            .map(|key| key.to_ascii_lowercase())
+    };
+    let taken: Vec<char> = (items[..REUSE].iter())
+        .filter_map(|item| hotkey(&item.text))
+        .collect();
+    assert!(!taken.contains(&'g'), "{taken:?}");
+}
+
 #[test]
 fn what_a_direction_cannot_use_is_disabled() {
     let params = CopyParams {
@@ -72,6 +100,24 @@ fn what_a_direction_cannot_use_is_disabled() {
         shown[ADD_X].disabled && shown[ADD_X].state == 0,
         "X everywhere: nothing to add"
     );
+}
+
+/// The second review: from the program's copy dialog the engine's own (the total size, the file mask,
+/// the temporary folder) are shown disabled, the rest as before.
+#[test]
+fn what_the_engine_has_its_own_of_is_disabled() {
+    let params = CopyParams {
+        temp_path: "C:\\spool".to_string(),
+        ..CopyParams::default()
+    };
+    let netbox = items(&params, Attrs::download(), false);
+    let engine = items(&params, Attrs::download().for_engine(), false);
+    for item in ENGINE_OWNS {
+        assert!(!netbox[item].disabled && engine[item].disabled, "{item}");
+    }
+    for item in [TEXT_MODE, PRESERVE_TIME, SPEED, READ_ONLY] {
+        assert!(!engine[item].disabled, "{item}");
+    }
 }
 
 #[test]

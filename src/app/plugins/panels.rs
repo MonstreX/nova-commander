@@ -84,6 +84,7 @@ impl App {
                     .map_or_else(|| "::".to_string(), |f| format!("{f}:")),
                 dir: panel.path.clone(),
                 takes_paths: panel.look.takes_paths,
+                program_copies: panel.look.program_copies,
             }
         })
     }

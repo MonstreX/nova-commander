@@ -15,7 +15,7 @@ use crate::plugin_host::tests::{install_probe, load as load_plugins};
 fn app_with(name: &str, commands: &str) -> (tempfile::TempDir, App, std::path::PathBuf) {
     let temp = tempfile::tempdir().unwrap();
     let manifest =
-        format!(r#"{{"name": "{name}", "version": "1", "api": 15, "library": "probe"}}"#);
+        format!(r#"{{"name": "{name}", "version": "1", "api": 16, "library": "probe"}}"#);
     let place = install_probe(temp.path(), name, &manifest);
     std::fs::write(place.join("commands.txt"), commands).unwrap();
     std::fs::write(place.join("disks.txt"), commands).unwrap();

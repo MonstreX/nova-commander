@@ -9,7 +9,8 @@ use nc_plugin_api::{
     ERROR_NOT_FOUND, ERROR_UNSUPPORTED, MODE_ALIGN_EXTENSIONS, MODE_CASE_CONVERSION,
     MODE_DETAILED_STATUS, MODE_FULL_SCREEN, NcEntry, NcPanelInfo, NcPanelMode, NcStr, NcTimes,
     PANEL_NAMES_ONLY, PANEL_PRESERVE_CASE, PANEL_RIGHT_ALIGN_NAMES, PANEL_TAKES_PATHS, REMOVE_FILE,
-    REMOVE_FOLDER, SIZE_NONE, TIME_NONE, WRITE_ABORT, WRITE_APPEND, WRITE_END, WRITE_NEW,
+    REMOVE_FOLDER, RIGHTS_GIVEN, SIZE_NONE, TIME_NONE, WRITE_ABORT, WRITE_APPEND, WRITE_END,
+    WRITE_NEW,
 };
 
 use super::{Loaded, text};
@@ -60,10 +61,15 @@ pub enum FileCall {
     Remove {
         folder: bool,
     },
-    /// What it keeps of its source: the times given, the attributes when given.
+    /// What it keeps of its source: the times given, the attributes and a server's rights when given.
     SetTimes {
         times: FileTimes,
         attributes: Option<Attributes>,
+        rights: Option<u16>,
+    },
+    /// The server's sum of the file in one of the algorithms named (best first).
+    Checksum {
+        algorithms: Vec<String>,
     },
 }
 
@@ -72,6 +78,8 @@ pub enum FileCall {
 pub enum FileAnswer {
     Entry(Entry),
     Data(Vec<u8>),
+    /// The server's sum: the algorithm (upper case) and the sum (lower-case hexadecimal).
+    Sum(Option<(String, String)>),
     Done,
 }
 
@@ -144,6 +152,7 @@ impl Loaded {
         match call {
             FileCall::Stat => self.stat(instance, path),
             FileCall::Read { offset, size } => self.read(instance, path, offset, size),
+            FileCall::Checksum { algorithms } => self.checksum(instance, path, &algorithms),
             other => {
                 let code = self.change(instance, path, other);
                 if code == 0 {
@@ -230,12 +239,18 @@ impl Loaded {
                 // SAFETY: as above.
                 unsafe { (table.remove)(state, instance, path, how) }
             }
-            FileCall::SetTimes { times, attributes } => {
-                let raw = raw_times(&times, attributes);
+            FileCall::SetTimes {
+                times,
+                attributes,
+                rights,
+            } => {
+                let raw = raw_times(&times, attributes, rights);
                 // SAFETY: as above; the times live through the call.
                 unsafe { (table.set_times)(state, instance, path, &raw const raw) }
             }
-            FileCall::Stat | FileCall::Read { .. } => nc_plugin_api::ERROR_UNSUPPORTED,
+            FileCall::Stat | FileCall::Read { .. } | FileCall::Checksum { .. } => {
+                nc_plugin_api::ERROR_UNSUPPORTED
+            }
         }
     }
 
@@ -255,7 +270,7 @@ impl Loaded {
 }
 
 /// A failure's code as the program's errors tell it apart.
-fn error(code: i32, message: String) -> io::Error {
+pub(super) fn error(code: i32, message: String) -> io::Error {
     let kind = match code {
         ERROR_NOT_FOUND => io::ErrorKind::NotFound,
         ERROR_DENIED => io::ErrorKind::PermissionDenied,
@@ -384,6 +399,7 @@ fn look(info: &NcPanelInfo) -> PanelLook {
         deletes: info.flags & nc_plugin_api::PANEL_DELETES != 0,
         makes_folders: info.flags & nc_plugin_api::PANEL_MAKES_FOLDERS != 0,
         puts_on_save: info.flags & nc_plugin_api::PANEL_PUTS_ON_SAVE != 0,
+        program_copies: info.flags & nc_plugin_api::PANEL_PROGRAM_COPIES != 0,
         keys: keys(info),
         info_lines: info_lines(info),
     }
@@ -475,7 +491,11 @@ fn marks(attributes: Attributes) -> u32 {
 }
 
 /// What an object put in keeps, as the ABI hands it to a plugin.
-pub(super) fn raw_times(times: &FileTimes, attributes: Option<Attributes>) -> NcTimes {
+pub(super) fn raw_times(
+    times: &FileTimes,
+    attributes: Option<Attributes>,
+    rights: Option<u16>,
+) -> NcTimes {
     NcTimes {
         modified: millis(times.modified),
         created: millis(times.created),
@@ -484,6 +504,7 @@ pub(super) fn raw_times(times: &FileTimes, attributes: Option<Attributes>) -> Nc
         flags: attributes.map_or(0, marks),
         flags_given: u32::from(attributes.is_some()),
         attributes: attributes.map_or(0, Attributes::windows_flags),
+        rights: rights.map_or(0, |rights| u32::from(rights & 0o7777) | RIGHTS_GIVEN),
     }
 }
 

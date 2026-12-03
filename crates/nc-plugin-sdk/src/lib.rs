@@ -11,7 +11,6 @@ compile_error!(
 );
 
 use std::ffi::c_void;
-use std::panic::{AssertUnwindSafe, catch_unwind};
 
 pub use nc_plugin_api as api;
 
@@ -34,6 +33,8 @@ mod put;
 mod settings;
 pub mod sevenzip;
 pub mod system;
+mod table;
+mod transfer;
 
 pub use dialog::{Closed, Controls, Dialog, DialogEvent, DialogItem, ItemKind, Value, shown_width};
 pub use editor::{Block, EditorInfo, EditorLine, Position, Selection};
@@ -50,12 +51,14 @@ pub use panel::{
 pub use panels::{PanelItem, PanelKind, PanelState, Which};
 pub use program::{Screen, Synchro, Transfer};
 pub use put::PutRequest;
+pub use table::entry;
+pub use transfer::{NameCase, Resume, SettingsRequest, TextMode, TransferSettings};
 
 pub(crate) use kept::Kept;
 pub use panics::keep_panics;
 pub(crate) use panics::panic_text;
 
-use api::{API_VERSION, NcHost, NcPlugin, NcPluginInfo, NcStr};
+use api::{NcHost, NcPlugin, NcStr};
 
 /// What a plugin tells about itself (FAR's "Plugin information").
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -412,6 +415,30 @@ pub trait Plugin: 'static {
         Err(unsupported(format!("{path} keeps no times")))
     }
 
+    /// The transfer settings of a copy out of or into its panel `instance` that the program copies
+    /// ([`PanelFlags::program_copies`], API 16, ADR-0037): without [`SettingsRequest::ask`] its
+    /// defaults (a quiet call: no window), with it its dialog over [`SettingsRequest::settings`]
+    /// ([`ErrorKind::Cancelled`] for Esc). By default it has none: the program's defaults.
+    fn transfer_settings(
+        &mut self,
+        instance: &str,
+        _request: &SettingsRequest,
+    ) -> Result<TransferSettings, Error> {
+        Err(unsupported(format!("{instance} has no transfer settings")))
+    }
+
+    /// The sum of the file `path` as the server counts it ("Verify the copies", API 16): in the
+    /// first of `algorithms` (best first, names as `SHA-256`) it can count, as (the name, the sum in
+    /// hexadecimal). By default none: the program reads the copy back.
+    fn checksum(
+        &mut self,
+        _instance: &str,
+        path: &str,
+        _algorithms: &[&str],
+    ) -> Result<(String, String), Error> {
+        Err(unsupported(format!("{path} has no sum on the server")))
+    }
+
     /// What it asked with [`Synchro::ask`] from a thread of its own, now on the plugin's thread (FAR's
     /// `ProcessSynchroEventW`): it may do anything a command may (its panel read again).
     fn synchro(&mut self, _param: u64) {}
@@ -461,116 +488,6 @@ impl<P> State<P> {
 pub(crate) unsafe fn state<'a, P>(state: *mut c_void) -> &'a mut State<P> {
     // SAFETY: the caller promises the pointer is this plugin's live state, used by one call at a time.
     unsafe { &mut *state.cast::<State<P>>() }
-}
-
-unsafe extern "C" fn info<P: Plugin>(raw: *mut c_void) -> NcPluginInfo {
-    // SAFETY: the host passes back the state of this table.
-    let state = unsafe { state::<P>(raw) };
-    state.kept.clear();
-    let info = catch_unwind(AssertUnwindSafe(|| state.plugin.info())).unwrap_or_default();
-    NcPluginInfo {
-        title: state.keep(info.title),
-        description: state.keep(info.description),
-        author: state.keep(info.author),
-        version: state.keep(info.version),
-    }
-}
-
-unsafe extern "C" fn last_error<P: Plugin>(raw: *mut c_void) -> NcStr {
-    // SAFETY: the host passes back the state of this table.
-    let state = unsafe { state::<P>(raw) };
-    NcStr::new(&state.error)
-}
-
-unsafe extern "C" fn release<P: Plugin>(raw: *mut c_void) {
-    // SAFETY: the host's last call: the state `entry` boxed goes back to its box once.
-    let state = unsafe { Box::from_raw(raw.cast::<State<P>>()) };
-    let (table, generation) = (state.table, state.generation);
-    // A panic in the plugin's drop stays here.
-    let _ = catch_unwind(AssertUnwindSafe(move || drop(state)));
-    program::released(generation);
-    // SAFETY: the table `entry` boxed, not read by the host after this call.
-    drop(unsafe { Box::from_raw(table) });
-}
-
-/// The library's entry for plugin `P` ([`export_plugin!`] calls it): its table, null for a host of another
-/// API version or another build of it (a table of another size) or a plugin that panicked starting.
-///
-/// # Safety
-/// `host` is null or the host's table, alive until the plugin is released.
-pub unsafe fn entry<P: Plugin>(host: *const NcHost) -> *const NcPlugin {
-    if host.is_null() {
-        return std::ptr::null();
-    }
-    // SAFETY: the caller promises a live host table; its version and size come first in any build's.
-    let (version, size) = unsafe { ((*host).api_version, (*host).size) };
-    // The size exactly (review R3): a smaller table lacks functions the plugin calls, and the ABI's other
-    // structs carry no size of their own, so another build of them would be written and read wrongly.
-    // SAFETY: as above; read once the size says the field is there (R7 review A3: the other structs).
-    if version != API_VERSION || size != size_of::<NcHost>() || unsafe { (*host).abi } != api::ABI {
-        return std::ptr::null();
-    }
-    let generation = program::loaded(host);
-    // Its texts first: `new` may already show some.
-    // SAFETY: as above, on the plugin's thread.
-    unsafe { lang::read(host) };
-    let Ok(plugin) = catch_unwind(|| P::new(Host { table: host })) else {
-        program::released(generation);
-        return std::ptr::null();
-    };
-    let table = Box::into_raw(Box::new(NcPlugin {
-        api_version: API_VERSION,
-        size: size_of::<NcPlugin>(),
-        abi: api::ABI,
-        state: std::ptr::null_mut(),
-        info: info::<P>,
-        item_count: items::item_count::<P>,
-        item: items::item::<P>,
-        run_item: items::run_item::<P>,
-        last_error: last_error::<P>,
-        release: release::<P>,
-        list: panel::list::<P>,
-        panel_info: panel::panel_info::<P>,
-        close_panel: panel::close_panel::<P>,
-        stat: files::stat::<P>,
-        read: files::read::<P>,
-        write: files::write::<P>,
-        make_dir: files::make_dir::<P>,
-        rename: files::rename::<P>,
-        remove: files::remove::<P>,
-        panel_key: keys::panel_key::<P>,
-        put: put::put::<P>,
-        delete_files: own_ops::delete_files::<P>,
-        make_folder: own_ops::make_folder::<P>,
-        open_new: own_ops::open_new::<P>,
-        process_host_file: own_ops::process_host_file::<P>,
-        open_command: open::open_command::<P>,
-        open_file: open::open_file::<P>,
-        find_list: open::find_list::<P>,
-        set_times: files::set_times::<P>,
-        synchro: program::synchro::<P>,
-        get: get::get::<P>,
-        editor_key: editor::editor_key::<P>,
-        language: lang::language::<P>,
-    }));
-    let state = Box::into_raw(Box::new(State {
-        table,
-        host,
-        generation,
-        plugin,
-        kept: Kept::default(),
-        labels: Default::default(),
-        entries: Vec::new(),
-        modes: Vec::new(),
-        keys: Vec::new(),
-        info_lines: Vec::new(),
-        error: String::new(),
-    }));
-    // SAFETY: the table was just boxed; it is the host's until `release` frees it with the state.
-    unsafe {
-        (*table).state = state.cast();
-    }
-    table
 }
 
 /// Exports the library's entry for the plugin type: `export_plugin!(MyPlugin);`.

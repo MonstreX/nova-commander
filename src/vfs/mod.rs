@@ -16,6 +16,7 @@ pub mod test_tree;
 #[cfg(test)]
 pub mod testing;
 pub mod text;
+pub mod transfer_settings;
 
 pub use entry::{Entry, EntryTexts, FolderSize, Owners};
 pub use look::{InfoLine, PanelKey, PanelLook, PanelMode};

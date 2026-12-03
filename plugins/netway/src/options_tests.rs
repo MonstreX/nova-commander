@@ -20,7 +20,6 @@ fn the_transfer_settings_go_out_and_come_back() {
         speed_limit: 8 * 1024,
         temp_path: "C:\\Temp".to_string(),
         newer_only: true,
-        queue: true,
         preserve_time: false,
         resume: Resume::Off,
         resume_threshold: 5,
@@ -32,7 +31,10 @@ fn the_transfer_settings_go_out_and_come_back() {
     assert_eq!(kept["FileNameCase"], "4");
     assert_eq!(kept["ReplaceInvalidChars"], "0");
     assert_eq!(kept["CPSLimit"], "8192");
-    assert_eq!(kept["Queue"], "1", "WinSCP's Queue");
+    assert!(
+        !kept.contains_key("Queue"),
+        "the queue is the program's own now"
+    );
     let back = copy_params_from(&|name| kept.get(name).cloned());
     assert_eq!(back, params);
 }

@@ -27,6 +27,7 @@ pub(super) fn over(
         keep: Keep::default(),
         link: None,
         retrying: Vec::new(),
+        transfer_settings: None,
         filter: None,
     }
 }

@@ -142,6 +142,7 @@ fn the_dialog_has_fars_items_and_the_target_is_selected() {
             verify: false,
             link: None,
             use_filter: false,
+            transfer_settings: None,
         }
     );
     let keep = Keep {

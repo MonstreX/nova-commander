@@ -22,6 +22,7 @@ fn retry_of(plan: &Request, report: &Report) -> Request {
             .map(|item| item.source.clone())
             .collect(),
         retrying: report.skipped.clone(),
+        transfer_settings: None,
         ..plan.clone()
     }
 }

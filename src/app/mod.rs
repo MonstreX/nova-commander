@@ -2,6 +2,7 @@
 //! link to the embedded terminal. Rendering lives in `ui`, which reads this state; `app` never
 //! depends on `ui`.
 
+mod about;
 mod actions;
 mod app_state;
 mod associations;

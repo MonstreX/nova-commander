@@ -96,9 +96,11 @@ impl App {
     fn get_out(&mut self, operation: Operation, to_plugin: bool, current_only: bool) -> bool {
         let side = self.active;
         let panel = &self.panels[side.index()];
+        // A panel the program copies (ADR-0037): the program's dialog and engine.
         if operation == Operation::Link
             || to_plugin
             || !panel.look.gives_files
+            || panel.look.program_copies
             || !self.plugins.host.is_plugin_panel(&panel.path)
         {
             return false;

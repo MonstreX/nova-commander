@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.1.0-alpha.9 - 2026-12-03
+
+- **NetWay copies like the disks**: F5 / F6 on a connected session (SFTP, FTP, SCP, WebDAV, S3) go
+  through the program's own copy dialog and engine - one progress window with Background and Pause,
+  the same questions, "Retry skipped", filters and several targets. The copy dialog's "Transfer
+  settings..." opens NetBox's transfer settings (with "Use same settings next time"), and their line
+  shows what they change; the copy applies them as WinSCP does: file names' case and the characters
+  Windows refuses, text mode by masks, the rights an upload gets, timestamps kept or not, read-only and
+  archive marks, the speed limit, and resume through `.filepart` (an interrupted copy goes on where it
+  stopped). NetBox's own copy dialog and "Transfer on background" are gone.
+- **"Verify the copies" on a server** compares the server's own sum of the file (SHA-256 over SSH by
+  `sha256sum`, over FTP by `HASH` or `XSHA256`) with the disk's, so nothing is read back over the
+  network; where the server counts none, the copy is read back.
+- Server copies through the engine are as fast as NetWay's own copy was (measured with many small files
+  and a big one each way over SFTP); with "Use same settings next time" NetBox's settings are kept for
+  the next copy, the other direction's own (an upload's permissions, a download's read-only) included.
+  On Linux the text mode leaves the lines as they are (the disk's LF is the server's).
+- A copy into a server's root folder over FTP or SCP no longer fails.
+- The program's version is shown at the start of the user screen and in the help's contents, as FAR
+  shows its own.
+- A plugin's Alt+letter keys work in any keyboard layout (NetWay's Alt+Shift+W with a Russian layout).
+- Plugins are built for plugin API 16.
+
 ## 0.1.0-alpha.8 - 2026-12-02
 
 - **Updates from the releases**: Options > "Check for updates" reads the program's releases on GitHub

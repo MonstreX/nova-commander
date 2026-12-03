@@ -54,8 +54,13 @@ pub(super) fn identity(path: &VfsPath) -> Option<(u32, u64)> {
     file_identity(&disk(path)?).ok()
 }
 
-/// Whether `path` is a folder or leads to one.
+/// Whether `path` is a folder or leads to one; a root (no name) is one, whatever a server says of it
+/// (a server's root not asked about: an FTP or SCP server may refuse, and a copy into it was then
+/// written as a file named "/").
 pub(super) fn leads_to_folder(path: &VfsPath) -> io::Result<bool> {
+    if path.file_name().is_none() {
+        return Ok(true);
+    }
     match disk(path) {
         Some(path) => fs::metadata(path).map(|metadata| metadata.is_dir()),
         None => stat(path).map(|entry| entry.is_dir),
@@ -64,11 +69,24 @@ pub(super) fn leads_to_folder(path: &VfsPath) -> io::Result<bool> {
 
 /// The names in a folder; the listing stops once `stop` is set (the task's cancel).
 pub(super) fn names(dir: &VfsPath, stop: &AtomicBool) -> io::Result<Vec<String>> {
-    let mut names = Vec::new();
-    provider_for(dir)?.list(dir, stop, &mut |entry| {
-        names.push(entry.name);
-    })?;
-    Ok(names)
+    Ok(entries(dir, stop)?
+        .into_iter()
+        .map(|entry| entry.name)
+        .collect())
+}
+
+/// The entries of a folder, as [`names`].
+pub(super) fn entries(dir: &VfsPath, stop: &AtomicBool) -> io::Result<Vec<Entry>> {
+    let mut entries = Vec::new();
+    provider_for(dir)?.list(dir, stop, &mut |entry| entries.push(entry))?;
+    Ok(entries)
+}
+
+/// A folder's entry kept from its listing for its copy, so that nothing asks for it again: only a
+/// plain file off the disk (a server's: each question goes over the network; a disk's is asked again,
+/// as before - a link or a folder always is, as what it leads to counts).
+pub(super) fn listed_file(dir: &VfsPath, entry: &Entry) -> bool {
+    dir.as_local().is_none() && !entry.is_dir && entry.link.is_none()
 }
 
 /// A folder through the helper; `None` off the disk.

@@ -5,6 +5,7 @@
 #[cfg(any(windows, target_os = "linux"))]
 use std::time::{Duration, Instant};
 
+use super::windows::{Answer, MessageRequest, Request};
 use super::*;
 // What the tests here and under them use of the host's parts (the plugins load on Windows and Linux).
 #[cfg(any(windows, target_os = "linux"))]
@@ -64,7 +65,7 @@ pub(crate) fn install_shipped(plugins: &Path, library: &str, name: &str) -> Path
     let place = plugins.join(name);
     std::fs::create_dir_all(&place).unwrap();
     let manifest =
-        format!(r#"{{"name": "{name}", "version": "1", "api": 15, "library": "{library}"}}"#);
+        format!(r#"{{"name": "{name}", "version": "1", "api": 16, "library": "{library}"}}"#);
     std::fs::write(place.join("plugin.json"), manifest).unwrap();
     let file = platform::libraries::file_name(library);
     std::fs::copy(built_library(library), place.join(file)).unwrap();

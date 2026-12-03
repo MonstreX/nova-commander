@@ -323,16 +323,17 @@ impl Ftp {
     /// The item `path` as its folder lists it (the root as a folder).
     pub async fn entry(&self, path: &str) -> Result<RemoteEntry, String> {
         let trimmed = path.trim_end_matches('/');
-        let Some((folder, name)) = trimmed.rsplit_once('/') else {
-            return Err(msg!(NoSuchFile, "{0}: No such file").fill(&[&path]));
-        };
-        if name.is_empty() {
+        // The root, "/" trimmed to nothing: a folder (the program's copy into a server's root asks).
+        if trimmed.is_empty() && path.starts_with('/') {
             return Ok(RemoteEntry {
                 name: "/".to_string(),
                 is_dir: true,
                 ..RemoteEntry::default()
             });
         }
+        let Some((folder, name)) = trimmed.rsplit_once('/') else {
+            return Err(msg!(NoSuchFile, "{0}: No such file").fill(&[&path]));
+        };
         let folder = if folder.is_empty() { "/" } else { folder };
         let listed = self.list(folder).await?;
         (listed.into_iter().find(|item| item.name == name))

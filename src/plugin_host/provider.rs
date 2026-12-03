@@ -199,6 +199,18 @@ impl Provider for PluginProvider {
         Ok(Box::new(plugin_files::Writer::new(&self.line, path)))
     }
 
+    fn checksum(
+        &self,
+        path: &VfsPath,
+        algorithms: &[&str],
+    ) -> io::Result<Option<(String, String)>> {
+        let algorithms = algorithms.iter().map(ToString::to_string).collect();
+        match self.line.file(path, FileCall::Checksum { algorithms })? {
+            FileAnswer::Sum(sum) => Ok(sum),
+            _ => Ok(None),
+        }
+    }
+
     fn make_dir(&self, path: &VfsPath) -> io::Result<()> {
         self.line.file(path, FileCall::MakeDir).map(drop)
     }
@@ -236,10 +248,12 @@ impl Provider for PluginProvider {
         path: &VfsPath,
         times: &FileTimes,
         attributes: Option<Attributes>,
+        rights: Option<u16>,
     ) -> io::Result<()> {
         let call = FileCall::SetTimes {
             times: *times,
             attributes,
+            rights,
         };
         self.line.file(path, call).map(drop)
     }
