@@ -48,6 +48,8 @@ pub enum Display {
     Cells,
     Sixel,
     Kitty,
+    /// A window of the program's own over the classic console (PictureView's own way).
+    Window,
 }
 
 /// Where the mouse's wheel zooms (PictureView's `MouseZoomMode`).
@@ -209,6 +211,7 @@ impl Config {
             Some(1) => Display::Cells,
             Some(2) => Display::Sixel,
             Some(3) => Display::Kitty,
+            Some(4) => Display::Window,
             _ => Display::Auto,
         };
         if let Some(title) = get("TitleTemplate").filter(|text| !text.is_empty()) {
@@ -262,6 +265,7 @@ impl Config {
             Display::Cells => "1",
             Display::Sixel => "2",
             Display::Kitty => "3",
+            Display::Window => "4",
         };
         set("DisplayModule", display);
         set("TitleTemplate", &self.title);

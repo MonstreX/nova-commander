@@ -62,8 +62,9 @@ pub use window::*;
 /// the program's viewer and editor on a file ([`NcHost::open_file`]), a plugin's view of a file in F3
 /// and the quick view ([`PLACE_VIEW_MASKS`], [`OPEN_VIEW`], [`NcPlugin::view`]); 18 (ADR-0038 §7,
 /// U6j): a window's picture in real pixels, sixel or kitty's ([`NcPicture`],
-/// [`NcWindowEvent::picture`]).
-pub const API_VERSION: u32 = 18;
+/// [`NcWindowEvent::picture`]); 19 (ADR-0038 §8, U7c): a window of the program's own over the classic
+/// console ([`GRAPHICS_WINDOW`]).
+pub const API_VERSION: u32 = 19;
 
 /// The name of the function a plugin library exports: [`EntryFn`].
 pub const ENTRY: &str = "nc_plugin_entry";

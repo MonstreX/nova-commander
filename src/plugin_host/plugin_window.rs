@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 use std::sync::mpsc::Sender;
 
-pub use nc_plugin_api::{GRAPHICS_KITTY, GRAPHICS_NONE, GRAPHICS_SIXEL};
+pub use nc_plugin_api::{GRAPHICS_KITTY, GRAPHICS_NONE, GRAPHICS_SIXEL, GRAPHICS_WINDOW};
 
 /// A colour of a plugin's cell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

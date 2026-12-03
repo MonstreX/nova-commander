@@ -103,6 +103,9 @@ pub const GRAPHICS_NONE: u32 = 0;
 pub const GRAPHICS_SIXEL: u32 = 1;
 /// Kitty's graphics protocol (kitty, WezTerm, Ghostty).
 pub const GRAPHICS_KITTY: u32 = 2;
+/// API 19: a window of the program's own over the classic console's cells (Windows' conhost; FAR's
+/// PictureView draws so), the console's own font cell a cell's pixels.
+pub const GRAPHICS_WINDOW: u32 = 3;
 
 /// A picture in real pixels over a window's cells (API 18, ADR-0038 §7): `pixels` of `width` *
 /// `height` RGBA (`len` bytes, the plugin's, valid until its handler returns) shown over the cells

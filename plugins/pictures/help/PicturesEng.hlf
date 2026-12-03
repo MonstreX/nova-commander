@@ -103,10 +103,12 @@ last.
  #Display module# - what the picture is drawn by. #Auto#: the terminal's
 own pixels where the program finds it draws them (sixel in Windows
 Terminal, foot, mlterm and mintty; kitty's protocol in kitty, WezTerm and
-Ghostty), else character cells; #Cells#: always cells, two pixels in each
-(half blocks in 24-bit colours); #Sixel#, #Kitty#: that protocol, for a
-terminal the program does not know. In pixels 100% is one picture pixel a
-screen pixel; the quick view stays in cells.
+Ghostty), in Windows' classic console a window of the program's own over
+its cells, as PictureView draws, else character cells; #Cells#: always
+cells, two pixels in each (half blocks in 24-bit colours); #Sixel#,
+#Kitty#: that protocol, for a terminal the program does not know;
+#Window#: the classic console's window. In pixels 100% is one picture
+pixel a screen pixel; the quick view stays in cells.
 
  #Types#
  #Ignored extensions# - files never looked at, comma-separated.

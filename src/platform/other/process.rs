@@ -67,6 +67,23 @@ pub fn shown_by_windows_terminal() -> Option<bool> {
     None
 }
 
+/// No classic console to put a window of pixels over (a terminal draws sixel or kitty's, or cells).
+pub fn console_picture_cell() -> Option<(u16, u16)> {
+    None
+}
+
+/// Nothing to show a picture in over the terminal.
+pub fn show_console_picture(
+    _at: (u16, u16),
+    _cells: (u16, u16),
+    _size: (u32, u32),
+    _bgra: Vec<u8>,
+) {
+}
+
+/// Nothing shown to take away.
+pub fn hide_console_picture() {}
+
 /// A terminal's title cannot be read back (xterm's query is off almost everywhere): it is kept on the
 /// terminal's own stack instead (`remember_title`).
 pub fn console_title() -> Option<String> {

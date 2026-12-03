@@ -210,7 +210,7 @@ fn a_command_runs_as_the_command_line_runs_it_leaving_the_line_typed() {
 #[cfg(any(windows, target_os = "linux"))]
 fn a_synchro_asked_by_a_plugins_own_thread_comes_back_on_the_plugins_thread() {
     let temp = tempfile::tempdir().unwrap();
-    let manifest = r#"{"name": "synchroone", "version": "1", "api": 18, "library": "probe"}"#;
+    let manifest = r#"{"name": "synchroone", "version": "1", "api": 19, "library": "probe"}"#;
     let place = crate::plugin_host::tests::install_probe(temp.path(), "synchroone", manifest);
     std::fs::write(place.join("synchro"), "").unwrap();
     let mut app = crate::app::fileops::tests::app_in(temp.path());

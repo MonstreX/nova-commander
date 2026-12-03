@@ -65,8 +65,9 @@ fn a_picture_of_the_wrong_length_or_outside_the_frame_is_left_out() {
 #[test]
 fn a_picture_not_its_cells_size_or_of_an_unknown_protocol_is_left_out() {
     let pixels = [0; 8];
+    // API 19's GRAPHICS_WINDOW (3) the last known.
     let unknown = NcPicture {
-        protocol: 3,
+        protocol: nc_plugin_api::GRAPHICS_WINDOW + 1,
         ..picture(&pixels)
     };
     // SAFETY: the test's pixels, alive through the calls.
@@ -79,6 +80,11 @@ fn a_picture_not_its_cells_size_or_of_an_unknown_protocol_is_left_out() {
             ..picture(&pixels)
         };
         assert!(picture_of(&sixel, (2, 1), CELL).is_some());
+        let window = NcPicture {
+            protocol: nc_plugin_api::GRAPHICS_WINDOW,
+            ..picture(&pixels)
+        };
+        assert!(picture_of(&window, (2, 1), CELL).is_some());
     }
 }
 

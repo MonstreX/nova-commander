@@ -335,4 +335,20 @@ mod tests {
             "Alt+F4 is the console's"
         );
     }
+
+    /// FAR's `MAltF9`, `MViewAltF9`, `MEditAltF9`, `MQViewAltF9`, `MHelpAltF9`: Alt+F9 is "Video"
+    /// wherever it switches the video mode.
+    #[test]
+    fn alt_f9_is_video_in_every_window() {
+        let alt = Modifiers {
+            alt: true,
+            ..Modifiers::default()
+        };
+        assert_eq!(panel_labels(alt)[8], "Video");
+        assert_eq!(viewer_labels(alt, ["", "", ""], "")[8], "Video");
+        assert_eq!(editor_labels(alt, "OEM", false)[8], "Video");
+        assert_eq!(quick_view_labels(alt, None)[8], "Video");
+        assert_eq!(info_labels(alt, None)[8], "Video");
+        assert_eq!(help_labels(alt)[8], "Video");
+    }
 }

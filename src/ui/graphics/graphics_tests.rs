@@ -14,7 +14,7 @@ fn env(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
 
 /// What the environment alone tells (the system telling nothing of the window).
 fn detect_env(var: &dyn Fn(&str) -> Option<String>, cell: Option<(u16, u16)>) -> Graphics {
-    detect(var, cell, None)
+    detect(var, cell, None, None)
 }
 
 #[test]
@@ -34,11 +34,14 @@ fn windows_terminal_draws_sixel_in_its_virtual_cells() {
 #[test]
 fn an_inherited_wt_session_in_another_console_draws_cells() {
     let wt = env(&[("WT_SESSION", "x")]);
-    assert_eq!(detect(&wt, None, Some(false)).found, GRAPHICS_NONE);
-    assert_eq!(detect(&wt, None, Some(true)).found, GRAPHICS_SIXEL);
-    assert_eq!(detect(&wt, None, None).found, GRAPHICS_SIXEL);
+    assert_eq!(detect(&wt, None, Some(false), None).found, GRAPHICS_NONE);
+    assert_eq!(detect(&wt, None, Some(true), None).found, GRAPHICS_SIXEL);
+    assert_eq!(detect(&wt, None, None, None).found, GRAPHICS_SIXEL);
     let kitty = env(&[("KITTY_WINDOW_ID", "1")]);
-    assert_eq!(detect(&kitty, None, Some(false)).found, GRAPHICS_KITTY);
+    assert_eq!(
+        detect(&kitty, None, Some(false), None).found,
+        GRAPHICS_KITTY
+    );
 }
 
 #[test]
@@ -311,14 +314,14 @@ fn the_reported_cell_is_taken_unless_windows_terminal_draws() {
     );
     let wt = env(&[("WT_SESSION", "x")]);
     assert_eq!(
-        detect(&wt, Some((8, 16)), Some(false)),
+        detect(&wt, Some((8, 16)), Some(false), None),
         Graphics {
             cell: (8, 16),
             found: GRAPHICS_NONE
         },
         "not Windows Terminal's window: the cell reported"
     );
-    assert_eq!(detect(&wt, Some((8, 16)), Some(true)).cell, (10, 20));
+    assert_eq!(detect(&wt, Some((8, 16)), Some(true), None).cell, (10, 20));
     let foot = env(&[("TERM", "foot")]);
     assert_eq!(detect_env(&foot, Some((7, 15))).cell, (7, 15));
     assert_eq!(detect_env(&foot, Some((16, 0))).cell, (10, 20), "no height");
@@ -354,4 +357,78 @@ fn a_picture_is_written_at_its_cell_counted_from_one() {
     let sent = text(&out);
     assert!(sent.starts_with("\x1b7\x1b[4;8H\x1bP"), "{sent:?}");
     assert!(sent.ends_with("\x1b8"), "{sent:?}");
+}
+
+/// U7c: in the classic console (its font cell known) a window of the program's own draws the pixels,
+/// of the console's cell; a terminal the environment names keeps its own protocol; no cell, none.
+#[test]
+fn the_classic_console_draws_by_a_window_of_its_own() {
+    let plain = env(&[]);
+    assert_eq!(
+        detect(&plain, None, Some(false), Some((12, 24))),
+        Graphics {
+            cell: (12, 24),
+            found: GRAPHICS_WINDOW
+        }
+    );
+    assert_eq!(
+        detect(&plain, None, None, Some((0, 24))).found,
+        GRAPHICS_NONE
+    );
+    assert_eq!(detect(&plain, None, None, None).found, GRAPHICS_NONE);
+    let wt = env(&[("WT_SESSION", "x")]);
+    assert_eq!(
+        detect(&wt, None, Some(true), Some((12, 24))).found,
+        GRAPHICS_SIXEL
+    );
+    let kitty = env(&[("KITTY_WINDOW_ID", "1")]);
+    assert_eq!(
+        detect(&kitty, None, None, Some((12, 24))).found,
+        GRAPHICS_KITTY
+    );
+}
+
+/// U7c: a picture's pixels laid over the cell's colour by their alpha, as blue, green, red.
+#[test]
+fn the_console_windows_pixels_are_laid_over_the_backdrop() {
+    let rgba = [10, 20, 30, 255, 10, 20, 30, 0, 200, 100, 0, 128];
+    assert_eq!(
+        bgra_over(&rgba, [0, 0, 255]),
+        [30, 20, 10, 0, 255, 0, 0, 0, 127, 50, 100, 0]
+    );
+    assert!(
+        bgra_over(&[1, 2, 3], [0, 0, 0]).is_empty(),
+        "no whole pixel"
+    );
+}
+
+/// U7c: the console's window shows a picture once, again when it changes, and takes it away when none
+/// is wanted; the screen's cells are never written nor drawn anew.
+#[test]
+fn the_console_window_shows_and_takes_away_its_picture() {
+    let mut painter = Painter::default();
+    let mut out = Vec::new();
+    let before = console_pictures().len();
+    let shown = wanted(1, (3, 1), GRAPHICS_WINDOW);
+    assert!(!painter.paint(Some(&shown), &mut out).unwrap());
+    assert!(!painter.paint(Some(&shown), &mut out).unwrap());
+    assert_eq!(console_pictures()[before..], [Some((3, 1))], "shown once");
+    assert!(
+        !painter
+            .paint(Some(&wanted(2, (3, 1), GRAPHICS_WINDOW)), &mut out)
+            .unwrap()
+    );
+    assert!(
+        !painter
+            .paint(Some(&wanted(2, (0, 2), GRAPHICS_WINDOW)), &mut out)
+            .unwrap()
+    );
+    assert!(!painter.paint(None, &mut out).unwrap(), "no redraw");
+    assert!(!painter.paint(None, &mut out).unwrap());
+    assert_eq!(
+        console_pictures()[before..],
+        [Some((3, 1)), Some((3, 1)), Some((0, 2)), None],
+        "an animation's frame, a move, then away once"
+    );
+    assert!(out.is_empty(), "no escapes: {out:?}");
 }

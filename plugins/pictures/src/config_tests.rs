@@ -93,6 +93,7 @@ fn the_display_module_by_its_number() {
     assert_eq!(load(&[("DisplayModule", "1")]).display, Display::Cells);
     assert_eq!(load(&[("DisplayModule", "2")]).display, Display::Sixel);
     assert_eq!(load(&[("DisplayModule", "3")]).display, Display::Kitty);
+    assert_eq!(load(&[("DisplayModule", "4")]).display, Display::Window);
     assert_eq!(load(&[("DisplayModule", "9")]).display, Display::Auto);
 }
 

@@ -85,6 +85,20 @@ impl Coding {
     }
 }
 
+/// The coding the language driver's id (the header's byte 29) names: true DOS' (an OEM page: 437, 850,
+/// 852, 866...), false Windows' (1250-1257); none when it names none or a page both ways (0, Mac's,
+/// the Far East's). Ours, not LookDBF's (it opens every table in the configuration's coding): the
+/// owner after alpha.10, a DOS table no longer garbled until F8.
+pub fn dos_by_language(language: u8) -> Option<bool> {
+    match language {
+        0x01 | 0x02 | 0x08..=0x12 | 0x14..=0x26 | 0x37 | 0x40 | 0x64..=0x6C | 0x86..=0x88 => {
+            Some(true)
+        }
+        0x03 | 0x57..=0x59 | 0xC8..=0xCC => Some(false),
+        _ => None,
+    }
+}
+
 /// How a table was opened (LookDBF's command line keys and its configuration).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Options {

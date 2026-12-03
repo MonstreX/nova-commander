@@ -347,8 +347,10 @@ the values a table opens with; #Alt+F1# applies them at once and makes the
 columns anew. What the keys change in a table lasts for the session (or its
 ~template~@Templ@).
 
- #Default coding# - DOS' or Windows' coding as a table opens (the
-~command line~@Command@'s #/d# goes over it; #F8# switches in a table).
+ #Default coding# - DOS' or Windows' coding as a table opens when its
+header does not name its code page (the language driver's byte: 866 or 437
+DOS', 1251 or 1252 Windows'); the ~command line~@Command@'s #/d# goes over
+both; #F8# switches in a table.
 
  #Show records numbers# - the records' numbers before them (#/n# goes over
 it).

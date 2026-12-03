@@ -8,6 +8,8 @@ use crate::api;
 pub enum Protocol {
     Sixel,
     Kitty,
+    /// API 19: a window of the program's own over the classic console's cells.
+    Window,
 }
 
 impl Protocol {
@@ -16,6 +18,7 @@ impl Protocol {
             None => api::GRAPHICS_NONE,
             Some(Self::Sixel) => api::GRAPHICS_SIXEL,
             Some(Self::Kitty) => api::GRAPHICS_KITTY,
+            Some(Self::Window) => api::GRAPHICS_WINDOW,
         }
     }
 
@@ -23,6 +26,7 @@ impl Protocol {
         match code {
             api::GRAPHICS_SIXEL => Some(Self::Sixel),
             api::GRAPHICS_KITTY => Some(Self::Kitty),
+            api::GRAPHICS_WINDOW => Some(Self::Window),
             _ => None,
         }
     }

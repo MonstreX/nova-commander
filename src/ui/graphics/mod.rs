@@ -1,11 +1,14 @@
 //! Real pixels over a plugin's window (API 18, ADR-0038 §7): the protocol the terminal draws them by,
 //! told from its environment; the picture a plugin put over its frame sent after the frame's cells, as
 //! sixel or kitty's, only while the window is on top and again only when it changed. A sixel picture
-//! gone needs the screen drawn anew: its pixels stay until the cells under them are written again.
+//! gone needs the screen drawn anew: its pixels stay until the cells under them are written again. In
+//! Windows' classic console (API 19, ADR-0038 §8) a window of the program's own shows the picture over
+//! the console's cells, as FAR's PictureView draws.
 
 mod kitty;
 mod sixel;
 
+use std::cell::RefCell;
 use std::io::{self, Write};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
@@ -14,7 +17,7 @@ use ratatui::style::Color;
 
 use crate::app::{App, Screen};
 use crate::plugin_host::plugin_window::{
-    GRAPHICS_KITTY, GRAPHICS_NONE, GRAPHICS_SIXEL, Graphics, Picture,
+    GRAPHICS_KITTY, GRAPHICS_NONE, GRAPHICS_SIXEL, GRAPHICS_WINDOW, Graphics, Picture,
 };
 
 /// Windows Terminal's sixel cell, whatever its font; the cell taken when the terminal does not say.
@@ -25,11 +28,14 @@ const ID: u32 = 1;
 /// What the terminal draws pixels by, told by `var` (its environment) and `cell`, a cell's pixels as
 /// the terminal reports them; `shown_by` what the system tells of the console's window: false when it
 /// is not Windows Terminal's though `WT_SESSION` was inherited (review I9: a console started from a
-/// terminal's tab showed a blank window), none when it cannot tell.
+/// terminal's tab showed a blank window), none when it cannot tell; `console` the classic console's
+/// font cell where the program shows in one (a window of its own then draws the pixels, unless the
+/// environment names a terminal that draws them).
 pub fn detect(
     var: &dyn Fn(&str) -> Option<String>,
     cell: Option<(u16, u16)>,
     shown_by: Option<bool>,
+    console: Option<(u16, u16)>,
 ) -> Graphics {
     let has = |name: &str| var(name).is_some_and(|value| !value.is_empty());
     let program = var("TERM_PROGRAM").unwrap_or_default().to_ascii_lowercase();
@@ -47,6 +53,11 @@ pub fn detect(
         GRAPHICS_KITTY
     } else if sixel {
         GRAPHICS_SIXEL
+    } else if let Some(cell) = console.filter(|&(width, height)| width > 0 && height > 0) {
+        return Graphics {
+            cell,
+            found: GRAPHICS_WINDOW,
+        };
     } else {
         GRAPHICS_NONE
     };
@@ -194,6 +205,55 @@ fn encoded_for(kept: &Place, place: &Place) -> bool {
         && sixel_rows(kept, 1 << 16) == sixel_rows(place, 1 << 16)
 }
 
+thread_local! {
+    /// The tests' console pictures: each shown's first cell, none for one taken away.
+    static CONSOLE_PICTURES: RefCell<Vec<Option<(u16, u16)>>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The console pictures shown and taken away so far on this thread (the tests').
+#[cfg(test)]
+fn console_pictures() -> Vec<Option<(u16, u16)>> {
+    CONSOLE_PICTURES.with(|kept| kept.borrow().clone())
+}
+
+/// `rgba` laid over `backdrop` as the console window's pixels: blue, green, red and a byte left.
+fn bgra_over(rgba: &[u8], backdrop: [u8; 3]) -> Vec<u8> {
+    let mut bgra = Vec::with_capacity(rgba.len());
+    for pixel in rgba.as_chunks::<4>().0 {
+        let alpha = u16::from(pixel[3]);
+        let over = |colour: u8, under: u8| {
+            let mixed = (u16::from(colour) * alpha + u16::from(under) * (255 - alpha) + 127) / 255;
+            u8::try_from(mixed).unwrap_or(u8::MAX)
+        };
+        bgra.extend_from_slice(&[
+            over(pixel[2], backdrop[2]),
+            over(pixel[1], backdrop[1]),
+            over(pixel[0], backdrop[0]),
+            0,
+        ]);
+    }
+    bgra
+}
+
+/// `wanted` shown in the window over the classic console, or that picture taken away (the tests only
+/// count them: no window is made).
+fn console_picture(wanted: Option<&Wanted>) {
+    if cfg!(test) {
+        let at = wanted.map(|wanted| wanted.place.at);
+        CONSOLE_PICTURES.with(|kept| kept.borrow_mut().push(at));
+        return;
+    }
+    match wanted {
+        Some(wanted) => crate::platform::process::show_console_picture(
+            wanted.place.at,
+            wanted.place.cells,
+            wanted.picture.size,
+            bgra_over(&wanted.picture.pixels.0, wanted.place.backdrop),
+        ),
+        None => crate::platform::process::hide_console_picture(),
+    }
+}
+
 /// The escapes of `picture` at `place`.
 fn escapes(picture: &Picture, place: &Place) -> Vec<u8> {
     let (width, height) = picture.size;
@@ -248,6 +308,19 @@ impl Painter {
         let place = wanted.map(|wanted| wanted.place);
         if place == self.shown {
             return Ok(false);
+        }
+        // The classic console's window: shown or taken away, the screen's cells never touched.
+        if let Some(wanted) = wanted.filter(|wanted| wanted.place.protocol == GRAPHICS_WINDOW) {
+            console_picture(Some(wanted));
+            self.shown = Some(wanted.place);
+            return Ok(false);
+        }
+        if self
+            .shown
+            .is_some_and(|shown| shown.protocol == GRAPHICS_WINDOW)
+        {
+            console_picture(None);
+            self.shown = None;
         }
         if let (Some(wanted), Some(shown)) = (wanted, self.shown)
             && same_spot(&shown, &wanted.place)

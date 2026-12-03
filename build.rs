@@ -7,9 +7,12 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const ICON: &str = "assets/icon/nova-commander.ico";
+/// The systems the program is made for (Windows 8's and later's ids: a layered child window, U7c).
+const MANIFEST: &str = "assets/nova-commander.manifest";
 
 fn main() {
     println!("cargo:rerun-if-changed={ICON}");
+    println!("cargo:rerun-if-changed={MANIFEST}");
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-env-changed=RC");
     let windows = std::env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "windows");
@@ -28,7 +31,8 @@ fn resources() -> Result<(), String> {
         PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").map_err(|error| error.to_string())?);
     let script = out.join("nova-commander.rc");
     let compiled = out.join("nova-commander.res");
-    std::fs::write(&script, script_text(&root.join(ICON))).map_err(|error| error.to_string())?;
+    std::fs::write(&script, script_text(&root.join(ICON), &root.join(MANIFEST)))
+        .map_err(|error| error.to_string())?;
     let compiler = rc_exe().ok_or("no rc.exe of the Windows SDK found")?;
     let status = Command::new(&compiler)
         .args(["/nologo", "/fo"])
@@ -43,8 +47,10 @@ fn resources() -> Result<(), String> {
     Ok(())
 }
 
-/// The resource script: the icon first (the one Explorer and the console show) and the version.
-fn script_text(icon: &Path) -> String {
+/// The resource script: the icon first (the one Explorer and the console show), the manifest
+/// (`RT_MANIFEST`, 24, as the program's own, 1) and the version.
+fn script_text(icon: &Path, manifest: &Path) -> String {
+    let manifest = manifest.display().to_string().replace('\\', "\\\\");
     let version = env!("CARGO_PKG_VERSION");
     let numbers: Vec<u16> = (version.split(['.', '-']))
         .take(3)
@@ -55,6 +61,7 @@ fn script_text(icon: &Path) -> String {
     let path = icon.display().to_string().replace('\\', "\\\\");
     format!(
         "1 ICON \"{path}\"\n\
+         1 24 \"{manifest}\"\n\
          1 VERSIONINFO\n\
          FILEVERSION {binary}\n\
          PRODUCTVERSION {binary}\n\

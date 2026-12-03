@@ -36,6 +36,7 @@ impl Mode {
             Display::Auto => None,
             Display::Sixel => Some(Protocol::Sixel),
             Display::Kitty => Some(Protocol::Kitty),
+            Display::Window => Some(Protocol::Window),
         };
         match protocol.or(graphics.found) {
             Some(shown) => Self::Pixels {
@@ -67,6 +68,10 @@ impl Mode {
                 shown: Protocol::Kitty,
                 ..
             } => "kitty",
+            Self::Pixels {
+                shown: Protocol::Window,
+                ..
+            } => "window",
         }
     }
 }

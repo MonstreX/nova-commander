@@ -76,11 +76,15 @@ const FORMATS: [&str; 6] = [
 
 impl Look {
     /// The configuration applied: in a running window (Alt+F1) all of it, as a table opens the
-    /// command line's `/d` and `/n` kept over it; the columns as LookDBF's `InitColumns` makes them.
+    /// command line's `/d` and `/n` kept over it and the coding its header names over the default
+    /// one; the columns as LookDBF's `InitColumns` makes them.
     pub fn apply(&mut self, config: &Config, in_run: bool) {
         let given = !in_run && self.options.dos;
+        let named = (!in_run)
+            .then(|| crate::look::dos_by_language(self.table.header.language))
+            .flatten();
         self.coding = Coding {
-            dos: given || !config.win,
+            dos: given || named.unwrap_or(!config.win),
             table: (config.table != 0).then_some(config.table),
         };
         self.options.line_nums = config.line_nums || (!in_run && self.options.line_nums);

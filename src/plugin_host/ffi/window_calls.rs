@@ -7,7 +7,7 @@ use std::sync::mpsc::channel;
 
 use nc_plugin_api::{
     ANSWER_CLOSE, ANSWER_CURSOR, ANSWER_DRAW, ANSWER_PASS, ANSWER_TITLE, CELL_BOLD, CELL_REVERSE,
-    CELL_UNDERLINE, COLOR_INDEX, COLOR_KIND, COLOR_RGB, COLOR_ROLE, GRAPHICS_KITTY, MOD_ALT,
+    CELL_UNDERLINE, COLOR_INDEX, COLOR_KIND, COLOR_RGB, COLOR_ROLE, GRAPHICS_WINDOW, MOD_ALT,
     MOD_CTRL, MOD_SHIFT, MOUSE_LEFT, MOUSE_MIDDLE, MOUSE_RIGHT, NcCell, NcColorRole, NcPicture,
     NcStr, NcWindow, NcWindowAnswer, NcWindowEvent, OPEN_FILE_CODE_PAGE, OPEN_FILE_EDIT,
     OPEN_FILE_SAVED, WINDOW_CLOSE, WINDOW_DRAW, WINDOW_INIT, WINDOW_KEY, WINDOW_MOUSE,
@@ -183,7 +183,7 @@ unsafe fn picture_of(
         && fits(picture.y, picture.rows, height)
         && covers(picture.width, picture.cols, cell.0)
         && covers(picture.height, picture.rows, cell.1)
-        && picture.protocol <= GRAPHICS_KITTY;
+        && picture.protocol <= GRAPHICS_WINDOW;
     if !sound {
         return None;
     }

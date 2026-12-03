@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.0-alpha.11 - 2026-12-03
+
+- **Pictures in real pixels in Windows' classic console**, as FAR's PictureView draws them: the picture
+  is painted in a window of the program's own over the console's cells (the mouse passes through it to
+  the console), hidden under menus and dialogs, and it follows Alt+F9. The Pictures plugin's "Display
+  module" has "Window" for it; "Auto" chooses it in the classic console by itself. The program now
+  carries a manifest naming Windows 8 and later (such a window needs it). Plugin API 19.
+- **Alt+F9** no longer leaves a sideways scroll bar after the second press: the console is maximized to
+  the cells its window shows whole, its vertical scroll bar counted.
+- The key bar shows "Video" for Alt+F9 in the panels, the viewer, the editor, the quick view, the info
+  panel and the help, as FAR does.
+- **DBF tables** open in the code page their header names (the language driver's byte: 866 or 437 as
+  DOS', 1251 or 1252 as Windows'), so a DOS table is no longer garbled until F8; the configuration's
+  "Default coding" is for tables that name none.
+
 ## 0.1.0-alpha.10 - 2026-12-03
 
 - **DBF tables** (a new plugin after FAR's LookDBF): F3 or Enter on a `.dbf` file opens the table in a

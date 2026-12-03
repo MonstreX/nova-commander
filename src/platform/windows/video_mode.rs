@@ -5,14 +5,15 @@
 
 use std::sync::Mutex;
 
+use windows_sys::Win32::Foundation::{HWND, RECT};
 use windows_sys::Win32::System::Console::{
-    CONSOLE_SCREEN_BUFFER_INFO, COORD, GetConsoleScreenBufferInfo, GetConsoleWindow,
-    GetLargestConsoleWindowSize, GetStdHandle, SMALL_RECT, STD_OUTPUT_HANDLE,
-    SetConsoleScreenBufferSize, SetConsoleWindowInfo,
+    CONSOLE_FONT_INFOEX, CONSOLE_SCREEN_BUFFER_INFO, COORD, GetConsoleScreenBufferInfo,
+    GetConsoleWindow, GetCurrentConsoleFontEx, GetLargestConsoleWindowSize, GetStdHandle,
+    SMALL_RECT, STD_OUTPUT_HANDLE, SetConsoleScreenBufferSize, SetConsoleWindowInfo,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GA_ROOTOWNER, GetAncestor, IsWindowVisible, IsZoomed, SC_MAXIMIZE, SC_RESTORE, SW_MAXIMIZE,
-    SW_RESTORE, SendMessageW, ShowWindow, WM_SYSCOMMAND,
+    GA_ROOTOWNER, GetAncestor, GetClientRect, IsWindowVisible, IsZoomed, SC_MAXIMIZE, SC_RESTORE,
+    SW_MAXIMIZE, SW_RESTORE, SendMessageW, ShowWindow, WM_SYSCOMMAND,
 };
 
 /// The console's size before Alt+F9 maximized it (FAR's `NonMaximisedBufferSize`).
@@ -61,11 +62,65 @@ pub fn toggle_console_maximized() {
     }
     // SAFETY: the console's window; the message is the system menu's Maximize.
     unsafe { SendMessageW(console, WM_SYSCOMMAND, SC_MAXIMIZE as usize, 0) };
-    // SAFETY: the standard output's handle; a failure gives 0 x 0.
-    let largest = unsafe { GetLargestConsoleWindowSize(GetStdHandle(STD_OUTPUT_HANDLE)) };
-    if largest.X > 0 && largest.Y > 0 {
-        set_screen_size((largest.X, largest.Y));
+    // The cells the maximized window shows, not the largest size alone: that one counts no scroll bar,
+    // and the scroll back's vertical one took three columns, which then scrolled sideways (the owner's
+    // after alpha.10). Once more after the first: a scroll bar shown or hidden changes the room.
+    for _ in 0..2 {
+        if let Some(size) = fitted(console)
+            && screen().is_some_and(|(_, window)| size_of(&window) != size)
+        {
+            set_screen_size(size);
+        }
     }
+}
+
+/// The columns and rows the console's window shows whole: its client area by the font's cell, at most
+/// the largest size the console takes.
+fn fitted(console: HWND) -> Option<(i16, i16)> {
+    // SAFETY: the standard output's handle.
+    let output = unsafe { GetStdHandle(STD_OUTPUT_HANDLE) };
+    // SAFETY: the handle; a failure gives 0 x 0.
+    let largest = unsafe { GetLargestConsoleWindowSize(output) };
+    // SAFETY: plain structures the calls fill.
+    let mut client: RECT = unsafe { std::mem::zeroed() };
+    // SAFETY: as above.
+    let mut font: CONSOLE_FONT_INFOEX = unsafe { std::mem::zeroed() };
+    font.cbSize = u32::try_from(std::mem::size_of::<CONSOLE_FONT_INFOEX>()).unwrap_or(0);
+    // SAFETY: the console's window, the handle and room for the answers.
+    let read = unsafe {
+        GetClientRect(console, &raw mut client) != 0
+            && GetCurrentConsoleFontEx(output, 0, &raw mut font) != 0
+    };
+    let client = read.then_some((client.right - client.left, client.bottom - client.top));
+    cells_shown(
+        client,
+        (font.dwFontSize.X, font.dwFontSize.Y),
+        (largest.X, largest.Y),
+    )
+}
+
+/// The whole cells of `cell` pixels in a `client` area of pixels, at most `largest`; the largest when
+/// the window or the font cannot be read; none when the largest is unknown too.
+fn cells_shown(
+    client: Option<(i32, i32)>,
+    cell: (i16, i16),
+    largest: (i16, i16),
+) -> Option<(i16, i16)> {
+    if largest.0 <= 0 || largest.1 <= 0 {
+        return None;
+    }
+    let Some((width, height)) = client.filter(|_| cell.0 > 0 && cell.1 > 0) else {
+        return Some(largest);
+    };
+    let cells = |pixels: i32, cell: i16, most: i16| {
+        i16::try_from(pixels / i32::from(cell))
+            .unwrap_or(most)
+            .clamp(1, most)
+    };
+    Some((
+        cells(width, cell.0, largest.0),
+        cells(height, cell.1, largest.1),
+    ))
 }
 
 /// The console's buffer size and its window, as it shows them now.
@@ -118,5 +173,33 @@ fn set_screen_size((columns, rows): (i16, i16)) {
         };
         // SAFETY: as above.
         unsafe { SetConsoleScreenBufferSize(output, narrowed) };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::cells_shown;
+
+    /// The owner's after alpha.10: a maximized window of 1903 x 1009 pixels in 8 x 16 cells shows 237
+    /// columns, not the 240 of the largest size (the vertical scroll bar's room).
+    #[test]
+    fn the_cells_shown_are_the_client_areas_whole_cells() {
+        assert_eq!(
+            cells_shown(Some((1903, 1009)), (8, 16), (240, 63)),
+            Some((237, 63))
+        );
+        assert_eq!(
+            cells_shown(Some((5000, 5000)), (8, 16), (240, 63)),
+            Some((240, 63)),
+            "never past the largest"
+        );
+        assert_eq!(cells_shown(Some((3, 3)), (8, 16), (240, 63)), Some((1, 1)));
+        assert_eq!(cells_shown(None, (8, 16), (240, 63)), Some((240, 63)));
+        assert_eq!(
+            cells_shown(Some((1903, 1009)), (0, 16), (240, 63)),
+            Some((240, 63))
+        );
+        assert_eq!(cells_shown(Some((1903, 1009)), (8, 16), (0, 63)), None);
+        assert_eq!(cells_shown(Some((1903, 1009)), (8, 16), (240, 0)), None);
     }
 }

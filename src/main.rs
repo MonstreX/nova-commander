@@ -341,7 +341,8 @@ fn find_graphics() -> plugin_host::plugin_window::Graphics {
             (found.0 > 0 && found.1 > 0).then_some(found)
         });
     let shown_by = platform::process::shown_by_windows_terminal();
-    ui::graphics::detect(&|name| std::env::var(name).ok(), cell, shown_by)
+    let console = platform::process::console_picture_cell();
+    ui::graphics::detect(&|name| std::env::var(name).ok(), cell, shown_by, console)
 }
 
 /// What the input queued did: whether the screen may have changed, whether the terminal is gone.

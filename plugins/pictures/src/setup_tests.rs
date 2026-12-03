@@ -83,6 +83,24 @@ fn every_page_reads_back_what_it_shows() {
     assert_eq!(osd.quick, config.quick);
 }
 
+/// U7c: each display module's radio reads back as that module, the console's window the last.
+#[test]
+fn the_display_modules_read_back() {
+    let read = |display: Display| {
+        let config = Config {
+            display,
+            ..Config::default()
+        };
+        let items = Page::Main.items(&config);
+        Page::Main.read(&Config::default(), &values(&items)).display
+    };
+    assert_eq!(read(Display::Window), Display::Window);
+    assert_eq!(read(Display::Kitty), Display::Kitty);
+    assert_eq!(read(Display::Sixel), Display::Sixel);
+    assert_eq!(read(Display::Cells), Display::Cells);
+    assert_eq!(read(Display::Auto), Display::Auto);
+}
+
 #[test]
 fn the_zoom_kept_and_the_mouse_zoom_by_the_radios() {
     let mut config = changed();

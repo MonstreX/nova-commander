@@ -288,3 +288,14 @@ fn a_frame_without_graphics_takes_no_picture() {
     });
     assert!(frame.picture.is_none());
 }
+
+/// API 19: the window over the classic console is a protocol of its own, both ways; an unknown one
+/// none.
+#[test]
+fn the_console_window_is_a_protocol() {
+    assert_eq!(Protocol::of(api::GRAPHICS_WINDOW), Some(Protocol::Window));
+    assert_eq!(Protocol::code(Some(Protocol::Window)), api::GRAPHICS_WINDOW);
+    assert_eq!(Protocol::code(Some(Protocol::Kitty)), api::GRAPHICS_KITTY);
+    assert_eq!(Protocol::code(None), api::GRAPHICS_NONE);
+    assert_eq!(Protocol::of(api::GRAPHICS_WINDOW + 1), None);
+}

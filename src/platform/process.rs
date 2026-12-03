@@ -8,14 +8,15 @@ use std::path::Path;
 pub use super::os::{
     CD_TAKES_DRIVE_SWITCH, COMMANDS_IN_SHELL, DEFAULT_SHELL, INTERPRETER_FOLDER_REFUSAL,
     VARIABLE_NAMES_DIFFER_BY_CASE, break_thread_io, completion_programs, completion_variables,
-    console_code_pages, console_colors, console_cursor_column, console_cursor_size, console_title,
-    console_window, end_process, execute, expand_variables, flash_console_window, forget_variables,
-    git_bash, open_url, open_with_association, pass_ctrl_c_to_children, posix_shells,
-    process_alive, process_folder, process_image, processes, program_start, prompt_mark,
-    put_back_title, remember_title, reopen_in_plain_console, set_console_code_pages,
-    set_console_cursor_size, shells, shown_by_windows_terminal, survive_ctrl_break,
-    switch_to_window, system_environment, system_folder, take_environment_change, task_windows,
-    terminate_process, toggle_console_maximized, without_console,
+    console_code_pages, console_colors, console_cursor_column, console_cursor_size,
+    console_picture_cell, console_title, console_window, end_process, execute, expand_variables,
+    flash_console_window, forget_variables, git_bash, hide_console_picture, open_url,
+    open_with_association, pass_ctrl_c_to_children, posix_shells, process_alive, process_folder,
+    process_image, processes, program_start, prompt_mark, put_back_title, remember_title,
+    reopen_in_plain_console, set_console_code_pages, set_console_cursor_size, shells,
+    show_console_picture, shown_by_windows_terminal, survive_ctrl_break, switch_to_window,
+    system_environment, system_folder, take_environment_change, task_windows, terminate_process,
+    toggle_console_maximized, without_console,
 };
 
 /// The sign the command interpreter's variables are written with: cmd's `%NAME%`, the POSIX shells'

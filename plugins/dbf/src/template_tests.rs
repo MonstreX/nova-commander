@@ -32,6 +32,72 @@ fn the_configuration_applies_unless_the_command_line_said_otherwise() {
     assert!(!look.options.line_nums);
 }
 
+/// The owner after alpha.10: as a table opens, the coding its header's language driver names goes over
+/// the configuration's default (a DOS table no longer garbled until F8); `/d` still DOS, Alt+F1 the
+/// configuration's, an id naming none the default.
+#[test]
+fn the_coding_the_header_names_goes_over_the_default() {
+    let (_dir, mut look) = sample(Options::default());
+    let windows = Config::default();
+    let dos = Config {
+        win: false,
+        ..Config::default()
+    };
+    look.table.header.language = 0x65;
+    look.apply(&windows, false);
+    assert!(
+        look.coding.dos,
+        "866 named: DOS though Windows' is the default"
+    );
+    look.table.header.language = 0xC9;
+    look.apply(&dos, false);
+    assert!(
+        !look.coding.dos,
+        "1251 named: Windows' though DOS' is the default"
+    );
+    look.table.header.language = 0;
+    look.apply(&dos, false);
+    assert!(look.coding.dos, "none named: the default");
+    look.apply(&windows, false);
+    assert!(!look.coding.dos);
+    look.table.header.language = 0xC9;
+    look.options.dos = true;
+    look.apply(&windows, false);
+    assert!(look.coding.dos, "/d over the header");
+    look.options.dos = false;
+    look.table.header.language = 0x65;
+    look.apply(&windows, true);
+    assert!(!look.coding.dos, "Alt+F1: the configuration's");
+}
+
+/// The language drivers' ids of DOS' pages.
+#[test]
+fn the_language_drivers_name_dos_pages() {
+    use crate::look::dos_by_language;
+    assert_eq!(dos_by_language(0x65), Some(true), "866");
+    assert_eq!(dos_by_language(0x26), Some(true), "866 (Russian OEM)");
+    assert_eq!(dos_by_language(0x01), Some(true), "437");
+    assert_eq!(dos_by_language(0x02), Some(true), "850");
+    assert_eq!(dos_by_language(0x64), Some(true), "852");
+    assert_eq!(dos_by_language(0x88), Some(true), "857");
+}
+
+/// The language drivers' ids of Windows' pages, none for the rest.
+#[test]
+fn the_language_drivers_name_windows_pages_or_none() {
+    use crate::look::dos_by_language;
+    assert_eq!(dos_by_language(0xC9), Some(false), "1251");
+    assert_eq!(dos_by_language(0x03), Some(false), "1252");
+    assert_eq!(dos_by_language(0x57), Some(false), "ANSI");
+    assert_eq!(dos_by_language(0xC8), Some(false), "1250");
+    assert_eq!(dos_by_language(0xCC), Some(false), "1257");
+    assert_eq!(dos_by_language(0x00), None, "none named");
+    assert_eq!(dos_by_language(0x13), None, "932: both ways");
+    assert_eq!(dos_by_language(0x4D), None, "936");
+    assert_eq!(dos_by_language(0x04), None, "Mac");
+    assert_eq!(dos_by_language(0xCD), None);
+}
+
 #[test]
 fn a_template_brings_its_columns_flags_and_search_back() {
     let (_dir, mut look) = sample(Options::default());

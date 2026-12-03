@@ -17,7 +17,7 @@ use crate::vfs::provider_for;
 pub(super) fn probe(name: &str) -> (tempfile::TempDir, PluginHost) {
     let temp = tempfile::tempdir().unwrap();
     let manifest =
-        format!(r#"{{"name": "{name}", "version": "1", "api": 18, "library": "probe"}}"#);
+        format!(r#"{{"name": "{name}", "version": "1", "api": 19, "library": "probe"}}"#);
     install_probe(temp.path(), name, &manifest);
     let host = load(temp.path(), &|_| true);
     assert!(host.failures.is_empty(), "{:?}", host.failures);

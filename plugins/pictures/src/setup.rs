@@ -127,6 +127,11 @@ fn main_items(c: &Config) -> Vec<DialogItem> {
         .same_row(),
         DialogItem::radio("Si&xel", c.display == Display::Sixel).same_row(),
         DialogItem::radio("&Kitty", c.display == Display::Kitty).same_row(),
+        DialogItem::radio(
+            msg!(DisplayWindow, "&Window").text(),
+            c.display == Display::Window,
+        )
+        .same_row(),
     ]
 }
 
@@ -149,6 +154,8 @@ fn read_main(c: &mut Config, value: &dyn Fn(usize) -> Value) {
         Display::Sixel
     } else if value(19).checked() {
         Display::Kitty
+    } else if value(20).checked() {
+        Display::Window
     } else {
         Display::Auto
     };

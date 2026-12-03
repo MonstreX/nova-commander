@@ -73,6 +73,34 @@ fn the_mode_tells_its_scale_and_name() {
     assert_eq!(Mode::of(Display::Kitty, graphics(None)).name(), "kitty");
 }
 
+/// U7c: the classic console's window, found or named, is pixels of the console's cell.
+#[test]
+fn the_console_window_draws_pixels() {
+    let found = Mode::of(Display::Auto, graphics(Some(Protocol::Window)));
+    assert_eq!(
+        found,
+        Mode::Pixels {
+            cell: (10, 20),
+            protocol: None,
+            shown: Protocol::Window,
+        }
+    );
+    assert_eq!(found.name(), "window");
+    assert_eq!(found.scale(), (10, 20));
+    assert_eq!(
+        Mode::of(Display::Window, graphics(None)),
+        Mode::Pixels {
+            cell: (10, 20),
+            protocol: Some(Protocol::Window),
+            shown: Protocol::Window,
+        }
+    );
+    assert_eq!(
+        Mode::of(Display::Cells, graphics(Some(Protocol::Window))),
+        Mode::Cells
+    );
+}
+
 #[test]
 fn spans_cover_the_cells_under_the_pixels() {
     assert_eq!(span(15.0, 10.0, 10, 8), Some((1, 3)));
