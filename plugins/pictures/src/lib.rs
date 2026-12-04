@@ -189,7 +189,13 @@ impl Plugin for Pictures {
             let area = (u32::from(frame.width) * cell.0, u32::from(rows) * cell.1);
             let fine = View { area, ..view };
             if let Some(mut shown) = pixels::picture(first, &fine, cell, (frame.width, rows), 0) {
-                shown.key = pixels::key_of(&(path, frame.width, rows, cell));
+                // Review U8: the decoding's time in the key, so a file decoded anew (rewritten while
+                // away) is never shown by the painter's escapes kept for the old one.
+                let decoded = match state {
+                    State::Ready(picture) => (picture.millis, picture.page),
+                    _ => (0, 0),
+                };
+                shown.key = pixels::key_of(&(path, frame.width, rows, cell, decoded));
                 shown.protocol = protocol;
                 frame.picture(shown);
             }

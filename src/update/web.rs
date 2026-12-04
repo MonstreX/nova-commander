@@ -80,8 +80,9 @@ pub fn asset_of(page: &str, package: &str, origin: &str, downloads: &str) -> Opt
     })
 }
 
-/// A row's size as the page shows it ("15.2 MB"), in bytes rounded up past what it may have been
-/// rounded down from (a download is bounded by it); 0 when it shows none.
+/// A row's size as the page shows it ("15.2 MB", "152 MB"), in bytes rounded up past what it may have
+/// been rounded down from - one more of its last digit shown (a download is bounded by it); 0 when it
+/// shows none.
 fn size_of(row: &str) -> u64 {
     let units = [
         ("Bytes", 1.0),
@@ -93,10 +94,12 @@ fn size_of(row: &str) -> u64 {
         .filter_map(|part| part.rsplit('>').next())
         .find_map(|shown| {
             let (number, unit) = shown.trim().split_once(' ')?;
+            let decimals = number.split_once('.').map_or(0, |(_, after)| after.len());
+            let step = 10f64.powi(-i32::try_from(decimals).ok()?);
             let number: f64 = number.parse().ok()?;
             let (_, scale) = units.iter().find(|(name, _)| *name == unit)?;
-            // One more tenth: "15.2 MB" may be 15.29 MB.
-            let bytes = ((number + 0.1) * scale).ceil();
+            // "15.2 MB" may be 15.29 MB, "152 MB" 152.9 MB.
+            let bytes = ((number + step) * scale).ceil();
             (bytes.is_finite() && bytes >= 0.0).then(|| format!("{bytes:.0}").parse().ok())?
         })
         .unwrap_or(0)
@@ -171,6 +174,23 @@ fn text_of_html(html: &str) -> String {
         let tag = &rest[at + 1..at + end];
         if tag == "li" || tag.starts_with("li ") {
             text.push_str("- ");
+        }
+        // Review U8: a block's end parts it from the next as markdown's blank line does.
+        let blocks = [
+            "/p",
+            "/h1",
+            "/h2",
+            "/h3",
+            "/h4",
+            "/h5",
+            "/h6",
+            "/ul",
+            "/ol",
+            "/blockquote",
+            "/pre",
+        ];
+        if blocks.contains(&tag) {
+            text.push('\n');
         }
         rest = &rest[at + end + 1..];
     }

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.0-alpha.14 - 2026-12-04
+
+- **Updates**: the window shows the release's notes in a list of their own that scrolls (Tab or the
+  mouse goes into it; the arrows, PgUp/PgDn and the wheel scroll it), nothing cut off; the release's
+  page is in a line Ctrl+Ins copies, and **Open the page** opens it in the browser.
+- **Updates**: the report before the update comes before the notes, so no item of it goes under the
+  buttons on a short console; when GitHub's web pages cannot be read, the check says so instead of
+  "the newest version".
+- The mouse wheel scrolls a list in any dialog.
+- **Pictures**: the quick view's picture no longer covers the command line's completion list.
+
 ## 0.1.0-alpha.13 - 2026-12-04
 
 - **Updates**: when this version is the newest, the check tells the day it was released, its notes and

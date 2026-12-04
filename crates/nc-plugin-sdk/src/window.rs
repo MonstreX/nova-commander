@@ -311,48 +311,14 @@ fn draw_event(window: &mut dyn Window, host: &Host, event: &NcWindowEvent, pixel
     // SAFETY: the host hands `width * height` cells at `cells`, its own, through the call.
     let cells = unsafe { std::slice::from_raw_parts_mut(event.cells, count) };
     let mut frame = Frame::new(size(event.width), size(event.height), cells);
-    frame.graphics = graphics_of(
+    frame.graphics = crate::view::graphics_of(
         (event.cell_width, event.cell_height),
         event.graphics,
         event.picture,
     );
     window.draw(host, &mut frame);
     // SAFETY: the host's picture, valid through the call when not null.
-    unsafe { hand_picture(&mut frame, event.picture, pixels) };
-}
-
-/// The real pixels a frame may take: a cell of `cell` pixels by the protocol `found`; none without a
-/// picture to put them in or a cell.
-fn graphics_of(cell: (u32, u32), found: u32, out: *mut api::NcPicture) -> Option<Graphics> {
-    (!out.is_null() && cell.0 > 0 && cell.1 > 0).then(|| Graphics {
-        cell,
-        found: Protocol::of(found),
-    })
-}
-
-/// The frame's picture, if it put one, handed to the host at `out`, its pixels kept in `pixels`.
-///
-/// # Safety
-/// `out` is null or the host's picture, valid through the call.
-unsafe fn hand_picture(frame: &mut Frame<'_>, out: *mut api::NcPicture, pixels: &mut Vec<u8>) {
-    let Some(picture) = frame.picture.take().filter(|_| !out.is_null()) else {
-        return;
-    };
-    *pixels = picture.pixels;
-    // SAFETY: the caller's promise; not null.
-    let out = unsafe { &mut *out };
-    *out = api::NcPicture {
-        x: u32::from(picture.at.0),
-        y: u32::from(picture.at.1),
-        cols: u32::from(picture.cells.0),
-        rows: u32::from(picture.cells.1),
-        width: picture.size.0,
-        height: picture.size.1,
-        pixels: pixels.as_ptr(),
-        len: pixels.len(),
-        key: picture.key,
-        protocol: Protocol::code(picture.protocol),
-    };
+    unsafe { crate::view::hand_picture(&mut frame, event.picture, pixels) };
 }
 
 unsafe extern "C" fn handler(
@@ -403,7 +369,7 @@ unsafe extern "C" fn handler(
     }
 }
 
-fn size(value: u32) -> u16 {
+pub(crate) fn size(value: u32) -> u16 {
     u16::try_from(value).unwrap_or(u16::MAX)
 }
 
@@ -552,52 +518,6 @@ impl Host {
             )
         };
         (done == 0).then_some(answer)
-    }
-}
-
-pub(crate) unsafe extern "C" fn view<P: crate::Plugin>(
-    raw: *mut c_void,
-    path: NcStr,
-    width: u32,
-    height: u32,
-    cells: *mut NcCell,
-    pixels: *mut api::NcViewPixels,
-) -> i32 {
-    // SAFETY: the host passes back the state of this table.
-    let state = unsafe { crate::state::<P>(raw) };
-    // SAFETY: the host's text lives through the call.
-    let path = std::path::PathBuf::from(unsafe { path.as_str() });
-    let count = usize::try_from(width).unwrap_or(0) * usize::try_from(height).unwrap_or(0);
-    if cells.is_null() || count == 0 {
-        return api::VIEW_PASS;
-    }
-    // SAFETY: the host hands `width * height` cells at `cells`, its own, through the call.
-    let cells = unsafe { std::slice::from_raw_parts_mut(cells, count) };
-    let mut frame = Frame::new(size(width), size(height), cells);
-    // SAFETY: the host's, valid through the call when not null.
-    let out = match unsafe { pixels.as_ref() } {
-        Some(given) => {
-            let cell = (given.cell_width, given.cell_height);
-            frame.graphics = graphics_of(cell, given.graphics, given.picture);
-            given.picture
-        }
-        None => std::ptr::null_mut(),
-    };
-    let plugin = &mut state.plugin;
-    let viewed = catch_unwind(AssertUnwindSafe(|| plugin.quick_view(&path, &mut frame)));
-    if matches!(viewed, Ok(Viewed::Drawn | Viewed::DrawnMore)) {
-        // SAFETY: the host's picture, valid through the call when not null.
-        unsafe { hand_picture(&mut frame, out, &mut state.view_pixels) };
-    }
-    match viewed {
-        Ok(Viewed::Drawn) => api::VIEW_DRAWN,
-        Ok(Viewed::DrawnMore) => api::VIEW_DRAWN_MORE,
-        Ok(Viewed::NotReady) => api::VIEW_NOT_READY,
-        Ok(Viewed::Pass) => api::VIEW_PASS,
-        Err(_) => {
-            state.error = panic_text();
-            -1
-        }
     }
 }
 

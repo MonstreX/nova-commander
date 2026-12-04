@@ -279,7 +279,7 @@ fn confirm_topic(action: &ConfirmAction) -> Option<Topic> {
         ConfirmAction::MakeDirElevated { .. } => Some(Topic::ElevationDlg),
         ConfirmAction::EditNewPath(..) => Some(Topic::WarnEditorPath),
         ConfirmAction::Reedit { .. } => Some(Topic::EditorReload),
-        ConfirmAction::Update(_) | ConfirmAction::UpdatedExit => Some(Topic::Updates),
+        ConfirmAction::UpdatedExit => Some(Topic::Updates),
         // FAR's `FileEditor::SaveFile`: the question on a file changed by another program (R1v D4).
         ConfirmAction::EditorSave(pending)
             if matches!(
@@ -379,6 +379,7 @@ fn list_topic(action: &ListAction) -> Option<Topic> {
 
 fn form_topic(action: &FormAction) -> Option<Topic> {
     match action {
+        FormAction::Update { .. } => Some(Topic::Updates),
         FormAction::PanelMode(_) => Some(Topic::PanelViewModes),
         FormAction::SelectGroup { .. } => Some(Topic::SelectFiles),
         FormAction::Options(page) => options_topic(*page),

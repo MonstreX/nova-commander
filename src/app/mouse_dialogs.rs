@@ -122,6 +122,22 @@ impl App {
             results.wheel(notches);
             return Some(true);
         }
+        // U8k: the wheel scrolls a form's list (the updater's notes), as FAR's on a dialog's list.
+        if let (MouseAction::Wheel(notches), Some(Overlay::Dialog(Dialog::Form { form, .. }))) =
+            (mouse.action, &mut self.overlay)
+        {
+            let list = (form.items.iter_mut()).find_map(|item| match &mut item.control {
+                Control::ListBox(list) if !item.hidden && !item.disabled => Some(list),
+                _ => None,
+            });
+            let Some(list) = list else {
+                return Some(false);
+            };
+            let step = if notches > 0 { -1 } else { 1 };
+            let moved = (list.list.cursor as isize + step * notches.unsigned_abs() as isize).max(0);
+            list.set_cursor(moved.unsigned_abs());
+            return Some(true);
+        }
         let button_event = matches!(mouse.action, MouseAction::Button | MouseAction::DoubleClick);
         if !button_event || !left_or_right {
             return Some(false);

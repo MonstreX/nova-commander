@@ -22,6 +22,11 @@ impl App {
     /// A form's button pressed (`None`: Esc).
     pub(super) fn finish_form(&mut self, action: FormAction, form: &Form, button: Option<usize>) {
         match action {
+            FormAction::Update {
+                release,
+                url,
+                buttons,
+            } => self.finish_update_form((release, url, buttons), form, button),
             action @ FormAction::Transfer { .. } => self.finish_transfer_form(action, form, button),
             FormAction::Answer {
                 task,

@@ -432,3 +432,78 @@ fn the_console_window_shows_and_takes_away_its_picture() {
     );
     assert!(out.is_empty(), "no escapes: {out:?}");
 }
+
+/// The panels with a quick view on the right whose plugin drew a frame of `frame` cells and a picture
+/// at its cell (1, 2); the right panel's area at (50, 1), 50 x 20.
+fn quick_view_app(frame: (u16, u16)) -> (tempfile::TempDir, crate::app::App) {
+    use crate::app::{PanelArea, PluginShown, QuickView, Showing, Shown, Side};
+    use crate::plugin_host::plugin_window::{Cell, Frame};
+    let temp = tempfile::tempdir().unwrap();
+    let mut app = crate::app::App::new(temp.path(), 100, 30, &crate::settings::Settings::default());
+    app.plugin_windows.graphics = Graphics {
+        cell: (10, 20),
+        found: GRAPHICS_KITTY,
+    };
+    let mut shown = PluginShown::new(temp.path().join("a.png"), vec![0]);
+    shown.frame = Some(Frame {
+        width: frame.0,
+        height: frame.1,
+        cells: vec![Cell::BLANK; usize::from(frame.0) * usize::from(frame.1)],
+    });
+    shown.picture = Some(Picture {
+        at: (1, 2),
+        cells: (2, 1),
+        size: (20, 20),
+        pixels: Pixels(Arc::from(vec![255; 1600])),
+        key: 7,
+        protocol: GRAPHICS_NONE,
+    });
+    let what = Showing::Plugin {
+        type_name: None,
+        shown: Box::new(shown),
+    };
+    let path = crate::vfs::VfsPath::local(temp.path().join("a.png"));
+    app.quick_view = Some(QuickView::showing(Side::Right, Some(Shown { path, what })));
+    app.mouse.areas[Side::Right.index()] = Some(PanelArea {
+        x: 50,
+        y: 1,
+        width: 50,
+        height: 20,
+        list: None,
+    });
+    (temp, app)
+}
+
+#[test]
+fn the_quick_views_picture_lies_in_its_inner_area() {
+    let buffer = Buffer::empty(ratatui::layout::Rect::new(0, 0, 100, 30));
+    let (_temp, app) = quick_view_app((48, 16));
+    let shown = super::wanted(&app, &buffer).unwrap();
+    assert_eq!(
+        shown.place.at,
+        (52, 4),
+        "inside the frame: (50 + 1 + 1, 1 + 1 + 2)"
+    );
+    assert_eq!(shown.place.protocol, GRAPHICS_KITTY, "the one found");
+    assert_eq!(shown.place.key, 7);
+
+    let (_temp, resized) = quick_view_app((40, 16));
+    assert!(
+        super::wanted(&resized, &buffer).is_none(),
+        "drawn for another size"
+    );
+
+    let (_temp, mut covered) = quick_view_app((48, 16));
+    covered.show_dialog(crate::app::Dialog::message("t", vec!["x".to_string()]));
+    assert!(
+        super::wanted(&covered, &buffer).is_none(),
+        "a dialog over it"
+    );
+
+    let (_temp, mut hidden) = quick_view_app((48, 16));
+    hidden.mouse.areas[crate::app::Side::Right.index()] = None;
+    assert!(
+        super::wanted(&hidden, &buffer).is_none(),
+        "the panel not drawn"
+    );
+}

@@ -101,6 +101,8 @@ fn try_writing(program: &Path) -> io::Result<()> {
     fs::create_dir_all(&folder)?;
     let probe = folder.join(format!("probe-{}", std::process::id()));
     let written = fs::write(&probe, b"probe");
+    // A probe or folder left (a scanner holding it) is the update's work folder, removed by the
+    // update's own end and by the next start's cleanup (`install::clear_leftovers`): nothing to tell.
     let _ = fs::remove_file(&probe);
     if made {
         let _ = fs::remove_dir(&folder);

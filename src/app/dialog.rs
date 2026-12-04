@@ -21,8 +21,6 @@ pub enum ConfirmAction {
     Quit,
     /// FAR's "Save setup" question (`Options::Save`, R7 review D9): Save writes the settings.
     SaveSetup,
-    /// A newer release told (ADR-0036): Update downloads and installs it; then Exit now quits.
-    Update(Box<crate::update::Release>),
     UpdatedExit,
     /// Shift+F4's question about a folder not there (FAR's `MEditNewPath`): Yes edits the file new,
     /// read in the code page (none: the settings').
@@ -256,6 +254,12 @@ pub enum Dialog {
 /// What a form's buttons do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FormAction {
+    /// The updater's window (U8k): Update installs `release`, "Open the page" opens `url`.
+    Update {
+        release: Option<Box<crate::update::Release>>,
+        url: String,
+        buttons: super::update_form::Buttons,
+    },
     /// `sudo`'s password for the helper (Linux, `sudo_password`).
     SudoPassword,
     /// F9 in far2l's location menu (`location_options`), the menu's place to come back to.

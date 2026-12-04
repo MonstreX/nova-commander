@@ -1,5 +1,6 @@
 //! Options > "Check for updates" (ADR-0036): the program's releases read under a waiting window (Esc),
-//! then "the newest version", or the new one told with its release's notes and Update / Cancel. Update
+//! then "the newest version" or the new one, each in the updater's window (`update_form`: its notes
+//! scrolled, its page's link copied or opened), Update offered when the report is all met. Update
 //! downloads its package under a window with the percent bar (Esc), checks, unpacks and puts it in place,
 //! then tells the new version starts with the next start (Exit now / Later).
 
@@ -11,19 +12,17 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::App;
 use super::delete::wrapped;
-use super::dialog::{ConfirmAction, Dialog};
+use super::dialog::{ConfirmAction, Dialog, FormAction};
 use super::options_pages::Field;
+use super::update_form::{self, Shown};
 use crate::lang::msg;
 use crate::update::{self, Release, ready};
 
 /// How an update ended, sent by its work.
 pub(super) type Outcome = mpsc::Receiver<(io::Result<()>, Release)>;
 
-/// The most lines of a release's notes a window shows.
-const NOTES: usize = 14;
-
-/// The width the updater's texts are wrapped to (a line longer than the dialog was cut off).
-const WIDTH: usize = 76;
+/// The width the updater's texts are wrapped to (the window's text columns).
+const WIDTH: usize = update_form::TEXT;
 
 /// The updater's windows' title.
 fn title() -> &'static str {
@@ -173,44 +172,81 @@ impl App {
                 ..
             }) => self.offer_update(release, 0),
             Ok(update::Checked { newer: None, this }) => {
-                let lines = newest_lines(this.as_ref());
-                self.show_dialog(Dialog::message(title(), lines));
+                self.show_update_form(newest_shown(this.as_ref()), None, 0);
             }
         }
     }
 
-    /// A newer release told with what its update needs checked (U8i): all met, Update / Cancel, the
-    /// button `focused` focused; else the report alone, what to put right marked.
+    /// A newer release told with what its update needs checked (U8i): Update offered when all are met
+    /// (`focused` 0: it focused, else Cancel), else the report with what to put right marked.
     pub(super) fn offer_update(&mut self, release: Release, focused: usize) {
         let program = program_dir();
         let checks = ready::checks(&release, program.as_deref());
-        let mut lines = release_lines(&release);
-        lines.push(String::new());
-        lines.push(msg!(UpdReadyTitle, "Before the update:").to_string());
+        let mut report = vec![msg!(UpdReadyTitle, "Before the update:").to_string()];
         for check in &checks {
             let mark = if check.met { "\u{221A} " } else { "\u{D7} " };
-            lines.extend(hanging(mark, &check.text));
+            report.extend(hanging(mark, &check.text));
         }
-        if !ready::all_met(&checks) {
-            lines.push(String::new());
+        let met = ready::all_met(&checks);
+        if !met {
             let text = msg!(
                 UpdNotReady,
                 "The update cannot be installed until the items marked \u{D7} are put right."
             );
-            lines.extend(wrapped(&text, WIDTH));
-            return self.show_dialog(Dialog::message(title(), lines));
+            report.extend(wrapped(&text, WIDTH));
         }
-        self.show_dialog(Dialog::Confirm {
-            title: title().to_string(),
-            lines,
-            buttons: vec![
-                msg!(UpdUpdate, "Update").text(),
-                msg!(Cancel, "Cancel").text(),
-            ],
-            focused,
-            danger: false,
-            action: ConfirmAction::Update(Box::new(release)),
-        });
+        let shown = Shown {
+            head: release_lines(&release),
+            report,
+            notes: note_list(&release.notes),
+            url: page_of(&release.version.to_string()),
+            update: met,
+        };
+        self.show_update_form(shown, met.then(|| Box::new(release)), focused);
+    }
+
+    /// The updater's window of `shown`; `release` the one Update installs.
+    fn show_update_form(&mut self, shown: Shown, release: Option<Box<Release>>, focused: usize) {
+        let screen = (self.layout.width, self.layout.height);
+        let (mut form, buttons) = update_form::form(title(), &shown, screen);
+        if focused != 0 {
+            form.focus = buttons.close;
+        }
+        let action = FormAction::Update {
+            release,
+            url: shown.url,
+            buttons,
+        };
+        self.show_dialog(Dialog::Form { form, action });
+    }
+
+    /// The updater's window closed by `button`: Update installs, "Open the page" opens the release's page
+    /// in the browser and leaves the window up (U8k).
+    pub(super) fn finish_update_form(
+        &mut self,
+        (release, url, buttons): (Option<Box<Release>>, String, update_form::Buttons),
+        form: &super::form::Form,
+        button: Option<usize>,
+    ) {
+        match button {
+            Some(pressed) if Some(pressed) == buttons.update => {
+                if let Some(release) = release {
+                    self.update_to(*release);
+                }
+            }
+            Some(pressed) if pressed == buttons.open => {
+                update_form::open_page(&url);
+                let action = FormAction::Update {
+                    release,
+                    url,
+                    buttons,
+                };
+                let mut form = form.clone();
+                form.focus = pressed;
+                self.show_dialog(Dialog::Form { form, action });
+            }
+            _ => {}
+        }
     }
 
     /// Update: `release` downloaded, checked, unpacked and put in place of the program's files.
@@ -315,8 +351,11 @@ fn hanging(mark: &str, text: &str) -> Vec<String> {
 /// A notes' line as it reads in the dialog: markdown's marks dropped (`**`, `` ` ``, a heading's `#`s,
 /// a quote's `>`), a list's item kept with its `- `, all wrapped.
 fn note_lines(line: &str) -> Vec<String> {
-    let plain = line.replace("**", "").replace('`', "");
+    let plain = link_texts(&line.replace("**", "").replace('`', ""));
     let plain = plain.trim_start_matches('#').trim_start_matches('>').trim();
+    if let Some(number) = numbered(plain) {
+        return hanging(&plain[..number], &plain[number..]);
+    }
     match plain
         .strip_prefix("- ")
         .or_else(|| plain.strip_prefix("* "))
@@ -338,7 +377,8 @@ fn paragraphs(notes: &str) -> Vec<String> {
         }
         let starts = ["- ", "* ", "#", ">"]
             .iter()
-            .any(|mark| line.starts_with(mark));
+            .any(|mark| line.starts_with(mark))
+            || numbered(line).is_some();
         match paragraphs.last_mut() {
             Some(last) if open && !starts && !last.starts_with('#') => {
                 last.push(' ');
@@ -351,7 +391,35 @@ fn paragraphs(notes: &str) -> Vec<String> {
     paragraphs
 }
 
-/// A newer release told: its version and this one's, then its notes' first lines.
+/// Markdown's links as their texts: `[CHANGELOG.md](https://...)` -> `CHANGELOG.md`.
+fn link_texts(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut rest = line;
+    while let Some(open) = rest.find('[') {
+        let linked = rest[open..].find("](").and_then(|middle| {
+            let after = open + middle + 2;
+            rest[after..]
+                .find(')')
+                .map(|end| (open + middle, after + end))
+        });
+        let Some((middle, end)) = linked else {
+            break;
+        };
+        out.push_str(&rest[..open]);
+        out.push_str(&rest[open + 1..middle]);
+        rest = &rest[end + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The length of an ordered list's mark at `line`'s start ("1. ", "12. "); none for other lines.
+fn numbered(line: &str) -> Option<usize> {
+    let digits = line.bytes().take_while(u8::is_ascii_digit).count();
+    (digits > 0 && line[digits..].starts_with(". ")).then_some(digits + 2)
+}
+
+/// A newer release told: its version and this one's, the day it was released.
 fn release_lines(release: &Release) -> Vec<String> {
     let available = msg!(
         UpdAvailable,
@@ -360,31 +428,32 @@ fn release_lines(release: &Release) -> Vec<String> {
     .fill(&[&release.version, &update::this_version()]);
     let mut lines = wrapped(&available, WIDTH);
     lines.extend(released_on(release.published.as_deref()));
-    lines.extend(notes_part(&release.notes));
     lines
 }
 
+/// The page of the release of `version` (`0.1.0-alpha.13`) on GitHub.
+fn page_of(version: &str) -> String {
+    format!("{}/releases/tag/v{version}", update::WEB)
+}
+
 /// This version the newest, told with what the releases say of it (U8j, the owner: "the date it was
-/// released and other useful information, even when installed"): its day, its notes, where the
-/// releases are.
-fn newest_lines(this: Option<&update::release::Published>) -> Vec<String> {
+/// released and other useful information, even when installed"): its day, its notes, its page (all
+/// the releases' when the releases do not list it).
+fn newest_shown(this: Option<&update::release::Published>) -> Shown {
     let text = msg!(UpdNewest, "Nova Commander {0} is the newest version.")
         .fill(&[&update::this_version()]);
-    let mut lines = wrapped(&text, WIDTH);
-    if let Some(this) = this {
-        lines.extend(released_on(this.date.as_deref()));
-        let notes = notes_part(&this.notes);
-        if !notes.is_empty() {
-            lines.push(String::new());
-            lines.push(msg!(UpdWhatsNew, "What's new in it:").to_string());
-            lines.extend(notes.into_iter().skip(1));
-        }
+    let mut head = wrapped(&text, WIDTH);
+    head.extend(this.and_then(|this| released_on(this.date.as_deref())));
+    Shown {
+        head,
+        report: Vec::new(),
+        notes: this.map(|this| note_list(&this.notes)).unwrap_or_default(),
+        url: this.map_or_else(
+            || format!("{}/releases", update::WEB),
+            |this| page_of(&this.version.to_string()),
+        ),
+        update: false,
     }
-    lines.push(String::new());
-    let all =
-        msg!(UpdAllReleases, "All releases: {0}").fill(&[&format!("{}/releases", update::WEB)]);
-    lines.extend(wrapped(&all, WIDTH));
-    lines
 }
 
 /// "Released on 2026-12-04." when the day is told.
@@ -392,20 +461,11 @@ fn released_on(day: Option<&str>) -> Option<String> {
     day.map(|day| msg!(UpdReleasedOn, "Released on {0}.").fill(&[&day]))
 }
 
-/// A blank line and the notes' first lines as text (cut at [`NOTES`]); nothing without notes.
-fn notes_part(notes: &str) -> Vec<String> {
-    let notes: Vec<String> = (paragraphs(notes).iter())
+/// The notes' lines as text, all of them (the window's list scrolls through them).
+fn note_list(notes: &str) -> Vec<String> {
+    (paragraphs(notes).iter())
         .flat_map(|paragraph| note_lines(paragraph))
-        .collect();
-    let mut lines = Vec::new();
-    if !notes.is_empty() {
-        lines.push(String::new());
-        lines.extend(notes.iter().take(NOTES).cloned());
-        if notes.len() > NOTES {
-            lines.push("\u{2026}".to_string());
-        }
-    }
-    lines
+        .collect()
 }
 
 #[cfg(test)]

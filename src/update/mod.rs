@@ -104,7 +104,7 @@ pub fn check(
             from_web(&source.web, current, package, stop).map_err(|error| {
                 match net::is_stopped(&error) {
                     true => error,
-                    false => limited(&refused),
+                    false => limited(&refused, &error),
                 }
             })
         }
@@ -161,7 +161,13 @@ fn from_web(
     let at = web.find("://").map_or(0, |at| at + 3);
     let (origin, path) = web.split_at(web[at..].find('/').map_or(web.len(), |slash| at + slash));
     let downloads = format!("{path}/releases/download/");
-    let asset = web::asset_of(&String::from_utf8_lossy(&page), package, origin, &downloads);
+    let page = String::from_utf8_lossy(&page);
+    // Review U8: a page whose files cannot be read (its markup changed) is no "newest version".
+    if !page.contains("Box-row") {
+        let text = format!("the files of the release {} could not be read", entry.tag);
+        return Err(io::Error::new(io::ErrorKind::InvalidData, text));
+    }
+    let asset = web::asset_of(&page, package, origin, &downloads);
     let newer = asset.map(|package| Release {
         version: entry.version,
         notes: entry.notes,
@@ -185,13 +191,13 @@ fn read(url: &str, headers: &[(&str, &str)], stop: &dyn Fn() -> bool) -> io::Res
 }
 
 /// The API's refusal told as what it is.
-fn limited(refused: &io::Error) -> io::Error {
+fn limited(refused: &io::Error, pages: &io::Error) -> io::Error {
     let status = net::status_of(refused).unwrap_or_default();
     let text = msg!(
         UpdLimited,
-        "GitHub refused the check (status {0}): it answers no more than 60 checks an hour from one address, and others sharing yours (a VPN, a provider's shared address) may have used them up. Try again in an hour."
+        "GitHub refused the check (status {0}): it answers no more than 60 checks an hour from one address, and others sharing yours (a VPN, a provider's shared address) may have used them up. Try again in an hour. Its web pages could not be read either: {1}"
     );
-    io::Error::other(text.fill(&[&status]))
+    io::Error::other(text.fill(&[&status, pages]))
 }
 
 /// `release`'s package downloaded into the program's folder `program` (`done` counting its bytes, `stop`

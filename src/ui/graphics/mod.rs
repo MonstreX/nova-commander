@@ -160,6 +160,10 @@ pub fn wanted(app: &App, buffer: &Buffer) -> Option<Wanted> {
             }
             (picture, (0, top), window.graphics.found)
         }
+        // Review U8: the command line's completion list rises over the panels, not as an overlay.
+        Screen::Panels if app.completion.as_ref().is_some_and(|list| list.is_shown()) => {
+            return None;
+        }
         Screen::Panels => quick_view_picture(app)?,
         _ => return None,
     };

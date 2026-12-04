@@ -73,11 +73,42 @@ fn an_api_that_refuses_is_gone_round_by_the_web_pages() {
         found.package.url
     );
     assert_eq!(found.package.sha256.as_deref(), Some(SUM));
-    assert_eq!(found.package.size, 1127, "1.1 KB rounded up");
+    assert_eq!(
+        found.package.size, 2048,
+        "1 KB and one more of its last digit"
+    );
 
     let (_address, too_many) = server("429 Too Many Requests", true);
     let newest_there = newest(&too_many, &semver::Version::new(9, 0, 0), &|| false);
     assert_eq!(newest_there.unwrap(), None, "429 too; nothing newer");
+}
+
+#[test]
+fn a_files_page_that_cannot_be_read_is_no_newest_version() {
+    if net::RELEASE_PACKAGE.is_none() {
+        return;
+    }
+    let routes = vec![
+        ("/releases".to_string(), "403 Forbidden", b"[]".to_vec()),
+        ("/web/releases.atom".to_string(), "200 OK", feed()),
+        (
+            "/web/releases/expanded_assets/v9.0.0".to_string(),
+            "200 OK",
+            b"<html>markup changed</html>".to_vec(),
+        ),
+    ];
+    let address = serve_answers(routes);
+    let source = Source {
+        api: format!("{address}/releases"),
+        web: format!("{address}/web"),
+    };
+    let error = check(&source, &semver::Version::new(2, 0, 0), &|| false).unwrap_err();
+    let text = error.to_string();
+    assert!(text.contains("60 checks an hour"), "{text}");
+    assert!(
+        text.contains("the files of the release v9.0.0 could not be read"),
+        "review U8: told, not \"the newest version\": {text}"
+    );
 }
 
 #[test]

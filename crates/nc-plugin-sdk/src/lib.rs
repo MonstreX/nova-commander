@@ -36,6 +36,7 @@ pub mod sevenzip;
 pub mod system;
 mod table;
 mod transfer;
+mod view;
 mod window;
 
 pub use dialog::{Closed, Controls, Dialog, DialogEvent, DialogItem, ItemKind, Value, shown_width};

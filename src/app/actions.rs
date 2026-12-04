@@ -265,7 +265,6 @@ impl App {
         match (action, button) {
             (ConfirmAction::Quit, 0) => self.finish_quit(),
             (ConfirmAction::SaveSetup, 0) => self.work.save_requested = true,
-            (ConfirmAction::Update(release), 0) => self.update_to(*release),
             (ConfirmAction::UpdatedExit, 0) => self.ask_quit(),
             (ConfirmAction::EditNewPath(path, page), 0) => {
                 return self.edit_new_in_missing_folder(&path, page);

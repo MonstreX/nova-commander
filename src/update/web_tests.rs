@@ -66,6 +66,7 @@ fn a_releases_notes_are_its_html_as_text() {
     assert_eq!(
         entry.notes,
         "Nova Commander 0.1.0-alpha.11: a file manager.\n\
+         \n\
          What's new\n\
          \n\
          - Pictures in the \"classic\" console\n\
@@ -187,7 +188,16 @@ fn a_row_without_a_sum_or_a_size_says_so() {
 fn sizes_in_each_unit_are_rounded_up_a_tenth() {
     assert_eq!(size_of("<span>812 Bytes</span>"), 813);
     assert_eq!(size_of("<span>3.4 KB</span>"), 3584);
-    assert_eq!(size_of("<span>1 GB</span>"), 1_181_116_007);
+    assert_eq!(
+        size_of("<span>1 GB</span>"),
+        2_147_483_648,
+        "one more of its last digit"
+    );
+    assert_eq!(
+        size_of("<span>152 MB</span>"),
+        160_432_128,
+        "review U8: 152.4 MB fits"
+    );
     assert_eq!(size_of("<span>2 TB</span>"), 0, "a unit not known");
 }
 

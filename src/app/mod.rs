@@ -145,6 +145,7 @@ mod transfer_question;
 mod transfer_tests;
 pub mod tree_panel;
 mod typed_local;
+mod update_form;
 mod updates;
 mod user_menu;
 mod user_menu_edit;
@@ -202,6 +203,8 @@ pub use plugins::{MenuKind, PLUGIN_MENU_ROWS_LEFT, PLUGINS_KEYS, PluginMenu};
 pub use popup::{Popup, PopupAnchor};
 pub use quick_search::QuickSearch;
 pub use quick_view::{QuickView, Showing, Shown};
+#[cfg(test)]
+pub use quick_view_plugin::PluginShown;
 pub use quick_view_text::FileText;
 pub use screens::{TaskTitle, task_label, task_percent};
 pub use shortcuts_menu::{ShortcutLine, ShortcutMenu};

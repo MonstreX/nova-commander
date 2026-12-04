@@ -1330,6 +1330,11 @@ removed);
  When all are met the #Update# button is offered; otherwise the report says
 what to put right and nothing is installed.
 
+ The notes are in a list of their own: #Tab# or the mouse goes into it, the
+arrows, #PgUp#, #PgDn# and the wheel scroll it. The #Page# line holds the
+release's address: #Ctrl+Ins# copies it, #Open the page# opens it in the browser
+and leaves the window up.
+
  GitHub answers no more than 60 checks an hour from one address; behind a VPN
 or a provider's shared address others may use them up. Then the releases are
 read from GitHub's web pages instead, which have no such limit; when those
