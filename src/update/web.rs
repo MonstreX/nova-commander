@@ -15,10 +15,20 @@ pub struct Entry {
     pub version: Version,
     pub tag: String,
     pub notes: String,
+    /// The day it was last updated (`2026-12-03`), when told.
+    pub date: Option<String>,
 }
 
 /// The newest release in `feed` (the Atom XML) above `current`; none when there is none.
 pub fn newest_entry(feed: &[u8], current: &Version) -> io::Result<Option<Entry>> {
+    let newest = (entries(feed)?.into_iter())
+        .filter(|entry| entry.version > *current)
+        .max_by(|one, other| one.version.cmp(&other.version));
+    Ok(newest)
+}
+
+/// The releases of `feed` (the Atom XML) that name a version.
+pub fn entries(feed: &[u8]) -> io::Result<Vec<Entry>> {
     let feed = std::str::from_utf8(feed)
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
     if !feed.contains("<feed") {
@@ -27,11 +37,7 @@ pub fn newest_entry(feed: &[u8], current: &Version) -> io::Result<Option<Entry>>
             "not a releases' feed",
         ));
     }
-    let newest = (feed.split("<entry>").skip(1))
-        .filter_map(entry_of)
-        .filter(|entry| entry.version > *current)
-        .max_by(|one, other| one.version.cmp(&other.version));
-    Ok(newest)
+    Ok(feed.split("<entry>").skip(1).filter_map(entry_of).collect())
 }
 
 /// An entry's tag (its link's last part after `/releases/tag/`) and notes; none without a version.
@@ -43,10 +49,12 @@ fn entry_of(entry: &str) -> Option<Entry> {
     let notes = between(entry, "<content type=\"html\">", "</content>")
         .map(|html| text_of_html(&unescape(html)))
         .unwrap_or_default();
+    let date = between(entry, "<updated>", "</updated>").and_then(super::release::day_of);
     Some(Entry {
         version,
         tag,
         notes,
+        date,
     })
 }
 

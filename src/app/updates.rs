@@ -150,7 +150,7 @@ impl App {
         let lines = vec![msg!(UpdChecking, "Checking for updates\u{2026}").to_string()];
         self.wait_for_stoppable(lines, move || {
             let stop = crate::vfs::stop::current();
-            let found = update::newest(&url, &update::this_version(), &|| {
+            let found = update::check(&url, &update::this_version(), &|| {
                 stop.load(Ordering::Relaxed)
             });
             Box::new(move |app: &mut App| app.tell_found(found))
@@ -158,7 +158,7 @@ impl App {
     }
 
     /// What the check found told.
-    fn tell_found(&mut self, found: io::Result<Option<Release>>) {
+    fn tell_found(&mut self, found: io::Result<update::Checked>) {
         match found {
             Err(error) if crate::platform::net::is_stopped(&error) => self.show_stopped(),
             Err(error) => {
@@ -168,12 +168,14 @@ impl App {
                 );
                 self.show_update_error(&text.fill(&[&error]));
             }
-            Ok(None) => {
-                let text = msg!(UpdNewest, "Nova Commander {0} is the newest version.")
-                    .fill(&[&update::this_version()]);
-                self.show_dialog(Dialog::message(title(), vec![text]));
+            Ok(update::Checked {
+                newer: Some(release),
+                ..
+            }) => self.offer_update(release, 0),
+            Ok(update::Checked { newer: None, this }) => {
+                let lines = newest_lines(this.as_ref());
+                self.show_dialog(Dialog::message(title(), lines));
             }
-            Ok(Some(release)) => self.offer_update(release, 0),
         }
     }
 
@@ -357,12 +359,48 @@ fn release_lines(release: &Release) -> Vec<String> {
     )
     .fill(&[&release.version, &update::this_version()]);
     let mut lines = wrapped(&available, WIDTH);
-    let notes: Vec<String> = (paragraphs(&release.notes).iter())
+    lines.extend(released_on(release.published.as_deref()));
+    lines.extend(notes_part(&release.notes));
+    lines
+}
+
+/// This version the newest, told with what the releases say of it (U8j, the owner: "the date it was
+/// released and other useful information, even when installed"): its day, its notes, where the
+/// releases are.
+fn newest_lines(this: Option<&update::release::Published>) -> Vec<String> {
+    let text = msg!(UpdNewest, "Nova Commander {0} is the newest version.")
+        .fill(&[&update::this_version()]);
+    let mut lines = wrapped(&text, WIDTH);
+    if let Some(this) = this {
+        lines.extend(released_on(this.date.as_deref()));
+        let notes = notes_part(&this.notes);
+        if !notes.is_empty() {
+            lines.push(String::new());
+            lines.push(msg!(UpdWhatsNew, "What's new in it:").to_string());
+            lines.extend(notes.into_iter().skip(1));
+        }
+    }
+    lines.push(String::new());
+    let all =
+        msg!(UpdAllReleases, "All releases: {0}").fill(&[&format!("{}/releases", update::WEB)]);
+    lines.extend(wrapped(&all, WIDTH));
+    lines
+}
+
+/// "Released on 2026-12-04." when the day is told.
+fn released_on(day: Option<&str>) -> Option<String> {
+    day.map(|day| msg!(UpdReleasedOn, "Released on {0}.").fill(&[&day]))
+}
+
+/// A blank line and the notes' first lines as text (cut at [`NOTES`]); nothing without notes.
+fn notes_part(notes: &str) -> Vec<String> {
+    let notes: Vec<String> = (paragraphs(notes).iter())
         .flat_map(|paragraph| note_lines(paragraph))
         .collect();
+    let mut lines = Vec::new();
     if !notes.is_empty() {
         lines.push(String::new());
-        lines.extend(notes.iter().take(NOTES).map(|line| line.to_string()));
+        lines.extend(notes.iter().take(NOTES).cloned());
         if notes.len() > NOTES {
             lines.push("\u{2026}".to_string());
         }

@@ -70,16 +70,34 @@ pub fn github() -> Source {
     }
 }
 
-/// The newest release above `current` with a package for this system, read from `source`'s API, else
-/// (refused: GitHub's 60 requests an hour from one address) from its web pages; none when there is none
-/// (or this system has no packages). `stop` ends the reading.
+/// What a check found: the newest release above this version with a package for this system, and
+/// what the releases tell of this version (U8j: its day and notes, told when it is the newest).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Checked {
+    pub newer: Option<Release>,
+    pub this: Option<release::Published>,
+}
+
+/// The newest release above `current` with a package for this system ([`check`]'s); none when there is
+/// none.
 pub fn newest(
     source: &Source,
     current: &semver::Version,
     stop: &dyn Fn() -> bool,
 ) -> io::Result<Option<Release>> {
+    check(source, current, stop).map(|checked| checked.newer)
+}
+
+/// The releases read from `source`'s API, else (refused: GitHub's 60 requests an hour from one
+/// address) from its web pages: the newest above `current` and what they tell of `current` (nothing
+/// where this system has no packages). `stop` ends the reading.
+pub fn check(
+    source: &Source,
+    current: &semver::Version,
+    stop: &dyn Fn() -> bool,
+) -> io::Result<Checked> {
     let Some(package) = net::RELEASE_PACKAGE else {
-        return Ok(None);
+        return Ok(Checked::default());
     };
     match from_api(&source.api, current, package, stop) {
         Err(refused) if matches!(net::status_of(&refused), Some(403 | 429)) => {
@@ -94,32 +112,42 @@ pub fn newest(
     }
 }
 
-/// The newest release from the REST API's list at `url`.
+/// The check from the REST API's list at `url`.
 fn from_api(
     url: &str,
     current: &semver::Version,
     package: &str,
     stop: &dyn Fn() -> bool,
-) -> io::Result<Option<Release>> {
+) -> io::Result<Checked> {
     let headers = [
         ("Accept", "application/vnd.github+json"),
         ("X-GitHub-Api-Version", "2022-11-28"),
     ];
     let list = read(url, &headers, stop)?;
-    release::newest(&list, current, package)
+    Ok(Checked {
+        newer: release::newest(&list, current, package)?,
+        this: release::published(&list, current)?,
+    })
 }
 
-/// The newest release from the repository's web pages at `web` (`https://github.com/<owner>/<repo>`): the
-/// feed's newest version, its package from its files' page.
+/// The check from the repository's web pages at `web` (`https://github.com/<owner>/<repo>`): the feed's
+/// newest version, its package from its files' page.
 fn from_web(
     web: &str,
     current: &semver::Version,
     package: &str,
     stop: &dyn Fn() -> bool,
-) -> io::Result<Option<Release>> {
+) -> io::Result<Checked> {
     let feed = read(&format!("{web}/releases.atom"), &[], stop)?;
+    let this = (web::entries(&feed)?.into_iter())
+        .find(|entry| entry.version == *current)
+        .map(|entry| release::Published {
+            version: entry.version,
+            date: entry.date,
+            notes: entry.notes,
+        });
     let Some(entry) = web::newest_entry(&feed, current)? else {
-        return Ok(None);
+        return Ok(Checked { newer: None, this });
     };
     let safe = |byte: u8| byte.is_ascii_alphanumeric() || b".-_+".contains(&byte);
     if !entry.tag.bytes().all(safe) {
@@ -134,11 +162,13 @@ fn from_web(
     let (origin, path) = web.split_at(web[at..].find('/').map_or(web.len(), |slash| at + slash));
     let downloads = format!("{path}/releases/download/");
     let asset = web::asset_of(&String::from_utf8_lossy(&page), package, origin, &downloads);
-    Ok(asset.map(|package| Release {
+    let newer = asset.map(|package| Release {
         version: entry.version,
         notes: entry.notes,
+        published: entry.date,
         package,
-    }))
+    });
+    Ok(Checked { newer, this })
 }
 
 /// `url`'s body, no more than [`MOST_LIST`].

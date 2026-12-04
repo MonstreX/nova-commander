@@ -34,6 +34,7 @@ fn program_and_release(sum: Option<&str>) -> (tempfile::TempDir, PathBuf, Releas
     let release = Release {
         version: semver::Version::new(9, 0, 0),
         notes: String::new(),
+        published: None,
         package: Asset {
             name: format!("{TOP}.zip"),
             size: bytes.len() as u64,

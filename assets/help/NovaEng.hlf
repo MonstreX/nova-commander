@@ -1315,7 +1315,9 @@ that its result can be seen.
 @Updates
 $ #Updates#
  #Options > Check for updates# reads the program's releases on GitHub and tells
-whether this version is the newest one. When a newer version is found, its notes
+whether this version is the newest one; when it is, the day it was released and
+its notes are shown, with the address of all releases. When a newer version is
+found, the day it was released and its notes
 are shown with a report of what the update needs, each item marked #√# when it
 is met and #×# when not:
 

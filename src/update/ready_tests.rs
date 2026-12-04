@@ -5,6 +5,7 @@ fn release(size: u64, sum: Option<&str>) -> Release {
     Release {
         version: semver::Version::new(9, 0, 0),
         notes: String::new(),
+        published: None,
         package: Asset {
             name: "nova-commander-9.0.0-windows-x64.zip".to_string(),
             size,

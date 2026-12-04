@@ -153,3 +153,31 @@ fn a_list_that_is_not_the_apis_is_an_error() {
     assert_eq!(error.kind(), io::ErrorKind::InvalidData);
     assert_eq!(newest(b"[]", &current, WINDOWS).unwrap(), None);
 }
+
+#[test]
+fn a_versions_day_and_notes_are_told_drafts_left_out() {
+    let list = br#"[
+        {"tag_name": "v1.2.0", "draft": true, "body": "draft", "published_at": "2026-12-01T00:00:00Z"},
+        {"tag_name": "v1.2.0", "body": "Notes\r\nmore", "published_at": "2026-12-04T06:55:00Z"},
+        {"tag_name": "v1.1.0", "body": "old"}
+    ]"#;
+    let found = published(list, &Version::new(1, 2, 0)).unwrap().unwrap();
+    assert_eq!(found.date.as_deref(), Some("2026-12-04"));
+    assert_eq!(found.notes, "Notes\nmore");
+    let old = published(list, &Version::new(1, 1, 0)).unwrap().unwrap();
+    assert_eq!(old.date, None, "no day told");
+    assert_eq!(published(list, &Version::new(9, 0, 0)).unwrap(), None);
+    assert!(published(b"{}", &Version::new(1, 2, 0)).is_err());
+}
+
+#[test]
+fn a_github_time_gives_its_day() {
+    assert_eq!(
+        day_of("2026-12-04T06:55:00Z").as_deref(),
+        Some("2026-12-04")
+    );
+    assert_eq!(day_of(" 2026-12-03 ").as_deref(), Some("2026-12-03"));
+    assert_eq!(day_of("yesterday"), None);
+    assert_eq!(day_of("2026/12/04"), None);
+    assert_eq!(day_of("20261204"), None, "too short");
+}

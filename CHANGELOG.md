@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-alpha.13 - 2026-12-04
+
+- **Updates**: when this version is the newest, the check tells the day it was released, its notes and
+  where all releases are; a newer release offered tells its day too.
+
 ## 0.1.0-alpha.12 - 2026-12-04
 
 - **Updates**: when GitHub refuses the check (status 403: it answers 60 checks an hour from one address,

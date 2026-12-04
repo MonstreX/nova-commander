@@ -130,7 +130,41 @@ fn no_newer_release_says_this_is_the_newest() {
     let this = update::this_version();
     assert_eq!(
         lines,
-        [format!("Nova Commander {this} is the newest version.")]
+        [
+            format!("Nova Commander {this} is the newest version."),
+            String::new(),
+            "All releases: https://github.com/MonstreX/nova-commander/releases".to_string(),
+        ],
+        "this version not listed: no day, no notes"
+    );
+}
+
+#[test]
+fn the_newest_tells_its_day_and_notes() {
+    let this = update::this_version();
+    let listed = serde_json::json!([{
+        "tag_name": format!("v{this}"),
+        "draft": false,
+        "published_at": "2026-12-04T06:55:00Z",
+        "body": "## What's new\r\n\r\n- **Pictures** in pixels\r\n- Updates",
+        "assets": [],
+    }]);
+    let (_temp, app) = checked(Some(serde_json::to_vec(&listed).unwrap()));
+    let (_, lines, buttons, error) = shown(&app);
+    assert!(!error && buttons.is_empty());
+    assert_eq!(
+        lines,
+        [
+            format!("Nova Commander {this} is the newest version."),
+            "Released on 2026-12-04.".to_string(),
+            String::new(),
+            "What's new in it:".to_string(),
+            "What's new".to_string(),
+            "- Pictures in pixels".to_string(),
+            "- Updates".to_string(),
+            String::new(),
+            "All releases: https://github.com/MonstreX/nova-commander/releases".to_string(),
+        ]
     );
 }
 
@@ -168,6 +202,7 @@ fn update_installs_the_release_then_exit_now_asks_to_quit() {
     let release = Release {
         version: semver::Version::new(99, 0, 0),
         notes: String::new(),
+        published: None,
         package: update::release::Asset {
             name: format!("nova-commander-99.0.0{}", RELEASE_PACKAGE.unwrap()),
             size,
@@ -267,6 +302,7 @@ fn long_notes_are_cut() {
     let release = Release {
         version: semver::Version::new(9, 0, 0),
         notes,
+        published: None,
         package: update::release::Asset {
             name: String::new(),
             size: 0,
@@ -352,6 +388,7 @@ fn an_update_s_end_after_esc_is_told_once_the_screen_is_free() {
     let release = Release {
         version: semver::Version::new(99, 0, 0),
         notes: String::new(),
+        published: None,
         package: update::release::Asset {
             name: String::new(),
             size: 0,

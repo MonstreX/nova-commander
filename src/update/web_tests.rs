@@ -17,6 +17,7 @@ over its cells.&lt;/li&gt;
 &lt;/ul&gt;</content>
   </entry>
   <entry>
+    <updated>2026-12-04T06:55:00Z</updated>
     <link rel="alternate" type="text/html" href="https://github.com/MonstreX/nova-commander/releases/tag/v0.1.0-alpha.12"/>
     <content type="html">&lt;p&gt;Twelve.&lt;/p&gt;</content>
   </entry>
@@ -45,6 +46,10 @@ fn the_feeds_newest_release_above_this_one_is_found_by_semver() {
     );
     assert_eq!(found.tag, "v0.1.0-alpha.12");
     assert_eq!(found.notes, "Twelve.");
+    assert_eq!(found.date.as_deref(), Some("2026-12-04"), "its <updated>");
+    let all = entries(FEED.as_bytes()).unwrap();
+    assert_eq!(all.len(), 3, "the tag that is no version left out");
+    assert_eq!(all[0].date, None, "none told");
 
     let none = newest_entry(FEED.as_bytes(), &version("0.1.0-alpha.12")).unwrap();
     assert_eq!(none, None, "nothing newer");
