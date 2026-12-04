@@ -209,18 +209,10 @@ pub struct Chosen {
 
 /// The language every text is written in in the code, FAR's fallback.
 pub const ENGLISH: &str = "English";
-/// The language a Russian user starts in (far2l's `ru_RU`, ADR-0033).
-pub const RUSSIAN: &str = "Russian";
-
-/// The languages a first start takes for a user whose interface speaks `user` (an ISO 639 code, as
-/// `platform::locale::user_language` gives it): Russian for Russian, English otherwise.
-pub fn first_language(user: &str) -> &'static str {
-    if user.eq_ignore_ascii_case("ru") {
-        RUSSIAN
-    } else {
-        ENGLISH
-    }
-}
+/// The languages a first start takes (none named in the settings): English, as FAR's `Language`
+/// default; the owner 2026-12-04 - a Russian Windows' user who works in English was started in
+/// Russian by the guess from the system's interface language this replaced.
+pub const FIRST_LANGUAGE: &str = ENGLISH;
 
 #[cfg(test)]
 mod tests;

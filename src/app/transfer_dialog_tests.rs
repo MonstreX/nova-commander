@@ -277,7 +277,7 @@ fn the_dialogs_fit_their_russian_labels() {
         program: (std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets")).join("lang"),
         settings: settings.path().to_path_buf(),
     };
-    let chosen = crate::lang::start("Russian", "Russian", place, "en");
+    let chosen = crate::lang::start("Russian", "Russian", place);
     assert_eq!(chosen.main, "Russian");
     for move_ in [false, true] {
         let form = super::forms::transfer_form("Копировать:", r"C:\", move_);

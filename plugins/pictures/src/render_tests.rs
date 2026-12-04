@@ -68,6 +68,43 @@ fn half_transparent_pixels_keep_the_opaque_ones_colour() {
 }
 
 #[test]
+fn the_real_pixels_keep_their_opacity() {
+    let view = at_100((2, 1));
+    let half_blue = frame(2, 1, &[[0, 128, 255, 128], [0, 128, 255, 127]]);
+    let placing = Placing::of(&half_blue, &view);
+    assert_eq!(
+        sample_rgba_at(&half_blue, placing, 0, 0),
+        Some([0, 128, 255, 128]),
+        "laid over what is under it, not drawn opaque"
+    );
+    assert_eq!(
+        sample_rgba_at(&half_blue, placing, 1, 0),
+        Some([0, 128, 255, 127])
+    );
+    assert_eq!(
+        sample(&half_blue, &view, 1, 0),
+        None,
+        "in cells: under half, none"
+    );
+    let clear = frame(1, 1, &[CLEAR]);
+    let placing = Placing::of(&clear, &at_100((1, 1)));
+    assert_eq!(sample_rgba_at(&clear, placing, 0, 0), None, "wholly clear");
+    assert_eq!(sample_rgba_at(&clear, placing, 5, 0), None, "outside");
+
+    let mixed = frame(2, 1, &[RED, [0, 255, 0, 85]]);
+    let fit = View {
+        auto: Auto::Fit,
+        ..at_100((1, 1))
+    };
+    let placing = Placing::of(&mixed, &fit);
+    assert_eq!(
+        sample_rgba_at(&mixed, placing, 0, 0),
+        Some([191, 63, 0, 170]),
+        "averaged: the colours by their opacity, the opacity plain"
+    );
+}
+
+#[test]
 fn drawn_larger_the_pixels_repeat() {
     let picture = frame(1, 1, &[BLUE]);
     let view = View {

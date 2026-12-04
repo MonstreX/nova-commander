@@ -63,8 +63,10 @@ pub use window::*;
 /// and the quick view ([`PLACE_VIEW_MASKS`], [`OPEN_VIEW`], [`NcPlugin::view`]); 18 (ADR-0038 §7,
 /// U6j): a window's picture in real pixels, sixel or kitty's ([`NcPicture`],
 /// [`NcWindowEvent::picture`]); 19 (ADR-0038 §8, U7c): a window of the program's own over the classic
-/// console ([`GRAPHICS_WINDOW`]).
-pub const API_VERSION: u32 = 19;
+/// console ([`GRAPHICS_WINDOW`]); 20 (ADR-0038 §9, U8b): the quick view's picture in real pixels
+/// ([`NcViewPixels`], [`NcPlugin::view`]'s `pixels`), its cells drawn and asked again
+/// ([`VIEW_DRAWN_MORE`]).
+pub const API_VERSION: u32 = 20;
 
 /// The name of the function a plugin library exports: [`EntryFn`].
 pub const ENTRY: &str = "nc_plugin_entry";

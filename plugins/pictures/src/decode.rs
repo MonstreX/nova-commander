@@ -3,16 +3,17 @@
 //! the bits of a pixel, how long it took.
 
 use std::fs::File;
-use std::io::BufReader;
+use std::io::{BufRead, BufReader, Cursor, Seek};
 use std::path::Path;
 use std::time::Instant;
 
 use image::codecs::gif::GifDecoder;
 use image::codecs::png::PngDecoder;
 use image::codecs::webp::WebPDecoder;
-use image::{AnimationDecoder, ImageDecoder, ImageFormat, ImageReader};
+use image::metadata::Orientation;
+use image::{AnimationDecoder, DynamicImage, ImageDecoder, ImageFormat, ImageReader};
 
-use crate::pages;
+use crate::{ico, pages};
 
 /// The most an animation's frames take: past it the frames decoded so far play.
 pub const FRAMES_BYTES: usize = 512 << 20;
@@ -140,6 +141,29 @@ fn animation(path: &Path, format: ImageFormat) -> Result<Option<Vec<Frame>>, Str
     Ok((kept.len() > 1).then_some(kept))
 }
 
+/// A picture of one frame decoded by `reader` (its limits set here), turned as its EXIF says, and the
+/// bits of its pixel.
+fn single<R: BufRead + Seek>(mut reader: ImageReader<R>) -> Result<(Frame, u16), String> {
+    let mut limits = image::Limits::default();
+    limits.max_alloc = Some(MOST_BYTES);
+    reader.limits(limits);
+    let mut decoder = reader.into_decoder().map_err(|e| e.to_string())?;
+    // A camera's or a phone's picture stands as its EXIF says (U8d; PictureView's GDI+ decoder
+    // turns it too).
+    let orientation = decoder.orientation().unwrap_or(Orientation::NoTransforms);
+    let mut image = DynamicImage::from_decoder(decoder).map_err(|e| e.to_string())?;
+    image.apply_orientation(orientation);
+    let bits = image.color().bits_per_pixel();
+    let rgba = image.into_rgba8();
+    let frame = Frame {
+        width: rgba.width(),
+        height: rgba.height(),
+        rgba: rgba.into_raw(),
+        delay: 0,
+    };
+    Ok((frame, bits))
+}
+
 /// Page `page` of the picture at `path` (a TIFF's; the others have one).
 pub fn decode(path: &Path, page: usize) -> Result<Picture, String> {
     let started = Instant::now();
@@ -158,22 +182,17 @@ pub fn decode(path: &Path, page: usize) -> Result<Picture, String> {
     } else if let Some(frames) = animation(path, format)? {
         (frames, 32)
     } else {
-        let mut reader = ImageReader::open(path)
+        let reader = ImageReader::open(path)
             .and_then(ImageReader::with_guessed_format)
             .map_err(|e| e.to_string())?;
-        let mut limits = image::Limits::default();
-        limits.max_alloc = Some(MOST_BYTES);
-        reader.limits(limits);
-        let image = reader.decode().map_err(|e| e.to_string())?;
-        let bits = image.color().bits_per_pixel();
-        let rgba = image.into_rgba8();
-        let frame = Frame {
-            width: rgba.width(),
-            height: rgba.height(),
-            rgba: rgba.into_raw(),
-            delay: 0,
-        };
-        (vec![frame], bits)
+        let decoded = single(reader).or_else(|error| match format {
+            // The ICO decoder takes a PNG icon of RGBA only (U8e): the largest PNG icon by itself.
+            ImageFormat::Ico => ico::png_icon(path).ok_or(error).and_then(|png| {
+                single(ImageReader::with_format(Cursor::new(png), ImageFormat::Png))
+            }),
+            _ => Err(error),
+        })?;
+        (vec![decoded.0], decoded.1)
     };
     Ok(Picture {
         format: name_of(format),
@@ -190,13 +209,27 @@ pub fn dimensions(path: &Path) -> Option<(u32, u32)> {
     described(path).map(|(size, _)| size)
 }
 
-/// The size and the bits of a pixel the file's head tells, `None` when it is no picture.
+/// The size (as it stands: turned by its EXIF) and the bits of a pixel the file's head tells, `None`
+/// when it is no picture.
 pub fn described(path: &Path) -> Option<((u32, u32), u16)> {
     let mut reader = ImageReader::open(path).ok()?.with_guessed_format().ok()?;
     // Only the head is read: its size is checked by `fits` before any decode.
     reader.no_limits();
-    let decoder = reader.into_decoder().ok()?;
-    Some((decoder.dimensions(), decoder.color_type().bits_per_pixel()))
+    let mut decoder = reader.into_decoder().ok()?;
+    let (width, height) = decoder.dimensions();
+    let turned = matches!(
+        decoder.orientation(),
+        Ok(Orientation::Rotate90
+            | Orientation::Rotate270
+            | Orientation::Rotate90FlipH
+            | Orientation::Rotate270FlipH)
+    );
+    let size = if turned {
+        (height, width)
+    } else {
+        (width, height)
+    };
+    Some((size, decoder.color_type().bits_per_pixel()))
 }
 
 #[cfg(test)]

@@ -1,12 +1,14 @@
 //! The quick view of a file a plugin shows its own way (API 17, ADR-0038 §5; PictureView's quick view):
 //! the plugins of the file's view masks asked in their order to draw it in the quick view's area, on
 //! their threads, their answers looked for at the program's ticks; one not ready is asked again, one
-//! passing gives way to the next, none left: the program's own quick view of the file.
+//! passing gives way to the next, none left: the program's own quick view of the file. A plugin may put
+//! a picture in real pixels over its cells (API 20, U8b) and ask to be asked again while it reads the
+//! file (its "Decoding..." first).
 
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
-use crate::plugin_host::plugin_window::Frame;
+use crate::plugin_host::plugin_window::{Frame, Graphics, Picture};
 use crate::plugin_host::{PluginHost, QuickViewed};
 
 /// A file the plugins are asked to show.
@@ -21,6 +23,10 @@ pub struct PluginShown {
     /// What the plugin drew, and whose (its colour roles').
     pub frame: Option<Frame>,
     pub plugin: Option<String>,
+    /// The picture it put over the frame's cells in real pixels.
+    pub picture: Option<Picture>,
+    /// It asked to be asked again (what it drew is not all yet).
+    more: bool,
 }
 
 /// What a pump did.
@@ -44,13 +50,16 @@ impl PluginShown {
             answer: None,
             frame: None,
             plugin: None,
+            picture: None,
+            more: false,
         }
     }
 
-    /// The first plugin asked to draw the file in `size` cells; false when none is left to ask.
-    fn ask(&mut self, host: &PluginHost, size: (u16, u16)) -> bool {
+    /// The first plugin asked to draw the file in `size` cells (in real pixels by `graphics`); false
+    /// when none is left to ask.
+    fn ask(&mut self, host: &PluginHost, size: (u16, u16), graphics: Graphics) -> bool {
         while let Some(&plugin) = self.plugins.first() {
-            if let Some(answer) = host.quick_view(plugin, &self.path, size) {
+            if let Some(answer) = host.quick_view(plugin, &self.path, size, graphics) {
                 self.answer = Some(answer);
                 self.size = size;
                 return true;
@@ -60,14 +69,16 @@ impl PluginShown {
         false
     }
 
-    /// The plugins' answer looked for, the area now `size` cells (a new size asked again).
-    pub fn pump(&mut self, host: &PluginHost, size: (u16, u16)) -> Pumped {
-        // Nothing asked yet, the last answer not ready, or the area's size changed: asked (again).
+    /// The plugins' answer looked for, the area now `size` cells (a new size asked again), its picture
+    /// in real pixels by `graphics`.
+    pub fn pump(&mut self, host: &PluginHost, size: (u16, u16), graphics: Graphics) -> Pumped {
+        // Nothing asked yet, the last answer not ready or not all, or the area's size changed: asked
+        // (again).
         if self.answer.is_none() {
-            if self.frame.is_some() && size == self.size {
+            if self.frame.is_some() && size == self.size && !self.more {
                 return Pumped::Same;
             }
-            if !self.ask(host, size) {
+            if !self.ask(host, size, graphics) {
                 return Pumped::Passed;
             }
         }
@@ -81,11 +92,17 @@ impl PluginShown {
         };
         self.answer = None;
         match viewed {
-            QuickViewed::Drawn(frame) => {
+            QuickViewed::Drawn {
+                frame,
+                picture,
+                more,
+            } => {
                 self.plugin = (self.plugins.first())
                     .and_then(|&index| host.plugins.get(index))
                     .map(|plugin| plugin.name.clone());
                 self.frame = Some(frame);
+                self.picture = picture;
+                self.more = more;
                 Pumped::Drawn
             }
             // Asked again at the next pump.
@@ -93,7 +110,9 @@ impl PluginShown {
             QuickViewed::Pass => {
                 self.plugins.remove(0);
                 self.frame = None;
-                if self.ask(host, size) {
+                self.picture = None;
+                self.more = false;
+                if self.ask(host, size, graphics) {
                     Pumped::Same
                 } else {
                     Pumped::Passed

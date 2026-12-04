@@ -283,6 +283,9 @@ pub trait Window {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Viewed {
     Drawn,
+    /// Drawn, and asked again at the program's next tick (API 20: what it shows while it reads the
+    /// file elsewhere, then the file).
+    DrawnMore,
     /// Not ready: asked again at the program's next tick.
     NotReady,
     /// Not its file: the program's quick view.
@@ -308,19 +311,36 @@ fn draw_event(window: &mut dyn Window, host: &Host, event: &NcWindowEvent, pixel
     // SAFETY: the host hands `width * height` cells at `cells`, its own, through the call.
     let cells = unsafe { std::slice::from_raw_parts_mut(event.cells, count) };
     let mut frame = Frame::new(size(event.width), size(event.height), cells);
-    if !event.picture.is_null() && event.cell_width > 0 && event.cell_height > 0 {
-        frame.graphics = Some(Graphics {
-            cell: (event.cell_width, event.cell_height),
-            found: Protocol::of(event.graphics),
-        });
-    }
+    frame.graphics = graphics_of(
+        (event.cell_width, event.cell_height),
+        event.graphics,
+        event.picture,
+    );
     window.draw(host, &mut frame);
-    let Some(picture) = frame.picture.take() else {
+    // SAFETY: the host's picture, valid through the call when not null.
+    unsafe { hand_picture(&mut frame, event.picture, pixels) };
+}
+
+/// The real pixels a frame may take: a cell of `cell` pixels by the protocol `found`; none without a
+/// picture to put them in or a cell.
+fn graphics_of(cell: (u32, u32), found: u32, out: *mut api::NcPicture) -> Option<Graphics> {
+    (!out.is_null() && cell.0 > 0 && cell.1 > 0).then(|| Graphics {
+        cell,
+        found: Protocol::of(found),
+    })
+}
+
+/// The frame's picture, if it put one, handed to the host at `out`, its pixels kept in `pixels`.
+///
+/// # Safety
+/// `out` is null or the host's picture, valid through the call.
+unsafe fn hand_picture(frame: &mut Frame<'_>, out: *mut api::NcPicture, pixels: &mut Vec<u8>) {
+    let Some(picture) = frame.picture.take().filter(|_| !out.is_null()) else {
         return;
     };
     *pixels = picture.pixels;
-    // SAFETY: the host's picture, valid through the call (not null: graphics are only given with it).
-    let out = unsafe { &mut *event.picture };
+    // SAFETY: the caller's promise; not null.
+    let out = unsafe { &mut *out };
     *out = api::NcPicture {
         x: u32::from(picture.at.0),
         y: u32::from(picture.at.1),
@@ -541,6 +561,7 @@ pub(crate) unsafe extern "C" fn view<P: crate::Plugin>(
     width: u32,
     height: u32,
     cells: *mut NcCell,
+    pixels: *mut api::NcViewPixels,
 ) -> i32 {
     // SAFETY: the host passes back the state of this table.
     let state = unsafe { crate::state::<P>(raw) };
@@ -553,9 +574,24 @@ pub(crate) unsafe extern "C" fn view<P: crate::Plugin>(
     // SAFETY: the host hands `width * height` cells at `cells`, its own, through the call.
     let cells = unsafe { std::slice::from_raw_parts_mut(cells, count) };
     let mut frame = Frame::new(size(width), size(height), cells);
+    // SAFETY: the host's, valid through the call when not null.
+    let out = match unsafe { pixels.as_ref() } {
+        Some(given) => {
+            let cell = (given.cell_width, given.cell_height);
+            frame.graphics = graphics_of(cell, given.graphics, given.picture);
+            given.picture
+        }
+        None => std::ptr::null_mut(),
+    };
     let plugin = &mut state.plugin;
-    match catch_unwind(AssertUnwindSafe(|| plugin.quick_view(&path, &mut frame))) {
+    let viewed = catch_unwind(AssertUnwindSafe(|| plugin.quick_view(&path, &mut frame)));
+    if matches!(viewed, Ok(Viewed::Drawn | Viewed::DrawnMore)) {
+        // SAFETY: the host's picture, valid through the call when not null.
+        unsafe { hand_picture(&mut frame, out, &mut state.view_pixels) };
+    }
+    match viewed {
         Ok(Viewed::Drawn) => api::VIEW_DRAWN,
+        Ok(Viewed::DrawnMore) => api::VIEW_DRAWN_MORE,
         Ok(Viewed::NotReady) => api::VIEW_NOT_READY,
         Ok(Viewed::Pass) => api::VIEW_PASS,
         Err(_) => {

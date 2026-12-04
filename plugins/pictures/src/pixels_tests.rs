@@ -129,6 +129,22 @@ fn a_small_picture_covers_its_cells_only_transparent_around() {
 }
 
 #[test]
+fn half_transparent_pixels_go_with_their_opacity() {
+    let half = Frame {
+        width: 10,
+        height: 20,
+        rgba: [0, 128, 255, 128].repeat(200),
+        delay: 0,
+    };
+    let picture = picture(&half, &at_100((10, 20)), (10, 20), (1, 1), 0).unwrap();
+    assert_eq!(
+        picture.pixels[..4],
+        [0, 128, 255, 128],
+        "the program lays it over what is under it"
+    );
+}
+
+#[test]
 fn a_picture_scrolled_away_covers_nothing() {
     let mut view = at_100((40, 40));
     view.free = true;

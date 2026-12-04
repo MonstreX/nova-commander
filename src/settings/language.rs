@@ -1,6 +1,6 @@
 //! The interface's and the help's languages (ADR-0033; FAR's `Language.Main`, `Language.Help`): a
-//! language's name as its file's header gives it; none named, the program's first start takes the
-//! user's own (`lang::start`).
+//! language's name as its file's header gives it; none named, the program's first start takes
+//! English, as FAR (`lang::start`).
 
 use serde::{Deserialize, Serialize};
 

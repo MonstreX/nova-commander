@@ -270,10 +270,7 @@ impl PictureWindow {
 
     /// A text in the middle of the window (the decode's state).
     fn centred(&self, cells: &mut Cells<'_>, text: &str) {
-        let style = Style::new(Color::Index(7), Color::Role(BACKGROUND));
-        let width = u16::try_from(text.chars().count()).unwrap_or(u16::MAX);
-        let x = cells.width.saturating_sub(width) / 2;
-        cells.text(x, cells.height / 2, text, style);
+        osd::draw_centered(cells, text);
     }
 }
 

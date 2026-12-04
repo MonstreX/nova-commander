@@ -102,20 +102,22 @@ impl PluginHost {
         }
     }
 
-    /// The disk's file `path` drawn by the plugin `plugin` in the quick view's `size` cells (API 17):
-    /// its answer comes on the receiver, looked at by the quick view's ticks; none when the plugin is
-    /// gone.
+    /// The disk's file `path` drawn by the plugin `plugin` in the quick view's `size` cells (API 17),
+    /// in real pixels by `graphics` if it puts a picture (API 20): its answer comes on the receiver,
+    /// looked at by the quick view's ticks; none when the plugin is gone.
     pub fn quick_view(
         &self,
         plugin: usize,
         path: &Path,
         size: (u16, u16),
+        graphics: super::plugin_window::Graphics,
     ) -> Option<std::sync::mpsc::Receiver<super::ffi::QuickViewed>> {
         let plugin = self.plugins.get(plugin)?;
         let (reply, answer) = std::sync::mpsc::channel();
         let job = Job::QuickView {
             path: PathBuf::from(path),
             size,
+            graphics,
             reply,
         };
         plugin.worker.send(job)?;

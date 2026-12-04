@@ -98,6 +98,24 @@ fn loop_jumping_goes_round_and_ignored_or_off_formats_are_skipped() {
 }
 
 #[test]
+fn a_file_named_as_a_picture_that_is_none_is_no_picture() {
+    let (dir, items) = folder();
+    let config = Config::default();
+    let fake = dir.path().join("notes.jpg");
+    std::fs::write(&fake, "Just text, named as a photo.").unwrap();
+    assert_eq!(
+        decode::format_of(&fake),
+        Some(image::ImageFormat::Jpeg),
+        "its name alone tells a format"
+    );
+    assert!(!is_picture(&config, &fake), "its head is no JPEG's");
+    assert!(is_picture(&config, &items[0].path), "a real one still is");
+    let empty = dir.path().join("empty.png");
+    std::fs::write(&empty, "").unwrap();
+    assert!(!is_picture(&config, &empty));
+}
+
+#[test]
 fn the_next_picture_is_decoded_ahead() {
     let (_dir, items) = folder();
     let mut window = window_at(items, 0, Config::default());

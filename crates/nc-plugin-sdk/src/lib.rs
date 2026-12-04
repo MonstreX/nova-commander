@@ -490,6 +490,8 @@ struct State<P> {
     keys: Vec<api::NcPanelKey>,
     /// The info lines the last `panel_info` handed out (their texts in `kept`).
     info_lines: Vec<api::NcInfoLine>,
+    /// The pixels of the picture the last quick view handed out (API 20).
+    view_pixels: Vec<u8>,
     error: String,
 }
 

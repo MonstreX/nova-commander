@@ -29,16 +29,6 @@ pub fn digit_groups() -> DigitGroups {
     DigitGroups::default()
 }
 
-/// The user's locale as the environment names it (`LC_ALL`, `LC_MESSAGES`, `LANG`: the first set),
-/// for the interface's language (far2l's `ru_RU`).
-pub fn user_locale() -> String {
-    ["LC_ALL", "LC_MESSAGES", "LANG"]
-        .iter()
-        .filter_map(|name| std::env::var(name).ok())
-        .find(|value| !value.trim().is_empty())
-        .unwrap_or_default()
-}
-
 pub fn two_digit_year_max() -> u32 {
     2049
 }

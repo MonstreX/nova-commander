@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 
 use super::files::{self, Language};
-use super::{Chosen, ENGLISH, Place, first_language};
+use super::{Chosen, ENGLISH, FIRST_LANGUAGE, Place};
 
 type Texts = HashMap<&'static str, &'static str>;
 
@@ -78,14 +78,14 @@ pub(super) fn text_of(key: &str) -> Option<&'static str> {
     read(|state| state.texts.and_then(|texts| texts.get(key).copied()))
 }
 
-/// The program's start: the languages of the settings, a first start's (none named) by the user's
-/// own (`user`: an ISO 639 code, far2l's `ru_RU` check); the interface's texts read. A file that cannot
+/// The program's start: the languages of the settings, a first start's (none named) English
+/// ([`FIRST_LANGUAGE`]); the interface's texts read. A file that cannot
 /// be read (or none of that language) leaves English shown and the name kept, the reason kept for
 /// [`take_start_error`]; a first start's guess with no such file is English, nothing to tell (a
 /// copy of the program without its language files). Returns the languages chosen, to be saved.
-pub fn start(main: &str, help: &str, place: Place, user: &str) -> Chosen {
+pub fn start(main: &str, help: &str, place: Place) -> Chosen {
     let guessed = main.trim().is_empty();
-    let first = first_language(user);
+    let first = FIRST_LANGUAGE;
     let pick = |name: &str| {
         if name.trim().is_empty() {
             first.to_string()

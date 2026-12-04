@@ -8,6 +8,7 @@ pub mod browse;
 pub mod config;
 pub mod decode;
 pub mod files;
+pub mod ico;
 pub mod keys;
 pub mod loader;
 pub mod osd;
@@ -160,8 +161,16 @@ impl Plugin for Pictures {
         };
         state.poll();
         let state = &*state;
+        self.host.colors(&render::COLORS);
         let Some(first) = (match state {
-            State::Loading(..) => return Viewed::NotReady,
+            State::Loading(_, started) => {
+                // U8c: a big picture takes a while; the quick view says so meanwhile.
+                let name = path.file_name().unwrap_or_default().to_string_lossy();
+                let seconds = started.elapsed().as_secs();
+                let text = msg!(Decoding, "Decoding {0}... {1} s").fill(&[&name, &seconds]);
+                osd::draw_centered(frame, &text);
+                return Viewed::DrawnMore;
+            }
             State::Failed(_) => return Viewed::Pass,
             State::Ready(picture) => picture.frames.first(),
         }) else {
@@ -172,8 +181,19 @@ impl Plugin for Pictures {
             area: (u32::from(frame.width), u32::from(rows) * 2),
             ..View::default()
         };
-        self.host.colors(&render::COLORS);
         render::draw(first, &view, frame, 0, rows);
+        // U8b: in the terminal's real pixels where it draws them, as PictureView's quick view.
+        if let pixels::Mode::Pixels { cell, protocol, .. } =
+            pixels::Mode::of(config.display, frame.graphics)
+        {
+            let area = (u32::from(frame.width) * cell.0, u32::from(rows) * cell.1);
+            let fine = View { area, ..view };
+            if let Some(mut shown) = pixels::picture(first, &fine, cell, (frame.width, rows), 0) {
+                shown.key = pixels::key_of(&(path, frame.width, rows, cell));
+                shown.protocol = protocol;
+                frame.picture(shown);
+            }
+        }
         let zoom = view.percent((first.width, first.height));
         let facts = osd::facts_of(path, state, zoom, None);
         osd::draw_quick(frame, &config.quick, &facts);

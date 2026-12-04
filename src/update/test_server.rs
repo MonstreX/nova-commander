@@ -6,6 +6,14 @@ use std::net::TcpListener;
 
 /// The server started: its address (`http://127.0.0.1:<port>`), `routes` the paths and their bodies.
 pub fn serve(routes: Vec<(String, Vec<u8>)>) -> String {
+    let answers = (routes.into_iter())
+        .map(|(path, body)| (path, "200 OK", body))
+        .collect();
+    serve_answers(answers)
+}
+
+/// The server started with each path's status line (`403 Forbidden`) besides its body.
+pub fn serve_answers(routes: Vec<(String, &'static str, Vec<u8>)>) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = format!("http://{}", listener.local_addr().unwrap());
     std::thread::spawn(move || {
@@ -23,9 +31,9 @@ pub fn serve(routes: Vec<(String, Vec<u8>)>) -> String {
                 }
             }
             let path = first.split(' ').nth(1).unwrap_or_default();
-            let found = routes.iter().find(|(route, _)| route == path);
+            let found = routes.iter().find(|(route, _, _)| route == path);
             let (status, body) = match found {
-                Some((_, body)) => ("200 OK", body.as_slice()),
+                Some((_, status, body)) => (*status, body.as_slice()),
                 None => ("404 Not Found", b"none".as_slice()),
             };
             let head = format!(

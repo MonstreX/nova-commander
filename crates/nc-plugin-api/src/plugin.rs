@@ -269,15 +269,18 @@ pub struct NcPlugin {
     /// The disk's file `path` (one of the plugin's [`PLACE_VIEW_MASKS`](crate::PLACE_VIEW_MASKS)) as the
     /// plugin shows it in the quick view's area: `width` * `height` cells at `cells` (the host's, all
     /// blank), row by row (API 17, ADR-0038 §5). A quiet call, never a window, returned at once:
-    /// [`VIEW_DRAWN`](crate::VIEW_DRAWN), [`VIEW_NOT_READY`](crate::VIEW_NOT_READY) (asked again at the
+    /// [`VIEW_DRAWN`](crate::VIEW_DRAWN), [`VIEW_DRAWN_MORE`](crate::VIEW_DRAWN_MORE) (drawn, and asked
+    /// again at the program's next tick), [`VIEW_NOT_READY`](crate::VIEW_NOT_READY) (asked again at the
     /// program's next tick), [`VIEW_PASS`](crate::VIEW_PASS) (the program's quick view); else why in
-    /// `last_error`.
+    /// `last_error`. `pixels` (API 20): the terminal's real pixels the picture may be put in, null when
+    /// it draws none.
     pub view: unsafe extern "C" fn(
         state: *mut c_void,
         path: NcStr,
         width: u32,
         height: u32,
         cells: *mut NcCell,
+        pixels: *mut NcViewPixels,
     ) -> i32,
 }
 

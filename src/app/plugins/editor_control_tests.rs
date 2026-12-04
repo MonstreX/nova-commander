@@ -15,7 +15,7 @@ use crate::plugin_host::tests::{install_probe, load as load_plugins};
 fn editing(name: &str, text: &str) -> (tempfile::TempDir, App, std::path::PathBuf) {
     let temp = tempfile::tempdir().unwrap();
     let manifest =
-        format!(r#"{{"name": "{name}", "version": "1", "api": 19, "library": "probe"}}"#);
+        format!(r#"{{"name": "{name}", "version": "1", "api": 20, "library": "probe"}}"#);
     install_probe(temp.path(), name, &manifest);
     let path = temp.path().join("e.txt");
     std::fs::write(&path, text).unwrap();

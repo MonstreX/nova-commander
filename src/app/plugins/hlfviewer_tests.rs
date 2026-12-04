@@ -29,7 +29,7 @@ fn editing(style: i64, name: &str, text: &str) -> (tempfile::TempDir, App, PathB
         program: std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/help"),
         settings: temp.path().join("settings"),
     };
-    crate::lang::start("English", "English", place, "en");
+    crate::lang::start("English", "English", place);
     let mut app = app_in(temp.path());
     let logs = temp.path().join("Logs");
     let plugins = crate::plugin_host::PluginHost::load(temp.path(), &logs, &settings, &|_| true);

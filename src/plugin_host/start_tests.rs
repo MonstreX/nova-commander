@@ -36,7 +36,7 @@ fn a_plugin_starts_in_the_language_chosen_and_reads_its_texts_again_when_it_chan
         program: settings.path().join("program"),
         settings: settings.path().to_path_buf(),
     };
-    crate::lang::start("Russian", "Russian", place, "en");
+    crate::lang::start("Russian", "Russian", place);
     let mut host = load(temp.path(), &|_| true);
     assert_eq!(host.plugins.len(), 1, "{:?}", host.failures);
     let last = |host: &PluginHost| host.plugins[0].commands.last().cloned();

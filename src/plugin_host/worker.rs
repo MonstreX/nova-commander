@@ -165,6 +165,8 @@ pub(super) enum Job {
     QuickView {
         path: PathBuf,
         size: (u16, u16),
+        /// The real pixels the picture may be put in (API 20).
+        graphics: super::plugin_window::Graphics,
         reply: Sender<ffi::QuickViewed>,
     },
 }

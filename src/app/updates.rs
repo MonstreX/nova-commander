@@ -10,16 +10,20 @@ use std::sync::{Arc, mpsc};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::App;
+use super::delete::wrapped;
 use super::dialog::{ConfirmAction, Dialog};
 use super::options_pages::Field;
 use crate::lang::msg;
-use crate::update::{self, Release};
+use crate::update::{self, Release, ready};
 
 /// How an update ended, sent by its work.
 pub(super) type Outcome = mpsc::Receiver<(io::Result<()>, Release)>;
 
 /// The most lines of a release's notes a window shows.
-const NOTES: usize = 12;
+const NOTES: usize = 14;
+
+/// The width the updater's texts are wrapped to (a line longer than the dialog was cut off).
+const WIDTH: usize = 76;
 
 /// The updater's windows' title.
 fn title() -> &'static str {
@@ -27,8 +31,8 @@ fn title() -> &'static str {
 }
 
 #[cfg(not(test))]
-fn releases() -> String {
-    update::RELEASES.to_string()
+fn releases() -> update::Source {
+    update::github()
 }
 
 #[cfg(not(test))]
@@ -38,21 +42,23 @@ fn program_dir() -> io::Result<PathBuf> {
 
 #[cfg(test)]
 thread_local! {
-    /// The releases' address this test's thread reads (its own server).
+    /// The releases' address this test's thread reads (its own server's `/releases`; its web pages
+    /// under `/web`).
     pub(super) static TEST_RELEASES: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
     /// The program's folder this test's thread updates (its own).
     pub(super) static TEST_PROGRAM: std::cell::RefCell<PathBuf> = const { std::cell::RefCell::new(PathBuf::new()) };
 }
 
 #[cfg(test)]
-fn releases() -> String {
+fn releases() -> update::Source {
     let url = TEST_RELEASES.with(|url| url.borrow().clone());
     assert!(
         !url.is_empty(),
         "a test reads its own server, never {}",
         update::RELEASES
     );
-    url
+    let web = format!("{}/web", url.trim_end_matches("/releases"));
+    update::Source { api: url, web }
 }
 
 #[cfg(test)]
@@ -155,7 +161,13 @@ impl App {
     fn tell_found(&mut self, found: io::Result<Option<Release>>) {
         match found {
             Err(error) if crate::platform::net::is_stopped(&error) => self.show_stopped(),
-            Err(error) => self.show_error(title(), &error),
+            Err(error) => {
+                let text = msg!(
+                    UpdCheckFailed,
+                    "The releases could not be read from GitHub: {0}"
+                );
+                self.show_update_error(&text.fill(&[&error]));
+            }
             Ok(None) => {
                 let text = msg!(UpdNewest, "Nova Commander {0} is the newest version.")
                     .fill(&[&update::this_version()]);
@@ -165,11 +177,30 @@ impl App {
         }
     }
 
-    /// A newer release told with Update / Cancel, the button `focused` focused.
+    /// A newer release told with what its update needs checked (U8i): all met, Update / Cancel, the
+    /// button `focused` focused; else the report alone, what to put right marked.
     pub(super) fn offer_update(&mut self, release: Release, focused: usize) {
+        let program = program_dir();
+        let checks = ready::checks(&release, program.as_deref());
+        let mut lines = release_lines(&release);
+        lines.push(String::new());
+        lines.push(msg!(UpdReadyTitle, "Before the update:").to_string());
+        for check in &checks {
+            let mark = if check.met { "\u{221A} " } else { "\u{D7} " };
+            lines.extend(hanging(mark, &check.text));
+        }
+        if !ready::all_met(&checks) {
+            lines.push(String::new());
+            let text = msg!(
+                UpdNotReady,
+                "The update cannot be installed until the items marked \u{D7} are put right."
+            );
+            lines.extend(wrapped(&text, WIDTH));
+            return self.show_dialog(Dialog::message(title(), lines));
+        }
         self.show_dialog(Dialog::Confirm {
             title: title().to_string(),
-            lines: release_lines(&release),
+            lines,
             buttons: vec![
                 msg!(UpdUpdate, "Update").text(),
                 msg!(Cancel, "Cancel").text(),
@@ -234,7 +265,13 @@ impl App {
     fn tell_updated(&mut self, updated: io::Result<()>, release: &Release) {
         match updated {
             Err(error) if crate::platform::net::is_stopped(&error) => {}
-            Err(error) => self.show_error(title(), &error),
+            Err(error) => {
+                let text = msg!(
+                    UpdFailed,
+                    "Nova Commander {0} is not installed, the program is as it was: {1}"
+                );
+                self.show_update_error(&text.fill(&[&release.version, &error]));
+            }
             Ok(()) => self.show_dialog(Dialog::Confirm {
                 title: title().to_string(),
                 lines: vec![
@@ -254,6 +291,64 @@ impl App {
     }
 }
 
+impl App {
+    /// An updater's error told in lines that fit the dialog.
+    fn show_update_error(&mut self, text: &str) {
+        self.show_dialog(Dialog::error(title(), wrapped(text, WIDTH)));
+    }
+}
+
+/// `text` wrapped to [`WIDTH`] after `mark` ("- ", "\u{221A} "), its next lines indented as far.
+fn hanging(mark: &str, text: &str) -> Vec<String> {
+    let indent = " ".repeat(mark.chars().count());
+    let width = WIDTH.saturating_sub(indent.len());
+    (wrapped(text, width).into_iter().enumerate())
+        .map(|(at, line)| match at {
+            0 => format!("{mark}{line}"),
+            _ => format!("{indent}{line}"),
+        })
+        .collect()
+}
+
+/// A notes' line as it reads in the dialog: markdown's marks dropped (`**`, `` ` ``, a heading's `#`s,
+/// a quote's `>`), a list's item kept with its `- `, all wrapped.
+fn note_lines(line: &str) -> Vec<String> {
+    let plain = line.replace("**", "").replace('`', "");
+    let plain = plain.trim_start_matches('#').trim_start_matches('>').trim();
+    match plain
+        .strip_prefix("- ")
+        .or_else(|| plain.strip_prefix("* "))
+    {
+        Some(item) => hanging("- ", item),
+        None => wrapped(plain, WIDTH),
+    }
+}
+
+/// Notes' lines joined as markdown joins them: a paragraph or a list's item goes on over the lines
+/// after it (indented or not) up to a blank line, an item, a heading or a quote.
+fn paragraphs(notes: &str) -> Vec<String> {
+    let mut paragraphs: Vec<String> = Vec::new();
+    let mut open = false;
+    for line in notes.lines().map(str::trim) {
+        if line.is_empty() {
+            open = false;
+            continue;
+        }
+        let starts = ["- ", "* ", "#", ">"]
+            .iter()
+            .any(|mark| line.starts_with(mark));
+        match paragraphs.last_mut() {
+            Some(last) if open && !starts && !last.starts_with('#') => {
+                last.push(' ');
+                last.push_str(line);
+            }
+            _ => paragraphs.push(line.to_string()),
+        }
+        open = true;
+    }
+    paragraphs
+}
+
 /// A newer release told: its version and this one's, then its notes' first lines.
 fn release_lines(release: &Release) -> Vec<String> {
     let available = msg!(
@@ -261,10 +356,9 @@ fn release_lines(release: &Release) -> Vec<String> {
         "Nova Commander {0} is available (this one is {1})."
     )
     .fill(&[&release.version, &update::this_version()]);
-    let mut lines = vec![available];
-    let notes: Vec<&str> = (release.notes.lines())
-        .map(str::trim_end)
-        .filter(|line| !line.is_empty())
+    let mut lines = wrapped(&available, WIDTH);
+    let notes: Vec<String> = (paragraphs(&release.notes).iter())
+        .flat_map(|paragraph| note_lines(paragraph))
         .collect();
     if !notes.is_empty() {
         lines.push(String::new());

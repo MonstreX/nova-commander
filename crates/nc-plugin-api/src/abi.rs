@@ -62,4 +62,5 @@ pub const ABI: u64 = layouts!(
     NcWindowAnswer,
     NcWindow,
     NcPicture,
+    NcViewPixels,
 );

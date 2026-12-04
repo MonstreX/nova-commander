@@ -117,7 +117,7 @@ pub use library::Library;
 pub use link::{copy_link, link_target};
 pub use locale::{
     compare_names, compare_wide_names, date_format, decode_oem, digit_groups, from_local_time,
-    local_time, month_name, number_format, take_locale_change, two_digit_year_max, user_locale,
+    local_time, month_name, number_format, take_locale_change, two_digit_year_max,
 };
 pub use make_link::make_link;
 pub use metadata::{

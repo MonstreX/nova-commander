@@ -9,7 +9,7 @@ use nc_plugin_sdk::{Graphics, Picture, Protocol};
 
 use crate::config::Display;
 use crate::decode::Frame;
-use crate::render::{Placing, sample_at};
+use crate::render::{Placing, sample_rgba_at};
 use crate::view::View;
 
 /// What the window draws the picture by.
@@ -117,10 +117,8 @@ pub fn picture(
     let mut pixels = Vec::with_capacity(count);
     for y in 0..size.1 {
         for x in 0..size.0 {
-            match sample_at(frame, placing, origin.0 + x, origin.1 + y) {
-                Some([red, green, blue]) => pixels.extend([red, green, blue, 255]),
-                None => pixels.extend([0, 0, 0, 0]),
-            }
+            let pixel = sample_rgba_at(frame, placing, origin.0 + x, origin.1 + y);
+            pixels.extend(pixel.unwrap_or([0; 4]));
         }
     }
     Some(Picture {

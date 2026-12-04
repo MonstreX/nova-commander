@@ -98,6 +98,14 @@ pub fn draw_quick(cells: &mut Cells<'_>, lines: &[String; 3], facts: &Facts) {
     }
 }
 
+/// `text` in the middle of `cells` in grey on the background ("Decoding...", an error).
+pub fn draw_centered(cells: &mut Cells<'_>, text: &str) {
+    let style = Style::new(Color::Index(7), Color::Role(crate::render::BACKGROUND));
+    let width = u16::try_from(text.chars().count()).unwrap_or(u16::MAX);
+    let x = cells.width.saturating_sub(width) / 2;
+    cells.text(x, cells.height / 2, text, style);
+}
+
 #[cfg(test)]
 #[path = "osd_tests.rs"]
 mod tests;

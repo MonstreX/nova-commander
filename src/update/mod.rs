@@ -4,9 +4,11 @@
 
 pub mod install;
 pub mod package;
+pub mod ready;
 pub mod release;
 #[cfg(test)]
 pub mod test_server;
+pub mod web;
 
 use std::fs;
 use std::io::{self, Read};
@@ -24,6 +26,9 @@ pub use release::Release;
 /// The public repository's releases, newest first (`/releases/latest` skips pre-releases).
 pub const RELEASES: &str =
     "https://api.github.com/repos/MonstreX/nova-commander/releases?per_page=30";
+
+/// The public repository's web pages (its releases' feed and files), read when the API refuses.
+pub const WEB: &str = "https://github.com/MonstreX/nova-commander";
 
 /// The file beside the settings keeping the day of the last daily check (days since 1970, UTC).
 pub const LAST_CHECK_FILE: &str = "update-check";
@@ -49,28 +54,114 @@ pub fn agent() -> String {
     format!("nova-commander/{}", env!("CARGO_PKG_VERSION"))
 }
 
-/// The newest release above `current` with a package for this system, read from `url`; none when
-/// there is none (or this system has no packages). `stop` ends the reading.
+/// Where the releases are read: the REST API's list, and the repository's web pages (`<web>/releases.atom`,
+/// `<web>/releases/expanded_assets/<tag>`) for when the API refuses (U8a).
+#[derive(Debug, Clone)]
+pub struct Source {
+    pub api: String,
+    pub web: String,
+}
+
+/// The public repository's.
+pub fn github() -> Source {
+    Source {
+        api: RELEASES.to_string(),
+        web: WEB.to_string(),
+    }
+}
+
+/// The newest release above `current` with a package for this system, read from `source`'s API, else
+/// (refused: GitHub's 60 requests an hour from one address) from its web pages; none when there is none
+/// (or this system has no packages). `stop` ends the reading.
 pub fn newest(
-    url: &str,
+    source: &Source,
     current: &semver::Version,
     stop: &dyn Fn() -> bool,
 ) -> io::Result<Option<Release>> {
     let Some(package) = net::RELEASE_PACKAGE else {
         return Ok(None);
     };
+    match from_api(&source.api, current, package, stop) {
+        Err(refused) if matches!(net::status_of(&refused), Some(403 | 429)) => {
+            from_web(&source.web, current, package, stop).map_err(|error| {
+                match net::is_stopped(&error) {
+                    true => error,
+                    false => limited(&refused),
+                }
+            })
+        }
+        found => found,
+    }
+}
+
+/// The newest release from the REST API's list at `url`.
+fn from_api(
+    url: &str,
+    current: &semver::Version,
+    package: &str,
+    stop: &dyn Fn() -> bool,
+) -> io::Result<Option<Release>> {
+    let headers = [
+        ("Accept", "application/vnd.github+json"),
+        ("X-GitHub-Api-Version", "2022-11-28"),
+    ];
+    let list = read(url, &headers, stop)?;
+    release::newest(&list, current, package)
+}
+
+/// The newest release from the repository's web pages at `web` (`https://github.com/<owner>/<repo>`): the
+/// feed's newest version, its package from its files' page.
+fn from_web(
+    web: &str,
+    current: &semver::Version,
+    package: &str,
+    stop: &dyn Fn() -> bool,
+) -> io::Result<Option<Release>> {
+    let feed = read(&format!("{web}/releases.atom"), &[], stop)?;
+    let Some(entry) = web::newest_entry(&feed, current)? else {
+        return Ok(None);
+    };
+    let safe = |byte: u8| byte.is_ascii_alphanumeric() || b".-_+".contains(&byte);
+    if !entry.tag.bytes().all(safe) {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, entry.tag));
+    }
+    let page = read(
+        &format!("{web}/releases/expanded_assets/{}", entry.tag),
+        &[],
+        stop,
+    )?;
+    let at = web.find("://").map_or(0, |at| at + 3);
+    let (origin, path) = web.split_at(web[at..].find('/').map_or(web.len(), |slash| at + slash));
+    let downloads = format!("{path}/releases/download/");
+    let asset = web::asset_of(&String::from_utf8_lossy(&page), package, origin, &downloads);
+    Ok(asset.map(|package| Release {
+        version: entry.version,
+        notes: entry.notes,
+        package,
+    }))
+}
+
+/// `url`'s body, no more than [`MOST_LIST`].
+fn read(url: &str, headers: &[(&str, &str)], stop: &dyn Fn() -> bool) -> io::Result<Vec<u8>> {
     let agent = agent();
     let request = net::Request {
         url,
         agent: &agent,
-        headers: &[
-            ("Accept", "application/vnd.github+json"),
-            ("X-GitHub-Api-Version", "2022-11-28"),
-        ],
+        headers,
     };
-    let mut list = Limited(Vec::new());
-    net::get(&request, &mut list, &AtomicU64::new(0), stop)?;
-    release::newest(&list.0, current, package)
+    let mut body = Limited(Vec::new());
+    net::get(&request, &mut body, &AtomicU64::new(0), stop)?;
+    Ok(body.0)
+}
+
+/// The API's refusal told as what it is.
+fn limited(refused: &io::Error) -> io::Error {
+    let status = net::status_of(refused).unwrap_or_default();
+    let text = msg!(
+        UpdLimited,
+        "GitHub refused the check (status {0}): it answers no more than 60 checks an hour from one address, and others sharing yours (a VPN, a provider's shared address) may have used them up. Try again in an hour."
+    );
+    io::Error::other(text.fill(&[&status]))
 }
 
 /// `release`'s package downloaded into the program's folder `program` (`done` counting its bytes, `stop`
@@ -212,6 +303,10 @@ fn check_sum(file: &Path, sum: &str) -> io::Result<()> {
 #[cfg(test)]
 #[path = "mod_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "source_tests.rs"]
+mod source_tests;
 
 /// A body kept in memory up to [`MOST_LIST`].
 struct Limited(Vec<u8>);

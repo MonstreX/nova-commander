@@ -5,7 +5,7 @@
 A console file manager in the style of [FAR Manager](https://github.com/FarGroup/FarManager), written in Rust:
 two panels, an embedded terminal, a built-in viewer and editor, native plugins.
 
-> **Alpha.** Version 0.1.0-alpha.11 is an early public build. It is used daily by its author, but expect
+> **Alpha.** Version 0.1.0-alpha.12 is an early public build. It is used daily by its author, but expect
 > rough edges; please report what you find in the issues.
 
 ## Why
@@ -92,7 +92,7 @@ Linux and the languages (English, Russian) came with alpha.3, the program's help
 with alpha.5, dialogs' autocomplete with alpha.6, whole error texts with a copy button with alpha.7, the
 Checksums plugin and updates from the releases (Options > Check for updates) with alpha.8, NetWay's
 copies through the program's copy engine with alpha.9, the DBF tables and Pictures plugins with alpha.10, pictures in real pixels in the classic
-console with alpha.11; next comes
+console with alpha.11, a clearer updater with alpha.12; next comes
 whatever daily use brings up.
 
 ## License

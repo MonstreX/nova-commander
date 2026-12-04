@@ -127,7 +127,7 @@ mod tests {
             program,
             settings: temp.path().join("settings"),
         };
-        lang::start("English", "English", place, "en");
+        lang::start("English", "English", place);
     }
 
     fn list(app: &App) -> (String, Vec<String>, usize) {

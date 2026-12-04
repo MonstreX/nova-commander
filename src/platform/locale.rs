@@ -170,35 +170,9 @@ pub fn group_digits(value: u64, separator: char) -> String {
     digit_groups().apply(value, separator)
 }
 
-/// The language of the user's interface as an ISO 639 code in lower case ("ru"), empty when the
-/// system tells none: Windows' UI language; elsewhere the locale's (`LC_ALL`, `LC_MESSAGES`, `LANG`:
-/// far2l's `ru_RU`).
-pub fn user_language() -> String {
-    language_of(&super::os::user_locale())
-}
-
-/// A locale's language: "ru-RU", "ru_RU.UTF-8", "ru@euro" -> "ru".
-fn language_of(locale: &str) -> String {
-    let language = locale
-        .split(['-', '_', '.', '@'])
-        .next()
-        .unwrap_or_default();
-    language.trim().to_ascii_lowercase()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_locales_language_is_its_first_part_in_lower_case() {
-        assert_eq!(language_of("ru-RU"), "ru");
-        assert_eq!(language_of("ru_RU.UTF-8"), "ru");
-        assert_eq!(language_of("RU@euro"), "ru");
-        assert_eq!(language_of("en"), "en");
-        assert_eq!(language_of("C"), "c");
-        assert_eq!(language_of(""), "");
-    }
 
     #[test]
     fn digits_go_in_the_groups_the_system_says() {

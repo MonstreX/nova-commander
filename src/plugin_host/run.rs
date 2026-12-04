@@ -146,8 +146,13 @@ fn run_job(loaded: &Loaded, plugin: &str, job: Job) -> Option<Event> {
             side,
             serial,
         } => Some(created(loaded, plugin, &files, (side, serial))),
-        Job::QuickView { path, size, reply } => {
-            let _ = reply.send(loaded.quick_view(&path, size));
+        Job::QuickView {
+            path,
+            size,
+            graphics,
+            reply,
+        } => {
+            let _ = reply.send(loaded.quick_view(&path, size, graphics));
             None
         }
         Job::SearchOpen { path, reply } => {

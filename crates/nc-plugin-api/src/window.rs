@@ -270,3 +270,19 @@ pub const VIEW_DRAWN: i32 = 0;
 pub const VIEW_NOT_READY: i32 = 1;
 /// Not the plugin's file: the program's quick view shows it.
 pub const VIEW_PASS: i32 = 2;
+/// The cells drawn, and asked again at the program's next tick (API 20, U8b: "Decoding..." while the
+/// plugin reads the file elsewhere, then what it shows).
+pub const VIEW_DRAWN_MORE: i32 = 3;
+
+/// The quick view's real pixels (API 20, U8b), as a window's draw has them
+/// ([`NcWindowEvent::picture`]): a cell's pixels, the protocol the program found (`GRAPHICS_*`) and
+/// where the plugin puts its picture over the quick view's cells (the host's, `EMPTY` before; its pixels
+/// the plugin's, valid until its next call).
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct NcViewPixels {
+    pub cell_width: u32,
+    pub cell_height: u32,
+    pub graphics: u32,
+    pub picture: *mut NcPicture,
+}

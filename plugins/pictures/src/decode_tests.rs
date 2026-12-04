@@ -28,6 +28,68 @@ fn a_png_is_one_frame_with_its_pixels() {
     assert_eq!(dimensions(&path), Some((3, 2)));
 }
 
+/// PNG's CRC-32 of a chunk's type and data.
+fn crc32(bytes: &[u8]) -> u32 {
+    let mut crc = u32::MAX;
+    for &byte in bytes {
+        crc ^= u32::from(byte);
+        for _ in 0..8 {
+            crc = if crc & 1 == 1 {
+                (crc >> 1) ^ 0xEDB8_8320
+            } else {
+                crc >> 1
+            };
+        }
+    }
+    !crc
+}
+
+/// `path`'s PNG given an eXIf chunk naming `orientation` (1-8) before its pixels, as a camera's.
+fn with_orientation(path: &Path, orientation: u8) {
+    let png = std::fs::read(path).unwrap();
+    // A big-endian TIFF head, one IFD of one entry: 0x0112 Orientation, SHORT, 1, the value.
+    let mut exif = *b"MM\x00\x2a\x00\x00\x00\x08\x00\x01\x01\x12\x00\x03\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00\x00";
+    exif[19] = orientation;
+    let mut chunk = (exif.len() as u32).to_be_bytes().to_vec();
+    let mut body = b"eXIf".to_vec();
+    body.extend_from_slice(&exif);
+    chunk.extend_from_slice(&body);
+    chunk.extend_from_slice(&crc32(&body).to_be_bytes());
+    // After the signature (8) and IHDR (25).
+    let mut out = png[..33].to_vec();
+    out.extend_from_slice(&chunk);
+    out.extend_from_slice(&png[33..]);
+    std::fs::write(path, out).unwrap();
+}
+
+#[test]
+fn a_picture_stands_as_its_exif_says() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = png(dir.path(), "phone.png", 3, 2);
+    with_orientation(&path, 6);
+    let picture = decode(&path, 0).unwrap();
+    assert_eq!(
+        (picture.width(), picture.height()),
+        (2, 3),
+        "6: turned a quarter clockwise"
+    );
+    // Clockwise: the old bottom left (0, 1) is the new top left.
+    assert_eq!(picture.frames[0].pixel(0, 0), [0, 1, 7, 255]);
+    assert_eq!(picture.frames[0].pixel(1, 2), [2, 0, 7, 255]);
+    assert_eq!(
+        dimensions(&path),
+        Some((2, 3)),
+        "the head's size turned too"
+    );
+
+    let mirrored = png(dir.path(), "mirror.png", 3, 2);
+    with_orientation(&mirrored, 2);
+    let picture = decode(&mirrored, 0).unwrap();
+    assert_eq!((picture.width(), picture.height()), (3, 2));
+    assert_eq!(picture.frames[0].pixel(0, 0), [2, 0, 7, 255], "2: mirrored");
+    assert_eq!(dimensions(&mirrored), Some((3, 2)));
+}
+
 #[test]
 fn the_bytes_tell_the_format_not_the_name() {
     let dir = tempfile::tempdir().unwrap();

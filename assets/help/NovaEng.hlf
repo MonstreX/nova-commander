@@ -1316,7 +1316,22 @@ that its result can be seen.
 $ #Updates#
  #Options > Check for updates# reads the program's releases on GitHub and tells
 whether this version is the newest one. When a newer version is found, its notes
-are shown with the #Update# button.
+are shown with a report of what the update needs, each item marked #√# when it
+is met and #×# when not:
+
+ - ^<wrap>the version's package for this system, with its size;
+ - its SHA-256 checksum, which the download is checked against;
+ - the program's folder, which must be writable (a probe file is written and
+removed);
+ - free space on the program's disk, about four times the package's size.
+
+ When all are met the #Update# button is offered; otherwise the report says
+what to put right and nothing is installed.
+
+ GitHub answers no more than 60 checks an hour from one address; behind a VPN
+or a provider's shared address others may use them up. Then the releases are
+read from GitHub's web pages instead, which have no such limit; when those
+fail too, the message says so.
 
  #Update# downloads the version's package for this system (#Esc# stops it),
 checks its SHA-256 checksum against the one the release gives, unpacks it and

@@ -171,13 +171,7 @@ fn start_languages(settings: &Settings, settings_path: &Path) {
             .map(Path::to_path_buf)
             .unwrap_or_default(),
     };
-    let user = platform::locale::user_language();
-    lang::start(
-        &settings.language.main,
-        &settings.language.help,
-        place,
-        &user,
-    );
+    lang::start(&settings.language.main, &settings.language.help, place);
 }
 
 /// What went wrong before the first screen, told over it: the settings file that could not be read,

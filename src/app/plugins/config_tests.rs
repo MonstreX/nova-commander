@@ -20,7 +20,7 @@ use crate::plugin_host::tests::{install_probe, load as load_plugins};
 fn app_with(name: &str, markers: &[(&str, &str)]) -> (tempfile::TempDir, App) {
     let temp = tempfile::tempdir().unwrap();
     let manifest =
-        format!(r#"{{"name": "{name}", "version": "1", "api": 19, "library": "probe"}}"#);
+        format!(r#"{{"name": "{name}", "version": "1", "api": 20, "library": "probe"}}"#);
     let place = install_probe(temp.path(), name, &manifest);
     for (marker, text) in markers {
         std::fs::write(place.join(marker), text).unwrap();

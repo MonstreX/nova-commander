@@ -20,11 +20,11 @@ fn both_tables_start_with_the_version_and_their_size() {
 #[cfg(all(windows, target_pointer_width = "64"))]
 #[test]
 fn the_structs_fingerprint_is_pinned() {
-    /// The fingerprint of API 18's structs on 64-bit Windows (`NcWindowEvent` grew the cell's pixels,
-    /// the graphics found and the picture; `NcPicture` joined).
-    const PINNED: u64 = 0x51b2_3b94_b2e6_6cc9;
+    /// The fingerprint of API 20's structs on 64-bit Windows (`NcViewPixels` joined: the quick view's
+    /// picture in real pixels).
+    const PINNED: u64 = 0xad58_193f_d306_ce11;
     assert_eq!(nc_plugin_api::ABI, PINNED, "{:#x}", nc_plugin_api::ABI);
-    assert_eq!(nc_plugin_api::API_VERSION, 19);
+    assert_eq!(nc_plugin_api::API_VERSION, 20);
 }
 
 #[test]

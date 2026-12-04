@@ -31,9 +31,9 @@ fn a_text_is_its_english_until_a_language_gives_its_key() {
     assert_eq!(String::from(TITLE), "Main language");
 
     let (_temp, place) = russian_place();
-    let chosen = start("Russian", "", place, "en");
+    let chosen = start("Russian", "", place);
     assert_eq!(chosen.main, "Russian");
-    assert_eq!(chosen.help, "English", "none named: the user's own");
+    assert_eq!(chosen.help, "English", "none named: the first start's");
     assert_eq!(TITLE.text(), "Основной язык");
     assert_eq!(
         Msg::new("NotInTheFile", "Kept English").text(),
@@ -53,33 +53,54 @@ fn a_text_is_its_english_until_a_language_gives_its_key() {
 }
 
 #[test]
-fn a_first_start_speaks_the_users_language_russian_or_english() {
-    assert_eq!(first_language("ru"), RUSSIAN);
-    assert_eq!(first_language("RU"), RUSSIAN);
-    assert_eq!(first_language("en"), ENGLISH);
-    assert_eq!(first_language("uk"), ENGLISH, "only what the program ships");
-    assert_eq!(first_language(""), ENGLISH);
+fn a_first_start_is_english_as_fars_whatever_languages_the_program_has() {
+    assert_eq!(FIRST_LANGUAGE, ENGLISH);
 
     let (_temp, place) = russian_place();
-    let chosen = start(" ", "", place, "ru");
+    let chosen = start(" ", "", place);
     assert_eq!(
         (chosen.main.as_str(), chosen.help.as_str()),
-        (RUSSIAN, RUSSIAN)
+        (ENGLISH, ENGLISH),
+        "a Russian file beside the program is not taken unasked"
     );
+    assert_eq!(TITLE.text(), "Main language");
+    assert_eq!(take_start_error(), None, "nothing to tell");
+}
+
+#[test]
+fn a_first_start_names_english_for_whichever_language_is_not_named() {
+    let (_temp, place) = russian_place();
+    let chosen = start("", "Russian", place.clone());
+    assert_eq!(chosen.main, ENGLISH, "the interface's not named");
+    assert_eq!(chosen.help, "Russian", "the help's kept");
+    assert_eq!(TITLE.text(), "Main language");
+
+    let chosen = start("Russian", " ", place.clone());
+    assert_eq!(chosen.main, "Russian", "the interface's kept");
+    assert_eq!(chosen.help, ENGLISH, "the help's not named");
     assert_eq!(TITLE.text(), "Основной язык");
+    assert_eq!(take_start_error(), None);
+
+    let chosen = start("\t", "\t", place);
+    assert_eq!(
+        (chosen.main.as_str(), chosen.help.as_str()),
+        (ENGLISH, ENGLISH),
+        "blanks name none"
+    );
+    assert_eq!(TITLE.text(), "Main language");
 }
 
 #[test]
 fn the_settings_language_wins_over_the_users_and_a_lost_file_shows_english() {
     let (_temp, place) = russian_place();
-    let chosen = start("English", "Russian", place.clone(), "ru");
+    let chosen = start("English", "Russian", place.clone());
     assert_eq!(
         (chosen.main.as_str(), chosen.help.as_str()),
-        (ENGLISH, RUSSIAN)
+        (ENGLISH, "Russian")
     );
     assert_eq!(TITLE.text(), "Main language");
 
-    let chosen = start("German", "German", place, "en");
+    let chosen = start("German", "German", place);
     assert_eq!(chosen.main, "German", "the name kept for the settings");
     assert_eq!(TITLE.text(), "Main language", "no German file: English");
     assert!(
@@ -88,10 +109,10 @@ fn the_settings_language_wins_over_the_users_and_a_lost_file_shows_english() {
     );
     assert_eq!(take_start_error(), None, "once");
 
-    // A first start's guess (the user's Russian) with no Russian file: English, nothing to tell.
+    // A first start with no language files at all: English, nothing to tell.
     let (_bare, mut bare_place) = russian_place();
     bare_place.program = bare_place.settings.clone();
-    let chosen = start("", "", bare_place, "ru");
+    let chosen = start("", "", bare_place);
     assert_eq!(chosen.main, "English", "a copy without its language files");
     assert_eq!(take_start_error(), None);
 }
@@ -99,7 +120,7 @@ fn the_settings_language_wins_over_the_users_and_a_lost_file_shows_english() {
 #[test]
 fn a_language_is_read_once_and_kept_for_the_programs_life() {
     let (_temp, place) = russian_place();
-    start("Russian", "Russian", place.clone(), "en");
+    start("Russian", "Russian", place.clone());
     let shown = TITLE.text();
     std::fs::remove_file(place.program.join("NovaRus.lng")).unwrap();
     choose_main("English").unwrap();
@@ -147,7 +168,7 @@ fn items_take_fars_endings_by_their_count() {
         ".Language=Russian,Russian\nCMLItems0=\"\"\nCMLItemsA=\"а\"\nCMLItemsS=\"ов\"\n",
     )
     .unwrap();
-    start("Russian", "Russian", place, "en");
+    start("Russian", "Russian", place);
     let endings: Vec<&str> = counts.map(items_ending).to_vec();
     assert_eq!(
         endings,
@@ -169,7 +190,7 @@ fn a_counted_sentence_takes_its_form_and_the_count() {
         ".Language=Russian,Russian\nTestOne=\"{0} задача\"\nTestFew=\"{0} задачи\"\nTestMany=\"{0} задач\"\n",
     )
     .unwrap();
-    start("Russian", "Russian", place, "en");
+    start("Russian", "Russian", place);
     let shown: Vec<String> = [1, 3, 5, 12, 21]
         .map(|count| counted(count, forms))
         .to_vec();
@@ -190,7 +211,7 @@ fn a_counted_sentence_takes_its_form_and_the_count() {
 #[test]
 fn the_languages_menu_lists_the_files_found_and_english() {
     let (_temp, place) = russian_place();
-    start("English", "English", place, "en");
+    start("English", "English", place);
     let names: Vec<(String, String)> = (interface_languages().into_iter())
         .map(|language| (language.name, language.description))
         .collect();

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.0-alpha.12 - 2026-12-04
+
+- **Updates**: when GitHub refuses the check (status 403: it answers 60 checks an hour from one address,
+  used up behind a VPN or a provider's shared address), the releases are read from GitHub's web pages,
+  which have no such limit; if that fails too, the message says what happened and when to try again.
+- **Updates**: before the update a report shows what it needs, each item marked: the package for this
+  system and its size, its checksum, the program's folder writable, free space. Update is offered only
+  when all are met; otherwise the report says what to put right. The release's notes read without
+  markdown's marks and are wrapped to the window; a failed check or update says which and why.
+- The first start is in **English**, as FAR's (it followed the system's language); Options > Languages
+  changes it as before.
+- **Pictures**: the quick view (Ctrl+Q) shows pictures in real pixels as PictureView's does, and
+  "Decoding..." while a big one decodes; a phone's photo stands as its EXIF says; half transparent
+  pixels are laid over the background in real pixels; icons whose PNG images are not RGBA open; a file
+  named as a picture that is none goes on to the program on Enter. Plugin API 20.
+
 ## 0.1.0-alpha.11 - 2026-12-03
 
 - **Pictures in real pixels in Windows' classic console**, as FAR's PictureView draws them: the picture

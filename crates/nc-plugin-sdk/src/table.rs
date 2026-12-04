@@ -114,6 +114,7 @@ pub unsafe fn entry<P: Plugin>(host: *const NcHost) -> *const NcPlugin {
         modes: Vec::new(),
         keys: Vec::new(),
         info_lines: Vec::new(),
+        view_pixels: Vec::new(),
         error: String::new(),
     }));
     // SAFETY: the table was just boxed; it is the host's until `release` frees it with the state.

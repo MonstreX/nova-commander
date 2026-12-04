@@ -87,6 +87,16 @@ fn an_answer_other_than_2xx_is_an_error_naming_its_status() {
     let error = result.unwrap_err();
     assert!(!is_stopped(&error));
     assert!(error.to_string().contains("404"), "{error}");
+    assert_eq!(
+        status_of(&error),
+        Some(404),
+        "the status kept for the caller"
+    );
+    assert_eq!(
+        status_of(&io::Error::other("404")),
+        None,
+        "another error has none"
+    );
 }
 
 #[test]

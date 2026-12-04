@@ -160,7 +160,7 @@ fn handle(context: &HostContext, (handler, state): Handler, kind: &WindowEventKi
 ///
 /// # Safety
 /// `picture.pixels` must point at `picture.len` bytes valid through the call (when not null).
-unsafe fn picture_of(
+pub(super) unsafe fn picture_of(
     picture: &NcPicture,
     (width, height): (u16, u16),
     cell: (u16, u16),

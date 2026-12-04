@@ -55,8 +55,16 @@ pub fn sample(frame: &Frame, view: &View, x: u32, y: u32) -> Option<[u8; 3]> {
     sample_at(frame, Placing::of(frame, view), x, y)
 }
 
-/// [`sample`] with the picture's place found once.
+/// [`sample`] with the picture's place found once: a cell's half shows a pixel at least half opaque.
 pub fn sample_at(frame: &Frame, placing: Placing, x: u32, y: u32) -> Option<[u8; 3]> {
+    let [red, green, blue, alpha] = sample_rgba_at(frame, placing, x, y)?;
+    (alpha >= 128).then_some([red, green, blue])
+}
+
+/// The area's pixel `x`, `y` with its opacity (the real pixels' drawing lays it over what is under it,
+/// U8f: a half transparent pixel shows half): the picture's pixels under it averaged, their colours by
+/// their opacity; `None` outside the picture or wholly transparent.
+pub fn sample_rgba_at(frame: &Frame, placing: Placing, x: u32, y: u32) -> Option<[u8; 4]> {
     let Placing { zoom, left, top } = placing;
     let from = |at: u32, start: f64| (f64::from(at) - start) / zoom;
     let (x0, y0) = (from(x, left), from(y, top));
@@ -84,12 +92,13 @@ pub fn sample_at(frame: &Frame, placing: Placing, x: u32, y: u32) -> Option<[u8;
             count += 1;
         }
     }
-    if count == 0 || sum[3] / count < 128 {
+    if count == 0 || sum[3] == 0 {
         return None;
     }
     let alpha = sum[3];
     let channel = |total: u32| u8::try_from((total / alpha).min(255)).unwrap_or(255);
-    Some([channel(sum[0]), channel(sum[1]), channel(sum[2])])
+    let opacity = u8::try_from(alpha / count).unwrap_or(255);
+    Some([channel(sum[0]), channel(sum[1]), channel(sum[2]), opacity])
 }
 
 fn rgb([red, green, blue]: [u8; 3]) -> Color {

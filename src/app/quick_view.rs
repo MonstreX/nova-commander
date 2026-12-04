@@ -232,7 +232,7 @@ impl App {
                 type_name,
                 shown: by,
             } => {
-                match by.pump(&self.plugins.host, size) {
+                match by.pump(&self.plugins.host, size, self.plugin_windows.graphics) {
                     Pumped::Same => {}
                     Pumped::Drawn => changed = true,
                     // None of them: the program's own quick view of the file.

@@ -16,11 +16,13 @@ use crate::view::Auto;
 use crate::window::{GOTO_WAIT, PictureWindow};
 
 /// Whether the file at `path` is one to show: not of the ignored extensions, its bytes a picture's of a
-/// format not turned off.
+/// format not turned off, a head its decoder reads (U8g: a file named `.jpg` that is none goes on to
+/// the program, as PictureView's `OpenFilePlugin` lets it go when its decoders refuse it).
 pub fn is_picture(config: &Config, path: &Path) -> bool {
     !config.is_ignored(path)
         && path.is_file()
         && decode::format_of(path).is_some_and(|format| !config.is_off(&decode::name_of(format)))
+        && decode::described(path).is_some()
 }
 
 /// The active panel's files with `path` the one shown; it alone when the panel is a plugin's or it is

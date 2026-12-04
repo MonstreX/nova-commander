@@ -145,25 +145,32 @@ fn rgb_of(color: Color) -> [u8; 3] {
 /// is not on top (a menu, a dialog, a task's or a waiting window over it), has no picture or its frame
 /// is not of the screen's size.
 pub fn wanted(app: &App, buffer: &Buffer) -> Option<Wanted> {
-    let Screen::Plugin(window) = &app.screen else {
-        return None;
-    };
     let covered = app.overlay.is_some() || app.shown_task.is_some() || app.held_window().is_some();
-    let picture = window.picture.as_ref().filter(|_| !covered)?;
-    let frame = window.frame.as_ref()?;
-    let screen = (buffer.area.width, buffer.area.height);
-    let top = u16::from(app.status_row_shown() && screen.1 > 1);
-    if (frame.width, frame.height) != (screen.0, screen.1 - top) {
+    if covered {
         return None;
     }
+    let screen = (buffer.area.width, buffer.area.height);
+    let (picture, origin, found) = match &app.screen {
+        Screen::Plugin(window) => {
+            let picture = window.picture.as_ref()?;
+            let frame = window.frame.as_ref()?;
+            let top = u16::from(app.status_row_shown() && screen.1 > 1);
+            if (frame.width, frame.height) != (screen.0, screen.1 - top) {
+                return None;
+            }
+            (picture, (0, top), window.graphics.found)
+        }
+        Screen::Panels => quick_view_picture(app)?,
+        _ => return None,
+    };
     let protocol = match picture.protocol {
-        GRAPHICS_NONE => window.graphics.found,
+        GRAPHICS_NONE => found,
         given => given,
     };
     if protocol == GRAPHICS_NONE {
         return None;
     }
-    let at = (picture.at.0, picture.at.1 + top);
+    let at = (picture.at.0 + origin.0, picture.at.1 + origin.1);
     let backdrop = buffer.cell(at).map_or([0, 0, 0], |cell| rgb_of(cell.bg));
     Some(Wanted {
         picture: picture.clone(),
@@ -176,6 +183,25 @@ pub fn wanted(app: &App, buffer: &Buffer) -> Option<Wanted> {
             backdrop,
         },
     })
+}
+
+/// The quick view's picture in real pixels (API 20, U8b), its frame's first cell on the screen and the
+/// protocol found: the plugin's frame drawn inside the quick view's frame, above its separator and name
+/// (`ui::quick_view`'s rows), of the size it was drawn for.
+fn quick_view_picture(app: &App) -> Option<(&Picture, (u16, u16), u32)> {
+    let view = app.quick_view.as_ref()?;
+    let crate::app::Showing::Plugin { shown, .. } = &view.shown.as_ref()?.what else {
+        return None;
+    };
+    let picture = shown.picture.as_ref()?;
+    let frame = shown.frame.as_ref()?;
+    let area = app.mouse.areas[view.side.index()].as_ref()?;
+    let rows = (area.width.saturating_sub(2), area.height.saturating_sub(4));
+    if (frame.width, frame.height) != rows {
+        return None;
+    }
+    let found = app.plugin_windows.graphics.found;
+    Some((picture, (area.x + 1, area.y + 1), found))
 }
 
 /// A picture's rows of pixels shown when its last cell row is the screen's last: sixel's cursor moving

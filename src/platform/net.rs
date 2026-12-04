@@ -53,8 +53,29 @@ pub fn status_error(status: u32) -> io::Error {
         "The server answered with the status {0}."
     )
     .fill(&[&status]);
-    io::Error::other(text)
+    io::Error::other(StatusError { status, text })
 }
+
+/// The status of [`status_error`]'s error; none for any other error.
+pub fn status_of(error: &io::Error) -> Option<u32> {
+    let status = error.get_ref()?.downcast_ref::<StatusError>()?;
+    Some(status.status)
+}
+
+/// A server's answer other than 2xx: its status, and the text told.
+#[derive(Debug)]
+struct StatusError {
+    status: u32,
+    text: String,
+}
+
+impl std::fmt::Display for StatusError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.text)
+    }
+}
+
+impl std::error::Error for StatusError {}
 
 /// A URL's parts as a connection takes them.
 #[derive(Debug, PartialEq, Eq)]

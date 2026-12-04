@@ -26,7 +26,7 @@ fn app_with(temp: &tempfile::TempDir, text: &str) -> App {
         program,
         settings: temp.path().join("settings"),
     };
-    crate::lang::start("English", "English", place, "en");
+    crate::lang::start("English", "English", place);
     App::new(temp.path(), 100, 40, &Settings::default())
 }
 
@@ -149,7 +149,7 @@ fn shift_f2_lists_the_plugins_help_and_enter_opens_one() {
     };
     for name in ["hlpzeta", "hlpalign", "hlpquiet", "hlpbare"] {
         let manifest =
-            format!(r#"{{"name": "{name}", "version": "1", "api": 19, "library": "probe"}}"#);
+            format!(r#"{{"name": "{name}", "version": "1", "api": 20, "library": "probe"}}"#);
         install_probe(&plugins, name, &manifest);
     }
     help("hlpzeta", ".PluginContents=Zeta plugin");

@@ -18,7 +18,7 @@ fn the_window_has_fars_frame_title_lines_colours_and_key_bar() {
         program,
         settings: temp.path().join("settings"),
     };
-    crate::lang::start("English", "English", place, "en");
+    crate::lang::start("English", "English", place);
     let mut app = App::new(temp.path(), 60, 20, &Settings::default());
     app.execute(Command::Help);
     let mut terminal = Terminal::new(TestBackend::new(60, 20)).unwrap();

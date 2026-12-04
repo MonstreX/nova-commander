@@ -21,7 +21,7 @@ fn app() -> (tempfile::TempDir, App) {
         program: shipped(),
         settings: temp.path().join("settings"),
     };
-    crate::lang::start("English", "English", place, "en");
+    crate::lang::start("English", "English", place);
     let app = App::new(temp.path(), 100, 40, &Settings::default());
     (temp, app)
 }

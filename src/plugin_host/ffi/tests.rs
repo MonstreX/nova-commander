@@ -308,6 +308,7 @@ unsafe extern "C" fn no_view(
     _width: u32,
     _height: u32,
     _cells: *mut nc_plugin_api::NcCell,
+    _pixels: *mut nc_plugin_api::NcViewPixels,
 ) -> i32 {
     nc_plugin_api::VIEW_PASS
 }
