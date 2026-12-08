@@ -147,7 +147,7 @@ pub use tasks::{
     end_process, process_alive, process_folder, process_image, processes, switch_to_window,
     task_windows, terminate_process,
 };
-pub use text::fuzzy_fold;
+pub use text::{console_cell, fuzzy_fold};
 pub use thread_io::break_thread_io;
 pub use trash::move_to_trash;
 pub use vhd::{detach_virtual_disk, virtual_disk_file};

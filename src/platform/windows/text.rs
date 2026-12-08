@@ -4,6 +4,7 @@
 use windows_sys::Win32::Globalization::{
     C3_ALPHA, C3_DIACRITIC, C3_LEXICAL, C3_NONSPACING, C3_VOWELMARK, CT_CTYPE3, FoldStringW,
     GetStringTypeW, MAP_COMPOSITE, MAP_EXPAND_LIGATURES, MAP_FOLDCZONE, MAP_FOLDDIGITS,
+    NormalizationC, NormalizeString,
 };
 
 /// FAR's `normalize` of its fuzzy search: "Ĝŕžèģōŗż" is "Grzegorz", "ß" "ss", "①" "1"; `text` as it is
@@ -57,6 +58,57 @@ fn fold(source: &[u16], flags: u32) -> Option<Vec<u16>> {
     Some(folded)
 }
 
+/// The text a console's cell is written with for `symbol`, a letter and its combining marks: Windows'
+/// console gives every unit of a written text a cell of its own, so "и" + U+0306 took two cells and
+/// shifted the rest of its row (the owner's friend 2026-12-08, a file named "ВнешнийОтчет1.erf").
+/// The letter composed (Unicode's NFC: "й"); its first character where no letter composes it. None:
+/// `symbol` is one character and written as it is.
+pub fn console_cell(symbol: &str) -> Option<String> {
+    let mut chars = symbol.chars();
+    let first = chars.next()?;
+    chars.next()?;
+    let composed = composed(symbol).unwrap_or_default();
+    let mut composed_chars = composed.chars();
+    match (composed_chars.next(), composed_chars.next()) {
+        (Some(only), None) => Some(only.to_string()),
+        _ => Some(first.to_string()),
+    }
+}
+
+/// `text` in Unicode's composed form (NFC); none when the system cannot compose it.
+fn composed(text: &str) -> Option<String> {
+    let wide: Vec<u16> = text.encode_utf16().collect();
+    let length = i32::try_from(wide.len()).ok()?;
+    // SAFETY: `wide` holds `length` units; no buffer is passed, only the size is asked.
+    let size = unsafe {
+        NormalizeString(
+            NormalizationC,
+            wide.as_ptr(),
+            length,
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    let room = usize::try_from(size).ok().filter(|&room| room > 0)?;
+    let mut out = vec![0u16; room];
+    // SAFETY: `wide` holds `length` units, `out` room for `size` units.
+    let written = unsafe {
+        NormalizeString(
+            NormalizationC,
+            wide.as_ptr(),
+            length,
+            out.as_mut_ptr(),
+            size,
+        )
+    };
+    out.truncate(
+        usize::try_from(written)
+            .ok()
+            .filter(|&written| written > 0)?,
+    );
+    Some(String::from_utf16_lossy(&out))
+}
+
 fn character_types(text: &[u16]) -> Option<Vec<u16>> {
     let length = i32::try_from(text.len()).ok()?;
     let mut types = vec![0u16; text.len()];
@@ -76,5 +128,27 @@ mod tests {
         assert_eq!(fuzzy_fold("ßß"), "ssss");
         assert_eq!(fuzzy_fold("⓪①②"), "012");
         assert_eq!(fuzzy_fold(""), "");
+    }
+
+    #[test]
+    fn a_console_cell_is_one_character_composed_where_it_can_be() {
+        assert_eq!(
+            console_cell("\u{438}\u{306}").as_deref(),
+            Some("\u{439}"),
+            "й"
+        );
+        assert_eq!(console_cell("e\u{301}").as_deref(), Some("\u{e9}"), "é");
+        assert_eq!(
+            console_cell("q\u{301}").as_deref(),
+            Some("q"),
+            "no letter composes it: its first"
+        );
+        assert_eq!(
+            console_cell("\u{2764}\u{fe0f}").as_deref(),
+            Some("\u{2764}")
+        );
+        assert_eq!(console_cell("x"), None, "one character as it is");
+        assert_eq!(console_cell("\u{439}"), None);
+        assert_eq!(console_cell(""), None);
     }
 }

@@ -134,8 +134,9 @@ fn a_newer_release_is_told_with_its_notes_and_update_offered() {
         folder_item.join(" "),
         format!("\u{221A} The program's folder can be written: {folder}")
     );
+    let (text, _) = update_form::text_widths(app.layout.width);
     assert!(
-        lines.iter().all(|line| line.chars().count() <= WIDTH),
+        lines.iter().all(|line| line.chars().count() <= text),
         "{lines:?}"
     );
     assert_eq!(
@@ -377,12 +378,9 @@ fn a_package_that_cannot_be_checked_is_not_installed_and_said() {
         .position(|line| line.starts_with("\u{D7} Checksum (SHA-256)"))
         .unwrap();
     assert_eq!(
-        lines[at..at + 2],
-        [
-            "\u{D7} Checksum (SHA-256): the release gives none, so the download cannot",
-            "  be checked"
-        ],
-        "wrapped to the dialog, its next line under the text"
+        lines[at],
+        "\u{D7} Checksum (SHA-256): the release gives none, so the download cannot be checked",
+        "one line in the window of a screen of 100 (86 columns of text)"
     );
     assert!(
         lines.contains(
@@ -425,14 +423,9 @@ fn notes_read_without_markdown_joined_and_wrapped() {
             "after a heading",
         ]
     );
-    assert_eq!(note_lines("## What's new"), ["What's new"]);
-    assert_eq!(note_lines("> **Alpha.** Rough"), ["Alpha. Rough"]);
-    assert_eq!(note_lines("* `F8` switches"), ["- F8 switches"]);
-    assert_eq!(
-        note_lines("See [CHANGELOG.md](https://example.com/CHANGELOG.md) for [all](x)."),
-        ["See CHANGELOG.md for all."],
-        "markdown's links as their texts (the page's link is the window's)"
-    );
+    assert_eq!(note_lines("## What's new", WIDTH), ["What's new"]);
+    assert_eq!(note_lines("> **Alpha.** Rough", WIDTH), ["Alpha. Rough"]);
+    assert_eq!(note_lines("* `F8` switches", WIDTH), ["- F8 switches"]);
     assert_eq!(
         link_texts("[not a link] and (this)"),
         "[not a link] and (this)"
@@ -444,13 +437,13 @@ fn notes_read_without_markdown_joined_and_wrapped() {
     );
     assert_eq!(numbered("10. Done"), Some(4));
     assert_eq!(numbered("1.5 MB"), None);
-    let step = note_lines(&format!("2. {}", "word ".repeat(30)));
+    let step = note_lines(&format!("2. {}", "word ".repeat(30)), WIDTH);
     assert!(
         step[1].starts_with("   word"),
         "under the item's text: {step:?}"
     );
     let long = format!("- {}", "word ".repeat(30));
-    let lines = note_lines(&long);
+    let lines = note_lines(&long, WIDTH);
     assert_eq!(lines.len(), 3, "{lines:?}");
     assert!(lines[0].starts_with("- word"), "{lines:?}");
     assert!(lines[1].starts_with("  word"), "under the item's text");
@@ -461,7 +454,7 @@ fn notes_read_without_markdown_joined_and_wrapped() {
 fn long_notes_scroll_in_a_list_that_fits_the_screen() {
     use crate::app::form::Control;
     let notes: String = (1..=40).map(|n| format!("- line {n}\n")).collect();
-    let all = note_list(&notes);
+    let all = note_list(&notes, WIDTH);
     assert_eq!(all.len(), 40, "none cut");
     assert_eq!(all[39], "- line 40");
     let shown = Shown {
@@ -596,3 +589,5 @@ fn the_daily_check_waits_for_the_dialog_in_front() {
     let (_, lines, ..) = shown(&app);
     assert!(lines[0].contains("99.0.0 is available"), "{lines:?}");
 }
+#[path = "updates_more_tests.rs"]
+mod more;

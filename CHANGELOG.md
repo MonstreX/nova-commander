@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-alpha.15 - 2026-12-08
+
+- **Updates**: the release's notes are wrapped to the width their list shows, so no line ends cut off
+  with `»`; the window is as wide as the screen allows, up to 100 columns.
+- A file name with a letter written as a base letter and a combining mark (such as "й" as
+  "и" + U+0306) no longer shifts the rest of its screen row in the Windows console: the letter is
+  shown composed, and the panels' frames stay in place.
+
 ## 0.1.0-alpha.14 - 2026-12-04
 
 - **Updates**: the window shows the release's notes in a list of their own that scrolls (Tab or the

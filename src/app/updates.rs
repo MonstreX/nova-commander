@@ -21,8 +21,8 @@ use crate::update::{self, Release, ready};
 /// How an update ended, sent by its work.
 pub(super) type Outcome = mpsc::Receiver<(io::Result<()>, Release)>;
 
-/// The width the updater's texts are wrapped to (the window's text columns).
-const WIDTH: usize = update_form::TEXT;
+/// The width an updater's error is wrapped to.
+const WIDTH: usize = 70;
 
 /// The updater's windows' title.
 fn title() -> &'static str {
@@ -172,7 +172,8 @@ impl App {
                 ..
             }) => self.offer_update(release, 0),
             Ok(update::Checked { newer: None, this }) => {
-                self.show_update_form(newest_shown(this.as_ref()), None, 0);
+                let shown = newest_shown(this.as_ref(), self.layout.width);
+                self.show_update_form(shown, None, 0);
             }
         }
     }
@@ -182,23 +183,24 @@ impl App {
     pub(super) fn offer_update(&mut self, release: Release, focused: usize) {
         let program = program_dir();
         let checks = ready::checks(&release, program.as_deref());
+        let (text, notes) = update_form::text_widths(self.layout.width);
         let mut report = vec![msg!(UpdReadyTitle, "Before the update:").to_string()];
         for check in &checks {
             let mark = if check.met { "\u{221A} " } else { "\u{D7} " };
-            report.extend(hanging(mark, &check.text));
+            report.extend(hanging(mark, &check.text, text));
         }
         let met = ready::all_met(&checks);
         if !met {
-            let text = msg!(
+            let told = msg!(
                 UpdNotReady,
                 "The update cannot be installed until the items marked \u{D7} are put right."
             );
-            report.extend(wrapped(&text, WIDTH));
+            report.extend(wrapped(&told, text));
         }
         let shown = Shown {
-            head: release_lines(&release),
+            head: release_lines(&release, text),
             report,
-            notes: note_list(&release.notes),
+            notes: note_list(&release.notes, notes),
             url: page_of(&release.version.to_string()),
             update: met,
         };
@@ -336,10 +338,10 @@ impl App {
     }
 }
 
-/// `text` wrapped to [`WIDTH`] after `mark` ("- ", "\u{221A} "), its next lines indented as far.
-fn hanging(mark: &str, text: &str) -> Vec<String> {
+/// `text` wrapped to `width` after `mark` ("- ", "\u{221A} "), its next lines indented as far.
+fn hanging(mark: &str, text: &str, width: usize) -> Vec<String> {
     let indent = " ".repeat(mark.chars().count());
-    let width = WIDTH.saturating_sub(indent.len());
+    let width = width.saturating_sub(indent.len());
     (wrapped(text, width).into_iter().enumerate())
         .map(|(at, line)| match at {
             0 => format!("{mark}{line}"),
@@ -349,19 +351,19 @@ fn hanging(mark: &str, text: &str) -> Vec<String> {
 }
 
 /// A notes' line as it reads in the dialog: markdown's marks dropped (`**`, `` ` ``, a heading's `#`s,
-/// a quote's `>`), a list's item kept with its `- `, all wrapped.
-fn note_lines(line: &str) -> Vec<String> {
+/// a quote's `>`), a list's item kept with its `- `, all wrapped to `width`.
+fn note_lines(line: &str, width: usize) -> Vec<String> {
     let plain = link_texts(&line.replace("**", "").replace('`', ""));
     let plain = plain.trim_start_matches('#').trim_start_matches('>').trim();
     if let Some(number) = numbered(plain) {
-        return hanging(&plain[..number], &plain[number..]);
+        return hanging(&plain[..number], &plain[number..], width);
     }
     match plain
         .strip_prefix("- ")
         .or_else(|| plain.strip_prefix("* "))
     {
-        Some(item) => hanging("- ", item),
-        None => wrapped(plain, WIDTH),
+        Some(item) => hanging("- ", item, width),
+        None => wrapped(plain, width),
     }
 }
 
@@ -419,14 +421,14 @@ fn numbered(line: &str) -> Option<usize> {
     (digits > 0 && line[digits..].starts_with(". ")).then_some(digits + 2)
 }
 
-/// A newer release told: its version and this one's, the day it was released.
-fn release_lines(release: &Release) -> Vec<String> {
+/// A newer release told in lines of `width`: its version and this one's, the day it was released.
+fn release_lines(release: &Release, width: usize) -> Vec<String> {
     let available = msg!(
         UpdAvailable,
         "Nova Commander {0} is available (this one is {1})."
     )
     .fill(&[&release.version, &update::this_version()]);
-    let mut lines = wrapped(&available, WIDTH);
+    let mut lines = wrapped(&available, width);
     lines.extend(released_on(release.published.as_deref()));
     lines
 }
@@ -438,16 +440,17 @@ fn page_of(version: &str) -> String {
 
 /// This version the newest, told with what the releases say of it (U8j, the owner: "the date it was
 /// released and other useful information, even when installed"): its day, its notes, its page (all
-/// the releases' when the releases do not list it).
-fn newest_shown(this: Option<&update::release::Published>) -> Shown {
+/// the releases' when the releases do not list it), for a screen of `columns`.
+fn newest_shown(this: Option<&update::release::Published>, columns: u16) -> Shown {
+    let (width, notes) = update_form::text_widths(columns);
     let text = msg!(UpdNewest, "Nova Commander {0} is the newest version.")
         .fill(&[&update::this_version()]);
-    let mut head = wrapped(&text, WIDTH);
+    let mut head = wrapped(&text, width);
     head.extend(this.and_then(|this| released_on(this.date.as_deref())));
     Shown {
         head,
         report: Vec::new(),
-        notes: this.map(|this| note_list(&this.notes)).unwrap_or_default(),
+        notes: (this.map(|this| note_list(&this.notes, notes))).unwrap_or_default(),
         url: this.map_or_else(
             || format!("{}/releases", update::WEB),
             |this| page_of(&this.version.to_string()),
@@ -461,10 +464,10 @@ fn released_on(day: Option<&str>) -> Option<String> {
     day.map(|day| msg!(UpdReleasedOn, "Released on {0}.").fill(&[&day]))
 }
 
-/// The notes' lines as text, all of them (the window's list scrolls through them).
-fn note_list(notes: &str) -> Vec<String> {
+/// The notes' lines as text of `width`, all of them (the window's list scrolls through them).
+fn note_list(notes: &str, width: usize) -> Vec<String> {
     (paragraphs(notes).iter())
-        .flat_map(|paragraph| note_lines(paragraph))
+        .flat_map(|paragraph| note_lines(paragraph, width))
         .collect()
 }
 

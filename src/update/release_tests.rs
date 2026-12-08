@@ -181,3 +181,56 @@ fn a_github_time_gives_its_day() {
     assert_eq!(day_of("2026/12/04"), None);
     assert_eq!(day_of("20261204"), None, "too short");
 }
+
+#[test]
+fn a_day_needs_every_digit_and_both_dashes() {
+    let day = "2026-12-04T06:55:00Z";
+    for at in [0, 1, 2, 3, 5, 6, 8, 9] {
+        let mut broken = day.as_bytes().to_vec();
+        broken[at] = b'x';
+        let broken = String::from_utf8(broken).unwrap();
+        assert_eq!(day_of(&broken), None, "no digit at {at}: {broken}");
+    }
+    assert_eq!(day_of("2026/12-04"), None, "the first dash");
+    assert_eq!(day_of("2026-12/04"), None, "the second dash");
+    assert_eq!(day_of("2026-12-0"), None, "nine characters");
+    assert_eq!(day_of("2026-12-04").as_deref(), Some("2026-12-04"));
+}
+
+#[test]
+fn a_newer_releases_day_is_told_from_its_published_time() {
+    let list = br#"[
+        {"tag_name": "v2.0.0", "published_at": "2026-12-04T06:55:00Z",
+         "assets": [{"name": "nc-windows-x64.zip", "size": 5,
+                     "browser_download_url": "https://example.com/nc-windows-x64.zip"}]},
+        {"tag_name": "v1.5.0", "published_at": "soon",
+         "assets": [{"name": "nc-windows-x64.zip", "size": 5,
+                     "browser_download_url": "https://example.com/nc-windows-x64.zip"}]}
+    ]"#;
+    let found = newest(list, &Version::new(1, 0, 0), WINDOWS)
+        .unwrap()
+        .unwrap();
+    assert_eq!(found.version, Version::new(2, 0, 0));
+    assert_eq!(found.published.as_deref(), Some("2026-12-04"));
+    let only = br#"[{"tag_name": "v1.5.0", "published_at": "soon",
+         "assets": [{"name": "nc-windows-x64.zip", "size": 5,
+                     "browser_download_url": "https://example.com/nc-windows-x64.zip"}]}]"#;
+    let found = newest(only, &Version::new(1, 0, 0), WINDOWS)
+        .unwrap()
+        .unwrap();
+    assert_eq!(found.published, None, "a time that is no day");
+}
+
+#[test]
+fn this_versions_entry_is_found_with_or_without_its_v() {
+    let list = br#"[
+        {"tag_name": "1.3.0", "body": "no v"},
+        {"tag_name": "nightly", "body": "no version"},
+        {"tag_name": "v1.2.0"}
+    ]"#;
+    let found = published(list, &Version::new(1, 3, 0)).unwrap().unwrap();
+    assert_eq!(found.notes, "no v");
+    assert_eq!(found.version, Version::new(1, 3, 0));
+    let bare = published(list, &Version::new(1, 2, 0)).unwrap().unwrap();
+    assert_eq!(bare.notes, "", "no body: no notes");
+}

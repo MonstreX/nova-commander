@@ -433,6 +433,35 @@ fn the_console_window_shows_and_takes_away_its_picture() {
     assert!(out.is_empty(), "no escapes: {out:?}");
 }
 
+#[test]
+fn the_quick_views_picture_goes_by_its_own_protocol_else_by_the_one_found() {
+    use crate::app::Showing;
+    let buffer = Buffer::empty(ratatui::layout::Rect::new(0, 0, 100, 30));
+    let (_temp, mut own) = quick_view_app((48, 16));
+    let picture = |app: &mut crate::app::App| {
+        let shown = app.quick_view.as_mut().unwrap().shown.as_mut().unwrap();
+        let Showing::Plugin { shown, .. } = &mut shown.what else {
+            panic!("no plugin's");
+        };
+        shown.picture.as_mut().unwrap().protocol = GRAPHICS_SIXEL;
+    };
+    picture(&mut own);
+    let wanted = super::wanted(&own, &buffer).unwrap();
+    assert_eq!(wanted.place.protocol, GRAPHICS_SIXEL, "the plugin's own");
+
+    let (_temp, mut none) = quick_view_app((48, 16));
+    none.plugin_windows.graphics.found = GRAPHICS_NONE;
+    assert!(
+        super::wanted(&none, &buffer).is_none(),
+        "no protocol at all: the cells only"
+    );
+    picture(&mut none);
+    assert!(
+        super::wanted(&none, &buffer).is_some(),
+        "the plugin named one"
+    );
+}
+
 /// The panels with a quick view on the right whose plugin drew a frame of `frame` cells and a picture
 /// at its cell (1, 2); the right panel's area at (50, 1), 50 x 20.
 fn quick_view_app(frame: (u16, u16)) -> (tempfile::TempDir, crate::app::App) {
@@ -498,6 +527,12 @@ fn the_quick_views_picture_lies_in_its_inner_area() {
     assert!(
         super::wanted(&covered, &buffer).is_none(),
         "a dialog over it"
+    );
+
+    let (_temp, shorter) = quick_view_app((48, 15));
+    assert!(
+        super::wanted(&shorter, &buffer).is_none(),
+        "drawn for another height"
     );
 
     let (_temp, mut hidden) = quick_view_app((48, 16));

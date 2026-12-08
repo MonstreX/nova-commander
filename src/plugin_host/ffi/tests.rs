@@ -529,3 +529,7 @@ mod disk_files;
 #[cfg(windows)]
 #[path = "transfer_calls_tests.rs"]
 mod transfer_calls;
+
+#[cfg(windows)]
+#[path = "view_calls_tests.rs"]
+mod view_calls;

@@ -54,6 +54,60 @@ fn a_work_folder_already_there_is_kept_by_the_probe() {
 }
 
 #[test]
+fn an_empty_work_folder_already_there_is_kept_too() {
+    let temp = tempfile::tempdir().unwrap();
+    let folder = temp.path().join(install::FOLDER);
+    fs::create_dir_all(&folder).unwrap();
+    assert!(all_met(&checks(&release(1, Some("ab")), Ok(temp.path()))));
+    assert!(folder.is_dir(), "not the probe's own: left as it was");
+    assert_eq!(fs::read_dir(&folder).unwrap().count(), 0, "the probe gone");
+}
+
+#[test]
+fn each_unit_starts_at_its_own_size() {
+    assert_eq!(size_text(1536), "1.5 KB");
+    assert_eq!(size_text((1 << 20) - 1), "1023.9 KB");
+    assert_eq!(size_text(1 << 20), "1.0 MB");
+    assert_eq!(size_text((1 << 30) - 1), "1023.9 MB");
+    assert_eq!(size_text(1 << 30), "1.0 GB");
+}
+
+#[test]
+fn the_space_asked_is_four_times_the_package() {
+    let temp = tempfile::tempdir().unwrap();
+    let space = space_check(temp.path(), 1 << 20);
+    assert!(space.text.contains("about 4.0 MB needed"), "{}", space.text);
+    assert!(
+        space.met,
+        "a temporary folder's disk has 4 MB: {}",
+        space.text
+    );
+}
+
+#[test]
+fn every_item_is_told_in_its_order_met_or_not() {
+    let temp = tempfile::tempdir().unwrap();
+    let checks = checks(&release(2048, None), Ok(temp.path()));
+    let met: Vec<bool> = checks.iter().map(|check| check.met).collect();
+    assert_eq!(met, [true, false, true, true], "{checks:?}");
+    assert_eq!(
+        checks[0].text,
+        "Package for this system: nova-commander-9.0.0-windows-x64.zip (2.0 KB)"
+    );
+    assert!(
+        checks[2]
+            .text
+            .starts_with("The program's folder can be written")
+    );
+    assert!(
+        checks[3].text.starts_with("Free space: "),
+        "{}",
+        checks[3].text
+    );
+    assert!(all_met(&[]), "nothing asked: nothing missing");
+}
+
+#[test]
 fn a_release_without_a_checksum_is_not_offered_and_says_why() {
     let temp = tempfile::tempdir().unwrap();
     let checks = checks(&release(1024, None), Ok(temp.path()));

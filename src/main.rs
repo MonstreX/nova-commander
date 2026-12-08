@@ -306,6 +306,7 @@ fn draw(
     let mut wanted = None;
     let drawn = terminal.draw(|frame| {
         ui::draw(frame, app);
+        ui::console_cells(frame.buffer_mut());
         if app.console_palette {
             ui::theme::console_palette().paint_exact(frame.buffer_mut());
         }

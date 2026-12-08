@@ -139,6 +139,112 @@ fn another_failure_of_the_api_is_told_as_it_is() {
 }
 
 #[test]
+fn the_web_pages_tell_this_versions_notes_besides_the_newer_one() {
+    if net::RELEASE_PACKAGE.is_none() {
+        return;
+    }
+    let (_address, source) = server("403 Forbidden", true);
+    let checked = check(&source, &semver::Version::new(1, 0, 0), &|| false).unwrap();
+    assert_eq!(
+        checked.this,
+        Some(release::Published {
+            version: semver::Version::new(1, 0, 0),
+            date: None,
+            notes: "One.".to_string(),
+        }),
+        "this version's own entry"
+    );
+    let newer = checked.newer.unwrap();
+    assert_eq!(newer.version, semver::Version::new(9, 0, 0));
+    assert_eq!(newer.published, None, "the feed told no day");
+
+    let (_address, source) = server("429 Too Many Requests", true);
+    let newest = check(&source, &semver::Version::new(9, 0, 0), &|| false).unwrap();
+    assert_eq!(newest.newer, None);
+    assert_eq!(
+        newest.this.map(|this| this.notes),
+        Some("Nine & more.".to_string()),
+        "the newest's own notes"
+    );
+}
+
+#[test]
+fn a_files_page_without_this_systems_package_is_no_newer_release_and_no_error() {
+    if net::RELEASE_PACKAGE.is_none() {
+        return;
+    }
+    let other = "<li class=\"Box-row\"><a href=\"/web/releases/download/v9.0.0/nova-commander-9.0.0-other.pkg\">p</a>\
+                 <span>sha256:00</span><span>1 KB</span></li>";
+    let routes = vec![
+        ("/releases".to_string(), "403 Forbidden", b"[]".to_vec()),
+        ("/web/releases.atom".to_string(), "200 OK", feed()),
+        (
+            "/web/releases/expanded_assets/v9.0.0".to_string(),
+            "200 OK",
+            other.as_bytes().to_vec(),
+        ),
+    ];
+    let address = serve_answers(routes);
+    let source = Source {
+        api: format!("{address}/releases"),
+        web: format!("{address}/web"),
+    };
+    let checked = check(&source, &semver::Version::new(2, 0, 0), &|| false).unwrap();
+    assert_eq!(checked, Checked::default(), "nothing for this system");
+}
+
+#[test]
+fn a_feed_that_is_no_feed_is_told_with_githubs_limit() {
+    if net::RELEASE_PACKAGE.is_none() {
+        return;
+    }
+    let routes = vec![
+        (
+            "/releases".to_string(),
+            "429 Too Many Requests",
+            b"[]".to_vec(),
+        ),
+        (
+            "/web/releases.atom".to_string(),
+            "200 OK",
+            b"<html>sign in</html>".to_vec(),
+        ),
+    ];
+    let address = serve_answers(routes);
+    let source = Source {
+        api: format!("{address}/releases"),
+        web: format!("{address}/web"),
+    };
+    let text = check(&source, &semver::Version::new(2, 0, 0), &|| false)
+        .unwrap_err()
+        .to_string();
+    assert!(text.contains("status 429"), "{text}");
+    assert!(text.contains("not a releases' feed"), "{text}");
+}
+
+#[test]
+fn an_api_that_answers_is_read_without_the_pages() {
+    if net::RELEASE_PACKAGE.is_none() {
+        return;
+    }
+    let list = r#"[{"tag_name": "v1.0.0", "body": "API's notes", "published_at": "2026-12-01T00:00:00Z"}]"#;
+    let routes = vec![
+        ("/releases".to_string(), "200 OK", list.as_bytes().to_vec()),
+        ("/web/releases.atom".to_string(), "200 OK", feed()),
+    ];
+    let address = serve_answers(routes);
+    let source = Source {
+        api: format!("{address}/releases"),
+        web: format!("{address}/web"),
+    };
+    let checked = check(&source, &semver::Version::new(1, 0, 0), &|| false).unwrap();
+    assert_eq!(checked.newer, None, "the API lists nothing newer");
+    let this = checked.this.unwrap();
+    assert_eq!(this.notes, "API's notes", "not the feed's \"One.\"");
+    assert_eq!(this.date.as_deref(), Some("2026-12-01"));
+}
+
+#[test]
 fn a_stop_while_reading_the_pages_is_a_stop() {
     if net::RELEASE_PACKAGE.is_none() {
         return;

@@ -7,12 +7,24 @@ use super::form::{Control, Form, Item, ListBox, ListLine};
 use super::line_input::LineInput;
 use crate::lang::msg;
 
-/// The window's width at most; its texts are wrapped to [`TEXT`].
-pub(super) const WIDTH: u16 = 80;
-/// The columns of a text line inside the window (from column 5 to 5 before its right side).
-pub(super) const TEXT: usize = 70;
+/// The window's width at most (the owner's friend 2026-12-08: the notes were cut where the window had
+/// room to spare; a wider window reads them in fewer lines).
+pub(super) const WIDTH: u16 = 100;
 
-/// What the window shows: lines already wrapped to [`TEXT`].
+/// The window's width on a screen of `columns`: two columns each side, 40 at least.
+fn window_width(columns: u16) -> u16 {
+    WIDTH.min(columns.saturating_sub(4)).max(40)
+}
+
+/// The columns a text line takes inside the window on a screen of `columns` (from the window's column
+/// 5 to 5 before its right side), and a notes' line in its list (less its frames and its mark's
+/// column; the scroll bar is on the right frame).
+pub(super) fn text_widths(columns: u16) -> (usize, usize) {
+    let text = usize::from(window_width(columns) - 10);
+    (text, text - 3)
+}
+
+/// What the window shows: lines already wrapped to [`text_widths`].
 #[derive(Debug, Clone, Default)]
 pub(super) struct Shown {
     pub head: Vec<String>,
@@ -34,7 +46,7 @@ pub struct Buttons {
 
 /// The window for `shown` on a screen of `screen` cells.
 pub(super) fn form(title: &str, shown: &Shown, screen: (u16, u16)) -> (Form, Buttons) {
-    let width = WIDTH.min(screen.0.max(40));
+    let width = window_width(screen.0);
     let inner = width.saturating_sub(10);
     let mut items = Vec::new();
     let mut y = 2u16;

@@ -5,6 +5,7 @@ mod bars;
 mod centred_menu;
 mod columns;
 mod completion;
+mod console_cells;
 mod dialog;
 mod dialog_place;
 mod drive_locations;
@@ -54,6 +55,8 @@ use ratatui::layout::{Position, Rect};
 
 use crate::app::{App, Command, MainView, Overlay, Screen, panel_widths};
 use crate::terminal::UserScreen;
+
+pub use console_cells::console_cells;
 
 pub fn draw(frame: &mut Frame, app: &mut App) {
     vmenu::show_scrollbars(app.prefs.dialogs.menu_scrollbar);

@@ -214,3 +214,129 @@ fn entities_named_and_numbered_become_characters() {
     );
     assert_eq!(unescape("&amp;lt;"), "&lt;", "once");
 }
+
+#[test]
+fn an_entity_is_read_up_to_its_tenth_character_and_nbsp_is_a_space() {
+    assert_eq!(
+        unescape("&#x0000041;"),
+        "A",
+        "its `;` the tenth character after `&`"
+    );
+    assert_eq!(
+        unescape("&#x00000041;"),
+        "&#x00000041;",
+        "its `;` past the tenth: no entity"
+    );
+    assert_eq!(unescape("a&nbsp;b"), "a b");
+    assert_eq!(unescape("&#xD800;"), "&#xD800;", "no character: kept");
+    assert_eq!(unescape("&#65;&#x42;"), "AB");
+}
+
+#[test]
+fn every_blocks_end_parts_it_from_the_next() {
+    let html = "<h1>A</h1><h2>B</h2><h3>C</h3><h4>D</h4><h5>E</h5><h6>F</h6>\
+                <ol><li>G</li></ol><blockquote>H</blockquote><pre>I</pre>\
+                <ul><li class=\"x\">J</li></ul><link>K<p>L</p>M";
+    assert_eq!(
+        text_of_html(html),
+        "A\nB\nC\nD\nE\nF\n- G\nH\nI\n- J\nKL\nM",
+        "an item with attributes marked too; a tag that only starts with `li` is no item"
+    );
+}
+
+#[test]
+fn notes_entities_are_undone_after_the_tags_are_dropped() {
+    assert_eq!(
+        text_of_html("<p>1 &lt; 2 &amp;&amp; &lt;b&gt;</p>"),
+        "1 < 2 && <b>",
+        "an escaped `<` is text, not a tag"
+    );
+}
+
+#[test]
+fn blank_lines_are_one_at_most_none_at_either_end_and_lines_lose_trailing_spaces() {
+    assert_eq!(text_of_html("\n\n<p>a  </p>\n\n\n<p>b</p>\n\n"), "a\n\nb");
+    assert_eq!(text_of_html("one\n  two  \n"), "one\n  two");
+    assert_eq!(text_of_html(""), "");
+}
+
+#[test]
+fn an_entry_without_notes_has_none_and_keeps_its_tag() {
+    let all = entries(FEED.as_bytes()).unwrap();
+    let tags: Vec<&str> = all.iter().map(|entry| entry.tag.as_str()).collect();
+    assert_eq!(
+        tags,
+        ["v0.1.0-alpha.11", "v0.1.0-alpha.12", "v0.1.0-alpha.9"],
+        "in the feed's order"
+    );
+    assert_eq!(all[2].notes, "", "no <content>");
+    assert_eq!(all[2].date, None);
+    assert_eq!(
+        all[1].notes, "Twelve.",
+        "its own, not the next entry's (none)"
+    );
+}
+
+#[test]
+fn the_newest_of_several_above_is_the_highest_wherever_it_stands() {
+    let entry = |tag: &str| {
+        format!("<entry><link href=\"https://github.com/o/r/releases/tag/{tag}\"/></entry>")
+    };
+    let feed = format!(
+        "<feed>{}{}{}</feed>",
+        entry("v2.0.0"),
+        entry("v3.0.0"),
+        entry("v2.5.0")
+    );
+    let newest = newest_entry(feed.as_bytes(), &version("1.0.0"))
+        .unwrap()
+        .unwrap();
+    assert_eq!(newest.version, version("3.0.0"));
+    let above = newest_entry(feed.as_bytes(), &version("2.9.9"))
+        .unwrap()
+        .unwrap();
+    assert_eq!(above.version, version("3.0.0"));
+    assert_eq!(
+        newest_entry(feed.as_bytes(), &version("3.0.0")).unwrap(),
+        None,
+        "this one itself is not newer"
+    );
+}
+
+#[test]
+fn a_rows_sum_is_its_first_true_one_and_never_another_rows() {
+    let good = "ab".repeat(32);
+    let row = format!(
+        "<li class=\"Box-row\"><a href=\"{DOWNLOADS}v1/p-windows-x64.zip\">p</a>\
+         <span>sha256:{}</span><span>sha256:{good}</span><span>1 KB</span></li>",
+        "z".repeat(64)
+    );
+    let asset = asset_of(&row, "-windows-x64.zip", "https://github.com", DOWNLOADS).unwrap();
+    assert_eq!(
+        asset.sha256.as_deref(),
+        Some(good.as_str()),
+        "64 characters that are no hex skipped"
+    );
+
+    let page = format!(
+        "<li class=\"Box-row\"><a href=\"{DOWNLOADS}v1/p-windows-x64.zip\">p</a><span>1 KB</span></li>\
+         <li class=\"Box-row\"><a href=\"{DOWNLOADS}v1/p-linux.tar.gz\">q</a>\
+         <span>sha256:{good}</span><span>2 KB</span></li>"
+    );
+    let asset = asset_of(&page, "-windows-x64.zip", "https://github.com", DOWNLOADS).unwrap();
+    assert_eq!(asset.sha256, None, "the next row's sum is not its own");
+    assert_eq!(asset.size, 2048, "its own row's size: 1 KB and one more");
+    let linux = asset_of(&page, "-linux.tar.gz", "https://github.com", DOWNLOADS).unwrap();
+    assert_eq!(linux.size, 3072);
+    assert_eq!(linux.name, "p-linux.tar.gz");
+}
+
+#[test]
+fn a_size_with_two_decimals_is_bounded_by_its_hundredth() {
+    assert_eq!(size_of("<span>1.25 KB</span>"), 1291, "(1.25 + 0.01) KB");
+    assert_eq!(
+        size_of("<span>v1 notes</span><span>3 KB</span>"),
+        4096,
+        "the first part that is a size"
+    );
+}

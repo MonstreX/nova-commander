@@ -51,6 +51,61 @@ fn the_largest_png_icon_is_found() {
 }
 
 #[test]
+fn an_icons_area_is_its_width_by_its_height() {
+    let tall = grey_png(3);
+    let square = grey_png(5);
+    for (width, height) in [(64u8, 8u8), (8, 64)] {
+        let mut file = icon_file(&[(0, tall.clone()), (32, square.clone())]);
+        // The first entry's own sides: 512 pixels, under the second's 1024.
+        file[6] = width;
+        file[7] = height;
+        assert_eq!(
+            largest_png(&file),
+            Some(square.as_slice()),
+            "{width} x {height} is less than 32 x 32"
+        );
+    }
+}
+
+#[test]
+fn a_cursor_file_is_read_and_other_kinds_are_not() {
+    let png = grey_png(4);
+    let mut cursor = icon_file(&[(16, png.clone())]);
+    cursor[2] = 2;
+    assert_eq!(largest_png(&cursor), Some(png.as_slice()), "a cursor's");
+    let mut other = icon_file(&[(16, png.clone())]);
+    other[2] = 3;
+    assert_eq!(largest_png(&other), None, "kind 3");
+    let mut high = icon_file(&[(16, png.clone())]);
+    high[3] = 1;
+    assert_eq!(largest_png(&high), None, "kind 257");
+    let mut reserved = icon_file(&[(16, png.clone())]);
+    reserved[1] = 1;
+    assert_eq!(largest_png(&reserved), None, "its reserved word not 0");
+    let mut first = icon_file(&[(16, png)]);
+    first[0] = 1;
+    assert_eq!(largest_png(&first), None);
+}
+
+#[test]
+fn an_entry_whose_data_runs_past_the_end_is_skipped() {
+    let png = grey_png(4);
+    let mut file = icon_file(&[(48, png.clone()), (16, png.clone())]);
+    // The first entry's size made one byte more than the file has.
+    let size = u32::try_from(file.len()).unwrap();
+    file[14..18].copy_from_slice(&size.to_le_bytes());
+    assert_eq!(
+        largest_png(&file),
+        Some(png.as_slice()),
+        "the second, whole one"
+    );
+    let mut far = icon_file(&[(16, png)]);
+    far[18..22].copy_from_slice(&u32::MAX.to_le_bytes());
+    far[14..18].copy_from_slice(&u32::MAX.to_le_bytes());
+    assert_eq!(largest_png(&far), None, "no overflow, no panic");
+}
+
+#[test]
 fn what_is_no_icon_or_has_no_png_gives_none() {
     assert_eq!(largest_png(b"GIF89a....."), None);
     assert_eq!(largest_png(&[0, 0, 1]), None, "too short");

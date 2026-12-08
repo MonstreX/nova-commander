@@ -36,6 +36,18 @@ use other as os;
 #[cfg(windows)]
 use windows as os;
 
+/// The text a console's cell is written with for the cell's `symbol` where the console would give it
+/// more cells than one: Windows' console, a letter and its combining marks (the letter composed). None:
+/// written as it is (the port's terminals put a letter's marks over it themselves).
+#[cfg(windows)]
+pub use windows::console_cell;
+
+/// The port's terminals write a letter and its marks in one cell: every cell as it is.
+#[cfg(not(windows))]
+pub fn console_cell(_symbol: &str) -> Option<String> {
+    None
+}
+
 /// The system's line break: a new file's, the clipboard's lists', the program's own text files' (R7
 /// review E10). Windows' `\r\n`; the port's `\n`.
 #[cfg(windows)]

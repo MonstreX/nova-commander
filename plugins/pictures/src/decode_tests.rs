@@ -91,6 +91,49 @@ fn a_picture_stands_as_its_exif_says() {
 }
 
 #[test]
+fn every_turned_orientation_swaps_the_heads_size_and_the_others_keep_it() {
+    let dir = tempfile::tempdir().unwrap();
+    for orientation in 1..=8u8 {
+        let path = png(dir.path(), &format!("o{orientation}.png"), 3, 2);
+        with_orientation(&path, orientation);
+        let turned = orientation >= 5;
+        let size = if turned { (2, 3) } else { (3, 2) };
+        assert_eq!(dimensions(&path), Some(size), "orientation {orientation}");
+        let picture = decode(&path, 0).unwrap();
+        assert_eq!(
+            (picture.width(), picture.height()),
+            size,
+            "orientation {orientation} decoded as the head tells"
+        );
+    }
+}
+
+#[test]
+fn each_orientation_moves_the_pixels_its_way() {
+    let dir = tempfile::tempdir().unwrap();
+    // The new top left pixel: the old one it comes from in a 3 x 2 picture (x, y, 7).
+    let cases = [(1, [0, 0]), (3, [2, 1]), (4, [0, 1]), (8, [2, 0])];
+    for (orientation, [x, y]) in cases {
+        let path = png(dir.path(), &format!("p{orientation}.png"), 3, 2);
+        with_orientation(&path, orientation);
+        let picture = decode(&path, 0).unwrap();
+        assert_eq!(
+            picture.frames[0].pixel(0, 0),
+            [x, y, 7, 255],
+            "orientation {orientation}"
+        );
+    }
+    let path = png(dir.path(), "ccw.png", 3, 2);
+    with_orientation(&path, 8);
+    let picture = decode(&path, 0).unwrap();
+    assert_eq!(
+        picture.frames[0].pixel(1, 2),
+        [0, 1, 7, 255],
+        "8: turned a quarter counter-clockwise"
+    );
+}
+
+#[test]
 fn the_bytes_tell_the_format_not_the_name() {
     let dir = tempfile::tempdir().unwrap();
     let path = png(dir.path(), "picture.jpg", 2, 2);
