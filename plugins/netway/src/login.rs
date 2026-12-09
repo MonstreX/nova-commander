@@ -105,7 +105,7 @@ pub async fn start(plan: &Plan, asker: &Asker) -> Result<Started, Failure> {
     let connection = connection.through(tunnel);
     asker.tell(STARTING.text());
     let fs = file_system(&connection, plan).await?;
-    let folder = opening_folder(&fs, &plan.folder)
+    let folder = opening_folder(&fs, plan)
         .await
         .map_err(Failure::Connection)?;
     Ok(Started {
@@ -241,15 +241,41 @@ pub fn is_password_question(questions: &Questions) -> bool {
     matches!(questions.prompts.as_slice(), [(_, false)])
 }
 
-/// The folder the panel opens at: `folder` on the server (relative ones under the home folder), the home
-/// folder when it is empty.
-async fn opening_folder(fs: &Fs, folder: &str) -> Result<String, String> {
-    let wanted = match folder.trim() {
-        "" => ".",
-        folder => folder,
-    };
-    let found = (fs.canonicalize(wanted).await).map_err(|error| format!("{wanted}: {error}"))?;
+/// The folder the panel opens at: the plan's folder on the server (relative ones under the home folder),
+/// the home folder when it is empty or, being the session's remembered one, cannot be opened.
+pub(crate) async fn opening_folder(fs: &Fs, plan: &Plan) -> Result<String, String> {
+    let found = opened(plan, async |folder: &str| {
+        let wanted = match folder {
+            "" => ".",
+            folder => folder,
+        };
+        (fs.canonicalize(wanted).await).map_err(|error| format!("{wanted}: {error}"))
+    })
+    .await?;
     Ok(panel_folder(&found))
+}
+
+/// Whether the panel opens at the home folder when `plan`'s folder cannot be opened: WinSCP's `DoStartup`
+/// with "Remember last used directory" ("Configured initial remote directory cannot be opened, staying in
+/// the home directory"), for the session's own remote directory only - a folder an address names is
+/// required (WinSCP's `RequireDirectories`).
+pub fn home_if_missing(plan: &Plan) -> bool {
+    let folder = plan.folder.trim();
+    plan.options.update_directories
+        && !folder.is_empty()
+        && folder == plan.options.remote_directory.trim()
+}
+
+/// `look` of `plan`'s folder (trimmed); when that fails and `home_if_missing`, `look` of the home folder
+/// (`""`), the first failure told when neither opens.
+pub async fn opened<T>(
+    plan: &Plan,
+    look: impl AsyncFn(&str) -> Result<T, String>,
+) -> Result<T, String> {
+    match look(plan.folder.trim()).await {
+        Err(error) if home_if_missing(plan) => look("").await.map_err(|_| error),
+        done => done,
+    }
 }
 
 /// A server's folder as the panel's path: `/` alone at its end only for the root.

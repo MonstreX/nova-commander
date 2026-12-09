@@ -252,6 +252,66 @@ fn an_sftp_server_command_starts_sftp() {
     );
 }
 
+/// The owner's friend (after alpha.15): a stored session whose remembered folder is gone on the server
+/// did not connect until the folder was taken out of its settings. As WinSCP's `DoStartup`, the session's
+/// own remote directory with "Remember last used directory" gives way to the home folder; a folder an
+/// address names, or one without remembering, is still required.
+#[test]
+fn a_remembered_folder_gone_opens_the_home_folder() {
+    let mut plan = plan(22, Path::new("known_hosts"));
+    plan.folder = " /gone ".to_string();
+    plan.options.remote_directory = "/gone".to_string();
+    assert!(plan.options.update_directories, "WinSCP's default");
+    assert!(home_if_missing(&plan));
+    let runtime = Runtime::new().unwrap();
+    let asked = std::cell::RefCell::new(Vec::new());
+    let look = async |folder: &str| {
+        asked.borrow_mut().push(folder.to_string());
+        match folder {
+            "" => Ok("/home/me".to_string()),
+            "/here" => Ok("/here".to_string()),
+            other => Err(format!("{other}: 550 Failed to change directory.")),
+        }
+    };
+    let open = |plan: &Plan| {
+        asked.borrow_mut().clear();
+        runtime.wait(opened(plan, &look), &|| false).unwrap()
+    };
+    assert_eq!(open(&plan), Ok("/home/me".to_string()));
+    assert_eq!(*asked.borrow(), ["/gone", ""]);
+    plan.options.update_directories = false;
+    let refused = Err("/gone: 550 Failed to change directory.".to_string());
+    assert_eq!(open(&plan), refused, "not remembered: required");
+    assert_eq!(*asked.borrow(), ["/gone"]);
+    plan.options.update_directories = true;
+    plan.options.remote_directory = "/other".to_string();
+    assert!(!home_if_missing(&plan), "the address's folder");
+    assert_eq!(open(&plan), refused);
+    plan.folder = "/here".to_string();
+    plan.options.remote_directory = "/here".to_string();
+    assert_eq!(open(&plan), Ok("/here".to_string()));
+    assert_eq!(
+        *asked.borrow(),
+        ["/here"],
+        "found: the home folder not asked"
+    );
+    plan.folder = String::new();
+    plan.options.remote_directory = String::new();
+    assert!(!home_if_missing(&plan), "the home folder itself");
+}
+
+/// Neither the remembered folder nor the home folder opens: the remembered folder's failure is told.
+#[test]
+fn the_remembered_folders_failure_is_told_when_home_fails_too() {
+    let mut plan = plan(22, Path::new("known_hosts"));
+    plan.folder = "/gone".to_string();
+    plan.options.remote_directory = "/gone".to_string();
+    let runtime = Runtime::new().unwrap();
+    let look = async |folder: &str| Err::<String, _>(format!("{folder}: no"));
+    let failed = runtime.wait(opened(&plan, look), &|| false).unwrap();
+    assert_eq!(failed, Err("/gone: no".to_string()));
+}
+
 #[test]
 fn a_folder_as_the_panels_path() {
     assert_eq!(panel_folder("/home/me/"), "/home/me");

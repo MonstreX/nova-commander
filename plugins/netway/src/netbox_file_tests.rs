@@ -76,6 +76,47 @@ fn a_netbox_export_becomes_a_session() {
     assert_eq!(other("Password"), None, "the password is the session's own");
 }
 
+/// The owner's friend (after alpha.15): a session imported from NetBox kept its remote directory as
+/// NetBox writes it ("%EF%BB%BF/1%D0%A1", WinSCP's `MungeStr`) and could not open it. Every text is read
+/// back as WinSCP's `UnMungeStr` reads it: `%XX` bytes, UTF-8 behind the BOM, the BOM dropped.
+#[test]
+fn netboxs_munged_texts_are_read_back() {
+    let text = r#"<?xml version="1.0" encoding="UTF-8"?>
+<NetBox version="2.1">
+  <Sessions>
+    <Session name="%EF%BB%BF%D0%91%D0%B0%D0%B7%D0%B0/1%D0%A1">
+      <HostName>ftp.example.com</HostName>
+      <UserName>%EF%BB%BF%D0%AF</UserName>
+      <FSProtocol>FTP</FSProtocol>
+      <PublicKeyFile>C:%5Cmy%20keys%5Cdb.ppk</PublicKeyFile>
+      <RemoteDirectory>%EF%BB%BF/1%D0%A1</RemoteDirectory>
+      <LocalDirectory>D:%5Cwork</LocalDirectory>
+      <PostLoginCommands>one%0Atwo</PostLoginCommands>
+      <PasswordMask>*%25</PasswordMask>
+    </Session>
+  </Sessions>
+</NetBox>
+"#;
+    let sessions = read(text);
+    let Imported { name, session } = &sessions[0];
+    assert_eq!(name, "База/1С");
+    assert_eq!(session.user, "Я");
+    assert_eq!(session.protocol, Protocol::Ftp);
+    assert_eq!(session.private_key, r"C:\my keys\db.ppk");
+    let other = |key: &str| {
+        (session.other.iter())
+            .find(|(name, _)| name == key)
+            .map(|(_, value)| value.as_str())
+    };
+    assert_eq!(other("RemoteDirectory"), Some("/1С"));
+    assert_eq!(other("LocalDirectory"), Some(r"D:\work"));
+    assert_eq!(other("PostLoginCommands"), None, "two lines once read back");
+    assert_eq!(other("PasswordMask"), Some("*%"));
+    assert_eq!(unmunged("100%"), "100%", "a % naming no byte stays");
+    assert_eq!(unmunged("%zz%4"), "%zz%4");
+    assert_eq!(unmunged(""), "");
+}
+
 #[test]
 fn the_obfuscation_reads_back_only_with_its_key() {
     let text = obfuscated("pass", "userhost", 0);

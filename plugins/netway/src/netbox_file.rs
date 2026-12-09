@@ -46,6 +46,8 @@ const MAGIC: u8 = 0xA3;
 const FLAG: u8 = 0xFF;
 const INTERNAL: u8 = 0x00;
 const INTERNAL2: u8 = 0x02;
+/// WinSCP's `CONST_BOM`: UTF-8's byte order mark.
+const BOM: &[u8] = b"\xEF\xBB\xBF";
 
 /// Whether `text` is one of NetBox's session files (NetBox's `AnalyseW`: XML with its root).
 pub fn is_netbox_text(text: &str) -> bool {
@@ -95,7 +97,7 @@ fn elements(text: &str) -> Vec<(String, Vec<(String, String)>)> {
                 if end.name().as_ref() == "Session" {
                     found.extend(current.take());
                 } else if let (Some(tag), Some((_, values))) = (element.take(), current.as_mut()) {
-                    values.push((tag, std::mem::take(&mut value)));
+                    values.push((tag, unmunged(&std::mem::take(&mut value))));
                 }
             }
             Ok(Event::Eof) | Err(_) => break,
@@ -238,7 +240,8 @@ pub fn deobfuscated(text: &str, key: &str) -> Option<String> {
     plain.strip_prefix(key).map(str::to_string)
 }
 
-/// PuTTY's `MungeStr` undone: `%XX` the byte it names (a session's name in NetBox's storage).
+/// WinSCP's `UnMungeStr` (a session's name and every text in NetBox's storage, written by `MungeStr`): `%XX`
+/// the byte it names, UTF-8 behind the BOM `MungeStr` puts before a text with letters beyond ASCII.
 fn unmunged(name: &str) -> String {
     let bytes = name.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
@@ -260,7 +263,8 @@ fn unmunged(name: &str) -> String {
             }
         }
     }
-    String::from_utf8_lossy(&out).into_owned()
+    let text = out.strip_prefix(BOM).unwrap_or(&out);
+    String::from_utf8_lossy(text).into_owned()
 }
 
 #[cfg(test)]

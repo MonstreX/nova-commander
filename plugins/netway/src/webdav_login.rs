@@ -38,7 +38,9 @@ pub async fn start(plan: &Plan, asker: &Asker) -> Result<Started, Failure> {
             compression: plan.options.ssh.compression,
         };
         let dav = Dav::new(&connect).map_err(Failure::Connection)?;
-        match dav.canonicalize(&plan.folder).await {
+        let folder =
+            crate::login::opened(plan, async |folder: &str| dav.canonicalize(folder).await);
+        match folder.await {
             Ok(folder) => Ok((dav, folder)),
             Err(error) if error.starts_with("401") => Err(Failure::Refused),
             Err(error) => Err(Failure::Connection(error)),

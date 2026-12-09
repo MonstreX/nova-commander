@@ -186,6 +186,26 @@ fn an_ftp_session_logs_in_and_opens_its_folder() {
     assert!(texts(&seen).is_empty(), "anonymous: nothing asked");
 }
 
+/// The owner's friend's case (after alpha.15): an FTP session's remembered folder gone on the server (550)
+/// opens the home folder; one an address names is told.
+#[test]
+fn an_ftp_sessions_remembered_folder_gone_opens_its_home() {
+    let temp = tempfile::tempdir().unwrap();
+    let server = crate::test_ftp::TestFtp::start(temp.path());
+    let mut plan = plan(server.port, &temp.path().join("known_hosts"));
+    plan.protocol = crate::session::Protocol::Ftp;
+    plan.password = "secret".to_string();
+    plan.folder = "/1С".to_string();
+    plan.options.remote_directory = "/1С".to_string();
+    assert_eq!(started(&plan, &[]).0.unwrap().folder, "/");
+    plan.options.remote_directory = String::new();
+    let refused = started(&plan, &[]).0.map(|started| started.folder);
+    assert!(
+        matches!(&refused, Err(Failure::Connection(text)) if text.starts_with("/1С: ")),
+        "{refused:?}"
+    );
+}
+
 /// A WebDAV session opens at its folder, the password asked when it has none.
 #[test]
 fn a_webdav_session_opens_its_folder() {

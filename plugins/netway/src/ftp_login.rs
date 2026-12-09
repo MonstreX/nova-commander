@@ -52,18 +52,13 @@ pub async fn start(plan: &Plan, asker: &Asker) -> Result<Started, Failure> {
     let ftp = (Ftp::log_in(stream, login, shift, &plan.options.ftp).await).map_err(refused)?;
     asker.tell(STARTING.text());
     let fs = Fs::ftp(ftp, &plan.options);
-    let wanted = match plan.folder.trim() {
-        "" => ".",
-        folder => folder,
-    };
-    let found = (fs.canonicalize(wanted).await)
-        .map_err(|error| Failure::Connection(format!("{wanted}: {error}")))?;
+    let folder = (crate::login::opening_folder(&fs, plan).await).map_err(Failure::Connection)?;
     Ok(Started {
         connection: None,
         fs,
         user,
         password,
-        folder: crate::login::panel_folder(&found),
+        folder,
     })
 }
 

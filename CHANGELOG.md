@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.0-alpha.16 - 2026-12-09
+
+- **NetWay**: sessions imported from NetBox's export files keep their settings as written in NetBox:
+  a remote directory with Cyrillic letters, a folder with spaces or a key's path with backslashes no
+  longer comes over encoded (such as "%EF%BB%BF/1%D0%A1" for "/1С"). Sessions imported before keep the
+  encoded text: import the file again.
+- **NetWay**: a session whose remembered remote directory no longer exists on the server connects and
+  opens the home folder, as WinSCP does, instead of failing with "Failed to change directory"; a folder
+  named in the address is still required.
+
 ## 0.1.0-alpha.15 - 2026-12-08
 
 - **Updates**: the release's notes are wrapped to the width their list shows, so no line ends cut off

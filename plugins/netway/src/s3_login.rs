@@ -51,7 +51,8 @@ pub async fn start(plan: &Plan, asker: &Asker) -> Result<Started, Failure> {
             options: &plan.options.s3,
         };
         let s3 = S3::new(connect).map_err(Failure::Connection)?;
-        match s3.canonicalize(&plan.folder).await {
+        let folder = crate::login::opened(plan, async |folder: &str| s3.canonicalize(folder).await);
+        match folder.await {
             Ok(folder) => Ok((s3, folder)),
             Err(error) if refused(&error) => Err(Failure::Refused),
             Err(error) => Err(Failure::Connection(error)),
