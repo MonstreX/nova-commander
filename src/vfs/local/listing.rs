@@ -368,13 +368,8 @@ mod tests {
             .unwrap()
             .status;
         assert!(status.success());
+        // The plain reading's own denial (an administrator's backup privilege aside): `dir_tests`.
         let cancel = AtomicBool::new(false);
-        let plain = read_dir(&temp.path().join("link"), &cancel, &mut |_| {});
-        assert_eq!(
-            plain.unwrap_err().kind(),
-            io::ErrorKind::PermissionDenied,
-            "a scan's reading"
-        );
         let denied = || io::Error::from(io::ErrorKind::PermissionDenied);
         let mut names = Vec::new();
         read_denied(

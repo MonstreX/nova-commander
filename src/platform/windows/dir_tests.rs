@@ -60,11 +60,19 @@ fn a_junction_that_denies_its_listing_stays_denied_to_the_plain_reading() {
         "the junction's own listing is denied"
     );
 
-    assert_eq!(
-        records(&link, false).err().map(|e| e.kind()),
-        Some(io::ErrorKind::PermissionDenied),
-        "not resolved here (an administrator's backup privilege aside)"
-    );
+    let plain = records(&link, false);
+    let backup = super::super::owner::Privilege::enable("SeBackupPrivilege").is_some();
+    if backup {
+        // An administrator's process (CI's) reads past the deny with the backup privilege, as FAR's
+        // elevation does for an administrator; the real path is not what read it.
+        assert!(plain.is_ok(), "{plain:?}");
+    } else {
+        assert_eq!(
+            plain.err().map(|e| e.kind()),
+            Some(io::ErrorKind::PermissionDenied),
+            "not resolved here"
+        );
+    }
     let missing = temp.path().join("none");
     assert_eq!(
         records(&missing, false).err().map(|e| e.kind()),
