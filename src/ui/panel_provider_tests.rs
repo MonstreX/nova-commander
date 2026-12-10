@@ -75,6 +75,7 @@ fn a_providers_mode_draws_its_titles_and_its_entries_texts() {
                 highlighting: None,
                 now: std::time::SystemTime::now(),
                 mode: &mode,
+                link_arrows: false,
             };
             draw(frame, frame.area(), &mut panel, &look, 40);
         })
@@ -102,6 +103,7 @@ fn a_providers_mode_draws_its_titles_and_its_entries_texts() {
                 highlighting: None,
                 now: std::time::SystemTime::now(),
                 mode: &mode,
+                link_arrows: false,
             };
             draw(frame, frame.area(), &mut panel, &look, 40);
         })
@@ -137,6 +139,7 @@ fn an_empty_column_is_not_drawn_and_has_no_divider() {
                 highlighting: None,
                 now: std::time::SystemTime::now(),
                 mode: &mode,
+                link_arrows: false,
             };
             draw(frame, frame.area(), &mut panel, &look, 40);
         })
@@ -244,6 +247,7 @@ fn the_divider_before_another_stripe_is_double_past_an_empty_column() {
                 highlighting: None,
                 now: std::time::SystemTime::now(),
                 mode: &mode,
+                link_arrows: false,
             };
             draw(frame, frame.area(), &mut panel, &look, 40);
         })
@@ -296,6 +300,7 @@ fn a_notice_stands_in_the_status_line() {
                     highlighting: None,
                     now: std::time::SystemTime::now(),
                     mode: &mode,
+                    link_arrows: false,
                 };
                 draw(frame, frame.area(), panel, &look, 40);
             })
@@ -338,6 +343,7 @@ fn own_mode_rows(widths: &str) -> Vec<String> {
                 highlighting: None,
                 now: std::time::SystemTime::now(),
                 mode: &mode,
+                link_arrows: false,
             };
             draw(frame, frame.area(), &mut panel, &look, 40);
         })

@@ -247,6 +247,18 @@ pub struct NcHost {
         code_page: u32,
         answer: *mut u32,
     ) -> i32,
+    /// A picture put on the clipboard as a picture, not a file (API 21, U10b): `width` x `height`
+    /// pixels of red, green, blue and alpha at `rgba` (`width * height * 4` bytes) and the same picture
+    /// in PNG, `png_len` bytes at `png` (what a desktop's clipboard and the chats read). 0, -1 when it
+    /// could not be put, the pixels are not the size's or from another thread.
+    pub clipboard_picture: unsafe extern "C" fn(
+        context: *mut c_void,
+        width: u32,
+        height: u32,
+        rgba: *const u8,
+        png: *const u8,
+        png_len: usize,
+    ) -> i32,
 }
 
 /// [`NcHost::transfer`]'s flags: from the disk into the panel.

@@ -10,12 +10,12 @@ use std::path::Path;
 pub const IGNORED: &str = "7z,aif,aifc,aiff,ape,arj,asf,au,avi,bat,bbs,bz2,bzip2,cab,cmd,deb,dll,dmg,exe,flv,gz,gzip,hfs,ion,iso,jar,lha,lnk,lzh,lzma,lzma86,m1v,m2v,mid,midi,mkv,mp2,mp3,mp4,mpe,mpeg,mpeg4,mpg,msi,ogg,rmi,rpm,snd,swm,tar,taz,tbz,tbz2,tgz,tpz,txt,vob,wav,wim,wm,wma,wmd,wmv,wv,xar,z,zip";
 
 /// The extensions of the formats the decoders read: F3's and the quick view's masks.
-pub const PICTURES: &str = "*.bmp,*.dib,*.dds,*.exr,*.ff,*.gif,*.hdr,*.ico,*.jpg,*.jpeg,*.jpe,*.jfif,*.png,*.apng,*.pbm,*.pgm,*.ppm,*.pnm,*.pam,*.qoi,*.tga,*.tif,*.tiff,*.webp";
+pub const PICTURES: &str = "*.bmp,*.dib,*.dds,*.exr,*.ff,*.gif,*.hdr,*.ico,*.jpg,*.jpeg,*.jpe,*.jfif,*.png,*.apng,*.pbm,*.pgm,*.ppm,*.pnm,*.pam,*.qoi,*.tga,*.tif,*.tiff,*.webp,*.3fr,*.arw,*.cr2,*.cr3,*.crw,*.dcr,*.dng,*.erf,*.iiq,*.kdc,*.mef,*.mos,*.mrw,*.nef,*.nrw,*.orf,*.pef,*.raf,*.raw,*.rw2,*.rwl,*.sr2,*.srf,*.srw,*.x3f";
 
-/// The formats the decoders read, by the names the title shows.
-pub const FORMATS: [&str; 14] = [
+/// The formats the decoders read, by the names the title shows (U10c: a camera's RAW last).
+pub const FORMATS: [&str; 15] = [
     "BMP", "DDS", "OPENEXR", "FARBFELD", "GIF", "HDR", "ICO", "JPEG", "PNG", "PNM", "QOI", "TGA",
-    "TIFF", "WEBP",
+    "TIFF", "WEBP", "RAW",
 ];
 
 /// PictureView's default title template, its decoder and display parts ours.

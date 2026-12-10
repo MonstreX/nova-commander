@@ -62,6 +62,18 @@ mod handles;
 #[cfg(windows)]
 pub use handles::{HandleInfo, HandleName, process_handles};
 
+#[cfg(windows)]
+mod picture;
+
+#[cfg(windows)]
+pub use picture::system_picture;
+
+/// No system's codecs elsewhere (U10c): the plugin reads what it can itself.
+#[cfg(not(windows))]
+pub fn system_picture(_path: &Path) -> io::Result<(u32, u32, Vec<u8>)> {
+    Err(io::Error::from(io::ErrorKind::Unsupported))
+}
+
 /// The network's resources, as FAR's Network plugin browses them.
 #[cfg(windows)]
 pub mod network;

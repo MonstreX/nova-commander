@@ -20,6 +20,7 @@ pub use drives::{
     list_drives, list_locations,
 };
 pub use info::{DiskInfo, Info, InfoOptions, read_info};
+pub use listing::read_denied;
 
 use super::{Capabilities, Entry, Provider, RandomRead, Removal, VfsPath, Watch, WriteMode};
 use crate::platform;

@@ -27,6 +27,7 @@ fn graphics(found: Option<Protocol>) -> Option<Graphics> {
     Some(Graphics {
         cell: (10, 20),
         found,
+        screen: None,
     })
 }
 
@@ -38,16 +39,16 @@ fn the_mode_follows_the_setting_and_what_was_found() {
         shown: Protocol::Sixel,
     };
     assert_eq!(
-        Mode::of(Display::Auto, graphics(Some(Protocol::Sixel))),
+        Mode::of(Display::Auto, graphics(Some(Protocol::Sixel)), None),
         sixel
     );
-    assert_eq!(Mode::of(Display::Auto, graphics(None)), Mode::Cells);
-    assert_eq!(Mode::of(Display::Auto, None), Mode::Cells);
+    assert_eq!(Mode::of(Display::Auto, graphics(None), None), Mode::Cells);
+    assert_eq!(Mode::of(Display::Auto, None, None), Mode::Cells);
     assert_eq!(
-        Mode::of(Display::Cells, graphics(Some(Protocol::Sixel))),
+        Mode::of(Display::Cells, graphics(Some(Protocol::Sixel)), None),
         Mode::Cells
     );
-    let kitty = Mode::of(Display::Kitty, graphics(None));
+    let kitty = Mode::of(Display::Kitty, graphics(None), None);
     assert_eq!(
         kitty,
         Mode::Pixels {
@@ -57,7 +58,7 @@ fn the_mode_follows_the_setting_and_what_was_found() {
         }
     );
     assert_eq!(
-        Mode::of(Display::Kitty, None),
+        Mode::of(Display::Kitty, None, None),
         Mode::Cells,
         "no pixels: cells"
     );
@@ -67,16 +68,19 @@ fn the_mode_follows_the_setting_and_what_was_found() {
 fn the_mode_tells_its_scale_and_name() {
     assert_eq!(Mode::Cells.scale(), (1, 2));
     assert_eq!(Mode::Cells.name(), "cells");
-    let sixel = Mode::of(Display::Sixel, graphics(None));
+    let sixel = Mode::of(Display::Sixel, graphics(None), None);
     assert_eq!(sixel.scale(), (10, 20));
     assert_eq!(sixel.name(), "sixel");
-    assert_eq!(Mode::of(Display::Kitty, graphics(None)).name(), "kitty");
+    assert_eq!(
+        Mode::of(Display::Kitty, graphics(None), None).name(),
+        "kitty"
+    );
 }
 
 /// U7c: the classic console's window, found or named, is pixels of the console's cell.
 #[test]
 fn the_console_window_draws_pixels() {
-    let found = Mode::of(Display::Auto, graphics(Some(Protocol::Window)));
+    let found = Mode::of(Display::Auto, graphics(Some(Protocol::Window)), None);
     assert_eq!(
         found,
         Mode::Pixels {
@@ -88,7 +92,7 @@ fn the_console_window_draws_pixels() {
     assert_eq!(found.name(), "window");
     assert_eq!(found.scale(), (10, 20));
     assert_eq!(
-        Mode::of(Display::Window, graphics(None)),
+        Mode::of(Display::Window, graphics(None), None),
         Mode::Pixels {
             cell: (10, 20),
             protocol: Some(Protocol::Window),
@@ -96,7 +100,7 @@ fn the_console_window_draws_pixels() {
         }
     );
     assert_eq!(
-        Mode::of(Display::Cells, graphics(Some(Protocol::Window))),
+        Mode::of(Display::Cells, graphics(Some(Protocol::Window)), None),
         Mode::Cells
     );
 }
@@ -150,6 +154,20 @@ fn a_picture_scrolled_away_covers_nothing() {
     view.free = true;
     view.center = (100.0, 0.0);
     assert!(picture(&frame(15, 10), &view, (10, 20), (4, 2), 0).is_none());
+}
+
+#[test]
+fn rows_made_by_the_cores_are_every_pixel_in_its_place() {
+    // U11b: 3 x 101 rows in bands among the threads, each pixel its own x and y.
+    let pixels = made_by_rows((3, 101), &|x, y| {
+        [u8::try_from(x).unwrap(), u8::try_from(y).unwrap(), 7, 255]
+    });
+    let wanted: Vec<u8> = (0..101u8)
+        .flat_map(|y| (0..3u8).flat_map(move |x| [x, y, 7, 255]))
+        .collect();
+    assert_eq!(pixels, wanted);
+    assert!(made_by_rows((0, 5), &|_, _| [1; 4]).is_empty());
+    assert!(made_by_rows((5, 0), &|_, _| [1; 4]).is_empty());
 }
 
 #[test]

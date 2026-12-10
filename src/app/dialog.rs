@@ -262,6 +262,8 @@ pub enum FormAction {
     },
     /// `sudo`'s password for the helper (Linux, `sudo_password`).
     SudoPassword,
+    /// Whether the helper may read a folder a panel may not (`read_question`).
+    ReadElevated,
     /// F9 in far2l's location menu (`location_options`), the menu's place to come back to.
     LocationOptions(super::drive_actions::MenuPlace),
     /// Shift+F4's "Editor" (FAR's `dlgOpenEditor`).

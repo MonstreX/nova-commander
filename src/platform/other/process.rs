@@ -30,6 +30,10 @@ pub fn console_cursor_column() -> Option<u16> {
     None
 }
 
+pub fn console_rows_below_cursor() -> Option<u16> {
+    None
+}
+
 pub fn console_cursor_size() -> Option<u32> {
     None
 }
@@ -83,6 +87,21 @@ pub fn show_console_picture(
 
 /// Nothing shown to take away.
 pub fn hide_console_picture() {}
+
+/// No window of the program's own over the monitor here (U10d; Linux's: ADR-0039): the plugin's full
+/// screen hides its title line only.
+#[cfg(not(target_os = "linux"))]
+pub fn screen_pixels() -> Option<(u32, u32)> {
+    None
+}
+
+/// Nothing to show a picture over the monitor in.
+#[cfg(not(target_os = "linux"))]
+pub fn show_screen_picture(_size: (u32, u32), _bgra: Vec<u8>) {}
+
+/// Nothing shown to take away.
+#[cfg(not(target_os = "linux"))]
+pub fn hide_screen_picture() {}
 
 /// A terminal's title cannot be read back (xterm's query is off almost everywhere): it is kept on the
 /// terminal's own stack instead (`remember_title`).

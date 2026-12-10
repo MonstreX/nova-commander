@@ -17,47 +17,117 @@ use crate::vfs::Entry;
 /// listed (size 0, no date).
 pub fn read_dir(path: &Path, cancel: &AtomicBool, found: &mut dyn FnMut(Entry)) -> io::Result<()> {
     let mut position = 0;
-    let one_pass = platform::files::read_directory(path, cancel, &mut |record| {
+    read_records(path, cancel, &mut |record| {
         found(entry_of(record, position));
         position += 1;
+    })
+}
+
+/// The folder's records (the elevated helper's reading as well): the one pass, `std` where it failed
+/// before giving anything.
+pub(super) fn read_records(
+    path: &Path,
+    cancel: &AtomicBool,
+    found: &mut dyn FnMut(DirectoryRecord),
+) -> io::Result<()> {
+    let mut given = false;
+    let one_pass = platform::files::read_directory(path, cancel, &mut |record| {
+        given = true;
+        found(record);
     });
     match one_pass {
         // Nothing given by a pass that failed: `std` reads the folder, or tells why it cannot.
-        Err(error) if position == 0 && error.kind() != io::ErrorKind::Interrupted => {
-            read_with_std(path, cancel, found)
+        Err(error) if !given && error.kind() != io::ErrorKind::Interrupted => {
+            records_with_std(path, cancel, found)
         }
         result => result,
     }
 }
 
-/// The folder through `std::fs`: what its entries tell, no allocation sizes or change times.
-fn read_with_std(path: &Path, cancel: &AtomicBool, found: &mut dyn FnMut(Entry)) -> io::Result<()> {
-    for (position, item) in fs::read_dir(path)?.enumerate() {
+/// A folder the panel may not read (FAR's `enum_files::get` for a panel): read by its real path, the
+/// links on the way resolved (`ConvertNameToReal`: Windows' `C:\Documents and Settings` denies listing
+/// itself to everyone, the `C:\Users` it leads to does not), else through the elevated helper once its
+/// question is answered Ok; `denied` stands otherwise, a helper that cannot start too (ADR-0007 §3).
+/// Scans of trees do neither (FAR's `ScanTree` reads with `enum_files(.., false)`).
+pub fn read_denied(
+    path: &Path,
+    cancel: &AtomicBool,
+    found: &mut dyn FnMut(Entry),
+    denied: io::Error,
+) -> io::Result<()> {
+    if let Ok(real) = fs::canonicalize(path)
+        && real != path
+    {
+        let mut given = false;
+        let read = read_dir(&real, cancel, &mut |entry| {
+            given = true;
+            found(entry);
+        });
+        // Failed there too with nothing read: the helper's turn, the folder's own error kept.
+        let stopped = read
+            .as_ref()
+            .is_err_and(|error| error.kind() == io::ErrorKind::Interrupted);
+        if read.is_ok() || given || stopped {
+            return read;
+        }
+    }
+    read_elevated(path, cancel, found, denied)
+}
+
+fn read_elevated(
+    path: &Path,
+    cancel: &AtomicBool,
+    found: &mut dyn FnMut(Entry),
+    denied: io::Error,
+) -> io::Result<()> {
+    // Asked about as the panel shows it, read exactly (`d ` is not its sibling `d`).
+    let may = platform::elevation::can_elevate()
+        && platform::elevation::needs_rights(&denied)
+        && super::elevated_session::may_read(path, cancel);
+    if !may {
+        return Err(denied);
+    }
+    let path = platform::files::exact_path(path);
+    let mut position = 0;
+    let read = super::elevated_session::read_directory(&path, cancel, &mut |record| {
+        found(entry_of(record, position));
+        position += 1;
+    });
+    match read {
+        Err(error) if super::elevated_session::is_not_started(&error) => Err(denied),
+        read => read,
+    }
+}
+
+/// The folder through `std::fs`: what its entries tell, no allocation sizes or change times; an entry
+/// whose metadata cannot be read with its name alone.
+fn records_with_std(
+    path: &Path,
+    cancel: &AtomicBool,
+    found: &mut dyn FnMut(DirectoryRecord),
+) -> io::Result<()> {
+    for item in fs::read_dir(path)? {
         if cancel.load(Ordering::Relaxed) {
             return Err(io::ErrorKind::Interrupted.into());
         }
         let item = item?;
         let name = item.file_name();
-        let entry = match item.metadata() {
-            Ok(metadata) => entry_of(
-                DirectoryRecord {
-                    attributes: platform::files::attributes(&item.path(), &metadata),
-                    size: metadata.len(),
-                    created: metadata.created().ok(),
-                    accessed: metadata.accessed().ok(),
-                    modified: metadata.modified().ok(),
-                    name,
-                    ..owned(&metadata)
-                },
-                position,
-            ),
-            Err(_) => Entry {
-                name: platform::files::name_text(&name).into_owned(),
-                position,
-                ..Entry::default()
+        let record = match item.metadata() {
+            Ok(metadata) => DirectoryRecord {
+                attributes: platform::files::attributes(&item.path(), &metadata),
+                size: metadata.len(),
+                created: metadata.created().ok(),
+                accessed: metadata.accessed().ok(),
+                modified: metadata.modified().ok(),
+                name,
+                ..owned(&metadata)
+            },
+            Err(_) => DirectoryRecord {
+                name,
+                ..DirectoryRecord::default()
             },
         };
-        found(entry);
+        found(record);
     }
     Ok(())
 }
@@ -279,6 +349,45 @@ mod tests {
         )
         .unwrap();
         assert_eq!(names, ["own.txt"]);
+    }
+
+    /// A junction whose listing is denied (Windows' `C:\Documents and Settings`) reads as the folder it
+    /// leads to; a folder with no other path keeps its own error, nothing asked in tests.
+    #[cfg(windows)]
+    #[test]
+    fn a_denied_folder_is_read_by_its_real_path_else_its_error_stands() {
+        let temp = tempfile::tempdir().unwrap();
+        fs::create_dir(temp.path().join("target")).unwrap();
+        fs::write(temp.path().join("target").join("inside.txt"), "x").unwrap();
+        mklink(temp.path(), &["/J", "link", "target"]);
+        // Everyone (S-1-1-0) denied "list folder" on the junction itself (/L), as Windows sets it.
+        let status = std::process::Command::new("icacls")
+            .arg(temp.path().join("link"))
+            .args(["/L", "/deny", "*S-1-1-0:(RD)"])
+            .output()
+            .unwrap()
+            .status;
+        assert!(status.success());
+        let cancel = AtomicBool::new(false);
+        let plain = read_dir(&temp.path().join("link"), &cancel, &mut |_| {});
+        assert_eq!(
+            plain.unwrap_err().kind(),
+            io::ErrorKind::PermissionDenied,
+            "a scan's reading"
+        );
+        let denied = || io::Error::from(io::ErrorKind::PermissionDenied);
+        let mut names = Vec::new();
+        read_denied(
+            &temp.path().join("link"),
+            &cancel,
+            &mut |entry| names.push(entry.name),
+            denied(),
+        )
+        .unwrap();
+        assert_eq!(names, ["inside.txt"]);
+
+        let error = read_denied(&temp.path().join("gone"), &cancel, &mut |_| {}, denied());
+        assert_eq!(error.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
     }
 
     #[cfg(windows)]

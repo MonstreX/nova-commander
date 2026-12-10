@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.0-alpha.17 - 2026-12-10
+
+- **Pictures**: a camera's RAW file (CR2, CR3, NEF, ARW, DNG, ORF, RW2, RAF, PEF and others) is shown:
+  its embedded preview at once, then on Windows the full picture by Windows' codecs where they are
+  installed; on Linux the largest preview the camera put in the file.
+- **Pictures**: faster - a picture's pixels are made by every core of the processor, the pictures shown
+  before stay decoded so going back is instant, and switching to the next one keeps the old picture on
+  the screen until the new one is ready instead of a black window.
+- **Pictures**: Ctrl+C / Ctrl+Ins copy the picture shown to the clipboard as a picture, to paste it in a
+  chat as a screenshot; the middle mouse button shows it over the whole monitor in a window without
+  frames (on Linux where there is a display, X11 or Wayland), and back by the button again or Esc.
+- The command line's completion list no longer flickers while typing.
+- A command's output starts at the bottom of the screen by the command line and scrolls up from there,
+  as in FAR - before, with the panels hidden, it started at the top of an empty screen.
+- Windows' `C:\Documents and Settings` opens as in FAR, showing `C:\Users`.
+- A folder you may not read (another account's profile) opens as in FAR: the "Access denied" question,
+  and Ok reads it with administrator rights; run as an administrator, the program reads it at once.
+- The ` →` after a link's name in the panels is now a switch, **Show an arrow after link names** in
+  Options > Panel settings, off by default as FAR shows none; the status line still names the link's
+  target.
+
 ## 0.1.0-alpha.16 - 2026-12-09
 
 - **NetWay**: sessions imported from NetBox's export files keep their settings as written in NetBox:

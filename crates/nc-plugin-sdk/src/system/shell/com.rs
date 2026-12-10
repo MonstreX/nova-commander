@@ -14,7 +14,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::HMENU;
 use windows_sys::core::{GUID, HRESULT, PWSTR};
 
 /// A COM object's pointer.
-pub(super) type Raw = *mut c_void;
+pub(in crate::system) type Raw = *mut c_void;
 
 /// `IUnknown`'s functions, first in every interface's table.
 #[repr(C)]
@@ -87,7 +87,7 @@ const IID_CONTEXT_MENU2: GUID = GUID::from_u128(0x000214f4_0000_0000_c000_000000
 const IID_CONTEXT_MENU3: GUID = GUID::from_u128(0xbcfce0a0_ec17_11d0_8d10_00a0c90f2719);
 
 /// A failed `HRESULT` as an error.
-pub(super) fn check(result: HRESULT) -> io::Result<()> {
+pub(in crate::system) fn check(result: HRESULT) -> io::Result<()> {
     if result < 0 {
         Err(io::Error::from_raw_os_error(result))
     } else {
@@ -97,7 +97,7 @@ pub(super) fn check(result: HRESULT) -> io::Result<()> {
 
 /// An interface pointer owned: released once when dropped.
 #[derive(Debug)]
-pub(super) struct Com(Raw);
+pub(in crate::system) struct Com(Raw);
 
 impl Com {
     /// `raw` taken over (one reference of its own); none for null (made only then: a null one would be

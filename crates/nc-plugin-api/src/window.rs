@@ -106,6 +106,10 @@ pub const GRAPHICS_KITTY: u32 = 2;
 /// API 19: a window of the program's own over the classic console's cells (Windows' conhost; FAR's
 /// PictureView draws so), the console's own font cell a cell's pixels.
 pub const GRAPHICS_WINDOW: u32 = 3;
+/// API 21 (U10d), [`NcPicture::protocol`] only: the picture over the whole monitor the program is shown
+/// on, in a window of the program's own without frames, over everything while the program is in
+/// front; `width` x `height` the monitor's pixels ([`NcWindowEvent::screen_width`]), the cells ignored.
+pub const GRAPHICS_SCREEN: u32 = 4;
 
 /// A picture in real pixels over a window's cells (API 18, ADR-0038 §7): `pixels` of `width` *
 /// `height` RGBA (`len` bytes, the plugin's, valid until its handler returns) shown over the cells
@@ -168,6 +172,10 @@ pub struct NcWindowEvent {
     /// [`WINDOW_DRAW`]: the picture the handler may put over its cells (the host's, all zero; null
     /// from a host before 18).
     pub picture: *mut NcPicture,
+    /// API 21, [`WINDOW_DRAW`]: the monitor's pixels a [`GRAPHICS_SCREEN`] picture covers; 0 where the
+    /// program cannot show one.
+    pub screen_width: u32,
+    pub screen_height: u32,
 }
 
 impl NcWindowEvent {
@@ -190,6 +198,8 @@ impl NcWindowEvent {
             cell_height: 0,
             graphics: GRAPHICS_NONE,
             picture: core::ptr::null_mut(),
+            screen_width: 0,
+            screen_height: 0,
         }
     }
 }

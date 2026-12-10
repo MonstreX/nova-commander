@@ -51,10 +51,25 @@ impl Input {
     }
 }
 
+/// The write end of the pipe the program's own window writes its keys and clicks into (ADR-0039).
+static INJECTED: Mutex<Option<UnixStream>> = Mutex::new(None);
+
+/// `bytes` read as if the terminal had sent them (the window over the monitor's keys and mouse, as
+/// xterm's bytes); nothing while the input is not begun.
+pub fn inject_terminal_bytes(bytes: &[u8]) {
+    if let Ok(mut injected) = INJECTED.lock()
+        && let Some(stream) = injected.as_mut()
+    {
+        let _ = stream.write_all(bytes);
+    }
+}
+
 struct Terminal {
     input: Input,
     /// The read end of the pipe SIGWINCH writes into.
     resized: UnixStream,
+    /// The read end of [`INJECTED`].
+    injected: UnixStream,
     signal: signal_hook::SigId,
     parser: Parser,
     queue: VecDeque<ConsoleRecord>,
@@ -79,9 +94,15 @@ pub fn begin_console_input(mouse: bool) -> io::Result<()> {
     resized.set_nonblocking(true)?;
     sender.set_nonblocking(true)?;
     let signal = signal_hook::low_level::pipe::register(signal_hook::consts::SIGWINCH, sender)?;
+    let (injected, writer) = UnixStream::pair()?;
+    injected.set_nonblocking(true)?;
+    if let Ok(mut kept) = INJECTED.lock() {
+        *kept = Some(writer);
+    }
     let terminal = Terminal {
         input,
         resized,
+        injected,
         signal,
         parser: Parser::new(super::double_click_time()),
         queue: VecDeque::new(),
@@ -140,22 +161,38 @@ impl Terminal {
                 continue;
             }
             let until = [end, self.parser.deadline()].into_iter().flatten().min();
-            let (input, resized) =
+            let (input, resized, injected) =
                 self.wait(until.map(|until| until.saturating_duration_since(now)))?;
             if resized {
                 self.take_resizes();
                 return Ok(Some(ConsoleRecord::Resized));
             }
+            if injected {
+                self.read_injected();
+            }
             if input {
                 self.read_input()?;
-            } else if end.is_some_and(|end| Instant::now() >= end) {
+            } else if !injected && end.is_some_and(|end| Instant::now() >= end) {
                 return Ok(None);
             }
         }
     }
 
-    /// Waits up to `timeout` (`None`: as long as it takes); whether the input and the size have news.
-    fn wait(&self, timeout: Option<Duration>) -> io::Result<(bool, bool)> {
+    /// The window's bytes (ADR-0039) through the terminal's parser.
+    fn read_injected(&mut self) {
+        let mut buffer = [0_u8; 4096];
+        while let Ok(read) = self.injected.read(&mut buffer) {
+            if read == 0 {
+                break;
+            }
+            let records = self.parser.feed(&buffer[..read], Instant::now());
+            self.queue.extend(records);
+        }
+    }
+
+    /// Waits up to `timeout` (`None`: as long as it takes); whether the input, the size and the
+    /// window's bytes have news.
+    fn wait(&self, timeout: Option<Duration>) -> io::Result<(bool, bool, bool)> {
         let timeout = timeout.map(|timeout| Timespec {
             tv_sec: i64::try_from(timeout.as_secs()).unwrap_or(i64::MAX),
             tv_nsec: i64::from(timeout.subsec_nanos()),
@@ -164,16 +201,18 @@ impl Terminal {
         let mut ready = [
             PollFd::new(&input, PollFlags::IN),
             PollFd::new(&self.resized, PollFlags::IN),
+            PollFd::new(&self.injected, PollFlags::IN),
         ];
         match poll(&mut ready, timeout.as_ref()) {
             Ok(_) => {}
-            Err(Errno::INTR) => return Ok((false, false)),
+            Err(Errno::INTR) => return Ok((false, false, false)),
             Err(error) => return Err(error.into()),
         }
         // A terminal gone shows as a hang-up: the read then tells it.
         Ok((
             !ready[0].revents().is_empty(),
             !ready[1].revents().is_empty(),
+            !ready[2].revents().is_empty(),
         ))
     }
 

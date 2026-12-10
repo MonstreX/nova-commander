@@ -36,14 +36,14 @@ fn plain_link_target(target: &str) -> bool {
     !kernel && !two_separators
 }
 
-fn put_text(fields: &mut Vec<u8>, text: &str) -> io::Result<()> {
+pub(super) fn put_text(fields: &mut Vec<u8>, text: &str) -> io::Result<()> {
     let length = u32::try_from(text.len()).map_err(|_| malformed())?;
     fields.extend_from_slice(&length.to_le_bytes());
     fields.extend_from_slice(text.as_bytes());
     Ok(())
 }
 
-fn put_time(fields: &mut Vec<u8>, time: Option<SystemTime>) {
+pub(super) fn put_time(fields: &mut Vec<u8>, time: Option<SystemTime>) {
     let (side, span) = match time.map(|time| time.duration_since(UNIX_EPOCH)) {
         None => (0, Duration::ZERO),
         Some(Ok(after)) => (1, after),
@@ -100,13 +100,13 @@ pub(super) fn put_setting(fields: &mut Vec<u8>, setting: &Setting) -> io::Result
 }
 
 impl Fields<'_> {
-    fn text(&mut self) -> io::Result<String> {
+    pub(super) fn text(&mut self) -> io::Result<String> {
         let length: [u8; 4] = self.bytes(4)?.try_into().map_err(|_| malformed())?;
         let bytes = self.bytes(u32::from_le_bytes(length) as usize)?;
         String::from_utf8(bytes.to_vec()).map_err(|_| malformed())
     }
 
-    fn time(&mut self) -> io::Result<Option<SystemTime>> {
+    pub(super) fn time(&mut self) -> io::Result<Option<SystemTime>> {
         let side = self.byte()?;
         let seconds = self.number()?;
         let nanos: [u8; 4] = self.bytes(4)?.try_into().map_err(|_| malformed())?;

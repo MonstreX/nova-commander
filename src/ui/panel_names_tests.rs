@@ -14,6 +14,7 @@ fn look() -> CellLook {
         files_lower_case: false,
         upper_to_lower_case: false,
         now: SystemTime::now(),
+        link_arrows: false,
     }
 }
 
@@ -316,6 +317,7 @@ fn a_cut_name_kept_to_the_right_has_fars_bracket_on_its_left() {
                 highlighting: None,
                 now: std::time::SystemTime::now(),
                 mode: &mode,
+                link_arrows: false,
             };
             super::super::panel::draw(frame, frame.area(), &mut panel, &look, 16);
         })

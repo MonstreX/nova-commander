@@ -50,6 +50,7 @@ impl App {
             }
             FormAction::Attributes(session) => self.finish_attributes(*session, form, button),
             FormAction::SudoPassword => self.finish_sudo_password(form, button),
+            FormAction::ReadElevated => self.finish_read_question(form, button),
             FormAction::LocationOptions(place) => self.finish_location_options(form, button, place),
             FormAction::UnixAttributes(session) => {
                 self.finish_unix_attributes(*session, form, button);

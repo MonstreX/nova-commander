@@ -411,6 +411,7 @@ fn draw_panels(frame: &mut Frame, area: Rect, app: &mut App) {
                 highlighting: (shown.options.highlight).then_some(&app.highlighting),
                 now: std::time::SystemTime::now(),
                 mode: &mode,
+                link_arrows: app.prefs.link_arrows,
             };
             let list = panel::draw(frame, rect, &mut app.panels[index], &look, clock_x);
             if app.prefs.panel_scrollbar

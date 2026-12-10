@@ -1,6 +1,6 @@
 [package]
 name = "nova-commander"
-version = "0.1.0-alpha.16"
+version = "0.1.0-alpha.17"
 edition = "2024"
 license = "MIT"
 description = "A console file manager in the style of FAR Manager"
@@ -39,16 +39,47 @@ vt100 = "0.18.1"
 # size changes, a signal written into a pipe.
 [target.'cfg(unix)'.dependencies]
 libc = "0.2.191"
-rustix = { version = "1.1.6", features = ["event", "fs", "net", "param", "process", "system"] }
+rustix = { version = "1.1.6", features = ["event", "fs", "net", "param", "process", "system", "termios"] }
 signal-hook = { version = "0.3.18", default-features = false }
 
 # Linux's Chinese, Japanese and Korean code pages (ADR-0031): the single-byte ones are the program's
 # own tables.
 [target.'cfg(target_os = "linux")'.dependencies]
 encoding_rs = "0.8.44"
+# A window over the whole monitor for the pictures' full screen (ADR-0039): X11 and Wayland, their
+# libraries opened when first used, so the program runs where there are none.
+winit = { version = "0.30", default-features = false, features = ["x11", "wayland", "wayland-dlopen", "rwh_06"] }
+softbuffer = { version = "0.4", default-features = false, features = ["x11", "x11-dlopen", "wayland", "wayland-dlopen"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Time", "Win32_Globalization", "Win32_Storage_FileSystem", "Win32_Security", "Win32_Security_Authorization", "Win32_Security_Authentication_Identity", "Win32_UI_Input_KeyboardAndMouse", "Win32_NetworkManagement_WNet", "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_Com", "Win32_System_Threading", "Win32_UI_Shell", "Win32_System_Console", "Win32_System_Registry", "Win32_System_IO", "Win32_System_Ioctl", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm", "Win32_Storage_Vhd", "Win32_Storage_IscsiDisc", "Win32_NetworkManagement_NetManagement", "Win32_System_SystemInformation", "Win32_System_Power", "Win32_System_WindowsProgramming", "Win32_System_Pipes", "Win32_System_JobObjects", "Win32_System_RestartManager", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Diagnostics_Debug","Win32_System_LibraryLoader", "Win32_System_Environment", "Win32_Networking_WinHttp"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_SystemServices", "Win32_System_Time", "Win32_Globalization", "Win32_Storage_FileSystem", "Win32_Security", "Win32_Security_Authorization", "Win32_Security_Authentication_Identity", "Win32_UI_Input_KeyboardAndMouse", "Win32_NetworkManagement_WNet", "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_Com", "Win32_System_Threading", "Win32_UI_Shell", "Win32_System_Console", "Win32_System_Registry", "Win32_System_IO", "Win32_System_Ioctl", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm", "Win32_Storage_Vhd", "Win32_Storage_IscsiDisc", "Win32_NetworkManagement_NetManagement", "Win32_System_SystemInformation", "Win32_System_Power", "Win32_System_WindowsProgramming", "Win32_System_Pipes", "Win32_System_JobObjects", "Win32_System_RestartManager", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Diagnostics_Debug","Win32_System_LibraryLoader", "Win32_System_Environment", "Win32_Networking_WinHttp"] }
+
+# U11a: the debug build decodes and draws pictures at a release's speed - the image crates and the
+# pictures plugin optimized even there (unoptimized, a 19-megapixel JPEG took 8 s instead of 0.2 s, so a
+# debug build tried by hand looked broken); the rest stays quick to build and to debug.
+[profile.dev.package]
+image = { opt-level = 3 }
+zune-jpeg = { opt-level = 3 }
+zune-inflate = { opt-level = 3 }
+zune-core = { opt-level = 3 }
+png = { opt-level = 3 }
+fdeflate = { opt-level = 3 }
+miniz_oxide = { opt-level = 3 }
+crc32fast = { opt-level = 3 }
+simd-adler32 = { opt-level = 3 }
+image-webp = { opt-level = 3 }
+gif = { opt-level = 3 }
+weezl = { opt-level = 3 }
+tiff = { opt-level = 3 }
+fax = { opt-level = 3 }
+exr = { opt-level = 3 }
+half = { opt-level = 3 }
+qoi = { opt-level = 3 }
+moxcms = { opt-level = 3 }
+pxfm = { opt-level = 3 }
+color_quant = { opt-level = 3 }
+bytemuck = { opt-level = 3 }
+pictures = { opt-level = 3 }
 
 [dev-dependencies]
 # The plugin the tests load: its library is built before the tests run (ADR-0016).

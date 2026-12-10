@@ -4,7 +4,9 @@
 use std::path::PathBuf;
 use std::sync::mpsc::Sender;
 
-pub use nc_plugin_api::{GRAPHICS_KITTY, GRAPHICS_NONE, GRAPHICS_SIXEL, GRAPHICS_WINDOW};
+pub use nc_plugin_api::{
+    GRAPHICS_KITTY, GRAPHICS_NONE, GRAPHICS_SCREEN, GRAPHICS_SIXEL, GRAPHICS_WINDOW,
+};
 
 /// A colour of a plugin's cell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -123,6 +125,9 @@ pub enum WindowEventKind {
         width: u16,
         height: u16,
         graphics: Graphics,
+        /// The monitor's pixels a picture over the whole monitor covers (API 21, U10d); none where the
+        /// program cannot show one.
+        screen: Option<(u32, u32)>,
     },
     /// A key by its name as a dialog's, and the character it types.
     Key {

@@ -160,6 +160,27 @@ impl Host {
         unsafe { (table.clipboard)(table.context, NcStr::new(text)) == 0 }
     }
 
+    /// A picture put on the clipboard as a picture (API 21): `width` x `height` pixels of `rgba` and the
+    /// same in `png`. Whether it was put (pixels that are not the size's are not handed over).
+    pub fn set_clipboard_picture(&self, width: u32, height: u32, rgba: &[u8], png: &[u8]) -> bool {
+        let size = u64::from(width) * u64::from(height) * 4;
+        if u64::try_from(rgba.len()).ok() != Some(size) || size == 0 || png.is_empty() {
+            return false;
+        }
+        let table = self.table();
+        // SAFETY: as every call; `rgba` holds the size's bytes and both slices live through it.
+        unsafe {
+            (table.clipboard_picture)(
+                table.context,
+                width,
+                height,
+                rgba.as_ptr(),
+                png.as_ptr(),
+                png.len(),
+            ) == 0
+        }
+    }
+
     /// The clipboard's text (FAR's `PasteFromClipboard`, API 15): empty when it holds none, `None` when
     /// it could not be read.
     pub fn clipboard(&self) -> Option<String> {

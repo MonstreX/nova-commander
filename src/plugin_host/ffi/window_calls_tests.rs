@@ -35,6 +35,38 @@ fn a_sound_picture_is_copied() {
     assert_eq!(read.protocol, nc_plugin_api::GRAPHICS_KITTY);
 }
 
+/// U10d: a picture over the whole monitor is taken only of the monitor's size and pixels, over all the
+/// frame's cells; where the program shows none it is left out.
+#[test]
+fn a_monitors_picture_is_taken_only_of_its_size() {
+    let pixels = [9_u8; 4 * 3 * 4];
+    let mut screen = picture(&pixels);
+    (screen.width, screen.height) = (4, 3);
+    screen.protocol = GRAPHICS_SCREEN;
+    // SAFETY: the test's pixels, alive through the calls.
+    unsafe {
+        let read = screen_picture_of(&screen, (10, 5), Some((4, 3))).unwrap();
+        assert_eq!((read.at, read.cells, read.size), ((0, 0), (10, 5), (4, 3)));
+        assert_eq!(read.protocol, GRAPHICS_SCREEN);
+        assert_eq!(read.key, 4);
+        assert!(
+            screen_picture_of(&screen, (10, 5), None).is_none(),
+            "none shown"
+        );
+        assert!(screen_picture_of(&screen, (10, 5), Some((4, 4))).is_none());
+        let mut short = screen;
+        short.len -= 4;
+        assert!(screen_picture_of(&short, (10, 5), Some((4, 3))).is_none());
+        let mut null = screen;
+        null.pixels = std::ptr::null();
+        assert!(screen_picture_of(&null, (10, 5), Some((4, 3))).is_none());
+        assert!(
+            picture_of(&screen, (10, 5), CELL).is_none(),
+            "never as a picture over cells"
+        );
+    }
+}
+
 #[test]
 fn a_picture_of_the_wrong_length_or_outside_the_frame_is_left_out() {
     let pixels = [0; 8];

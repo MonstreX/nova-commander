@@ -21,7 +21,8 @@ const FOLDER_LABEL: Msg = msg!(ListFolder, "Folder");
 const JUNCTION_LABEL: Msg = msg!(ListJunction, "Junction");
 const SYMLINK_LABEL: Msg = msg!(ListSymlink, "Symlink");
 const UNKNOWN_LINK_LABEL: Msg = msg!(ListUnknownReparsePoint, "?Symlink?");
-/// After a link's name (not in FAR, which can only put a mark before the name): ` →`.
+/// After a link's name when "Show an arrow after link names" is on (not in FAR, which can only put a mark
+/// before the name), and in the status line's `name → target`: ` →`.
 pub(super) const LINK_ARROW: &str = " →";
 const LABEL_WIDTH: usize = 6;
 
@@ -49,12 +50,15 @@ pub struct CellLook {
     pub folder_upper_case: bool,
     pub files_lower_case: bool,
     pub upper_to_lower_case: bool,
+    /// The program's "Show an arrow after link names" (Panel settings, off by default): ` →` after a link.
+    pub link_arrows: bool,
     pub now: SystemTime,
 }
 
 impl CellLook {
-    pub fn of(mode: &crate::app::ModeSpec, now: SystemTime) -> Self {
+    pub fn of(mode: &crate::app::ModeSpec, now: SystemTime, link_arrows: bool) -> Self {
         Self {
+            link_arrows,
             align_extensions: mode.align_extensions,
             folder_align_extensions: mode.folder_align_extensions,
             folder_upper_case: mode.folder_upper_case,
@@ -71,6 +75,7 @@ impl CellLook {
             folder_upper_case: false,
             files_lower_case: false,
             upper_to_lower_case: false,
+            link_arrows: false,
             now: SystemTime::now(),
         }
     }
@@ -114,7 +119,7 @@ fn name_of(entry: &Entry, column: &Column, selected: bool, look: &CellLook, stat
             None => name_cell(name, "", column, selected, false),
         };
     }
-    let arrow = if entry.points_elsewhere() {
+    let arrow = if look.link_arrows && entry.points_elsewhere() {
         LINK_ARROW
     } else {
         ""
@@ -463,7 +468,7 @@ mod tests {
     }
 
     #[test]
-    fn links_have_an_arrow_after_the_name_and_the_status_line_names_the_target() {
+    fn links_have_an_arrow_after_the_name_when_asked_and_the_status_line_names_the_target() {
         let link = Entry {
             is_dir: true,
             link: Some(LinkKind::Symlink),
@@ -471,12 +476,24 @@ mod tests {
             ..file("docs", 0)
         };
         let name = column(ColumnKind::Name, 10);
-        assert_eq!(cell(&link, &name, false, true, false).text, "docs →    ");
+        assert_eq!(
+            cell(&link, &name, false, true, false).text,
+            "docs      ",
+            "off by default"
+        );
+        let arrows = CellLook {
+            link_arrows: true,
+            ..CellLook::plain(true)
+        };
+        assert_eq!(
+            cell_in(&link, &name, false, &arrows, false).text,
+            "docs →    "
+        );
         let long = Entry {
             name: "documentation".to_string(),
             ..link.clone()
         };
-        let cut = cell(&long, &name, false, true, false);
+        let cut = cell_in(&long, &name, false, &arrows, false);
         assert_eq!((cut.text.as_str(), cut.too_long), ("document →", true));
         let status = column(ColumnKind::Name, 24);
         assert_eq!(

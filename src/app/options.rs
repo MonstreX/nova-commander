@@ -96,6 +96,8 @@ pub struct Preferences {
     pub ctrl_pg_up_changes_drive: u8,
     /// FAR's `ShowPanelScrollbar`: the files' and the tree's scroll bar on their right frame.
     pub panel_scrollbar: bool,
+    /// The program's own "Show an arrow after link names": ` →` after a link's name in the panels.
+    pub link_arrows: bool,
     /// FAR's `Dialogs.EditHistory` and `ShowMenuScrollbar`.
     pub dialogs: crate::settings::DialogSwitches,
 }
@@ -130,6 +132,7 @@ impl Preferences {
             ctrl_f_rule: settings.panel_switches.ctrl_f_rule,
             ctrl_pg_up_changes_drive: settings.panel_switches.ctrl_pg_up_changes_drive,
             panel_scrollbar: settings.panel_switches.panel_scrollbar,
+            link_arrows: settings.panel_switches.link_arrows,
             dialogs: settings.dialog_switches,
         }
     }
@@ -163,6 +166,7 @@ impl Preferences {
         switches.ctrl_f_rule = self.ctrl_f_rule;
         switches.ctrl_pg_up_changes_drive = self.ctrl_pg_up_changes_drive;
         switches.panel_scrollbar = self.panel_scrollbar;
+        switches.link_arrows = self.link_arrows;
         settings.dialog_switches = self.dialogs;
     }
 }

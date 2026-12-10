@@ -20,6 +20,8 @@ use super::*;
 use crate::platform::elevation::{PipeAccess, PipeListener, connect_pipe, encode_path};
 use crate::platform::files::{exact_path, file_identity, link_target, make_link, set_read_only};
 
+#[path = "elevated_tests_reading.rs"]
+mod reading;
 #[path = "elevated_tests_refused.rs"]
 mod refused;
 #[path = "elevated_tests_setting.rs"]

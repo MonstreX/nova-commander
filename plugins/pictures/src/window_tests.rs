@@ -104,12 +104,79 @@ fn the_mouse_drags_and_closes() {
     wheel.shift = true;
     assert!(window.on_mouse(&wheel).draw);
     assert_eq!(window.view.zoom, 1.5);
+    // U10d (the owner's choice): the middle button no longer switches the automatic zoom (`/` does);
+    // where the program shows no picture over the monitor it is the window's own full screen.
     let mut middle = event(MouseAction::Press, false, false);
     middle.middle = true;
+    let full = window.full;
     window.on_mouse(&middle);
-    assert_eq!(window.view.auto, Auto::Fit);
+    assert_eq!(window.view.auto, Auto::Off);
+    assert_eq!((window.full, window.screen), (!full, false));
     let right = event(MouseAction::Press, false, true);
     assert!(window.on_mouse(&right).close);
+}
+
+/// U10d: the middle button over a monitor the program shows pictures on: the whole monitor, its
+/// pixels every one of the picture's, the title line gone; Esc or the button again back, not closed.
+#[test]
+fn the_middle_button_shows_the_whole_monitor_and_esc_comes_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("a.png");
+    image::RgbaImage::from_pixel(8, 4, image::Rgba([200, 10, 10, 255]))
+        .save(&path)
+        .unwrap();
+    let mut window = PictureWindow::new(&path);
+    window.state.wait();
+    window.screen_able = true;
+    let mut middle = MouseEvent {
+        x: 1,
+        y: 1,
+        left: false,
+        right: false,
+        middle: true,
+        action: MouseAction::Press,
+        shift: false,
+        ctrl: false,
+        alt: false,
+    };
+    assert!(window.on_mouse(&middle).draw);
+    assert!(window.screen && !window.full);
+    let graphics = nc_plugin_sdk::Graphics {
+        cell: (8, 16),
+        found: Some(nc_plugin_sdk::Protocol::Window),
+        screen: Some((64, 40)),
+    };
+    window.mode = Mode::of(crate::config::Display::Auto, Some(graphics), Some((16, 5)));
+    assert_eq!(
+        window.mode,
+        Mode::Screen {
+            size: (64, 40),
+            cell: (4, 8)
+        }
+    );
+    window.resized(16, 5);
+    assert_eq!(window.view.area, (64, 40));
+    let shown = window.pixel_picture(16, 5).unwrap();
+    assert_eq!(
+        (shown.at, shown.cells, shown.size),
+        ((0, 0), (16, 5), (64, 40))
+    );
+    assert_eq!(shown.protocol, Some(nc_plugin_sdk::Protocol::Screen));
+    assert_eq!(shown.pixels.len(), 64 * 40 * 4);
+    assert_eq!(&shown.pixels[..4], &[0, 0, 0, 255], "black around it");
+    let middle_row = (20 * 64 + 32) * 4;
+    assert_eq!(
+        shown.pixels[middle_row], 200,
+        "the picture fills the middle"
+    );
+    assert!(!window.apply(Act::Close).close, "Esc back, not closed");
+    assert!(!window.screen);
+    middle.action = MouseAction::Press;
+    window.on_mouse(&middle);
+    assert!(
+        window.on_mouse(&middle).draw && !window.screen,
+        "the button again back"
+    );
 }
 
 #[test]
@@ -165,7 +232,9 @@ fn in_pixels_the_view_is_the_terminals_and_the_cells_stay_blank() {
         Some(nc_plugin_sdk::Graphics {
             cell: (4, 8),
             found: Some(nc_plugin_sdk::Protocol::Sixel),
+            screen: None,
         }),
+        None,
     );
     window.resized(40, 10);
     assert_eq!(window.view.area, (160, 80));

@@ -6,6 +6,7 @@
 
 pub mod browse;
 pub mod config;
+pub mod copy;
 pub mod decode;
 pub mod files;
 pub mod ico;
@@ -14,6 +15,7 @@ pub mod loader;
 pub mod osd;
 pub mod pages;
 pub mod pixels;
+pub mod raw;
 pub mod render;
 pub mod setup;
 pub mod template;
@@ -172,7 +174,7 @@ impl Plugin for Pictures {
                 return Viewed::DrawnMore;
             }
             State::Failed(_) => return Viewed::Pass,
-            State::Ready(picture) => picture.frames.first(),
+            State::Ready(picture) | State::Rough(picture, _) => picture.frames.first(),
         }) else {
             return Viewed::Pass;
         };
@@ -184,18 +186,17 @@ impl Plugin for Pictures {
         render::draw(first, &view, frame, 0, rows);
         // U8b: in the terminal's real pixels where it draws them, as PictureView's quick view.
         if let pixels::Mode::Pixels { cell, protocol, .. } =
-            pixels::Mode::of(config.display, frame.graphics)
+            pixels::Mode::of(config.display, frame.graphics, None)
         {
             let area = (u32::from(frame.width) * cell.0, u32::from(rows) * cell.1);
             let fine = View { area, ..view };
             if let Some(mut shown) = pixels::picture(first, &fine, cell, (frame.width, rows), 0) {
                 // Review U8: the decoding's time in the key, so a file decoded anew (rewritten while
                 // away) is never shown by the painter's escapes kept for the old one.
-                let decoded = match state {
-                    State::Ready(picture) => (picture.millis, picture.page),
-                    _ => (0, 0),
-                };
-                shown.key = pixels::key_of(&(path, frame.width, rows, cell, decoded));
+                let decoded = state.picture().map_or((0, 0), |p| (p.millis, p.page));
+                // Review of U11: the frame's size too, a RAW's preview and full picture told apart.
+                let size = (first.width, first.height);
+                shown.key = pixels::key_of(&(path, frame.width, rows, cell, decoded, size));
                 shown.protocol = protocol;
                 frame.picture(shown);
             }
@@ -203,7 +204,12 @@ impl Plugin for Pictures {
         let zoom = view.percent((first.width, first.height));
         let facts = osd::facts_of(path, state, zoom, None);
         osd::draw_quick(frame, &config.quick, &facts);
-        Viewed::Drawn
+        // U11c: a RAW's preview shown, asked again till its full picture comes.
+        if matches!(state, State::Rough(..)) {
+            Viewed::DrawnMore
+        } else {
+            Viewed::Drawn
+        }
     }
 }
 

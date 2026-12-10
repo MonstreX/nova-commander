@@ -215,6 +215,7 @@ fn run(
     let mut app = App::new(start_dir, size.width, size.height, &settings);
     app.show_version();
     app.listen_for_sudo_passwords();
+    app.listen_for_read_questions();
     open_stores(&mut app, settings_path);
     app.start_daily_update_check(&settings_path.with_file_name(update::LAST_CHECK_FILE));
     // `plugins` beside the program (ADR-0004 §7), wherever the settings are (review E1).

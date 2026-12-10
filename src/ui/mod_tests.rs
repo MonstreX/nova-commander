@@ -357,6 +357,7 @@ fn a_panel_hides_the_shell_output_behind_it_even_where_it_lists_nothing() {
                 highlighting: None,
                 now: std::time::SystemTime::now(),
                 mode: app.panel_modes.spec(app.panels[0].view_mode),
+                link_arrows: false,
             };
             panel::draw(frame, area, &mut app.panels[0], &look, 60);
         })

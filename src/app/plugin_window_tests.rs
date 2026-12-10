@@ -73,6 +73,7 @@ fn the_window_opens_asks_a_frame_and_shows_it() {
             width: 20,
             height: 5,
             graphics: Graphics::default(),
+            screen: None,
         }
     );
     assert!(window(&app).frame.is_none(), "blank until the frame comes");
@@ -170,6 +171,7 @@ fn a_tick_comes_when_asked_and_a_resize_asks_a_frame() {
             width: 12,
             height: 4,
             graphics: Graphics::default(),
+            screen: None,
         }
     );
 }
@@ -311,6 +313,7 @@ fn a_draw_tells_the_graphics_and_keeps_the_picture_with_its_frame() {
             width: 4,
             height: 2,
             graphics,
+            screen: None,
         }
     );
     assert!(app.pump_plugin_window());

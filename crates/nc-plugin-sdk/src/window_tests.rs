@@ -263,6 +263,7 @@ fn a_picture_goes_to_the_host_with_its_pixels() {
         Some(Graphics {
             cell: (10, 20),
             found: Some(Protocol::Sixel),
+            screen: None,
         })
     );
     assert_eq!(

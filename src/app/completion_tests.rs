@@ -416,6 +416,46 @@ fn sources_are_set_apart_by_titled_lines() {
     assert_eq!(app.command_line.text(), "zzfile");
 }
 
+/// U10e (the owner's friend: the list flickered at every key, FAR's does not): a key keeps the disk's
+/// lines that still fit while the disk is asked again, so the list never drops to the history and
+/// comes back.
+#[test]
+fn typing_keeps_the_disks_lines_until_the_disk_answers() {
+    let temp = tempfile::tempdir().unwrap();
+    for name in ["zzab1", "zzab2", "zzc"] {
+        std::fs::write(temp.path().join(name), "").unwrap();
+    }
+    let mut app = app_in(temp.path());
+    app.push_history("zzold");
+    type_text(&mut app, "zz");
+    assert!(!app.completion_shown(), "coming up, it waits for the disk");
+    settled(&mut app);
+    assert!(app.completion_shown());
+    assert_eq!(texts(&app), ["zzold", "zzab1", "zzab2", "zzc"]);
+
+    type_text(&mut app, "a");
+
+    assert_eq!(texts(&app), ["zzab1", "zzab2"], "at once, before the disk");
+    assert_eq!(app.completion.as_ref().unwrap().title, "Files");
+    settled(&mut app);
+    assert_eq!(texts(&app), ["zzab1", "zzab2"]);
+    press(&mut app, KeyCode::Backspace);
+    assert_eq!(
+        texts(&app),
+        ["zzold", "zzab1", "zzab2"],
+        "the kept ones at once"
+    );
+    assert!(
+        app.completion
+            .as_ref()
+            .unwrap()
+            .items
+            .contains(&Item::Group("Files"))
+    );
+    settled(&mut app);
+    assert_eq!(texts(&app), ["zzold", "zzab1", "zzab2", "zzc"]);
+}
+
 #[test]
 fn shift_del_takes_a_line_out_of_the_history() {
     let temp = tempfile::tempdir().unwrap();
@@ -487,3 +527,6 @@ fn a_dialog_path_line_reads_its_folder_once_for_the_next_keys() {
         [typed("alpha"), typed("alps")]
     );
 }
+
+#[path = "completion_hold_tests.rs"]
+mod hold;

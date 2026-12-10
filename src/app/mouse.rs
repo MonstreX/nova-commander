@@ -306,6 +306,8 @@ impl App {
     }
 
     fn panel_mouse(&mut self, side: Side, area: &PanelArea, mouse: &Mouse) -> bool {
+        // FAR's `ResetApprove` in `FileList::ProcessMouse`.
+        crate::vfs::local::elevated_session::forget_read_answer();
         if self.scroll_bar_mouse(side, area, mouse) {
             return true;
         }

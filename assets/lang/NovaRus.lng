@@ -383,6 +383,7 @@ ConfigInfoPanelUNTitle="Формат вывода имени &пользоват
 ConfigInfoPanelUNUniqueId="Уникальный идентификатор"
 ConfigInterfaceTitle="Настройки интерфейса"
 ConfigKeyBar="Показывать &линейку клавиш"
+ConfigLinkArrows="&Стрелка после имён ссылок"
 ConfigMouse="Мы&шь"
 ConfigPanelTitle="Настройки панели"
 ConfigPgUpChangeDisk="Использовать Ctrl+PgUp для в&ыбора диска"

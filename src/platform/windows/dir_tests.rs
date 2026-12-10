@@ -15,6 +15,63 @@ fn records(dir: &Path, cancel: bool) -> io::Result<HashMap<OsString, DirectoryRe
     Ok(found)
 }
 
+/// Windows' `C:\Documents and Settings` (a junction denying everyone its listing) stays denied to the
+/// plain reading, which scans of trees use (FAR's `ScanTree`: `enum_files(.., false)`); only the
+/// panel's reading goes to the folder it leads to (`vfs::local::read_denied`, review of U11g). The
+/// test's own junction to its own folder, the deny set on the junction only.
+#[test]
+fn a_junction_that_denies_its_listing_stays_denied_to_the_plain_reading() {
+    let temp = tempfile::tempdir().unwrap();
+    let target = temp.path().join("Users");
+    std::fs::create_dir(&target).unwrap();
+    std::fs::write(target.join("inside.txt"), "x").unwrap();
+    let link = temp.path().join("Documents and Settings");
+    let run = |program: &str, args: &[&std::ffi::OsStr]| {
+        let status = std::process::Command::new(program)
+            .args(args)
+            .output()
+            .unwrap()
+            .status;
+        assert!(status.success(), "{program} {args:?}");
+    };
+    run(
+        "cmd",
+        &[
+            "/C".as_ref(),
+            "mklink".as_ref(),
+            "/J".as_ref(),
+            link.as_ref(),
+            target.as_ref(),
+        ],
+    );
+    // Everyone (S-1-1-0) denied "list folder" on the junction itself (/L), as Windows sets it.
+    run(
+        "icacls",
+        &[
+            link.as_ref(),
+            "/L".as_ref(),
+            "/deny".as_ref(),
+            "*S-1-1-0:(RD)".as_ref(),
+        ],
+    );
+    assert_eq!(
+        DirectoryHandle::open(&link).err().map(|e| e.kind()),
+        Some(io::ErrorKind::PermissionDenied),
+        "the junction's own listing is denied"
+    );
+
+    assert_eq!(
+        records(&link, false).err().map(|e| e.kind()),
+        Some(io::ErrorKind::PermissionDenied),
+        "not resolved here (an administrator's backup privilege aside)"
+    );
+    let missing = temp.path().join("none");
+    assert_eq!(
+        records(&missing, false).err().map(|e| e.kind()),
+        Some(io::ErrorKind::NotFound)
+    );
+}
+
 #[test]
 fn reports_allocated_sizes_of_files_and_folders() {
     let temp = tempfile::tempdir().unwrap();

@@ -33,7 +33,7 @@ pub fn read_directory(
     cancel: &AtomicBool,
     found: &mut dyn FnMut(DirectoryRecord),
 ) -> io::Result<()> {
-    let handle = DirectoryHandle::open(dir)?;
+    let handle = DirectoryHandle::open(dir).or_else(|error| with_backup_rights(dir, error))?;
     let mut buffer = vec![0u64; BUFFER_WORDS];
     let mut class = FileIdBothDirectoryRestartInfo;
     loop {
@@ -60,6 +60,20 @@ pub fn read_directory(
         parse_records(bytes, found);
         class = FileIdBothDirectoryInfo;
     }
+}
+
+/// FAR's elevation where the process is an administrator's (`elevation::execute`, its helper too): the
+/// folder opened again with the backup privilege on, which reads past the folder's rights - a profile of
+/// another account. A process without the privilege (not elevated) keeps `error`.
+fn with_backup_rights(dir: &Path, error: io::Error) -> io::Result<DirectoryHandle> {
+    if error.kind() != io::ErrorKind::PermissionDenied {
+        return Err(error);
+    }
+    let Some(_backup) = super::owner::Privilege::enable("SeBackupPrivilege") else {
+        return Err(error);
+    };
+    let real = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+    DirectoryHandle::open(&real).map_err(|_| error)
 }
 
 /// Walks the `FILE_ID_BOTH_DIR_INFO` records of one buffer with bounds-checked reads.

@@ -7,11 +7,11 @@ use std::sync::mpsc::channel;
 
 use nc_plugin_api::{
     ANSWER_CLOSE, ANSWER_CURSOR, ANSWER_DRAW, ANSWER_PASS, ANSWER_TITLE, CELL_BOLD, CELL_REVERSE,
-    CELL_UNDERLINE, COLOR_INDEX, COLOR_KIND, COLOR_RGB, COLOR_ROLE, GRAPHICS_WINDOW, MOD_ALT,
-    MOD_CTRL, MOD_SHIFT, MOUSE_LEFT, MOUSE_MIDDLE, MOUSE_RIGHT, NcCell, NcColorRole, NcPicture,
-    NcStr, NcWindow, NcWindowAnswer, NcWindowEvent, OPEN_FILE_CODE_PAGE, OPEN_FILE_EDIT,
-    OPEN_FILE_SAVED, WINDOW_CLOSE, WINDOW_DRAW, WINDOW_INIT, WINDOW_KEY, WINDOW_MOUSE,
-    WINDOW_MOUSE_DOUBLE, WINDOW_MOUSE_HWHEEL, WINDOW_MOUSE_MOVE, WINDOW_MOUSE_PRESS,
+    CELL_UNDERLINE, COLOR_INDEX, COLOR_KIND, COLOR_RGB, COLOR_ROLE, GRAPHICS_SCREEN,
+    GRAPHICS_WINDOW, MOD_ALT, MOD_CTRL, MOD_SHIFT, MOUSE_LEFT, MOUSE_MIDDLE, MOUSE_RIGHT, NcCell,
+    NcColorRole, NcPicture, NcStr, NcWindow, NcWindowAnswer, NcWindowEvent, OPEN_FILE_CODE_PAGE,
+    OPEN_FILE_EDIT, OPEN_FILE_SAVED, WINDOW_CLOSE, WINDOW_DRAW, WINDOW_INIT, WINDOW_KEY,
+    WINDOW_MOUSE, WINDOW_MOUSE_DOUBLE, WINDOW_MOUSE_HWHEEL, WINDOW_MOUSE_MOVE, WINDOW_MOUSE_PRESS,
     WINDOW_MOUSE_RELEASE, WINDOW_MOUSE_WHEEL, WINDOW_RESIZE, WINDOW_TICK, WindowHandler,
 };
 
@@ -111,6 +111,7 @@ fn handle(context: &HostContext, (handler, state): Handler, kind: &WindowEventKi
             width,
             height,
             graphics,
+            screen,
         } => {
             let count = usize::from(*width) * usize::from(*height);
             if count > MOST_CELLS {
@@ -122,6 +123,11 @@ fn handle(context: &HostContext, (handler, state): Handler, kind: &WindowEventKi
                 event.cell_width = u32::from(graphics.cell.0);
                 event.cell_height = u32::from(graphics.cell.1);
                 event.graphics = graphics.found;
+                event.picture = &raw mut picture;
+            }
+            if let Some((screen_width, screen_height)) = *screen {
+                event.screen_width = screen_width;
+                event.screen_height = screen_height;
                 event.picture = &raw mut picture;
             }
             Some((*width, *height))
@@ -147,9 +153,21 @@ fn handle(context: &HostContext, (handler, state): Handler, kind: &WindowEventKi
         height,
         cells: cells.iter().map(cell_of).collect(),
     });
-    if let (Some(size), WindowEventKind::Draw { graphics, .. }) = (drawing, kind) {
+    if let (
+        Some(size),
+        WindowEventKind::Draw {
+            graphics, screen, ..
+        },
+    ) = (drawing, kind)
+    {
         // SAFETY: the plugin's pixels, valid until its next call; read on its thread before it.
-        reply.picture = unsafe { picture_of(&picture, size, graphics.cell) };
+        reply.picture = unsafe {
+            if picture.protocol == GRAPHICS_SCREEN {
+                screen_picture_of(&picture, size, *screen)
+            } else {
+                picture_of(&picture, size, graphics.cell)
+            }
+        };
     }
     reply
 }
@@ -197,6 +215,37 @@ pub(super) unsafe fn picture_of(
         pixels: Pixels(bytes.into()),
         key: picture.key,
         protocol: picture.protocol,
+    })
+}
+
+/// A picture over the whole monitor (API 21, U10d), its pixels copied: the monitor's size `screen`
+/// exactly, over all the frame's cells; none when the program shows none or the pixels are not its.
+///
+/// # Safety
+/// `picture.pixels` must point at `picture.len` bytes valid through the call (when not null).
+pub(super) unsafe fn screen_picture_of(
+    picture: &NcPicture,
+    (width, height): (u16, u16),
+    screen: Option<(u32, u32)>,
+) -> Option<Picture> {
+    let size = screen.filter(|&size| size == (picture.width, picture.height))?;
+    let pixels = u64::from(size.0) * u64::from(size.1);
+    let sound = !picture.pixels.is_null()
+        && pixels > 0
+        && pixels <= MOST_PIXELS
+        && u64::try_from(picture.len).ok() == Some(pixels * 4);
+    if !sound {
+        return None;
+    }
+    // SAFETY: as the caller promises; `len` checked against the size.
+    let bytes = unsafe { std::slice::from_raw_parts(picture.pixels, picture.len) };
+    Some(Picture {
+        at: (0, 0),
+        cells: (width, height),
+        size,
+        pixels: Pixels(bytes.into()),
+        key: picture.key,
+        protocol: GRAPHICS_SCREEN,
     })
 }
 

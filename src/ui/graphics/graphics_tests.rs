@@ -433,6 +433,35 @@ fn the_console_window_shows_and_takes_away_its_picture() {
     assert!(out.is_empty(), "no escapes: {out:?}");
 }
 
+/// U10d: the picture over the whole monitor goes in the program's own window too: the console's one
+/// taken away first, then it shown; a sixel picture after it takes it away and writes its escapes.
+#[test]
+fn the_monitors_picture_takes_the_place_of_the_console_windows() {
+    let mut painter = Painter::default();
+    let mut out = Vec::new();
+    let before = console_pictures().len();
+    painter
+        .paint(Some(&wanted(1, (3, 1), GRAPHICS_WINDOW)), &mut out)
+        .unwrap();
+    painter
+        .paint(Some(&wanted(2, (0, 0), GRAPHICS_SCREEN)), &mut out)
+        .unwrap();
+    painter
+        .paint(Some(&wanted(2, (0, 0), GRAPHICS_SCREEN)), &mut out)
+        .unwrap();
+    assert_eq!(
+        console_pictures()[before..],
+        [Some((3, 1)), None, Some((0, 0))],
+        "the console's away, the monitor's shown once"
+    );
+    assert!(out.is_empty(), "no escapes: {out:?}");
+    painter
+        .paint(Some(&wanted(3, (1, 1), GRAPHICS_SIXEL)), &mut out)
+        .unwrap();
+    assert_eq!(console_pictures()[before..].last(), Some(&None));
+    assert!(!out.is_empty(), "the sixel picture written");
+}
+
 #[test]
 fn the_quick_views_picture_goes_by_its_own_protocol_else_by_the_one_found() {
     use crate::app::Showing;

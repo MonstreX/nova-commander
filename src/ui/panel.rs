@@ -36,6 +36,8 @@ pub struct Look<'a> {
     pub now: std::time::SystemTime,
     /// The panel's view mode.
     pub mode: &'a ModeSpec,
+    /// "Show an arrow after link names" (Panel settings).
+    pub link_arrows: bool,
 }
 
 /// Geometry of one panel draw.
@@ -303,7 +305,7 @@ fn draw_cell(
         entry,
         &shown_column,
         selected,
-        &CellLook::of(spec, look.now),
+        &CellLook::of(spec, look.now, look.link_arrows),
         false,
     );
     // A plugin's mode whose stripes start with its own column (the process list's friendly names): ".."
@@ -546,6 +548,7 @@ mod tests {
                     highlighting: None,
                     now: std::time::SystemTime::now(),
                     mode: modes.spec(panel.view_mode),
+                    link_arrows: false,
                 };
                 draw(frame, frame.area(), &mut panel, &look, 40);
             })

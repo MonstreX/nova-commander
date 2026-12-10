@@ -214,6 +214,12 @@ fn panel() -> Vec<Field> {
             |app| app.prefs.panel_scrollbar,
             |app, on| app.prefs.panel_scrollbar = on,
         ),
+        // The program's own (not in FAR): ` →` after a link's name.
+        check(
+            msg!(ConfigLinkArrows, "Show an a&rrow after link names").text(),
+            |app| app.prefs.link_arrows,
+            |app, on| app.prefs.link_arrows = on,
+        ),
     ]
 }
 

@@ -131,6 +131,28 @@ pub enum PanelAction {
     },
 }
 
+/// A plugin's picture for the clipboard: `width` x `height` pixels of `rgba` and the same in `png`.
+#[derive(Clone, PartialEq, Eq)]
+pub struct ClipboardPicture {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+    pub png: Vec<u8>,
+}
+
+/// Its size, not its bytes.
+impl std::fmt::Debug for ClipboardPicture {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            formatter,
+            "ClipboardPicture({}x{}, {} bytes of PNG)",
+            self.width,
+            self.height,
+            self.png.len()
+        )
+    }
+}
+
 /// A request and its panel.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PanelRequest {
@@ -156,6 +178,8 @@ pub enum PanelRequest {
     /// The clipboard's text (FAR's `PasteFromClipboard`, API 15), answered as [`PanelAnswer::Text`]
     /// (empty when it holds none), [`PanelAnswer::Done`] false when it could not be read.
     Paste,
+    /// A picture put on the clipboard (API 21, U10b).
+    ClipboardPicture(Box<ClipboardPicture>),
     /// The plugin's help at a topic (FAR's `ShowHelp`).
     Help(String),
     /// A plugin found, loaded or unloaded, by its name or a path of its (FAR's `PluginsControl`).

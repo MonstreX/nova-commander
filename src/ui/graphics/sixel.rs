@@ -72,36 +72,34 @@ fn put_run(out: &mut String, bits: &[u8]) {
     }
 }
 
-/// `width` x `height` RGBA pixels as sixel, on `backdrop` where they are transparent.
-pub fn encode((width, height): (usize, usize), rgba: &[u8], backdrop: [u8; 3]) -> Vec<u8> {
+/// The palette's colours of the rows `rows` of `width` x `height` RGBA pixels, on `backdrop`.
+fn indexes_of(
+    (width, rows): (usize, std::ops::Range<usize>),
+    rgba: &[u8],
+    backdrop: [u8; 3],
+) -> Vec<u8> {
     let pixel = |x: usize, y: usize| {
         let at = (y * width + x) * 4;
         rgba.get(at..at + 4)
             .map_or([0; 4], |p| [p[0], p[1], p[2], p[3]])
     };
-    let indexes: Vec<usize> = (0..height)
-        .flat_map(|y| (0..width).map(move |x| (x, y)))
-        .map(|(x, y)| index_of(over(pixel(x, y), backdrop), x, y))
-        .collect();
-    let mut used = [false; COLORS];
-    for &index in &indexes {
-        used[index] = true;
-    }
-    let mut out = format!("\x1bP0;1;0q\"1;1;{width};{height}");
-    for (index, _) in used.iter().enumerate().filter(|(_, on)| **on) {
-        let [red, green, blue] = percent_of(index);
-        let _ = write!(out, "#{index};2;{red};{green};{blue}");
-    }
-    for top in (0..height).step_by(6) {
-        let mut bands: Vec<Option<Vec<u8>>> = vec![None; COLORS];
-        for row in 0..6.min(height - top) {
-            for x in 0..width {
-                let index = indexes[(top + row) * width + x];
-                bands[index].get_or_insert_with(|| vec![0; width])[x] |= 1 << row;
+    rows.flat_map(|y| (0..width).map(move |x| (x, y)))
+        .map(|(x, y)| u8::try_from(index_of(over(pixel(x, y), backdrop), x, y)).unwrap_or(0))
+        .collect()
+}
+
+/// The bands of six rows of `indexes` (`width` of them a row) as sixel, each ended by `-`.
+fn bands_of(width: usize, indexes: &[u8]) -> String {
+    let mut out = String::new();
+    for band in indexes.chunks(width * 6) {
+        let mut colours: Vec<Option<Vec<u8>>> = vec![None; COLORS];
+        for (row, line) in band.chunks(width).enumerate() {
+            for (x, &index) in line.iter().enumerate() {
+                colours[usize::from(index)].get_or_insert_with(|| vec![0; width])[x] |= 1 << row;
             }
         }
         let mut first = true;
-        for (index, bits) in bands.iter().enumerate() {
+        for (index, bits) in colours.iter().enumerate() {
             let Some(bits) = bits else { continue };
             if !first {
                 out.push('$');
@@ -111,6 +109,52 @@ pub fn encode((width, height): (usize, usize), rgba: &[u8], backdrop: [u8; 3]) -
             put_run(&mut out, bits);
         }
         out.push('-');
+    }
+    out
+}
+
+/// `width` x `height` RGBA pixels as sixel, on `backdrop` where they are transparent; made by the
+/// processor's cores at once, a share of the bands each (U11b: a window's picture took 50 ms on one).
+pub fn encode((width, height): (usize, usize), rgba: &[u8], backdrop: [u8; 3]) -> Vec<u8> {
+    let mut out = format!("\x1bP0;1;0q\"1;1;{width};{height}");
+    if width > 0 && height > 0 {
+        let cores = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
+        let bands = height.div_ceil(6);
+        let share = bands.div_ceil(cores.clamp(1, bands)) * 6;
+        let parts: Vec<(Vec<u8>, String)> = std::thread::scope(|scope| {
+            let workers: Vec<_> = (0..height)
+                .step_by(share)
+                .map(|top| {
+                    scope.spawn(move || {
+                        let rows = top..(top + share).min(height);
+                        let indexes = indexes_of((width, rows), rgba, backdrop);
+                        let text = bands_of(width, &indexes);
+                        (indexes, text)
+                    })
+                })
+                .collect();
+            workers
+                .into_iter()
+                .map(|worker| {
+                    worker
+                        .join()
+                        .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+                })
+                .collect()
+        });
+        let mut used = [false; COLORS];
+        for (indexes, _) in &parts {
+            for &index in indexes {
+                used[usize::from(index)] = true;
+            }
+        }
+        for (index, _) in used.iter().enumerate().filter(|(_, on)| **on) {
+            let [red, green, blue] = percent_of(index);
+            let _ = write!(out, "#{index};2;{red};{green};{blue}");
+        }
+        for (_, text) in &parts {
+            out.push_str(text);
+        }
     }
     out.push_str("\x1b\\");
     out.into_bytes()

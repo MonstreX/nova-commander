@@ -15,7 +15,9 @@ use super::ops;
 use crate::platform::elevation::{connect_pipe, decode_path, encode_path};
 use crate::platform::files::{self, NewLink, Setting};
 
+mod records;
 mod setting;
+use crate::platform::files::DirectoryRecord;
 use crate::vfs::Removal;
 
 pub const VERSION: u8 = 1;
@@ -36,12 +38,14 @@ const SET_READ_ONLY: u8 = 7;
 const MAKE_LINK: u8 = 8;
 const COPY_LINK: u8 = 9;
 const SET: u8 = 10;
+const READ_DIRECTORY: u8 = 11;
 
 const DONE: u8 = 0x80;
 const FAILED: u8 = 0x81;
 const STOPPED: u8 = 0x82;
 const PROGRESS: u8 = 0x83;
 const GO_ON: u8 = 0x84;
+const RECORDS: u8 = 0x85;
 
 /// One primitive call (ADR-0007 §1, the rows of its first step).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -77,6 +81,8 @@ pub enum Request {
     },
     /// One change of Ctrl+A's "Set" (`Setting::apply`).
     Set { path: PathBuf, setting: Setting },
+    /// A folder's entries (`platform::files::read_directory`), answered with frames of records.
+    ReadDirectory(PathBuf),
 }
 
 fn malformed() -> io::Error {
@@ -291,6 +297,10 @@ impl Request {
                 setting::put_setting(&mut fields, setting)?;
                 SET
             }
+            Self::ReadDirectory(path) => {
+                put_path(&mut fields, path)?;
+                READ_DIRECTORY
+            }
         };
         Ok((kind, fields))
     }
@@ -328,6 +338,7 @@ impl Request {
                 path: fields.path()?,
                 setting: fields.setting()?,
             },
+            READ_DIRECTORY => Self::ReadDirectory(fields.path()?),
             _ => return Err(malformed()),
         };
         fields.finish()?;
@@ -351,7 +362,39 @@ fn carry_out(request: &Request, progress: &mut dyn FnMut(u64, u64) -> bool) -> i
             destination,
         } => files::copy_link(source, destination),
         Request::Set { path, setting } => setting.apply(path),
+        // Answered by `send_directory`, its records going out on the way.
+        Request::ReadDirectory(_) => Err(io::ErrorKind::Unsupported.into()),
     }
+}
+
+/// The folder read and its records sent, many to a frame.
+fn send_directory(stream: &mut impl Write, path: &Path) -> io::Result<()> {
+    let mut batch = Vec::new();
+    let mut broken = None;
+    // A program gone (the pipe broken) stops the reading.
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    let read = super::listing::read_records(path, &stop, &mut |record| {
+        if broken.is_some() {
+            return;
+        }
+        let sent = records::put_record(&mut batch, &record).and_then(|()| {
+            if batch.len() < records::BATCH_BYTES {
+                return Ok(());
+            }
+            write_frame(stream, RECORDS, &std::mem::take(&mut batch))
+        });
+        if sent.is_err() {
+            stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+        broken = sent.err();
+    });
+    if let Some(error) = broken {
+        return Err(error);
+    }
+    if read.is_ok() && !batch.is_empty() {
+        write_frame(stream, RECORDS, &batch)?;
+    }
+    finish_answer(stream, read)
 }
 
 /// The helper's loop: reads requests from `stream` and answers each until the client says exit (`Ok`)
@@ -369,6 +412,9 @@ pub fn serve(stream: &mut (impl Read + Write)) -> io::Result<()> {
 
 /// Carries `request` out and answers. What the client answers to progress is read on the way.
 fn answer(stream: &mut (impl Read + Write), request: &Request) -> io::Result<()> {
+    if let Request::ReadDirectory(path) = request {
+        return send_directory(stream, path);
+    }
     let mut broken = None;
     let result = carry_out(
         request,
@@ -383,6 +429,11 @@ fn answer(stream: &mut (impl Read + Write), request: &Request) -> io::Result<()>
     if let Some(error) = broken {
         return Err(error);
     }
+    finish_answer(stream, result)
+}
+
+/// The request's end: done, stopped, or the system's error.
+fn finish_answer(stream: &mut impl Write, result: io::Result<()>) -> io::Result<()> {
     match result {
         Ok(()) => write_frame(stream, DONE, &[]),
         Err(error) if error.kind() == io::ErrorKind::Interrupted => {
@@ -431,6 +482,25 @@ impl<S: Read + Write> Client<S> {
         request: &Request,
         progress: &mut dyn FnMut(u64, u64) -> bool,
     ) -> io::Result<()> {
+        self.exchange(request, progress, &mut |_| {})
+    }
+
+    /// The entries of `path` as the helper reads them, handed to `found`; a failure as [`Self::call`]'s.
+    pub fn read_directory(
+        &mut self,
+        path: &Path,
+        found: &mut dyn FnMut(DirectoryRecord),
+    ) -> io::Result<()> {
+        let request = Request::ReadDirectory(path.to_path_buf());
+        self.exchange(&request, &mut |_, _| true, found)
+    }
+
+    fn exchange(
+        &mut self,
+        request: &Request,
+        progress: &mut dyn FnMut(u64, u64) -> bool,
+        found: &mut dyn FnMut(DirectoryRecord),
+    ) -> io::Result<()> {
         let (kind, fields) = request.encode()?;
         write_frame(&mut self.stream, kind, &fields)?;
         loop {
@@ -454,6 +524,9 @@ impl<S: Read + Write> Client<S> {
                     fields.finish()?;
                     let go_on = progress(done, total);
                     write_frame(&mut self.stream, GO_ON, &[u8::from(go_on)])?;
+                }
+                RECORDS if matches!(request, Request::ReadDirectory(_)) => {
+                    records::read_records(&bytes, found)?;
                 }
                 _ => return Err(malformed()),
             }

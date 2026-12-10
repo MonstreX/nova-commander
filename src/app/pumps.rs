@@ -15,7 +15,7 @@ const PROGRESS_REDRAW: Duration = Duration::from_millis(200);
 /// The steps in their order: problems found at the start reported first; the command line's output, the
 /// tasks and the panels before the work that waits on them; what was remembered before what reads it;
 /// the dialogs held back once the work that held them has ended; the guest's screen last.
-const PUMPS: [Pump; 32] = [
+const PUMPS: [Pump; 33] = [
     |app| {
         app.report_theme_problems();
         false
@@ -64,6 +64,8 @@ const PUMPS: [Pump; 32] = [
     App::pump_process_list,
     // `sudo`'s password for the helper, asked over what is in front.
     App::pump_sudo_password,
+    // A panel's reading asks whether the helper may read a folder denied to it.
+    App::pump_read_question,
     App::pump_mouse_hold,
     App::pump_menu_hold,
     |_| crate::platform::locale::take_locale_change(),

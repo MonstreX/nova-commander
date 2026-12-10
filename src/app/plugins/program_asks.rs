@@ -30,6 +30,13 @@ impl App {
                 Some(PanelAnswer::Matches(matches))
             }
             PanelRequest::Clipboard(text) => done(self.clipboard.set_text(text).is_ok()),
+            PanelRequest::ClipboardPicture(picture) => {
+                let (width, height) = (picture.width, picture.height);
+                let put = self
+                    .clipboard
+                    .set_picture(width, height, &picture.rgba, &picture.png);
+                done(put.is_ok())
+            }
             PanelRequest::Paste => match self.clipboard.text() {
                 Ok(text) => Some(PanelAnswer::Text(text.unwrap_or_default())),
                 Err(_) => done(false),

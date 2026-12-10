@@ -28,7 +28,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     TranslateMessage, WM_APP, WM_QUIT, WM_USER,
 };
 
-mod com;
+pub(super) mod com;
 mod gui;
 mod session;
 

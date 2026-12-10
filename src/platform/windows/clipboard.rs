@@ -16,7 +16,9 @@ use windows_sys::Win32::System::DataExchange::{
 use windows_sys::Win32::System::Memory::{
     GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock,
 };
-use windows_sys::Win32::System::Ole::{CF_HDROP, CF_UNICODETEXT, DROPEFFECT_COPY, DROPEFFECT_MOVE};
+use windows_sys::Win32::System::Ole::{
+    CF_DIBV5, CF_HDROP, CF_UNICODETEXT, DROPEFFECT_COPY, DROPEFFECT_MOVE,
+};
 use windows_sys::Win32::UI::Shell::DROPFILES;
 
 /// The clipboard is shared: another program may hold it for a moment (FAR tries 5 times, 100 ms apart).
@@ -197,6 +199,71 @@ pub fn set_clipboard_files(paths: &[PathBuf], cut: bool) -> io::Result<()> {
     bounded(CALL_WAIT, move || put(&data))
 }
 
+/// Puts a picture on the clipboard (U10b): `width` x `height` pixels of `rgba` as a device-independent
+/// bitmap with its alpha (`CF_DIBV5`, which Windows hands out as `CF_DIB` and `CF_BITMAP` too), and
+/// `png`, the same picture in PNG, under the "PNG" format browsers and chat programs read first.
+pub fn set_clipboard_picture(width: u32, height: u32, rgba: &[u8], png: &[u8]) -> io::Result<()> {
+    let bitmap = dib_v5(width, height, rgba)
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "not a picture's pixels"))?;
+    let data = vec![
+        (u32::from(CF_DIBV5), bitmap),
+        (format_named("PNG")?, png.to_vec()),
+    ];
+    bounded(CALL_WAIT, move || put(&data))
+}
+
+/// `BITMAPV5HEADER`'s size, and its sRGB colour space and pictures' intent (`LCS_sRGB`,
+/// `LCS_GM_IMAGES`).
+const V5_HEADER: u32 = 124;
+const LCS_SRGB: u32 = 0x7352_4742;
+const LCS_GM_IMAGES: u32 = 4;
+/// `BI_BITFIELDS`: the channels by their masks.
+const BI_BITFIELDS: u32 = 3;
+
+/// A `CF_DIBV5` block: `BITMAPV5HEADER` (32 bits a pixel by masks, blue in the lowest byte, alpha in
+/// the highest) and the rows bottom up; none when `rgba` is not `width` x `height` pixels.
+fn dib_v5(width: u32, height: u32, rgba: &[u8]) -> Option<Vec<u8>> {
+    let row = usize::try_from(width).ok()?.checked_mul(4)?;
+    let rows = usize::try_from(height).ok()?;
+    if width == 0 || height == 0 || row.checked_mul(rows)? != rgba.len() {
+        return None;
+    }
+    let image = u32::try_from(rgba.len()).ok()?;
+    let mut block = Vec::with_capacity(V5_HEADER as usize + rgba.len());
+    let mut put = |value: u32| block.extend_from_slice(&value.to_le_bytes());
+    put(V5_HEADER);
+    put(width);
+    put(height);
+    // Planes 1 and 32 bits a pixel.
+    put(1 | (32 << 16));
+    put(BI_BITFIELDS);
+    put(image);
+    // 72 dots an inch, in a metre.
+    put(2835);
+    put(2835);
+    put(0);
+    put(0);
+    for mask in [0x00FF_0000, 0x0000_FF00, 0x0000_00FF, 0xFF00_0000] {
+        put(mask);
+    }
+    put(LCS_SRGB);
+    // The end points (36 bytes) and the three gammas, unused for sRGB.
+    for _ in 0..12 {
+        put(0);
+    }
+    put(LCS_GM_IMAGES);
+    // No profile; reserved.
+    for _ in 0..3 {
+        put(0);
+    }
+    for line in rgba.chunks_exact(row).rev() {
+        for [red, green, blue, alpha] in line.as_chunks::<4>().0 {
+            block.extend_from_slice(&[*blue, *green, *red, *alpha]);
+        }
+    }
+    Some(block)
+}
+
 /// The names, each ending with NUL, and one more NUL after the last (the DROPFILES list).
 fn file_list(paths: &[PathBuf]) -> Vec<u16> {
     let mut units = Vec::new();
@@ -325,6 +392,31 @@ mod tests {
         assert_eq!(error.kind(), io::ErrorKind::TimedOut);
         assert!(started.elapsed() < Duration::from_secs(5), "not waited for");
         assert_eq!(bounded(CALL_WAIT, || Ok(3)).unwrap(), 3, "one that answers");
+    }
+
+    /// U10b: a picture's bitmap is `BITMAPV5HEADER` with the channels' masks, its rows bottom up in
+    /// blue, green, red and alpha; pixels that are not the size's are refused.
+    #[test]
+    fn a_pictures_bitmap_is_a_v5_header_and_its_rows_bottom_up() {
+        let rgba = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
+        let block = dib_v5(2, 2, &rgba).unwrap();
+        let word = |at: usize| u32::from_le_bytes(block[at..at + 4].try_into().unwrap());
+        assert_eq!(block.len(), 124 + 16);
+        assert_eq!((word(0), word(4), word(8)), (124, 2, 2));
+        assert_eq!(word(12), 1 | (32 << 16));
+        assert_eq!((word(16), word(20)), (BI_BITFIELDS, 16));
+        assert_eq!(
+            (word(40), word(44), word(48), word(52)),
+            (0x00FF_0000, 0x0000_FF00, 0x0000_00FF, 0xFF00_0000)
+        );
+        assert_eq!((word(56), word(108)), (LCS_SRGB, LCS_GM_IMAGES));
+        assert_eq!(
+            block[124..],
+            [11, 10, 9, 12, 15, 14, 13, 16, 3, 2, 1, 4, 7, 6, 5, 8],
+            "the second row first"
+        );
+        assert_eq!(dib_v5(2, 2, &rgba[..12]), None);
+        assert_eq!(dib_v5(0, 0, &[]), None);
     }
 
     #[test]

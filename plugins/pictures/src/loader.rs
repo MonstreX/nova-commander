@@ -1,7 +1,9 @@
 //! A picture decoded on a thread of its own (ADR-0015: the window never waits for a file): loading,
 //! decoded, or failed with the decoder's words; a decoder that panics is a failure too. At most
 //! [`DECODERS`] decode at once; one no longer wanted (its state gone: the next picture asked meanwhile)
-//! is not decoded when its turn comes (review I7: held PgDn started a decode per picture).
+//! is not decoded when its turn comes (review I7: held PgDn started a decode per picture). U11c: a
+//! picture may come in two steps - a RAW's embedded preview at once, its full picture after it - the
+//! slow second steps taking turns of their own, so they never hold up the next picture's first.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -9,47 +11,74 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Instant;
 
-use crate::decode::{Picture, decode};
+use crate::decode::{Picture, decode_in_steps};
 
 /// How many pictures decode at once (the one shown and the one ahead).
 pub const DECODERS: usize = 2;
 
-/// The decoders running, and the wait for one to end.
-static RUNNING: Mutex<usize> = Mutex::new(0);
-static ENDED: Condvar = Condvar::new();
+/// How many full pictures after their previews decode at once (U11c: Windows' RAW codec takes most of
+/// a second, one at a time keeps the processor for the previews).
+pub const FINISHERS: usize = 1;
 
-/// A decode's turn among the [`DECODERS`]: taken when there is room, given back when dropped.
-struct Turn;
+/// Decodes running, at most `most`, and the wait for one to end.
+pub struct Pool {
+    running: Mutex<usize>,
+    ended: Condvar,
+    most: usize,
+}
+
+impl Pool {
+    const fn new(most: usize) -> Self {
+        Self {
+            running: Mutex::new(0),
+            ended: Condvar::new(),
+            most,
+        }
+    }
+}
+
+static FIRST_STEPS: Pool = Pool::new(DECODERS);
+static SECOND_STEPS: Pool = Pool::new(FINISHERS);
+
+/// A decode's turn in a [`Pool`]: taken when there is room, given back when dropped.
+struct Turn(&'static Pool);
 
 impl Turn {
-    fn take() -> Self {
-        let mut running = RUNNING
+    fn take(pool: &'static Pool) -> Self {
+        let mut running = pool
+            .running
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        while *running >= DECODERS {
-            running = ENDED
+        while *running >= pool.most {
+            running = pool
+                .ended
                 .wait(running)
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
         }
         *running += 1;
-        Self
+        Self(pool)
     }
 }
 
 impl Drop for Turn {
     fn drop(&mut self) {
-        let mut running = RUNNING
+        let mut running = self
+            .0
+            .running
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         *running = running.saturating_sub(1);
-        ENDED.notify_one();
+        self.0.ended.notify_one();
     }
 }
+
+/// A decoder's step: the picture or the failure, and whether it is the last.
+pub(crate) type Step = (Result<Picture, String>, bool);
 
 /// A decode on its way: its result to come, and whether it is still wanted.
 #[derive(Debug)]
 pub struct Pending {
-    receiver: Receiver<Result<Picture, String>>,
+    receiver: Receiver<Step>,
     wanted: Arc<AtomicBool>,
 }
 
@@ -65,6 +94,8 @@ pub enum State {
     /// Decoding since the time given.
     Loading(Pending, Instant),
     Ready(Picture),
+    /// U11c: a first picture shown (a RAW's preview) while the full one decodes.
+    Rough(Picture, Pending),
     Failed(String),
 }
 
@@ -75,40 +106,70 @@ impl State {
         let wanted = Arc::new(AtomicBool::new(true));
         let still = Arc::clone(&wanted);
         std::thread::spawn(move || {
-            let _turn = Turn::take();
-            if still.load(Ordering::Relaxed) {
-                let _ = sender.send(decode(&path, page));
+            let mut turn = Some(Turn::take(&FIRST_STEPS));
+            if !still.load(Ordering::Relaxed) {
+                return;
             }
+            let mut onward = || {
+                turn = None;
+                turn = Some(Turn::take(&SECOND_STEPS));
+                still.load(Ordering::Relaxed)
+            };
+            decode_in_steps(&path, page, &mut onward, &mut |step, last| {
+                let _ = sender.send((step, last));
+            });
         });
         Self::Loading(Pending { receiver, wanted }, Instant::now())
     }
 
-    /// The decoder's result taken if it came; whether the state changed.
+    /// The decoder's next step taken if it came; whether the state changed. A second step that never
+    /// comes (none finer, or its decoder failed) leaves the first.
     pub fn poll(&mut self) -> bool {
-        let Self::Loading(pending, _) = self else {
+        let (Self::Loading(pending, _) | Self::Rough(_, pending)) = self else {
             return false;
         };
-        *self = match pending.receiver.try_recv() {
-            Ok(Ok(picture)) => Self::Ready(picture),
-            Ok(Err(error)) => Self::Failed(error),
-            Err(TryRecvError::Disconnected) => Self::Failed("The decoder failed".to_string()),
+        let step = match pending.receiver.try_recv() {
+            Ok(step) => Some(step),
+            Err(TryRecvError::Disconnected) => None,
             Err(TryRecvError::Empty) => return false,
+        };
+        let old = std::mem::replace(self, Self::Failed(String::new()));
+        *self = match (old, step) {
+            (Self::Loading(pending, _), Some((Ok(picture), false))) => {
+                Self::Rough(picture, pending)
+            }
+            (Self::Loading(..) | Self::Rough(..), Some((Ok(picture), true))) => {
+                Self::Ready(picture)
+            }
+            (Self::Loading(..), Some((Err(error), _))) => Self::Failed(error),
+            (Self::Loading(..), None) => Self::Failed("The decoder failed".to_string()),
+            (Self::Rough(picture, _), _) => Self::Ready(picture),
+            (other, _) => other,
         };
         true
     }
 
-    /// The picture, decoded.
+    /// The picture, decoded (or its first step).
     pub fn picture(&self) -> Option<&Picture> {
         match self {
-            Self::Ready(picture) => Some(picture),
+            Self::Ready(picture) | Self::Rough(picture, _) => Some(picture),
             _ => None,
         }
+    }
+
+    /// A state the tests feed by hand: its sender and the state loading.
+    #[cfg(test)]
+    pub(crate) fn fed() -> (mpsc::Sender<Step>, Self) {
+        let (sender, receiver) = mpsc::channel();
+        let wanted = Arc::new(AtomicBool::new(true));
+        let state = Self::Loading(Pending { receiver, wanted }, Instant::now());
+        (sender, state)
     }
 
     /// Waits until the decoder ends (the tests').
     #[cfg(test)]
     pub fn wait(&mut self) {
-        while matches!(self, Self::Loading(..)) {
+        while matches!(self, Self::Loading(..) | Self::Rough(..)) {
             if !self.poll() {
                 std::thread::sleep(std::time::Duration::from_millis(5));
             }

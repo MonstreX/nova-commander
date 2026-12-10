@@ -56,6 +56,35 @@ fn a_picture_is_its_head_palette_bands_and_end() {
 }
 
 #[test]
+fn a_tall_picture_made_by_the_cores_is_the_one_made_in_one_go() {
+    // U11b: the bands shared among threads join to the same bands, the palette of every share's colours.
+    let (width, height) = (5, 6 * 40 + 1);
+    let rgba: Vec<u8> = (0..width * height)
+        .flat_map(|at| {
+            let shade = u8::try_from(at % 256).unwrap();
+            [shade, 255 - shade, shade / 2, 255]
+        })
+        .collect();
+    let indexes = indexes_of((width, 0..height), &rgba, [0, 0, 0]);
+    let mut palette = String::new();
+    for index in 0..COLORS {
+        if indexes.contains(&u8::try_from(index).unwrap()) {
+            let [red, green, blue] = percent_of(index);
+            palette.push_str(&format!("#{index};2;{red};{green};{blue}"));
+        }
+    }
+    let whole = format!(
+        "\x1bP0;1;0q\"1;1;{width};{height}{palette}{}\x1b\\",
+        bands_of(width, &indexes)
+    );
+    assert_eq!(text(&encode((width, height), &rgba, [0, 0, 0])), whole);
+    assert_eq!(
+        text(&encode((0, 3), &[], [0, 0, 0])),
+        "\x1bP0;1;0q\"1;1;0;3\x1b\\"
+    );
+}
+
+#[test]
 fn a_transparent_picture_takes_the_backdrops_colour() {
     let sixel = text(&encode((1, 1), &[50, 60, 70, 0], [255, 0, 0]));
     assert!(sixel.contains("#210;2;100;0;0"), "{sixel}");

@@ -23,3 +23,12 @@ pub fn clipboard_is_column() -> io::Result<bool> {
 pub fn set_clipboard_files(_paths: &[PathBuf], _cut: bool) -> io::Result<()> {
     unsupported()
 }
+
+pub fn set_clipboard_picture(
+    _width: u32,
+    _height: u32,
+    _rgba: &[u8],
+    _png: &[u8],
+) -> io::Result<()> {
+    unsupported()
+}

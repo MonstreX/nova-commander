@@ -20,7 +20,7 @@ mod file;
 mod programs;
 
 use file::{cache_file, own_folder, write_file};
-use programs::{command, read_program, write_program};
+use programs::{command, read_program, write_program, write_program_within};
 
 /// How often a clipboard program is looked at while it is waited for.
 const POLL: Duration = Duration::from_millis(10);
@@ -193,6 +193,55 @@ pub fn set_clipboard_files(paths: &[PathBuf], cut: bool) -> io::Result<()> {
     with_fallback(|place| put(place, &list, Some(kind)))?;
     *marked() = None;
     Ok(())
+}
+
+/// Puts a picture on the clipboard (U10b): its `png` as `image/png` on a desktop's clipboard, a bitmap
+/// on Windows' under WSL (PowerShell's `SetImage`); the file's clipboard holds text only.
+pub fn set_clipboard_picture(
+    _width: u32,
+    _height: u32,
+    _rgba: &[u8],
+    png: &[u8],
+) -> io::Result<()> {
+    // Review of U10 B1: no fallback - the file's clipboard holds no picture, and a picture failed must
+    // not move the text's clipboard to the file for the rest of the session.
+    put_picture(&place(), png)?;
+    *marked() = None;
+    Ok(())
+}
+
+/// How long the program putting a picture is waited for: PowerShell from WSL loads its forms first.
+const PICTURE_WAIT: Duration = Duration::from_secs(10);
+
+/// PowerShell putting the PNG it reads on its input on Windows' clipboard as a picture.
+const POWERSHELL_PICTURE: &str = "Add-Type -AssemblyName System.Windows.Forms,System.Drawing;\
+$m=New-Object IO.MemoryStream;[Console]::OpenStandardInput().CopyTo($m);\
+[Windows.Forms.Clipboard]::SetImage([Drawing.Image]::FromStream($m))";
+
+fn put_picture(place: &Place, png: &[u8]) -> io::Result<()> {
+    let typed = "image/png";
+    let put = |program: Command| write_program_within(program, png.to_vec(), PICTURE_WAIT);
+    match place {
+        Place::Windows => put(command(
+            "powershell.exe",
+            &[
+                "-NoProfile",
+                "-NonInteractive",
+                "-STA",
+                "-Command",
+                POWERSHELL_PICTURE,
+            ],
+        )),
+        Place::Wayland => put(command("wl-copy", &["--type", typed])),
+        Place::Xclip => put(command(
+            "xclip",
+            &["-selection", "clipboard", "-target", typed, "-in"],
+        )),
+        Place::Xsel | Place::File(_) => Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "a picture goes on the clipboard of a desktop only (wl-copy or xclip)",
+        )),
+    }
 }
 
 /// The MIME type and the text of `paths` for a file manager.
@@ -437,6 +486,19 @@ mod tests {
             Place::File(expected),
             "no home: a folder of the user's number"
         );
+    }
+
+    /// U10b: a picture goes to a desktop's clipboard as PNG; the file's clipboard and xsel cannot hold
+    /// one, which is no failure of their program.
+    #[test]
+    fn a_picture_goes_to_a_desktops_clipboard_only() {
+        let temp = tempfile::tempdir().unwrap();
+        let file = Place::File(temp.path().join("clipboard"));
+        for place in [file, Place::Xsel] {
+            let error = put_picture(&place, b"\x89PNG").unwrap_err();
+            assert_eq!(error.kind(), io::ErrorKind::Unsupported);
+        }
+        assert!(!temp.path().join("clipboard").exists());
     }
 
     #[test]

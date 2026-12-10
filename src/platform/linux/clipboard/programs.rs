@@ -61,7 +61,17 @@ pub(super) fn read_program(mut command: Command) -> io::Result<Option<String>> {
 
 /// Runs `command` with `input`. Its process group is its own: X11's and Wayland's programs stay to hand
 /// the text out, and Ctrl+C or the terminal closing does not take it away.
-pub(super) fn write_program(mut command: Command, input: Vec<u8>) -> io::Result<()> {
+pub(super) fn write_program(command: Command, input: Vec<u8>) -> io::Result<()> {
+    write_program_within(command, input, CALL_WAIT)
+}
+
+/// [`write_program`] waited for `limit` at most (a picture: PowerShell started from WSL loads its forms
+/// first, review of U10 B1).
+pub(super) fn write_program_within(
+    mut command: Command,
+    input: Vec<u8>,
+    limit: Duration,
+) -> io::Result<()> {
     use std::os::unix::process::CommandExt;
     command
         .stdin(Stdio::piped())
@@ -78,10 +88,10 @@ pub(super) fn write_program(mut command: Command, input: Vec<u8>) -> io::Result<
         .spawn(move || stdin.write_all(&input))?;
     // One wait for taking the text and answering.
     let started = Instant::now();
-    while !writer.is_finished() && started.elapsed() < CALL_WAIT {
+    while !writer.is_finished() && started.elapsed() < limit {
         std::thread::sleep(POLL);
     }
-    let status = wait_for(&mut child, CALL_WAIT.saturating_sub(started.elapsed()))?;
+    let status = wait_for(&mut child, limit.saturating_sub(started.elapsed()))?;
     if status.success() {
         Ok(())
     } else {

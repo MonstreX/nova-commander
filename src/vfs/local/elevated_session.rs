@@ -3,14 +3,15 @@
 
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, TryLockError};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 use std::time::Duration;
 
 use super::elevated::{Client, ELEVATED_ARGUMENT, Request};
 use crate::platform::elevation::{
     HelperProcess, PipeAccess, PipeListener, PipeStream, new_pipe_name, start_helper,
 };
-use crate::platform::files;
+use crate::platform::files::{self, DirectoryRecord};
 
 /// How long the helper gets to connect (FAR's `connect_pipe_to_process`).
 const CONNECT_WAIT: Duration = Duration::from_secs(15);
@@ -112,22 +113,114 @@ static HELPER: Mutex<Option<Running>> = Mutex::new(None);
 /// While the helper is busy, `progress(0, 0)` is asked whether to go on waiting: false ends as
 /// `Interrupted`, the request not sent.
 pub fn call(request: &Request, progress: &mut dyn FnMut(u64, u64) -> bool) -> io::Result<()> {
+    let helper = helper_when_free(&mut || progress(0, 0))?;
+    with_helper(helper, &mut |client| client.call(request, progress))
+}
+
+/// The helper once no other request holds it; `Interrupted` once `go_on` says no.
+fn helper_when_free(
+    go_on: &mut dyn FnMut() -> bool,
+) -> io::Result<MutexGuard<'static, Option<Running>>> {
     let helper = loop {
         match HELPER.try_lock() {
             Ok(helper) => break helper,
             Err(TryLockError::Poisoned(poisoned)) => break poisoned.into_inner(),
             Err(TryLockError::WouldBlock) => {
-                if !progress(0, 0) {
+                if !go_on() {
                     return Err(io::ErrorKind::Interrupted.into());
                 }
                 std::thread::sleep(BUSY_POLL);
             }
         }
     };
-    if !progress(0, 0) {
+    if !go_on() {
         return Err(io::ErrorKind::Interrupted.into());
     }
-    with_helper(helper, request, progress)
+    Ok(helper)
+}
+
+/// The entries of `path` as the helper reads them (FAR's `enum_files` through its elevation), starting
+/// it if needed; `Interrupted` when `cancel` is set while another request holds it.
+pub fn read_directory(
+    path: &Path,
+    cancel: &AtomicBool,
+    found: &mut dyn FnMut(DirectoryRecord),
+) -> io::Result<()> {
+    let helper = helper_when_free(&mut || !cancel.load(Ordering::Relaxed))?;
+    with_helper(helper, &mut |client| client.read_directory(path, found))
+}
+
+/// The program's question whether the helper may read a folder (FAR's "Access denied" over a folder):
+/// Ok, Skip, or nothing (Esc, or no answer while `cancel` was set).
+pub type ReadAsker = dyn Fn(&Path, &AtomicBool) -> Option<bool> + Send + Sync;
+
+static READ_ASKER: Mutex<Option<Arc<ReadAsker>>> = Mutex::new(None);
+
+/// The program asks from now on (main's start); without it nothing is asked and nothing read so.
+pub fn set_read_asker(asker: Arc<ReadAsker>) {
+    *READ_ASKER.lock().unwrap_or_else(PoisonError::into_inner) = Some(asker);
+}
+
+// FAR's `m_AskApprove` with `m_IsApproved` for readings: 0 ask, 1 yes, 2 no.
+#[cfg(not(test))]
+static READ_ANSWER: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+#[cfg(not(test))]
+fn read_answer() -> u8 {
+    READ_ANSWER.load(Ordering::Relaxed)
+}
+
+#[cfg(not(test))]
+fn set_read_answer(code: u8) {
+    READ_ANSWER.store(code, Ordering::Relaxed);
+}
+
+#[cfg(test)]
+thread_local! {
+    static READ_ANSWER: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+fn read_answer() -> u8 {
+    READ_ANSWER.get()
+}
+
+#[cfg(test)]
+fn set_read_answer(code: u8) {
+    READ_ANSWER.set(code);
+}
+
+/// A reading's question answered with "Do this for all current objects": the readings after it are
+/// answered so, unasked, until [`forget_read_answer`] (FAR's `ElevationApproveDlg`): a panel read again
+/// on its own - a change, a command's end - does not ask again.
+pub fn keep_read_answer(yes: bool) {
+    set_read_answer(if yes { 1 } else { 2 });
+}
+
+/// A key or a click on the panels: the next reading asks again (FAR's `ResetApprove` in
+/// `FileList::ProcessKey` and `ProcessMouse`).
+pub fn forget_read_answer() {
+    set_read_answer(0);
+}
+
+/// Whether the helper may read `path`: the session's answer, the one kept for now, else the program's
+/// question.
+pub fn may_read(path: &Path, cancel: &AtomicBool) -> bool {
+    match policy() {
+        Policy::Always => return true,
+        Policy::Never => return false,
+        Policy::Ask => {}
+    }
+    match read_answer() {
+        1 => return true,
+        2 => return false,
+        _ => {}
+    }
+    let asker = READ_ASKER
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
+    asker.and_then(|ask| ask(path, cancel)) == Some(true)
 }
 
 /// Has `request` carried out now, or fails if the helper is busy: for work the keys wait for.
@@ -142,20 +235,19 @@ fn call_now(request: &Request) -> io::Result<()> {
             ));
         }
     };
-    with_helper(helper, request, &mut |_, _| true)
+    with_helper(helper, &mut |client| client.call(request, &mut |_, _| true))
 }
 
 fn with_helper(
     mut helper: MutexGuard<'_, Option<Running>>,
-    request: &Request,
-    progress: &mut dyn FnMut(u64, u64) -> bool,
+    exchange: &mut dyn FnMut(&mut Client<PipeStream>) -> io::Result<()>,
 ) -> io::Result<()> {
     let running = match helper.take().filter(|running| running.process.is_running()) {
         Some(running) => running,
         None => start().map_err(not_started)?,
     };
     let running = helper.insert(running);
-    let result = running.client.call(request, progress);
+    let result = exchange(&mut running.client);
     if result.as_ref().is_err_and(|error| broke(error.kind())) {
         *helper = None;
     }
@@ -406,6 +498,25 @@ mod tests {
         })
         .unwrap_err();
         assert_eq!(again.kind(), io::ErrorKind::AlreadyExists);
+    }
+
+    #[test]
+    fn an_answer_for_all_answers_the_readings_until_the_next_key() {
+        let cancel = AtomicBool::new(false);
+        // No asker in tests: a question would answer no.
+        keep_read_answer(true);
+        assert!(may_read(Path::new("C:\\denied"), &cancel));
+        assert!(may_read(Path::new("C:\\denied"), &cancel), "and again");
+        keep_read_answer(false);
+        assert!(!may_read(Path::new("C:\\denied"), &cancel));
+        set_policy(Policy::Always);
+        assert!(
+            may_read(Path::new("C:\\denied"), &cancel),
+            "the session's first"
+        );
+        set_policy(Policy::Ask);
+        forget_read_answer();
+        assert_eq!(read_answer(), 0);
     }
 
     #[test]

@@ -199,10 +199,20 @@ fn read_all(
     if dir.parent().is_some() || provider.leads_back() || share_root() {
         entries.push(Entry::parent());
     }
-    let listed = provider.list(dir, cancel, &mut |entry| {
+    let mut found = |entry| {
         entries.push(entry);
         read.fetch_add(1, Ordering::Relaxed);
-    });
+    };
+    let listed = match (provider.list(dir, cancel, &mut found), dir.as_local()) {
+        // Nothing read for want of rights: the real path, FAR's question, then the elevated helper.
+        (Err(denied), Some(path))
+            if denied.kind() == io::ErrorKind::PermissionDenied
+                && read.load(Ordering::Relaxed) == 0 =>
+        {
+            vfs::local::read_denied(path, cancel, &mut found, denied)
+        }
+        (listed, _) => listed,
+    };
     match listed {
         Ok(()) => Ok(entries),
         Err(error) if error.kind() == io::ErrorKind::Interrupted => Ok(entries),

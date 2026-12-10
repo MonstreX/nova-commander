@@ -1,6 +1,7 @@
 //! The host's functions beyond the panels and the windows (API 3, P6.0e; FAR's `AdvControl`,
 //! `FileFilterControl`, `CopyToClipboard`, `ShowHelp`): `NcHost::synchro` (any thread), `post_keys`,
-//! `screen`, `filter`, `clipboard`, `paste` (API 15) and `show_help` (the plugin's thread), each asked of
+//! `screen`, `filter`, `clipboard`, `paste` (API 15), `clipboard_picture` (API 21) and `show_help` (the
+//! plugin's thread), each asked of
 //! the program as the panels' requests are and its answer waited for.
 
 use std::ffi::c_void;
@@ -16,7 +17,7 @@ use super::panel_control_calls::{ask, which};
 use super::text;
 use crate::plugin_host::Event;
 use crate::plugin_host::panel_requests::{
-    PanelAnswer, PanelRequest, PluginsAction, TransferRequest,
+    ClipboardPicture, PanelAnswer, PanelRequest, PluginsAction, TransferRequest,
 };
 
 /// `NcHost::synchro` (FAR's `ACTL_SYNCHRO`): any thread of the plugin's; the program sends the plugin's
@@ -105,6 +106,47 @@ pub unsafe extern "C" fn paste(raw: *mut c_void, out: *mut NcStr) -> i32 {
         unsafe { out.write(NcStr::new(&answer)) };
     }
     0
+}
+
+/// The most pixels of a picture put on the clipboard (a camera's 134 megapixels), and of its PNG's bytes.
+const MOST_PICTURE_PIXELS: usize = 1 << 27;
+const MOST_PNG: usize = 1 << 30;
+
+/// `NcHost::clipboard_picture` (API 21, U10b): the pixels and the PNG copied and put by the program;
+/// pixels that are not the size's, or none, are refused.
+pub unsafe extern "C" fn clipboard_picture(
+    raw: *mut c_void,
+    width: u32,
+    height: u32,
+    rgba: *const u8,
+    png: *const u8,
+    png_len: usize,
+) -> i32 {
+    let pixels = usize::try_from(u64::from(width) * u64::from(height)).unwrap_or(usize::MAX);
+    let sound = !rgba.is_null()
+        && !png.is_null()
+        && pixels > 0
+        && pixels <= MOST_PICTURE_PIXELS
+        && png_len > 0
+        && png_len <= MOST_PNG;
+    if !sound {
+        return -1;
+    }
+    // SAFETY: the plugin hands `width * height * 4` bytes at `rgba` and `png_len` at `png`, alive
+    // through the call; both are copied before it returns.
+    let (rgba, png) = unsafe {
+        (
+            std::slice::from_raw_parts(rgba, pixels * 4).to_vec(),
+            std::slice::from_raw_parts(png, png_len).to_vec(),
+        )
+    };
+    let picture = ClipboardPicture {
+        width,
+        height,
+        rgba,
+        png,
+    };
+    done(raw, PanelRequest::ClipboardPicture(Box::new(picture)))
 }
 
 /// `NcHost::show_help` (FAR's `ShowHelp`): the topic as a link into the plugin's file (none: its

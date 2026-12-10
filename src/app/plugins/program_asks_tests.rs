@@ -73,6 +73,19 @@ fn the_screen_the_filter_and_the_clipboard_are_answered() {
         answer(&mut app, PanelRequest::Paste),
         PanelAnswer::Text("copied".to_string())
     );
+    // API 21 (U10b): a picture, in place of the text.
+    let memory = crate::app::clipboard::Memory::default();
+    app.clipboard = Box::new(memory.clone());
+    let picture = crate::plugin_host::panel_requests::ClipboardPicture {
+        width: 1,
+        height: 1,
+        rgba: vec![1, 2, 3, 4],
+        png: b"png".to_vec(),
+    };
+    let put = PanelRequest::ClipboardPicture(Box::new(picture));
+    assert_eq!(answer(&mut app, put), PanelAnswer::Done(true));
+    assert_eq!(memory.contents().picture, Some((1, 1, b"png".to_vec())));
+    assert_eq!(memory.contents().text, None);
 }
 
 /// FAR's modal `ShowHelp`: the plugin's file at the topic (the host made it a link) over what is in
@@ -210,7 +223,7 @@ fn a_command_runs_as_the_command_line_runs_it_leaving_the_line_typed() {
 #[cfg(any(windows, target_os = "linux"))]
 fn a_synchro_asked_by_a_plugins_own_thread_comes_back_on_the_plugins_thread() {
     let temp = tempfile::tempdir().unwrap();
-    let manifest = r#"{"name": "synchroone", "version": "1", "api": 20, "library": "probe"}"#;
+    let manifest = r#"{"name": "synchroone", "version": "1", "api": 21, "library": "probe"}"#;
     let place = crate::plugin_host::tests::install_probe(temp.path(), "synchroone", manifest);
     std::fs::write(place.join("synchro"), "").unwrap();
     let mut app = crate::app::fileops::tests::app_in(temp.path());

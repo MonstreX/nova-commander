@@ -39,7 +39,7 @@ const NOT_SAVED: u64 = u64::MAX;
 static SAVED_MODE: AtomicU64 = AtomicU64::new(NOT_SAVED);
 
 /// `CONIN$`, whatever the standard input was redirected to; open for the whole run.
-fn input_handle() -> io::Result<HANDLE> {
+pub(super) fn input_handle() -> io::Result<HANDLE> {
     static OPENED: OnceLock<usize> = OnceLock::new();
     let handle = *OPENED.get_or_init(|| {
         let name: Vec<u16> = "CONIN$\0".encode_utf16().collect();

@@ -13,7 +13,7 @@ use image::codecs::webp::WebPDecoder;
 use image::metadata::Orientation;
 use image::{AnimationDecoder, DynamicImage, ImageDecoder, ImageFormat, ImageReader};
 
-use crate::{ico, pages};
+use crate::{ico, pages, raw};
 
 /// The most an animation's frames take: past it the frames decoded so far play.
 pub const FRAMES_BYTES: usize = 512 << 20;
@@ -167,6 +167,11 @@ fn single<R: BufRead + Seek>(mut reader: ImageReader<R>) -> Result<(Frame, u16),
 /// Page `page` of the picture at `path` (a TIFF's; the others have one).
 pub fn decode(path: &Path, page: usize) -> Result<Picture, String> {
     let started = Instant::now();
+    // U10c: a RAW's head is TIFF's too; it is told by its name first.
+    if raw::is_raw(path) {
+        let (frame, bits) = raw::decode(path)?;
+        return Ok(raw_picture(frame, bits, started));
+    }
     let format = format_of(path).ok_or_else(|| "Unknown format".to_string())?;
     let pages = if format == ImageFormat::Tiff {
         pages::count(path).max(1)
@@ -202,6 +207,45 @@ pub fn decode(path: &Path, page: usize) -> Result<Picture, String> {
         bits,
         millis: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
     })
+}
+
+/// U11c: page `page` of the picture at `path` handed to `put` as it comes, with whether it is the last
+/// step: a RAW's embedded preview at once, then its full picture by the system's codecs when they give
+/// a larger one and `onward()` (called between the steps) says it is still wanted; a RAW without a
+/// preview and any other picture in one step.
+pub fn decode_in_steps(
+    path: &Path,
+    page: usize,
+    onward: &mut dyn FnMut() -> bool,
+    put: &mut dyn FnMut(Result<Picture, String>, bool),
+) {
+    let started = Instant::now();
+    let preview = raw::is_raw(path)
+        .then(|| raw::preview_of(path).ok())
+        .flatten();
+    let Some((frame, bits)) = preview else {
+        put(decode(path, page), true);
+        return;
+    };
+    let size = (frame.width, frame.height);
+    put(Ok(raw_picture(frame, bits, started)), false);
+    if onward() {
+        let started = Instant::now();
+        if let Some((frame, bits)) = raw::finer(path, size) {
+            put(Ok(raw_picture(frame, bits, started)), true);
+        }
+    }
+}
+
+fn raw_picture(frame: Frame, bits: u16, started: Instant) -> Picture {
+    Picture {
+        format: raw::NAME.to_string(),
+        frames: vec![frame],
+        page: 0,
+        pages: 1,
+        bits,
+        millis: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+    }
 }
 
 /// The decoder's description of a file without decoding it: its size, `None` when it is no picture.

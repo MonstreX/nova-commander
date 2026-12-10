@@ -14,6 +14,8 @@ pub trait Clipboard {
     fn is_column(&mut self) -> io::Result<bool>;
     /// Files for Explorer's Paste: copied, or moved when `cut`.
     fn set_files(&mut self, paths: &[PathBuf], cut: bool) -> io::Result<()>;
+    /// A plugin's picture (U10b): `width` x `height` pixels of `rgba` and the same in `png`.
+    fn set_picture(&mut self, width: u32, height: u32, rgba: &[u8], png: &[u8]) -> io::Result<()>;
 }
 
 /// The clipboard of a new application: the system's, in tests one in memory.
@@ -48,6 +50,10 @@ impl Clipboard for System {
     fn set_files(&mut self, paths: &[PathBuf], cut: bool) -> io::Result<()> {
         crate::platform::clipboard::set_clipboard_files(paths, cut)
     }
+
+    fn set_picture(&mut self, width: u32, height: u32, rgba: &[u8], png: &[u8]) -> io::Result<()> {
+        crate::platform::clipboard::set_clipboard_picture(width, height, rgba, png)
+    }
 }
 
 /// A clipboard in memory, for tests; clones share their contents, so a test keeps one to look into.
@@ -60,6 +66,8 @@ pub struct Contents {
     /// The text is a vertical block.
     pub column: bool,
     pub files: Option<(Vec<PathBuf>, bool)>,
+    /// A picture: its width, height and PNG.
+    pub picture: Option<(u32, u32, Vec<u8>)>,
 }
 
 #[cfg(test)]
@@ -78,7 +86,7 @@ impl Memory {
         *self.0.borrow_mut() = Contents {
             text: Some(text.to_string()),
             column,
-            files: None,
+            ..Contents::default()
         };
     }
 }
@@ -104,9 +112,16 @@ impl Clipboard for Memory {
 
     fn set_files(&mut self, paths: &[PathBuf], cut: bool) -> io::Result<()> {
         *self.0.borrow_mut() = Contents {
-            text: None,
-            column: false,
             files: Some((paths.to_vec(), cut)),
+            ..Contents::default()
+        };
+        Ok(())
+    }
+
+    fn set_picture(&mut self, width: u32, height: u32, _rgba: &[u8], png: &[u8]) -> io::Result<()> {
+        *self.0.borrow_mut() = Contents {
+            picture: Some((width, height, png.to_vec())),
+            ..Contents::default()
         };
         Ok(())
     }

@@ -49,7 +49,13 @@ pub struct Completion {
     job: Option<Job>,
     /// The first line shown (FAR's `TopPos`), kept by the renderer.
     pub top: std::cell::Cell<usize>,
+    /// A list not up before waits for the disk until then (U10e): it comes up whole, as FAR's, not
+    /// the history first and the files a moment later.
+    hold: Option<std::time::Instant>,
 }
+
+/// How long a list coming up waits for the disk's lines.
+const HOLD: std::time::Duration = std::time::Duration::from_millis(150);
 
 const HISTORY: Msg = msg!(HistoryTitle, "History");
 pub(super) const FILES: Msg = msg!(CompletionFilesTitle, "Files");
@@ -60,6 +66,9 @@ const MOST_FILES: usize = 1000;
 impl Completion {
     /// FAR's condition: more than one line, or one that is not what is typed already.
     pub fn is_shown(&self) -> bool {
+        if self.job.is_some() && self.hold.is_some() {
+            return false;
+        }
         let mut texts = self.items.iter().filter_map(|item| match item {
             Item::Text { text, .. } => Some(text),
             _ => None,
@@ -85,6 +94,27 @@ impl Completion {
         let from_history = title == HISTORY;
         self.items
             .extend(texts.map(|text| Item::Text { text, from_history }));
+    }
+
+    /// The lines the disk gave that still begin as `typed` does (quotes aside), under their title.
+    fn disk_lines(self, typed: &str) -> (&'static str, Vec<String>) {
+        let title = (self.items.iter())
+            .find_map(|item| match item {
+                Item::Group(title) => Some(*title),
+                _ => None,
+            })
+            .unwrap_or(self.title);
+        let typed = typed.replace('"', "");
+        let lines = (self.items.into_iter())
+            .filter_map(|item| match item {
+                Item::Text {
+                    text,
+                    from_history: false,
+                } if line_starts_with(&text.replace('"', ""), &typed) => Some(text),
+                _ => None,
+            })
+            .collect();
+        (title, lines)
     }
 
     /// `step` lines on, stopping at the ends (the page keys and Home, End); a titled line is passed over.
@@ -341,18 +371,27 @@ impl App {
             self.completion = None;
             return;
         }
+        let mut old = self.completion.take();
+        let was_shown = old.as_ref().is_some_and(Completion::is_shown);
         let mut completion = Completion {
             items: vec![Item::Typed],
             selected: 0,
             title: "",
             typed: typed.clone(),
-            job: self.completion.take().and_then(|old| old.job),
+            job: old.as_mut().and_then(|old| old.job.take()),
             top: std::cell::Cell::new(0),
+            hold: (!was_shown).then(|| std::time::Instant::now() + HOLD),
         };
         let similar = (self.commands().rev())
             .filter(|known| line_starts_with(known, &typed))
             .map(str::to_string);
         completion.add_group(HISTORY.text(), similar);
+        // U10e: the disk's lines that still fit stay until the disk answers for the new line, as FAR's
+        // list, made at once, never goes down to the history and back up at every key.
+        if let Some(old) = old {
+            let (title, lines) = old.disk_lines(&typed);
+            completion.add_group(title, lines);
+        }
         self.completion = Some(completion);
         self.start_completion_job();
     }
@@ -392,11 +431,20 @@ impl App {
         };
         let groups = match job.found.try_recv() {
             Ok(groups) => groups,
-            Err(TryRecvError::Empty) => return false,
+            // A slow disk: the history comes up without it.
+            Err(TryRecvError::Empty) => {
+                let held = completion
+                    .hold
+                    .take_if(|until| std::time::Instant::now() >= *until);
+                return held.is_some();
+            }
             Err(TryRecvError::Disconnected) => Vec::new(),
         };
         let current = job.typed == completion.typed;
         completion.job = None;
+        if current {
+            completion.hold = None;
+        }
         if !current {
             self.start_completion_job();
             return false;
@@ -406,8 +454,30 @@ impl App {
             self.completion = None;
             return true;
         }
+        // The disk's lines kept from the line before give way to its answer; a line chosen meanwhile
+        // that the answer lacks keeps them.
+        let kept = (completion.items.clone(), completion.title);
+        let chosen = completion.items.get(completion.selected).cloned();
+        completion.items.retain(|item| {
+            matches!(
+                item,
+                Item::Typed
+                    | Item::Text {
+                        from_history: true,
+                        ..
+                    }
+            )
+        });
         for group in groups {
             completion.add_group(group.title, group.items);
+        }
+        match completion
+            .items
+            .iter()
+            .position(|item| Some(item) == chosen.as_ref())
+        {
+            Some(at) => completion.selected = at,
+            None => (completion.items, completion.title) = kept,
         }
         true
     }

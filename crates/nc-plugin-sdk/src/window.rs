@@ -315,6 +315,7 @@ fn draw_event(window: &mut dyn Window, host: &Host, event: &NcWindowEvent, pixel
         (event.cell_width, event.cell_height),
         event.graphics,
         event.picture,
+        (event.screen_width, event.screen_height),
     );
     window.draw(host, &mut frame);
     // SAFETY: the host's picture, valid through the call when not null.

@@ -118,9 +118,10 @@ fn requests_of_every_kind() -> Vec<Request> {
             destination: b,
         },
         Request::Set {
-            path: a,
+            path: a.clone(),
             setting: Setting::Owner("someone".to_string()),
         },
+        Request::ReadDirectory(a),
     ]
 }
 

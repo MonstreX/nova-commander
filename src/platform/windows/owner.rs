@@ -252,14 +252,38 @@ fn sid_bytes(sid: PSID) -> Vec<u8> {
     unsafe { std::slice::from_raw_parts(sid.cast::<u8>(), 8 + 4 * count) }.to_vec()
 }
 
+/// The privileges guards hold on: each one's name, how many guards hold it, its state before the first.
+/// The token is the process's: only the last guard restores it (review of U11i: two threads that
+/// enabled and restored it in turn left it on for good, or took it away under the other's open).
+static HELD: Mutex<Vec<(String, usize, TOKEN_PRIVILEGES)>> = Mutex::new(Vec::new());
+
 /// A privilege of this process turned on until the value goes; nothing when the user has not got it.
 pub(super) struct Privilege {
     token: HANDLE,
-    previous: TOKEN_PRIVILEGES,
+    name: String,
 }
 
 impl Privilege {
     pub(super) fn enable(name: &str) -> Option<Self> {
+        let mut held = HELD.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(entry) = held.iter_mut().find(|entry| entry.0 == name) {
+            let token = process_token()?;
+            entry.1 += 1;
+            return Some(Self {
+                token,
+                name: name.to_string(),
+            });
+        }
+        let (token, previous) = Self::turn_on(name)?;
+        held.push((name.to_string(), 1, previous));
+        Some(Self {
+            token,
+            name: name.to_string(),
+        })
+    }
+
+    /// The privilege turned on in the process's token: the token and the state before.
+    fn turn_on(name: &str) -> Option<(HANDLE, TOKEN_PRIVILEGES)> {
         let mut luid = LUID {
             LowPart: 0,
             HighPart: 0,
@@ -269,18 +293,7 @@ impl Privilege {
         if unsafe { LookupPrivilegeValueW(std::ptr::null(), name.as_ptr(), &raw mut luid) } == 0 {
             return None;
         }
-        let mut token: HANDLE = std::ptr::null_mut();
-        // SAFETY: the current process's pseudo handle needs no closing; `token` receives a handle.
-        let opened = unsafe {
-            OpenProcessToken(
-                GetCurrentProcess(),
-                TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY,
-                &raw mut token,
-            )
-        };
-        if opened == 0 {
-            return None;
-        }
+        let token = process_token()?;
         let state = |attributes| TOKEN_PRIVILEGES {
             PrivilegeCount: 1,
             Privileges: [LUID_AND_ATTRIBUTES {
@@ -310,24 +323,47 @@ impl Privilege {
             unsafe { CloseHandle(token) };
             return None;
         }
-        Some(Self { token, previous })
+        Some((token, previous))
     }
+}
+
+/// The process's token, open to adjust its privileges.
+fn process_token() -> Option<HANDLE> {
+    let mut token: HANDLE = std::ptr::null_mut();
+    // SAFETY: the current process's pseudo handle needs no closing; `token` receives a handle.
+    let opened = unsafe {
+        OpenProcessToken(
+            GetCurrentProcess(),
+            TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY,
+            &raw mut token,
+        )
+    };
+    (opened != 0).then_some(token)
 }
 
 impl Drop for Privilege {
     fn drop(&mut self) {
-        // SAFETY: `token` is open; `previous` is the state the enabling call returned.
-        unsafe {
-            AdjustTokenPrivileges(
-                self.token,
-                0,
-                &raw const self.previous,
-                0,
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-            );
-            CloseHandle(self.token);
+        let mut held = HELD.lock().unwrap_or_else(PoisonError::into_inner);
+        let last = held.iter().position(|entry| entry.0 == self.name);
+        if let Some(at) = last {
+            held[at].1 -= 1;
+            if held[at].1 == 0 {
+                let (_, _, previous) = held.remove(at);
+                // SAFETY: `token` is open; `previous` is the state the first enabling call returned.
+                unsafe {
+                    AdjustTokenPrivileges(
+                        self.token,
+                        0,
+                        &raw const previous,
+                        0,
+                        std::ptr::null_mut(),
+                        std::ptr::null_mut(),
+                    );
+                }
+            }
         }
+        // SAFETY: `token` was opened for this guard and is closed once, here.
+        unsafe { CloseHandle(self.token) };
     }
 }
 

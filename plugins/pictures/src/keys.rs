@@ -33,6 +33,8 @@ pub enum Act {
     FullScreen,
     /// F5: decoded again.
     Reload,
+    /// Ctrl+C, Ctrl+Ins: the picture on the clipboard (U10b; PictureView has none).
+    Copy,
     /// F1.
     Help,
     /// F9, Alt+Shift+F9: the settings.
@@ -93,6 +95,7 @@ pub fn act(key: &str) -> Act {
         "Del" => Act::Mark(false),
         "F" | "f" => Act::FullScreen,
         "F5" => Act::Reload,
+        "Ctrl+Ins" | "Ctrl+C" => Act::Copy,
         "F1" => Act::Help,
         "F9" | "Alt+Shift+F9" => Act::Configure,
         _ => Act::Nothing,

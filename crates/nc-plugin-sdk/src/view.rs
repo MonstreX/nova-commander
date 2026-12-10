@@ -16,10 +16,14 @@ pub(crate) fn graphics_of(
     cell: (u32, u32),
     found: u32,
     out: *mut api::NcPicture,
+    screen: (u32, u32),
 ) -> Option<Graphics> {
-    (!out.is_null() && cell.0 > 0 && cell.1 > 0).then(|| Graphics {
-        cell,
-        found: Protocol::of(found),
+    let cells = cell.0 > 0 && cell.1 > 0;
+    let screen = (screen.0 > 0 && screen.1 > 0).then_some(screen);
+    (!out.is_null() && (cells || screen.is_some())).then(|| Graphics {
+        cell: if cells { cell } else { (0, 0) },
+        found: Protocol::of(found).filter(|_| cells),
+        screen,
     })
 }
 
@@ -75,7 +79,7 @@ pub(crate) unsafe extern "C" fn view<P: crate::Plugin>(
     let out = match unsafe { pixels.as_ref() } {
         Some(given) => {
             let cell = (given.cell_width, given.cell_height);
-            frame.graphics = graphics_of(cell, given.graphics, given.picture);
+            frame.graphics = graphics_of(cell, given.graphics, given.picture, (0, 0));
             given.picture
         }
         None => std::ptr::null_mut(),

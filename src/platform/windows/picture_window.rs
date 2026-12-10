@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use windows_sys::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{
-    BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BeginPaint, DIB_RGB_COLORS, EndPaint, HALFTONE,
+    BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BeginPaint, DIB_RGB_COLORS, EndPaint, HALFTONE, HDC,
     InvalidateRect, PAINTSTRUCT, SRCCOPY, SetStretchBltMode, StretchDIBits,
 };
 use windows_sys::Win32::System::Console::{
@@ -254,37 +254,50 @@ fn paint(window: HWND) {
         GetClientRect(window, &raw mut client);
         if let Ok(shown) = SHOWN.lock()
             && let Some(shown) = shown.as_ref()
-            && let (Ok(width), Ok(height)) =
-                (i32::try_from(shown.size.0), i32::try_from(shown.size.1))
-            && shown.bgra.len() >= shown.size.0 as usize * shown.size.1 as usize * 4
         {
-            let mut info: BITMAPINFO = std::mem::zeroed();
-            info.bmiHeader = BITMAPINFOHEADER {
-                biSize: u32::try_from(std::mem::size_of::<BITMAPINFOHEADER>()).unwrap_or(0),
-                biWidth: width,
-                biHeight: -height,
-                biPlanes: 1,
-                biBitCount: 32,
-                biCompression: BI_RGB,
-                ..std::mem::zeroed()
-            };
-            SetStretchBltMode(context, HALFTONE);
-            StretchDIBits(
-                context,
-                0,
-                0,
-                client.right - client.left,
-                client.bottom - client.top,
-                0,
-                0,
-                width,
-                height,
-                shown.bgra.as_ptr().cast(),
-                &raw const info,
-                DIB_RGB_COLORS,
-                SRCCOPY,
-            );
+            let place = (0, 0, client.right - client.left, client.bottom - client.top);
+            stretch(context, place, shown.size, &shown.bgra);
         }
         EndPaint(window, &raw const paint);
+    }
+}
+
+/// `bgra` of `size` (blue, green, red and a byte left, top row first) stretched over `place` (left,
+/// top, width, height) of the device context `context`; nothing when the pixels are not the size's.
+pub(super) fn stretch(context: HDC, place: (i32, i32, i32, i32), size: (u32, u32), bgra: &[u8]) {
+    let (Ok(width), Ok(height)) = (i32::try_from(size.0), i32::try_from(size.1)) else {
+        return;
+    };
+    if (bgra.len() as u64) < u64::from(size.0) * u64::from(size.1) * 4 {
+        return;
+    }
+    // SAFETY: a plain structure filled here; the pixels hold the size's rows through the call.
+    unsafe {
+        let mut info: BITMAPINFO = std::mem::zeroed();
+        info.bmiHeader = BITMAPINFOHEADER {
+            biSize: u32::try_from(std::mem::size_of::<BITMAPINFOHEADER>()).unwrap_or(0),
+            biWidth: width,
+            biHeight: -height,
+            biPlanes: 1,
+            biBitCount: 32,
+            biCompression: BI_RGB,
+            ..std::mem::zeroed()
+        };
+        SetStretchBltMode(context, HALFTONE);
+        StretchDIBits(
+            context,
+            place.0,
+            place.1,
+            place.2,
+            place.3,
+            0,
+            0,
+            width,
+            height,
+            bgra.as_ptr().cast(),
+            &raw const info,
+            DIB_RGB_COLORS,
+            SRCCOPY,
+        );
     }
 }

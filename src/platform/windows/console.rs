@@ -240,13 +240,25 @@ unsafe extern "system" fn survive_ctrl_c(_kind: u32) -> BOOL {
 
 /// The cursor's column in this process's console output, `None` when the output is not a console.
 pub fn console_cursor_column() -> Option<u16> {
+    let info = output_info()?;
+    Some(u16::try_from(info.dwCursorPosition.X).unwrap_or(0))
+}
+
+/// The rows of the console's window below the cursor's row, `None` when the output is not a console.
+pub fn console_rows_below_cursor() -> Option<u16> {
+    let info = output_info()?;
+    Some(u16::try_from(info.srWindow.Bottom - info.dwCursorPosition.Y).unwrap_or(0))
+}
+
+/// What this process's console output tells of itself, `None` when it is not a console.
+fn output_info() -> Option<CONSOLE_SCREEN_BUFFER_INFO> {
     // SAFETY: GetStdHandle has no preconditions.
     let output = unsafe { GetStdHandle(STD_OUTPUT_HANDLE) };
     // SAFETY: an all-zero CONSOLE_SCREEN_BUFFER_INFO is a valid value of this plain C struct.
     let mut info: CONSOLE_SCREEN_BUFFER_INFO = unsafe { std::mem::zeroed() };
     // SAFETY: `info` is a live local of the right type; an invalid handle makes the call fail.
     let read = unsafe { GetConsoleScreenBufferInfo(output, &mut info) } != 0;
-    read.then(|| u16::try_from(info.dwCursorPosition.X).unwrap_or(0))
+    read.then_some(info)
 }
 
 /// Makes `command` start with no console window to be seen.

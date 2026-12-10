@@ -136,10 +136,18 @@ impl PluginWindow {
         }
         let (width, height) = self.size;
         let graphics = self.graphics;
+        // U10d: the monitor the program is on, asked at each draw (the window may have moved); the
+        // tests' none.
+        let screen = if cfg!(test) {
+            None
+        } else {
+            crate::platform::process::screen_pixels()
+        };
         self.drawing = self.tell(WindowEventKind::Draw {
             width,
             height,
             graphics,
+            screen,
         });
     }
 

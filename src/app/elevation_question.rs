@@ -13,7 +13,9 @@ use crate::platform;
 use crate::vfs::VfsPath;
 use crate::vfs::local::elevated_session::{self, Policy};
 
+mod read_question;
 mod sudo_password;
+pub use read_question::ReadQuestions;
 pub use sudo_password::SudoPasswords;
 
 const TITLE: Msg = msg!(AccessDenied, "Access denied");

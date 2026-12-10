@@ -15,7 +15,7 @@ use crate::plugin_host::tests::{install_probe, load as load_plugins};
 fn probe_app(name: &str) -> (tempfile::TempDir, App) {
     let temp = tempfile::tempdir().unwrap();
     let manifest =
-        format!(r#"{{"name": "{name}", "version": "1", "api": 20, "library": "probe"}}"#);
+        format!(r#"{{"name": "{name}", "version": "1", "api": 21, "library": "probe"}}"#);
     let place = install_probe(temp.path(), name, &manifest);
     std::fs::write(place.join("disks.txt"), "Temp").unwrap();
     let mut app = app_in(temp.path());
@@ -195,7 +195,7 @@ fn help_shown(app: &App) -> Option<(String, String)> {
 fn shift_f1_in_the_plugins_menus_shows_the_items_plugins_help() {
     // The probe with its drive menu item and a configuration item, both there as it loads.
     let temp = tempfile::tempdir().unwrap();
-    let manifest = r#"{"name": "hothelp", "version": "1", "api": 20, "library": "probe"}"#;
+    let manifest = r#"{"name": "hothelp", "version": "1", "api": 21, "library": "probe"}"#;
     let place = install_probe(temp.path(), "hothelp", manifest);
     std::fs::write(place.join("disks.txt"), "Temp").unwrap();
     std::fs::write(place.join("configs.txt"), "Probe settings").unwrap();

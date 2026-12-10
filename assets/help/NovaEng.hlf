@@ -1384,6 +1384,10 @@ It may be helpful to disable this option on slow network connections.
  #Show scrollbar#
  Enables displaying file and ~tree panel~@TreePanel@ scrollbars.
 
+ #Show an arrow after link names#
+ Shows #→# after the name of a symbolic link or a junction in the file panel. The status line names
+the link's target either way. Off by default.
+
 
 @TreeSettings
 $ #Tree settings#

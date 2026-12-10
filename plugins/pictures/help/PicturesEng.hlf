@@ -9,6 +9,11 @@ HDR, ICO, JPEG, PNG and APNG, PNM, QOI, TGA, TIFF and WebP, told by their
 bytes, not their names. It follows PictureView by Skakov Pavel and Maximus5
 (BSD license), its keys and its texts.
 
+ A camera's RAW file (CR2, CR3, NEF, ARW, DNG, ORF, RW2, RAF, PEF and
+others, told by its name) is decoded by the system's codecs where they are
+installed (Windows' "Raw Image Extension"); else the plugin shows the
+largest preview the camera put in the file.
+
  A picture is drawn in character cells: each cell holds two pixels, one
 above the other, in their own colours (24 bits). It is decoded in the
 background; meanwhile the window says so and #Esc# closes it. The picture
@@ -66,6 +71,8 @@ set.
  #F#                         Full screen, or the title line above the
                            picture.
  #F5#                        Decode the picture again.
+ #Ctrl+C#, #Ctrl+Ins#          Copy the picture to the clipboard as a
+                           picture, to paste it in a chat or an editor.
  #F9#, #Alt+Shift+F9#          The ~settings~@Config@.
  #F1#                        This help.
 
@@ -82,7 +89,11 @@ $^#The mouse#
 
  #Left button#               Drag the picture.
  #Double click#              Full screen, or the title line.
- #Middle button#             Automatic zoom, or 100% from it.
+ #Middle button#             The picture over the whole monitor, in a
+                           window without frames; the button again or
+                           #Esc# back. Where the program shows no such
+                           window (a terminal on Linux, a remote one) the
+                           window's own full screen, as #F#.
  #Right button#              Close the picture.
 
 @Config

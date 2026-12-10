@@ -221,6 +221,7 @@ mod tests {
                     highlighting: Some(&highlighting),
                     now: std::time::SystemTime::now(),
                     mode: modes.spec(panel.view_mode),
+                    link_arrows: false,
                 };
                 super::super::panel::draw(frame, frame.area(), &mut panel, &look, 40);
             })

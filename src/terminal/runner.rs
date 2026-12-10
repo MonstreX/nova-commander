@@ -33,15 +33,19 @@ const FILE_VARIABLE: &str = "NOVA_COMMANDER_RUN_FILE";
 const NEW_WINDOW_VARIABLE: &str = "NOVA_COMMANDER_RUN_NEW_WINDOW";
 /// With the administrator's rights.
 const RUN_AS_VARIABLE: &str = "NOVA_COMMANDER_RUN_AS";
+/// The rows the program keeps under its command line (the key bar's): the prompt line goes just above
+/// them, as FAR's console session puts it (`console_session::activate`).
+const GAP_VARIABLE: &str = "NOVA_COMMANDER_RUN_GAP";
 
 /// What the command must not see: forgotten as soon as they are read.
-const OWN_VARIABLES: [&str; 6] = [
+const OWN_VARIABLES: [&str; 7] = [
     LINE_VARIABLE,
     SHOW_ONLY_VARIABLE,
     DIR_VARIABLE,
     FILE_VARIABLE,
     NEW_WINDOW_VARIABLE,
     RUN_AS_VARIABLE,
+    GAP_VARIABLE,
 ];
 
 /// A runner's exit code that is a report and not the command's: the high half says what, the low half
@@ -104,6 +108,11 @@ pub(super) fn command(
         }
     }
     Ok(command)
+}
+
+/// The runner's prompt line goes `rows` above the console's bottom (the program's key bar under it).
+pub(super) fn keep_gap(command: &mut CommandBuilder, rows: u16) {
+    command.env(GAP_VARIABLE, rows.to_string());
 }
 
 /// A runner with no console to be seen, for what starts in a window of its own (Shift+Enter,
@@ -191,8 +200,12 @@ pub fn run() -> i32 {
         || std::env::current_dir().unwrap_or_default(),
         PathBuf::from,
     );
+    let gap = std::env::var(GAP_VARIABLE)
+        .ok()
+        .and_then(|gap| gap.parse().ok());
     platform::process::forget_variables(&OWN_VARIABLES);
     let entered = std::env::set_current_dir(&dir);
+    lower_to_command_line(gap.unwrap_or(0));
     print_on_own_line(&format!("{}>{}", dir.display(), shown_line(&line, mode)));
     if let Err(error) = ctrl_c {
         print_on_own_line(&format!("Ctrl+C will not stop this command: {error}"));
@@ -266,6 +279,23 @@ fn start(line: &str, dir: &Path, mode: StartMode) -> i32 {
             }
             report(&failure).cast_signed()
         }
+    }
+}
+
+/// The owner's friend: the prompt line starts where the program's command line is, `gap` rows above the
+/// window's bottom, and the output goes on from there scrolling up, as in FAR (it scrolls its console
+/// so: `console_session::activate`) - not from the top of an empty console, jumping down when done.
+fn lower_to_command_line(gap: u16) {
+    let Some(below) = platform::process::console_rows_below_cursor() else {
+        return;
+    };
+    let rows = usize::from(below.saturating_sub(gap));
+    if rows > 0 {
+        let mut out = io::stdout().lock();
+        // Nowhere to report a console that cannot be written to; the command still runs.
+        let _ = out
+            .write_all(&b"\n".repeat(rows))
+            .and_then(|()| out.flush());
     }
 }
 

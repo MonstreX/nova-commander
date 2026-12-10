@@ -21,6 +21,8 @@ use runners::Runners;
 pub struct UserScreen {
     pty: Pty,
     engine: Engine,
+    /// The rows the program keeps under its command line: a runner's prompt line goes above them.
+    gap: u16,
 }
 
 /// Who runs the lines.
@@ -37,7 +39,16 @@ impl UserScreen {
         } else {
             Engine::Runners(Runners::new(slave))
         };
-        Ok(Self { pty, engine })
+        Ok(Self {
+            pty,
+            engine,
+            gap: 0,
+        })
+    }
+
+    /// The rows the program keeps under its command line (the key bar's), for the lines run next.
+    pub fn set_gap(&mut self, rows: u16) {
+        self.gap = rows;
     }
 
     pub fn screen(&self) -> &vt100::Screen {
@@ -137,7 +148,8 @@ impl UserScreen {
         show_only: bool,
         mode: StartMode,
     ) -> io::Result<()> {
-        let command = runner::command(dir, line, show_only, mode, environment)?;
+        let mut command = runner::command(dir, line, show_only, mode, environment)?;
+        runner::keep_gap(&mut command, self.gap);
         match &mut self.engine {
             Engine::Runners(runners) => runners.start(command, show_only, line),
             Engine::Shell(_) => Ok(()),
@@ -245,6 +257,29 @@ mod tests {
         assert!(one < shown.find("marker-one.txt").unwrap());
         assert!(shown.find("marker-one.txt").unwrap() < two);
         assert!(!shown[two..].contains("marker-one.txt"));
+    }
+
+    /// The owner's friend: a command's output starts by the command line, the key bar's row under it,
+    /// as in FAR - not at the top of the screen.
+    #[cfg(windows)]
+    #[test]
+    fn a_command_starts_at_the_bottom_above_the_key_bar() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut screen = UserScreen::new(30, 120).unwrap();
+        screen.set_gap(1);
+
+        screen
+            .run(temp.path(), "echo at-the-bottom", &Environment::default())
+            .unwrap();
+
+        assert!(drive(&mut screen, |screen| !screen.has_command()
+            && text(screen).contains("\nat-the-bottom")));
+        let rows: Vec<String> = screen.screen().rows(0, 120).collect();
+        let prompt = rows
+            .iter()
+            .position(|row| row.ends_with(">echo at-the-bottom"));
+        let output = rows.iter().position(|row| row == "at-the-bottom");
+        assert_eq!((prompt, output), (Some(27), Some(28)), "{rows:#?}");
     }
 
     #[test]

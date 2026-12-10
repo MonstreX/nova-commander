@@ -83,7 +83,10 @@ impl App {
                 )),
             }
         }
-        self.terminal.user_screen.as_mut()
+        let gap = u16::from(self.layout.show_key_bar);
+        let screen = self.terminal.user_screen.as_mut()?;
+        screen.set_gap(gap);
+        Some(screen)
     }
 
     pub(super) fn resize_terminal(&mut self) {

@@ -504,7 +504,11 @@ impl App {
         }
         match &mut self.screen {
             Screen::Panels => match self.layout.main_view {
-                MainView::Panels => keys::handle_panels_key(self, key),
+                MainView::Panels => {
+                    // FAR's `ResetApprove` at a panel's key: the next reading of a denied folder asks.
+                    crate::vfs::local::elevated_session::forget_read_answer();
+                    keys::handle_panels_key(self, key);
+                }
                 MainView::CommandOutput => self.handle_command_output_key(key),
                 MainView::Guest => self.handle_guest_key(key),
                 MainView::Detached(index) => self.handle_detached_key(index, key),

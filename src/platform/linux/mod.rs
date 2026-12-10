@@ -25,6 +25,7 @@ mod pinned;
 mod process;
 mod processes;
 mod properties;
+mod screen_picture;
 mod terminal_start;
 mod text;
 mod trash;
@@ -35,7 +36,7 @@ mod watch;
 
 pub use clipboard::{
     choose_clipboard_ahead, clipboard_is_column, clipboard_text, set_clipboard_column_text,
-    set_clipboard_files, set_clipboard_text,
+    set_clipboard_files, set_clipboard_picture, set_clipboard_text,
 };
 pub use code_pages::{
     ansi_code_page, decode_page, encode_page, installed_code_pages, oem_code_page,
@@ -73,6 +74,7 @@ pub use properties::{
     accounts, file_description, file_properties, set_append, set_file_times, set_group,
     set_immutable, set_mode, set_owner,
 };
+pub use screen_picture::{hide_screen_picture, screen_pixels, show_screen_picture};
 pub use terminal_start::reopen_in_plain_console;
 pub use text::{from_local_time, local_time};
 pub use trash::{can_recycle, has_recycle_bin, move_to_trash, recycle_bin_capacity};

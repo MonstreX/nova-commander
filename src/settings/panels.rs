@@ -20,6 +20,9 @@ pub struct PanelSwitches {
     /// FAR's `ShowPanelScrollbar`: "Show scrollbar" (Panel settings), off by default.
     #[serde(rename = "panels.scrollbar")]
     pub panel_scrollbar: bool,
+    /// The program's own "Show an arrow after link names" (Panel settings; not in FAR), off by default.
+    #[serde(rename = "panels.linkArrows")]
+    pub link_arrows: bool,
     /// FAR's `Panel.Left.Type` / `Panel.Right.Type`: files | tree | info | quickView.
     #[serde(rename = "panels.leftType")]
     pub left_type: String,
@@ -33,6 +36,7 @@ impl Default for PanelSwitches {
             ctrl_f_rule: false,
             ctrl_pg_up_changes_drive: 1,
             panel_scrollbar: false,
+            link_arrows: false,
             left_type: "files".to_string(),
             right_type: "files".to_string(),
         }
@@ -66,7 +70,13 @@ mod tests {
                 .unwrap();
         let switches = &read.panel_switches;
         assert!(switches.panel_scrollbar);
+        assert!(
+            !switches.link_arrows,
+            "no arrows after link names by default"
+        );
         assert_eq!(switches.ctrl_pg_up_changes_drive, 1, "FAR's default");
+        let arrows: Settings = serde_json::from_str(r#"{"panels.linkArrows": true}"#).unwrap();
+        assert!(arrows.panel_switches.link_arrows);
         assert_eq!(
             (switches.left_type.as_str(), switches.right_type.as_str()),
             ("files", "tree")

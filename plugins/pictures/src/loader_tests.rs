@@ -68,11 +68,11 @@ fn at_most_two_decode_at_once() {
     assert_eq!(DECODERS, 2);
     let _alone = holding();
     // Every turn held here: no decoder of any test runs until they are given back.
-    let first = Turn::take();
-    let second = Turn::take();
+    let first = Turn::take(&FIRST_STEPS);
+    let second = Turn::take(&FIRST_STEPS);
     let (started, heard) = std::sync::mpsc::channel();
     let third = std::thread::spawn(move || {
-        let turn = Turn::take();
+        let turn = Turn::take(&FIRST_STEPS);
         started.send(()).unwrap();
         drop(turn);
     });
@@ -96,8 +96,8 @@ fn a_decode_no_longer_wanted_when_its_turn_comes_is_skipped() {
     let dir = tempfile::tempdir().unwrap();
     let path = small_png(dir.path());
     let _alone = holding();
-    let first = Turn::take();
-    let second = Turn::take();
+    let first = Turn::take(&FIRST_STEPS);
+    let second = Turn::take(&FIRST_STEPS);
     let mut skipped = State::start(path.clone(), 0);
     let mut kept = State::start(path, 0);
     let State::Loading(pending, _) = &skipped else {
@@ -115,4 +115,73 @@ fn a_decode_no_longer_wanted_when_its_turn_comes_is_skipped() {
     kept.wait();
     let picture = kept.picture().expect("the wanted one decoded");
     assert_eq!((picture.width(), picture.height()), (3, 2));
+}
+
+fn picture_of(width: u32) -> Picture {
+    Picture {
+        format: "RAW".to_string(),
+        frames: vec![crate::decode::Frame {
+            width,
+            height: 1,
+            rgba: vec![0; width as usize * 4],
+            delay: 0,
+        }],
+        page: 0,
+        pages: 1,
+        bits: 24,
+        millis: 0,
+    }
+}
+
+/// U11c: a first step shows at once and stays polled; the last one takes its place.
+#[test]
+fn a_preview_is_shown_until_the_full_picture_comes() {
+    let (sender, mut state) = State::fed();
+    sender.send((Ok(picture_of(2)), false)).unwrap();
+    assert!(state.poll());
+    assert!(matches!(state, State::Rough(..)), "{state:?}");
+    assert_eq!(state.picture().map(Picture::width), Some(2));
+    assert!(!state.poll(), "nothing more yet");
+    sender.send((Ok(picture_of(5)), true)).unwrap();
+    assert!(state.poll());
+    assert!(matches!(&state, State::Ready(picture) if picture.width() == 5));
+    assert!(!state.poll());
+}
+
+/// U11c: no finer picture (none larger, or its decoder failed): the preview stays, decoded.
+#[test]
+fn a_preview_stays_when_no_full_picture_comes() {
+    let (sender, mut state) = State::fed();
+    sender.send((Ok(picture_of(2)), false)).unwrap();
+    assert!(state.poll());
+    drop(sender);
+    assert!(state.poll());
+    assert!(matches!(&state, State::Ready(picture) if picture.width() == 2));
+    let (sender, mut failed) = State::fed();
+    sender.send((Err("broken".to_string()), true)).unwrap();
+    assert!(failed.poll());
+    assert!(matches!(&failed, State::Failed(error) if error == "broken"));
+}
+
+/// U11c: the full pictures after their previews decode one at a time, apart from the first steps.
+#[test]
+fn second_steps_take_turns_of_their_own() {
+    assert_eq!(FINISHERS, 1);
+    let held = Turn::take(&SECOND_STEPS);
+    let (started, heard) = std::sync::mpsc::channel();
+    let waiting = std::thread::spawn(move || {
+        let turn = Turn::take(&SECOND_STEPS);
+        started.send(()).unwrap();
+        drop(turn);
+    });
+    assert_eq!(
+        heard.recv_timeout(std::time::Duration::from_millis(200)),
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout),
+        "a second full picture waits"
+    );
+    drop(held);
+    heard
+        .recv_timeout(std::time::Duration::from_secs(10))
+        .expect("the first ended: the next goes");
+    waiting.join().unwrap();
 }

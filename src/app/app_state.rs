@@ -113,6 +113,8 @@ pub(super) struct Work {
     pub(super) progress_drawn: Instant,
     /// `sudo`'s questions for the helper's password (Linux).
     pub(super) sudo: super::elevation_question::SudoPasswords,
+    /// The panels' questions whether the helper may read a folder denied to them.
+    pub(super) reads: super::elevation_question::ReadQuestions,
     /// The window Esc's notice came over when it stopped waiting for work, back after the notice.
     pub(super) stopped_under: Option<super::Overlay>,
     /// A device came or left while work ran: the open drive menu is read again after it.
@@ -142,6 +144,7 @@ impl Default for Work {
             task_ended_signal: false,
             progress_drawn: Instant::now(),
             sudo: super::elevation_question::SudoPasswords::default(),
+            reads: super::elevation_question::ReadQuestions::default(),
             stopped_under: None,
             devices_pending: false,
             releases: super::keyboard::Releases::default(),

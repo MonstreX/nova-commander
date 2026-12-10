@@ -17,7 +17,8 @@ use ratatui::style::Color;
 
 use crate::app::{App, Screen};
 use crate::plugin_host::plugin_window::{
-    GRAPHICS_KITTY, GRAPHICS_NONE, GRAPHICS_SIXEL, GRAPHICS_WINDOW, Graphics, Picture,
+    GRAPHICS_KITTY, GRAPHICS_NONE, GRAPHICS_SCREEN, GRAPHICS_SIXEL, GRAPHICS_WINDOW, Graphics,
+    Picture,
 };
 
 /// Windows Terminal's sixel cell, whatever its font; the cell taken when the terminal does not say.
@@ -265,22 +266,35 @@ fn bgra_over(rgba: &[u8], backdrop: [u8; 3]) -> Vec<u8> {
     bgra
 }
 
-/// `wanted` shown in the window over the classic console, or that picture taken away (the tests only
-/// count them: no window is made).
-fn console_picture(wanted: Option<&Wanted>) {
+/// Whether pictures of `protocol` go in a window of the program's own, not in the terminal's escapes.
+fn own_window(protocol: u32) -> bool {
+    matches!(protocol, GRAPHICS_WINDOW | GRAPHICS_SCREEN)
+}
+
+/// `wanted` shown in the program's window of `protocol` (over the classic console, over the whole
+/// monitor: U10d), or that picture taken away (the tests only count them: no window is made).
+fn own_picture(protocol: u32, wanted: Option<&Wanted>) {
     if cfg!(test) {
         let at = wanted.map(|wanted| wanted.place.at);
         CONSOLE_PICTURES.with(|kept| kept.borrow_mut().push(at));
         return;
     }
-    match wanted {
-        Some(wanted) => crate::platform::process::show_console_picture(
+    use crate::platform::process::{
+        hide_console_picture, hide_screen_picture, show_console_picture, show_screen_picture,
+    };
+    match (wanted, protocol) {
+        (Some(wanted), GRAPHICS_SCREEN) => show_screen_picture(
+            wanted.picture.size,
+            bgra_over(&wanted.picture.pixels.0, [0, 0, 0]),
+        ),
+        (Some(wanted), _) => show_console_picture(
             wanted.place.at,
             wanted.place.cells,
             wanted.picture.size,
             bgra_over(&wanted.picture.pixels.0, wanted.place.backdrop),
         ),
-        None => crate::platform::process::hide_console_picture(),
+        (None, GRAPHICS_SCREEN) => hide_screen_picture(),
+        (None, _) => hide_console_picture(),
     }
 }
 
@@ -339,18 +353,18 @@ impl Painter {
         if place == self.shown {
             return Ok(false);
         }
-        // The classic console's window: shown or taken away, the screen's cells never touched.
-        if let Some(wanted) = wanted.filter(|wanted| wanted.place.protocol == GRAPHICS_WINDOW) {
-            console_picture(Some(wanted));
+        // The program's own windows (over the classic console, over the whole monitor): shown or
+        // taken away, the screen's cells never touched.
+        if let Some(shown) = self.shown.filter(|shown| own_window(shown.protocol))
+            && place.is_none_or(|place| place.protocol != shown.protocol)
+        {
+            own_picture(shown.protocol, None);
+            self.shown = None;
+        }
+        if let Some(wanted) = wanted.filter(|wanted| own_window(wanted.place.protocol)) {
+            own_picture(wanted.place.protocol, Some(wanted));
             self.shown = Some(wanted.place);
             return Ok(false);
-        }
-        if self
-            .shown
-            .is_some_and(|shown| shown.protocol == GRAPHICS_WINDOW)
-        {
-            console_picture(None);
-            self.shown = None;
         }
         if let (Some(wanted), Some(shown)) = (wanted, self.shown)
             && same_spot(&shown, &wanted.place)

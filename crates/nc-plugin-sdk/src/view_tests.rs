@@ -104,30 +104,73 @@ fn no_pixels_or_no_cell_put_no_picture_and_more_is_told() {
     );
 
     assert_eq!(viewed("more", std::ptr::null_mut()).0, api::VIEW_DRAWN_MORE);
-    assert!(graphics_of((2, 2), GRAPHICS_KITTY, std::ptr::null_mut()).is_none());
+    assert!(graphics_of((2, 2), GRAPHICS_KITTY, std::ptr::null_mut(), (0, 0)).is_none());
 }
 
 #[test]
 fn graphics_need_both_sides_of_a_cell_and_tell_the_protocol_found() {
     let mut picture = NcPicture::EMPTY;
     let out = &raw mut picture;
-    assert_eq!(graphics_of((0, 3), GRAPHICS_KITTY, out), None, "no width");
-    assert_eq!(graphics_of((3, 0), GRAPHICS_KITTY, out), None, "no height");
     assert_eq!(
-        graphics_of((2, 3), api::GRAPHICS_SIXEL, out),
+        graphics_of((0, 3), GRAPHICS_KITTY, out, (0, 0)),
+        None,
+        "no width"
+    );
+    assert_eq!(
+        graphics_of((3, 0), GRAPHICS_KITTY, out, (0, 0)),
+        None,
+        "no height"
+    );
+    assert_eq!(
+        graphics_of((2, 3), api::GRAPHICS_SIXEL, out, (0, 0)),
         Some(Graphics {
             cell: (2, 3),
-            found: Some(Protocol::Sixel)
+            found: Some(Protocol::Sixel),
+            screen: None,
         })
     );
     assert_eq!(
-        graphics_of((2, 3), api::GRAPHICS_NONE, out),
+        graphics_of((2, 3), api::GRAPHICS_NONE, out, (0, 0)),
         Some(Graphics {
             cell: (2, 3),
-            found: None
+            found: None,
+            screen: None,
         }),
         "pixels the plugin may draw by a protocol it names"
     );
+}
+
+/// U10d: the monitor's pixels told with a terminal's cell or without one (the cells only then); a
+/// monitor of no side is none.
+#[test]
+fn graphics_tell_the_monitor_a_screen_picture_covers() {
+    let mut picture = NcPicture::EMPTY;
+    let out = &raw mut picture;
+    assert_eq!(
+        graphics_of((0, 0), api::GRAPHICS_SIXEL, out, (1920, 1080)),
+        Some(Graphics {
+            cell: (0, 0),
+            found: None,
+            screen: Some((1920, 1080)),
+        })
+    );
+    assert_eq!(
+        graphics_of((8, 16), api::GRAPHICS_WINDOW, out, (2560, 1440)),
+        Some(Graphics {
+            cell: (8, 16),
+            found: Some(Protocol::Window),
+            screen: Some((2560, 1440)),
+        })
+    );
+    assert_eq!(
+        graphics_of((0, 0), api::GRAPHICS_NONE, out, (1920, 0)),
+        None
+    );
+    assert_eq!(
+        graphics_of((8, 16), api::GRAPHICS_NONE, out, (0, 1080)).and_then(|g| g.screen),
+        None
+    );
+    assert_eq!(Protocol::code(Some(Protocol::Screen)), api::GRAPHICS_SCREEN);
 }
 
 #[test]

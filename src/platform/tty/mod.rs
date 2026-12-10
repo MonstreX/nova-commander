@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 
 use super::input::{ConsoleRecord, ControlKeys, KeyRecord};
 
+pub mod encode;
 mod keys;
 mod mouse;
 mod sequence;

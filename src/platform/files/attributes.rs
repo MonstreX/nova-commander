@@ -261,6 +261,35 @@ impl Attributes {
         self.mode
     }
 
+    /// Everything they hold as numbers, for the elevated helper's wire: Windows' bits, Unix's mode, and
+    /// hidden, system, folder, link and broken as the low bits of a byte.
+    pub fn to_wire(self) -> (u32, u32, u8) {
+        let flags = [
+            self.hidden,
+            self.system,
+            self.directory,
+            self.link,
+            self.broken,
+        ];
+        let byte =
+            (flags.iter().enumerate()).fold(0, |byte, (bit, &on)| byte | u8::from(on) << bit);
+        (self.windows, self.mode, byte)
+    }
+
+    /// What [`Self::to_wire`] made, back.
+    pub fn from_wire(windows: u32, mode: u32, flags: u8) -> Self {
+        let on = |bit: u8| flags & (1 << bit) != 0;
+        Self {
+            hidden: on(0),
+            system: on(1),
+            directory: on(2),
+            link: on(3),
+            broken: on(4),
+            windows,
+            mode,
+        }
+    }
+
     /// Windows' `FILE_ATTRIBUTE_*` bits, 0 where the OS has none (FAR's filters keep their conditions so).
     pub fn windows_flags(self) -> u32 {
         self.windows

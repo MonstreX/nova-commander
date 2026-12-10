@@ -67,6 +67,24 @@ pub(crate) unsafe extern "C" fn no_clipboard(_context: *mut c_void, text: NcStr)
     0
 }
 
+/// Hears the picture's size, its first pixel and its PNG's length; refuses pixels it is not given.
+pub(crate) unsafe extern "C" fn no_clipboard_picture(
+    _context: *mut c_void,
+    width: u32,
+    height: u32,
+    rgba: *const u8,
+    png: *const u8,
+    png_len: usize,
+) -> i32 {
+    if rgba.is_null() || png.is_null() {
+        return -1;
+    }
+    // SAFETY: the SDK hands at least one pixel's bytes at `rgba`.
+    let first = unsafe { std::slice::from_raw_parts(rgba, 4) };
+    heard(format!("picture {width}x{height} {first:?} png {png_len}"));
+    0
+}
+
 /// The clipboard holds "pasted".
 pub(crate) unsafe extern "C" fn no_paste(_context: *mut c_void, text: *mut NcStr) -> i32 {
     heard("paste".to_string());
@@ -272,6 +290,29 @@ fn the_clipboard_is_read_and_a_text_encoded_by_the_host() {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     assert!(heard.contains(&"paste".to_string()), "{heard:?}");
+}
+
+/// API 21: a picture handed to the host with its size, pixels and PNG; pixels that are not the size's
+/// or no PNG are not handed over.
+#[test]
+fn a_picture_goes_to_the_clipboard_with_its_size() {
+    let table = host(API_VERSION);
+    let fake = Host {
+        table: &raw const table,
+    };
+    let rgba = [7, 8, 9, 255, 1, 2, 3, 4];
+    assert!(fake.set_clipboard_picture(2, 1, &rgba, b"png!"));
+    assert!(!fake.set_clipboard_picture(2, 2, &rgba, b"png!"), "short");
+    assert!(!fake.set_clipboard_picture(2, 1, &rgba, b""), "no PNG");
+    assert!(!fake.set_clipboard_picture(0, 0, &[], b"png!"), "no pixels");
+    let heard = HEARD
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let pictures: Vec<&String> = heard
+        .iter()
+        .filter(|line| line.starts_with("picture"))
+        .collect();
+    assert_eq!(pictures, ["picture 2x1 [7, 8, 9, 255] png 4"]);
 }
 
 /// API 9's copy handed to the program: its instance, folder, names, disk folder and flags as sent; a

@@ -409,7 +409,7 @@ fn form_topic(action: &FormAction) -> Option<Topic> {
         FormAction::Association { .. } => Some(Topic::FileAssocModify),
         FormAction::MenuItem(_) => Some(Topic::UserMenu),
         FormAction::FolderShortcut { .. } => Some(Topic::FolderShortcuts),
-        FormAction::SudoPassword => Some(Topic::ElevationDlg),
+        FormAction::SudoPassword | FormAction::ReadElevated => Some(Topic::ElevationDlg),
         FormAction::LocationOptions(_) | FormAction::LocationHotkey { .. } => {
             Some(Topic::LocationMenu)
         }

@@ -171,6 +171,7 @@ pub(crate) fn host(version: u32) -> NcHost {
         window: crate::window::tests::no_window,
         colors: crate::window::tests::no_colors,
         open_file: crate::window::tests::no_open_file,
+        clipboard_picture: crate::program::tests::no_clipboard_picture,
     }
 }
 

@@ -38,6 +38,7 @@ mod recycle_probe;
 mod registry;
 mod reparse;
 mod replace;
+mod screen_picture;
 mod shell_properties;
 mod storage;
 mod streams;
@@ -62,16 +63,17 @@ use super::files::{Attributes, paths};
 pub use cdrom::cd_type;
 pub use clipboard::{
     clipboard_is_column, clipboard_text, set_clipboard_column_text, set_clipboard_files,
-    set_clipboard_text,
+    set_clipboard_picture, set_clipboard_text,
 };
 pub use code_pages::{
     ansi_code_page, decode_page, encode_page, installed_code_pages, oem_code_page,
 };
 pub use console::{
-    console_code_pages, console_colors, console_cursor_column, console_cursor_size, console_title,
-    console_window, flash_console_window, forget_variables, pass_ctrl_c_to_children,
-    put_back_title, remember_title, reopen_in_plain_console, set_console_code_pages,
-    set_console_cursor_size, shown_by_windows_terminal, survive_ctrl_break, without_console,
+    console_code_pages, console_colors, console_cursor_column, console_cursor_size,
+    console_rows_below_cursor, console_title, console_window, flash_console_window,
+    forget_variables, pass_ctrl_c_to_children, put_back_title, remember_title,
+    reopen_in_plain_console, set_console_code_pages, set_console_cursor_size,
+    shown_by_windows_terminal, survive_ctrl_break, without_console,
 };
 pub use console_input::{
     READS_CONSOLE, begin_console_input, end_console_input, read_console, set_console_mouse,
@@ -139,6 +141,7 @@ pub use recycle_probe::can_recycle;
 pub use reparse::modify_link;
 use reparse::reparse_text;
 pub use replace::{name_count, replace_file};
+pub use screen_picture::{hide_screen_picture, screen_pixels, show_screen_picture};
 pub use shell_properties::show_properties;
 pub use storage::storage_device;
 pub use streams::alternate_streams;
