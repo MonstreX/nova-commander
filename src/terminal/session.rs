@@ -1,3 +1,6 @@
+//! One shell running in the embedded terminal (`Session`): its pseudo console, its child process, the
+//! screen it draws, and the folder kept in step with the panel.
+
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};

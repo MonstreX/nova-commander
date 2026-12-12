@@ -3,7 +3,7 @@
 //! out after a question, Esc closes. The associations keep their order (Ctrl+Up / Ctrl+Down move a
 //! line); the mask groups are in the order of their names, F7 shows those whose masks take a name and
 //! Ctrl+R brings back the default ones; the panel modes have a separator before the user's own and
-//! hotkeys (`app::panel_modes_menu`). A dialog of it stands over it and the list comes back when the
+//! hotkeys (`app::panel::modes_menu`). A dialog of it stands over it and the list comes back when the
 //! dialog is gone.
 
 use crate::lang::msg;
@@ -128,8 +128,8 @@ impl App {
             }
             EditListKind::PanelModes => {
                 (list.lines, list.items, list.separators) = self.panel_mode_lines();
-                list.title = super::panel_modes_menu::TITLE.to_string();
-                list.bottom = super::panel_modes_menu::KEYS.to_string();
+                list.title = super::panel::modes_menu::TITLE.to_string();
+                list.bottom = super::panel::modes_menu::KEYS.to_string();
             }
         }
         list.selected = list.selected.min(list.lines.len().saturating_sub(1));
@@ -211,7 +211,7 @@ impl App {
             EditListKind::Associations => self.edit_association(at, insert),
             EditListKind::MaskGroups => self.edit_mask_group(item.filter(|_| !insert)),
             EditListKind::PanelModes => {
-                let base = item.and_then(super::panel_modes_menu::mode_of_item);
+                let base = item.and_then(super::panel::modes_menu::mode_of_item);
                 let base = base.unwrap_or_default();
                 self.edit_panel_mode((!insert).then_some(base), base);
             }

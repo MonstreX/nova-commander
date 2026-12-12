@@ -237,7 +237,9 @@ impl App {
     /// the system's names do not differ by it).
     fn editor_window_on(&self, path: &std::path::Path) -> Option<u64> {
         (self.all_windows()).find_map(|(id, screen)| match screen {
-            Screen::Editor(editor) if super::editor_save::same_file(&editor.path, path) => Some(id),
+            Screen::Editor(editor) if super::editor::save::same_file(&editor.path, path) => {
+                Some(id)
+            }
             _ => None,
         })
     }

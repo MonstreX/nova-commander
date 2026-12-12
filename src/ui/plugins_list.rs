@@ -11,7 +11,7 @@ use ratatui::layout::Rect;
 
 use super::centred_menu::{Centred, MenuPlace, draw_at};
 use super::theme;
-use super::vmenu::Line;
+use super::vmenu::{Line, to_u16};
 use crate::app::{MenuArea, PLUGIN_MENU_ROWS_LEFT, PLUGINS_KEYS, PluginRow, PluginState};
 
 /// The list `items` (the rows' lines, which size it) of `rows`, the cursor on `cursor`, the first line
@@ -87,8 +87,4 @@ fn states(
         buffer.set_stringn(left, y, text, at, base);
         buffer.set_stringn(left + to_u16(at), y, &word, room - at, style);
     }
-}
-
-fn to_u16(value: usize) -> u16 {
-    u16::try_from(value).unwrap_or(u16::MAX)
 }

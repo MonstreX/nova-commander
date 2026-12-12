@@ -9,7 +9,7 @@
 
 use std::time::{Duration, Instant};
 
-use super::input::{ConsoleRecord, ControlKeys, KeyRecord};
+use super::input::{ConsoleRecord, ControlKeys, KeyRecord, TerminalAnswers};
 
 pub mod encode;
 mod keys;
@@ -18,7 +18,7 @@ mod sequence;
 #[cfg(test)]
 mod tests;
 
-use sequence::{Event, Step};
+use sequence::{Event, Step, TerminalReport};
 
 /// How long the start of a sequence waits for the rest before it is what it says alone (a lone ESC
 /// the Esc key: far2l's `--ee`, 100 ms).
@@ -44,6 +44,8 @@ pub struct Parser {
     /// The terminal speaks win32-input-mode: its records tell the modifiers going up.
     win32: bool,
     mouse: mouse::Mouse,
+    /// What the terminal answered of itself (U12b): no record, the reader asks for it.
+    answers: TerminalAnswers,
 }
 
 impl Parser {
@@ -56,7 +58,13 @@ impl Parser {
             held_until: None,
             win32: false,
             mouse: mouse::Mouse::new(double_click),
+            answers: TerminalAnswers::default(),
         }
+    }
+
+    /// What the terminal answered of itself so far.
+    pub fn answers(&self) -> TerminalAnswers {
+        self.answers
     }
 
     /// The records of `bytes` come at `now`, with those of the bytes before them they completed.
@@ -155,7 +163,10 @@ impl Parser {
                 self.held_until = None;
                 records.push(ConsoleRecord::Key(record));
             }
-            Event::Reported(report) => records.push(ConsoleRecord::Reported(report)),
+            Event::Reported(TerminalReport::Sixel) => self.answers.sixel = true,
+            Event::Reported(TerminalReport::Cell(width, height)) => {
+                self.answers.cell = Some((width, height));
+            }
             Event::Nothing => {}
         }
     }

@@ -21,7 +21,7 @@ use super::super::line_edit;
 use super::super::mouse::is_button_event;
 use super::super::{App, Cells, LineInput, Overlay, Side};
 use super::{TreePanel, root_of};
-use crate::jobs::tree_worker::TreeWorker;
+use crate::jobs::tree::worker::TreeWorker;
 use crate::platform;
 use crate::platform::files::same_place;
 use crate::vfs::VfsPath;

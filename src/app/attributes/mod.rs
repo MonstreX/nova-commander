@@ -20,7 +20,7 @@ use self::layout::{BLANK, CURRENT, FIRST_FLAG, MORE, MORE_OK, ORIGINAL, SET, SYS
 use self::rules::{Seen, Touched, got_focus, remember};
 use super::App;
 use super::dialog::{ConfirmAction, Dialog, FormAction};
-use super::drive_actions::MenuPlace;
+use super::drive::actions::MenuPlace;
 use super::form::Form;
 use crate::jobs::attributes::times::{self, TimeFormat, row_times};
 use crate::platform::files::{self, FileProperties, Flag, LinkFacts};

@@ -1,5 +1,6 @@
 //! The Windows implementation of the OS layer. The subsystem modules of `platform` take their functions
-//! from here by the same names as from the stubs for other systems (`platform/other.rs`).
+//! from here by the same names as from Linux's (`platform/linux`, over the plain answers of
+//! `platform/other.rs`).
 
 mod cdrom;
 mod clipboard;
@@ -77,6 +78,7 @@ pub use console::{
 };
 pub use console_input::{
     READS_CONSOLE, begin_console_input, end_console_input, read_console, set_console_mouse,
+    terminal_answers,
 };
 pub use copy::{
     copy_file, create_dir, file_identity, free_space, move_file, open_file_identity,

@@ -117,6 +117,18 @@ pub enum Control {
 }
 
 impl Control {
+    /// A button with `label`, the default one if `default`.
+    pub fn button(label: &str, default: bool) -> Self {
+        let label = label.to_string();
+        Self::Button { label, default }
+    }
+
+    /// A check box with `label`, on if `checked`.
+    pub fn check(label: &str, checked: bool) -> Self {
+        let label = label.to_string();
+        Self::Check { label, checked }
+    }
+
     fn takes_focus(&self) -> bool {
         !matches!(
             self,
@@ -231,6 +243,11 @@ impl Item {
             follows: None,
             highlighted: false,
         }
+    }
+
+    /// A check box at `x`, `y` (`Control::check`).
+    pub fn check(x: u16, y: u16, label: &str, checked: bool) -> Self {
+        Self::new(x, y, Control::check(label, checked))
     }
 
     pub fn password(mut self) -> Self {

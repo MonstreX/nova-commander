@@ -1,6 +1,6 @@
-//! Ctrl+A's Windows-only changes on the other systems (ADR-0011): its attributes, compression,
-//! encryption, sparseness and reparse points, and its properties window; none of them exists there.
-//! Unix's own model is Linux's (`platform/linux/properties.rs`; the stubs in `replaced`).
+//! Ctrl+A's Windows-only changes on Linux (ADR-0011): its attributes, compression, encryption,
+//! sparseness and reparse points, and its properties window; none of them exists there. Unix's own
+//! model is Linux's (`platform/linux/properties.rs`).
 
 use std::io;
 use std::path::Path;
@@ -28,7 +28,7 @@ pub fn remove_reparse_point(_path: &Path) -> io::Result<()> {
     unsupported()
 }
 
-/// Windows' properties window; a desktop's file manager on the port, maybe.
+/// Windows' properties window: none on Linux.
 pub fn show_properties(_path: &Path, _folder: bool) -> io::Result<()> {
     unsupported()
 }

@@ -5,7 +5,7 @@
 A console file manager in the style of [FAR Manager](https://github.com/FarGroup/FarManager), written in Rust:
 two panels, an embedded terminal, a built-in viewer and editor, native plugins.
 
-> **Alpha.** Version 0.1.0-alpha.18 is an early public build. It is used daily by its author, but expect
+> **Alpha.** Version 0.1.0-alpha.19 is an early public build. It is used daily by its author, but expect
 > rough edges; please report what you find in the issues.
 
 ## Why
@@ -46,7 +46,8 @@ portable core meant to run on more than one system. On Linux, where FAR itself d
   unload while the program runs.
 - **Wide characters done right.** CJK text and emoji are laid out by screen cells, in names and in text.
 - **Portable.** One folder is the installation: settings (JSON), histories and logs live beside the
-  program, nothing goes to the registry or the user profile.
+  program, nothing goes to the registry or the user profile. On Linux, where the program's folder may
+  not be writable (unpacked to `/opt`), they go to `~/.config/nova-commander`.
 
 Much of FAR is here as you know it: the panel modes, sorting, highlighting, the drive menu, the user menu,
 file associations, folder shortcuts, histories, Find file, the tree panel, quick view, the info panel,
@@ -80,23 +81,21 @@ the Font tab.
 
 ## Building from source
 
-- Rust (edition 2024) with the MSVC toolchain.
+- Rust (edition 2024): on Windows the MSVC toolchain, on Linux the GNU one (`x86_64-unknown-linux-gnu`)
+  with a C compiler (NetWay's `ring`).
 - `cargo build --release` builds the program; `cargo run -p xtask -- package <folder> --release` lays out
   the portable folder with the plugins, Colorer's grammars and the notices.
 - `cargo test --workspace` runs the tests.
 
 ## Status
 
-Alpha: the file manager, the viewer, the editor and the shipped plugins are complete enough for daily use.
-Linux and the languages (English, Russian) came with alpha.3, the program's help (F1) with alpha.4, the plugins' help
-with alpha.5, dialogs' autocomplete with alpha.6, whole error texts with a copy button with alpha.7, the
-Checksums plugin and updates from the releases (Options > Check for updates) with alpha.8, NetWay's
-copies through the program's copy engine with alpha.9, the DBF tables and Pictures plugins with alpha.10, pictures in real pixels in the classic
-console with alpha.11, a clearer updater with alpha.12; next comes
-whatever daily use brings up.
+Alpha: the file manager, the viewer, the editor and the shipped plugins are complete enough for daily use
+on Windows and Linux, in English and Russian. What each release brought is in
+[`CHANGELOG.md`](CHANGELOG.md); next comes whatever daily use brings up.
 
 ## License
 
 MIT, see [`LICENSE`](LICENSE). Third-party components and their licences are listed in
 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md). Nova Commander is not affiliated with FAR Manager;
-FAR's behaviour is reimplemented, no FAR code is copied.
+FAR's behaviour is reimplemented; where its algorithms are followed closely the notices say so, under
+FAR's BSD licence.

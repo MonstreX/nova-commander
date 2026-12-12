@@ -18,8 +18,8 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventState, KeyModifiers};
 use super::App;
 use super::command::Side;
 use crate::jobs::tree::lay_out;
+use crate::jobs::tree::worker::{Keeping, Order, Snapshot, TreeWorker};
 pub use crate::jobs::tree::{TreeItem, make_items};
-use crate::jobs::tree_worker::{Keeping, Order, Snapshot, TreeWorker};
 use crate::platform::files::same_place;
 use crate::vfs::VfsPath;
 

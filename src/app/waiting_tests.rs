@@ -245,8 +245,12 @@ fn work_without_a_window_of_its_own_says_what_it_is() {
 /// The save's bar: its percent of the document written, never past 100, a document of nothing whole.
 #[test]
 fn the_percent_done_stays_within_the_whole() {
-    assert_eq!(percent_of(1, 3), 33);
-    assert_eq!(percent_of(9, 4), 100, "more than the whole counted");
-    assert_eq!(percent_of(0, 0), 100, "nothing to write");
-    assert_eq!(percent_of(u64::MAX, u64::MAX), 100);
+    assert_eq!(percent_of(1u64, 3u64, 100), 33);
+    assert_eq!(
+        percent_of(9u64, 4u64, 100),
+        100,
+        "more than the whole counted"
+    );
+    assert_eq!(percent_of(0u64, 0u64, 100), 100, "nothing to write");
+    assert_eq!(percent_of(u64::MAX, u64::MAX, 100), 100);
 }

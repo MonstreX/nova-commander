@@ -16,6 +16,7 @@ use ratatui::widgets::{Block, BorderType};
 use super::drive_menu::cd_name;
 use super::size_format::{SizeStyle, format_size};
 use super::theme;
+use super::vmenu::{set_text, width_of};
 use crate::app::{Description, InfoPanel, Section};
 use crate::lang::{Msg, msg};
 use crate::platform;
@@ -441,18 +442,6 @@ fn power_rows(power: &PowerFacts, separator: char) -> Vec<Row> {
             time(power.full_life),
         ),
     ]
-}
-
-fn width_of(text: &str) -> u16 {
-    u16::try_from(text.chars().count()).unwrap_or(u16::MAX)
-}
-
-fn set_text(buffer: &mut Buffer, x: u16, y: u16, text: &str, style: ratatui::style::Style) {
-    let area = buffer.area;
-    if y >= area.bottom() || x >= area.right() {
-        return;
-    }
-    buffer.set_stringn(x, y, text, usize::from(area.right() - x), style);
 }
 
 #[cfg(test)]

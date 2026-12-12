@@ -4,9 +4,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::Instant;
 
-use super::{
-    InfoSections, MenuState, Side, delete, drive_actions, drive_menu, mask_groups, persist,
-};
+use super::{InfoSections, MenuState, Side, delete, drive, mask_groups, persist};
 use crate::jobs::tasks::TaskId;
 use crate::settings::Settings;
 
@@ -24,9 +22,9 @@ pub(super) struct Config {
     pub(super) delete_settings: delete::DeleteSettings,
     /// What the drive menu shows (FAR's `DriveMenuMode`).
     pub(super) drive_columns: crate::vfs::local::DriveColumns,
-    /// far2l's location menu's hot keys by place (`drive_location_keys`) and blocks shown.
+    /// far2l's location menu's hot keys by place (`drive::location_keys`) and blocks shown.
     pub(super) location_menu: crate::settings::LocationMenuSettings,
-    /// far2l's `favorites` file, beside the settings (`drive_locations`).
+    /// far2l's `favorites` file, beside the settings (`drive::locations`).
     pub(super) favorites_file: Option<PathBuf>,
     /// The info panel's names' formats and CD parameters (Options > InfoPanel settings).
     pub(super) info_options: crate::vfs::local::InfoOptions,
@@ -47,7 +45,7 @@ impl Config {
             auto_update_limit: settings.auto_update_limit,
             auto_update_remote_drives: settings.auto_update_remote_drives,
             delete_settings: delete::DeleteSettings::saved(settings),
-            drive_columns: drive_menu::columns_from_ids(&settings.drive_menu),
+            drive_columns: drive::menu::columns_from_ids(&settings.drive_menu),
             location_menu: settings.location_menu.clone(),
             favorites_file: None,
             info_options: persist::info_options(settings),
@@ -104,7 +102,7 @@ pub(super) struct Work {
     /// The count of files and folders in the open question before deleting.
     pub(super) delete_count: Option<delete::QuestionCount>,
     /// The "Set" the drive menu's F4 started: the menu comes back when it ends in front.
-    pub(super) attributes_menu: Option<(TaskId, drive_actions::MenuPlace)>,
+    pub(super) attributes_menu: Option<(TaskId, drive::actions::MenuPlace)>,
     /// F10 > Wait: quit once no task runs.
     pub(super) quit_when_idle: bool,
     /// A task ended since the event loop last looked.
@@ -160,7 +158,7 @@ impl Default for Work {
 /// What the session keeps for the next time it is asked.
 pub(super) struct Remembered {
     /// The folder the panels were last in on each drive (FAR's per-drive current folder), by
-    /// [`drive_menu::root_key`].
+    /// [`drive::menu::root_key`].
     pub(super) drive_folders: HashMap<String, PathBuf>,
     /// The last mask of the Select/Deselect dialogs (FAR keeps it for the session).
     pub(super) last_mask: String,

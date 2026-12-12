@@ -3,7 +3,7 @@
 //! as is any move with "Auto change folder"; a button held over the frame above or the separator below
 //! (pressed there or brought there) moves the cursor on up or down as a key held down; the wheel scrolls
 //! the list and the cursor together. The left button dragged from a folder to the other panel copies it
-//! (Shift or the right button there: moves), as from the files (`mouse_drag`); the cursor goes back to
+//! (Shift or the right button there: moves), as from the files (`mouse::drag`); the cursor goes back to
 //! the folder dragged when the drag's note first shows (FAR's `GoToFile(strDragName)`).
 
 use std::path::{Path, PathBuf};
@@ -12,7 +12,7 @@ use super::super::console_input::{Mouse, MouseAction};
 use super::super::mouse::{PanelArea, is_button_event};
 use super::super::{App, Side};
 use super::TreePanel;
-use crate::jobs::tree_worker::Order;
+use crate::jobs::tree::worker::Order;
 
 impl TreePanel {
     /// FAR's `Scroll`: the list and the cursor `delta` lines on; the cursor waits for the other panel's

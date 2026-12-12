@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use super::{ESC_WAIT, HELD_FOR, Parser};
 use crate::platform::input::{
-    ConsoleRecord, ControlKeys, KeyRecord, MouseButtons, MouseKind, MouseRecord, TerminalReport,
+    ConsoleRecord, ControlKeys, KeyRecord, MouseButtons, MouseKind, MouseRecord, TerminalAnswers,
     key as vk,
 };
 
@@ -280,22 +280,51 @@ fn sequences_of_no_use_are_skipped_whole() {
 /// reports tell nothing.
 #[test]
 fn a_terminals_answers_of_sixel_and_its_cell() {
-    let sixel = vec![ConsoleRecord::Reported(TerminalReport::Sixel)];
+    let sixel = TerminalAnswers {
+        sixel: true,
+        cell: None,
+    };
     assert_eq!(
-        fed(b"\x1b[?63;1;2;4;6;9;15;16;22;28c"),
+        answered(b"\x1b[?63;1;2;4;6;9;15;16;22;28c"),
         sixel,
         "xterm as a VT340"
     );
-    assert_eq!(fed(b"\x1b[?65;1;4;9c"), sixel, "VTE with sixel");
-    assert_eq!(fed(b"\x1b[?65;1;9c"), vec![], "VTE without");
-    assert_eq!(fed(b"\x1b[?1;4c"), vec![], "a VT100's option, no attribute");
+    assert_eq!(answered(b"\x1b[?65;1;4;9c"), sixel, "VTE with sixel");
+    let none = TerminalAnswers::default();
+    assert_eq!(answered(b"\x1b[?65;1;9c"), none, "VTE without");
     assert_eq!(
-        fed(b"\x1b[6;20;10t"),
-        vec![ConsoleRecord::Reported(TerminalReport::Cell(10, 20))],
-        "height then width"
+        answered(b"\x1b[?1;4c"),
+        none,
+        "a VT100's option, no attribute"
     );
-    assert_eq!(fed(b"\x1b[6;0;10t"), vec![], "no cell");
-    assert_eq!(fed(b"\x1b[4;600;800t"), vec![], "the window's pixels");
+    let cell = TerminalAnswers {
+        sixel: false,
+        cell: Some((10, 20)),
+    };
+    assert_eq!(answered(b"\x1b[6;20;10t"), cell, "height then width");
+    assert_eq!(answered(b"\x1b[6;0;10t"), none, "no cell");
+    assert_eq!(answered(b"\x1b[4;600;800t"), none, "the window's pixels");
+    let both = TerminalAnswers {
+        sixel: true,
+        cell: Some((10, 20)),
+    };
+    assert_eq!(
+        answered(b"\x1b[?62;4c\x1b[6;20;10ta"),
+        both,
+        "kept together"
+    );
+}
+
+/// What the terminal answered with `bytes`; an answer makes no record (the keys after it do).
+fn answered(bytes: &[u8]) -> TerminalAnswers {
+    let mut parser = parser();
+    let records = parser.feed(bytes, Instant::now());
+    let others = records
+        .iter()
+        .filter(|record| !matches!(record, ConsoleRecord::Key(_)))
+        .count();
+    assert_eq!(others, 0, "{records:?}");
+    parser.answers()
 }
 
 #[test]

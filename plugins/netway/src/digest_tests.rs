@@ -79,3 +79,12 @@ fn client_nonces_differ() {
     assert_eq!(one.len(), 32);
     assert_ne!(one, two);
 }
+
+/// O2 (the order review): without the system's random source the nonce is still never the same, not
+/// sixteen zeros.
+#[test]
+fn a_nonce_without_the_random_source_never_repeats() {
+    let (one, two) = (unrepeated_nonce(), unrepeated_nonce());
+    assert_ne!(one, two);
+    assert_ne!(one, [0u8; 16]);
+}

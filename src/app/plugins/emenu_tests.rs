@@ -313,7 +313,7 @@ fn a_right_press_whose_release_is_taken_elsewhere_shows_nothing_later() {
 #[test]
 fn a_right_click_in_the_drive_menu_goes_to_emenu_through_the_mouse() {
     use crate::app::console_input::{Mouse, MouseAction};
-    use crate::app::mouse_menus::{Cells, MenuArea};
+    use crate::app::mouse::menus::{Cells, MenuArea};
     use crate::platform::input::MouseButtons;
     let (_plugins, _folder, mut app) = app_with("emten", &["a.txt"]);
     app.execute(crate::app::Command::ChangeDrive(Side::Left));

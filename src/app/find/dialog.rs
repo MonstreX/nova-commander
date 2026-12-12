@@ -86,7 +86,7 @@ impl FindState {
                 msg!(FindFileSearchArea, "Select search &area:").text(),
             ),
             drop_down(16, areas.to_vec(), chosen.unwrap_or(0)).wide(AREA_WIDTH),
-            check(
+            Item::check(
                 41,
                 16,
                 msg!(FindFileUseFilter, "&Use filter").text(),
@@ -151,7 +151,7 @@ impl FindState {
                 self.streams,
             ),
         ];
-        boxes.map(|(x, y, label, on)| check(x, y, label.text(), on))
+        boxes.map(|(x, y, label, on)| Item::check(x, y, label.text(), on))
     }
 
     /// FAR's dialog for a plugin's panel (`PluginMode`): the drives' areas grey (one of them chosen gives
@@ -348,18 +348,6 @@ fn drop_down(y: u16, lines: Vec<ListLine>, chosen: usize) -> Item {
     Item::new(5, y, control)
 }
 
-fn check(x: u16, y: u16, label: &str, checked: bool) -> Item {
-    let control = Control::Check {
-        label: label.to_string(),
-        checked,
-    };
-    Item::new(x, y, control)
-}
-
 fn button(label: &str, default: bool) -> Item {
-    let control = Control::Button {
-        label: label.to_string(),
-        default,
-    };
-    Item::new(0, 18, control)
+    Item::new(0, 18, Control::button(label, default))
 }

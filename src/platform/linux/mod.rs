@@ -56,6 +56,7 @@ pub use fuzzy::fuzzy_fold;
 pub use http::http_get;
 pub use input::{
     READS_CONSOLE, begin_console_input, end_console_input, read_console, set_console_mouse,
+    terminal_answers,
 };
 pub use library::Library;
 pub use locale::{date_format, digit_groups, number_format};

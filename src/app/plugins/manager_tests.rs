@@ -151,7 +151,7 @@ fn a_plugin_unloading_itself_is_let_go_as_its_call_ends() {
     tick_until(&mut app, |_| {
         !(std::fs::read_dir(temp.path().join("managerfour")).unwrap())
             .flatten()
-            .any(|entry| entry.file_name().to_string_lossy().contains(".vc-"))
+            .any(|entry| entry.file_name().to_string_lossy().contains(".nc-"))
     });
 }
 

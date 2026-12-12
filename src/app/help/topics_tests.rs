@@ -341,7 +341,7 @@ fn a_copys_questions_have_far_s_topics() {
 /// `WarnEditorSavedEx` (its other questions have none); "Error loading plugin" is `ErrLoadPlugin`.
 #[test]
 fn the_changed_files_question_and_a_plugins_load_failure_have_far_s_topics() {
-    use crate::app::editor_save::{AfterSave, PendingSave, SaveQuestion};
+    use crate::app::editor::save::{AfterSave, PendingSave, SaveQuestion};
     let question = |question| {
         ConfirmAction::EditorSave(Box::new(PendingSave {
             source: None,

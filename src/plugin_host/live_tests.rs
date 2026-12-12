@@ -96,7 +96,7 @@ fn a_plugin_hanging_in_a_call_is_started_anew_and_the_new_one_answers() {
     // line is not written: a plugin let go is heard no more.
     let copies = || {
         (std::fs::read_dir(&place).unwrap().flatten())
-            .filter(|entry| entry.file_name().to_string_lossy().contains("probe.vc-"))
+            .filter(|entry| entry.file_name().to_string_lossy().contains("probe.nc-"))
             .count()
     };
     let deadline = Instant::now() + Duration::from_secs(10);

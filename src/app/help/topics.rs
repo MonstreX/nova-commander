@@ -284,7 +284,7 @@ fn confirm_topic(action: &ConfirmAction) -> Option<Topic> {
         ConfirmAction::EditorSave(pending)
             if matches!(
                 pending.question,
-                crate::app::editor_save::SaveQuestion::Changed
+                crate::app::editor::save::SaveQuestion::Changed
             ) =>
         {
             Some(Topic::WarnEditorSavedEx)

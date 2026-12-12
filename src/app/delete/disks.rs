@@ -87,7 +87,7 @@ impl App {
             drop(dropped.lock().map(|mut counter| counter.take()));
         });
         self.wait_to_start(Some(on_stop), move || {
-            let volumes = crate::jobs::task_volumes::of_delete(&request);
+            let volumes = crate::jobs::tasks::volumes::of_delete(&request);
             Box::new(move |app: &mut App| {
                 let counter = kept.lock().ok().and_then(|mut counter| counter.take());
                 app.start_delete_on(request, counter, volumes);

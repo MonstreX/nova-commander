@@ -8,7 +8,7 @@ use crate::platform;
 const POWERSHELL_FILE_SYSTEM: &str = "Microsoft.PowerShell.Core\\FileSystem::";
 /// Ends the lines the program types into PowerShell by itself (a comment there), so they stay out of
 /// its history.
-const OWN_LINE_MARK: &str = " #vc";
+const OWN_LINE_MARK: &str = " #nc";
 /// Keeps those lines out of PSReadLine's history (Up), passing others to the handler already set
 /// (the default one keeps lines with secrets out; PSReadLine keeps it as a delegate, called with
 /// `Invoke`). Given at start, so nothing shows on the screen.
@@ -17,7 +17,7 @@ macro_rules! powershell_history_filter {
         "try { \
         $global:NcHistoryHandler = (Get-PSReadLineOption).AddToHistoryHandler; \
         Set-PSReadLineOption -AddToHistoryHandler { param($line) \
-        if ($line.EndsWith(' #vc')) { return $false }; \
+        if ($line.EndsWith(' #nc')) { return $false }; \
         if ($global:NcHistoryHandler) { return $global:NcHistoryHandler.Invoke($line) }; $true } \
         } catch {}"
     };
@@ -269,12 +269,12 @@ mod tests {
         );
         assert_eq!(
             Dialect::PowerShell.change_dir(Path::new("E:\\it's")),
-            "Set-Location -LiteralPath 'E:\\it''s'; [Environment]::CurrentDirectory = $PWD.ProviderPath #vc"
+            "Set-Location -LiteralPath 'E:\\it''s'; [Environment]::CurrentDirectory = $PWD.ProviderPath #nc"
         );
         // `[` `]` are wildcards for a plain `cd`, not for -LiteralPath.
         assert_eq!(
             Dialect::PowerShell.change_dir(Path::new("E:\\[x]")),
-            "Set-Location -LiteralPath 'E:\\[x]'; [Environment]::CurrentDirectory = $PWD.ProviderPath #vc"
+            "Set-Location -LiteralPath 'E:\\[x]'; [Environment]::CurrentDirectory = $PWD.ProviderPath #nc"
         );
     }
 

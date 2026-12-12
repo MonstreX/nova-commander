@@ -41,13 +41,6 @@ fn edit(y: u16, value: &str, width: u16) -> FormItem {
     item
 }
 
-fn button(label: &str, default: bool) -> Control {
-    Control::Button {
-        label: label.to_string(),
-        default,
-    }
-}
-
 /// FAR's "Edit user menu" or "Edit submenu label" with `item`'s values.
 fn item_form(item: &Item, submenu: bool) -> Form {
     let mut items = vec![
@@ -70,11 +63,15 @@ fn item_form(item: &Item, submenu: bool) -> Form {
         y = 8 + COMMAND_LINES;
     }
     items.push(FormItem::new(0, y, Control::Separator));
-    items.push(FormItem::new(0, y + 1, button(msg!(Ok, "OK").text(), true)));
     items.push(FormItem::new(
         0,
         y + 1,
-        button(msg!(Cancel, "Cancel").text(), false),
+        Control::button(msg!(Ok, "OK").text(), true),
+    ));
+    items.push(FormItem::new(
+        0,
+        y + 1,
+        Control::button(msg!(Cancel, "Cancel").text(), false),
     ));
     let title = if submenu {
         msg!(EditSubmenuTitle, "Edit submenu label").text()

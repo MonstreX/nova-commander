@@ -1,5 +1,5 @@
-//! The console input's stubs: the system's times and the layouts' characters (Linux reads the terminal
-//! itself: `platform/linux/input.rs`; elsewhere crossterm reads it, `replaced`).
+//! The console input's stubs: the system's times and the layouts' characters, which a terminal does
+//! not tell (Linux reads the terminal itself: `platform/linux/input.rs`).
 
 pub fn double_click_time() -> std::time::Duration {
     std::time::Duration::from_millis(500)

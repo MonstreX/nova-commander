@@ -1,7 +1,7 @@
 //! What a task is to do and its job once it runs: a copy or move, a deletion, a change of attributes.
 
 use super::super::transfer::{Job, Report, Request};
-use super::super::tree_cache::TreeCache;
+use super::super::tree::cache::TreeCache;
 use super::super::{attributes, delete};
 use crate::vfs::VfsPath;
 

@@ -6,7 +6,7 @@ use std::thread;
 use std::time::SystemTime;
 
 use super::{Answer, Host, Progress, Question, Reply, Request, sides};
-use crate::jobs::tree_cache::TreeCache;
+use crate::jobs::tree::cache::TreeCache;
 use crate::jobs::work::{Handle, Job as Work, Worker};
 use crate::vfs::filter::AreaFilter;
 use crate::vfs::{Entry, VfsPath, provider_for};

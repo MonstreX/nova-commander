@@ -4,7 +4,7 @@ use std::thread;
 use std::time::Duration;
 
 use super::{Answer, Counter, Host, Mode, Progress, Question, Reply, Request, Tally};
-use crate::jobs::tree_cache::TreeCache;
+use crate::jobs::tree::cache::TreeCache;
 use crate::jobs::work::{Handle, Job as Work, Worker};
 
 /// How often the follower looks whether the deletion was cancelled.

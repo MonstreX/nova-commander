@@ -13,7 +13,7 @@ use ratatui::crossterm::terminal;
 
 use crate::platform::input::{
     self, ConsoleRecord, ControlKeys, KeyRecord, Modifiers, MouseButtons, MouseKind, MouseRecord,
-    key as vk, latin_for_virtual_key,
+    TerminalAnswers, key as vk, latin_for_virtual_key,
 };
 
 /// What came from the console.
@@ -25,9 +25,8 @@ pub enum Input {
     Resize(u16, u16),
     Focus(bool),
     Mouse(Mouse),
-    /// The terminal told what it draws (U12b; Linux asks it).
-    #[cfg(any(target_os = "linux", test))]
-    Reported(input::TerminalReport),
+    /// The terminal told what it draws (U12b; where `platform` asks it): all it told so far.
+    Reported(TerminalAnswers),
 }
 
 /// The mouse at a cell of the screen.
@@ -60,6 +59,8 @@ pub enum MouseAction {
 pub struct Reader {
     translator: Translator,
     queue: VecDeque<Input>,
+    /// What the terminal told of itself, as last passed on.
+    answers: TerminalAnswers,
 }
 
 impl Reader {
@@ -72,13 +73,24 @@ impl Reader {
         }
     }
 
+    /// What the terminal told so far, passed on when it changed (U12b).
+    fn take_answers(&mut self, answers: TerminalAnswers) {
+        if answers != self.answers {
+            self.answers = answers;
+            self.queue.push_back(Input::Reported(answers));
+        }
+    }
+
     fn next_of_console(&mut self, mut wait: Duration) -> io::Result<Option<Input>> {
         loop {
             if let Some(input) = self.queue.pop_front() {
                 return Ok(Some(input));
             }
-            let Some(record) = input::read_console(wait)? else {
-                return Ok(None);
+            let record = input::read_console(wait)?;
+            // The terminal's answers come among the keys and make no record of their own.
+            self.take_answers(input::terminal_answers());
+            let Some(record) = record else {
+                return Ok(self.queue.pop_front());
             };
             wait = Duration::ZERO;
             if record == ConsoleRecord::Resized {
@@ -133,8 +145,6 @@ impl Translator {
                 }
                 inputs.push(Input::Focus(*focused));
             }
-            #[cfg(any(target_os = "linux", test))]
-            ConsoleRecord::Reported(report) => inputs.push(Input::Reported(*report)),
             ConsoleRecord::Resized | ConsoleRecord::Other => {}
         }
         inputs
@@ -417,6 +427,9 @@ fn keypad_character(key: u16) -> Option<char> {
     }
 }
 
+#[cfg(test)]
+#[path = "console_input_reader_tests.rs"]
+mod console_input_reader_tests;
 #[cfg(test)]
 #[path = "console_input_tests.rs"]
 mod console_input_tests;

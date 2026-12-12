@@ -16,14 +16,8 @@ const REGEX: usize = 6;
 /// The "Find" button.
 pub const FIND: usize = 8;
 
-fn check(x: u16, y: u16, label: &str, checked: bool) -> Item {
-    let label = label.to_string();
-    Item::new(x, y, Control::Check { label, checked })
-}
-
 fn button(label: &str, default: bool) -> Item {
-    let label = label.to_string();
-    Item::new(0, 9, Control::Button { label, default })
+    Item::new(0, 9, Control::button(label, default))
 }
 
 /// The dialog with the help's last parameters (FAR's 76 by 12, `YFix` 2 as the editor's).
@@ -40,25 +34,25 @@ pub fn form(params: &SearchParams) -> Form {
             .wide(66)
             .with_history(EditHistory::new("HelpSearch").use_last()),
         Item::new(0, 4, Control::Separator),
-        check(
+        Item::check(
             5,
             5,
             msg!(FindFileCase, "&Case sensitive").text(),
             params.case_sensitive,
         ),
-        check(
+        Item::check(
             5,
             6,
             msg!(FindFileWholeWords, "&Whole words").text(),
             params.whole_words,
         ),
-        check(
+        Item::check(
             5,
             7,
             msg!(FindFileFuzzy, "Fu&zzy search").text(),
             params.fuzzy,
         ),
-        check(
+        Item::check(
             39,
             5,
             msg!(SearchReplaceRegexp, "R&egular expressions").text(),

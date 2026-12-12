@@ -10,7 +10,7 @@ use super::super::tests::{app, current, on_tree, press};
 use crate::app::dialog::{Dialog, FormAction};
 use crate::app::form::Control;
 use crate::app::menu_commands_tests::run_from_menu;
-use crate::app::mouse_drag_tests::asked;
+use crate::app::mouse::drag_tests::asked;
 use crate::app::transfer_dialog::Operation;
 use crate::app::{App, Command, Overlay};
 

@@ -87,19 +87,11 @@ fn titled(y: u16, title: &str) -> Item {
 }
 
 fn button(x: u16, y: u16, label: &str) -> Item {
-    let control = Control::Button {
-        label: label.to_string(),
-        default: false,
-    };
-    Item::new(x, y, control).placed(Place::At)
+    Item::new(x, y, Control::button(label, false)).placed(Place::At)
 }
 
 fn centred_button(y: u16, label: &str, default: bool) -> Item {
-    let control = Control::Button {
-        label: label.to_string(),
-        default,
-    };
-    Item::new(0, y, control)
+    Item::new(0, y, Control::button(label, default))
 }
 
 /// A list's lines: the names, `&` shown as it is (far2l's `DIF_LISTNOAMPERSAND`).

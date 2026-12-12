@@ -7,7 +7,7 @@ use super::{MAIN_FLAGS, Session, times};
 use crate::app::App;
 use crate::app::delete::{Line, message_form};
 use crate::app::dialog::{Dialog, FormAction};
-use crate::app::drive_actions::MenuPlace;
+use crate::app::drive::actions::MenuPlace;
 use crate::app::elevation_question;
 use crate::app::form::{Control, Form};
 use crate::app::masked_input::MaskedInput;

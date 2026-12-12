@@ -4,7 +4,7 @@
 
 use super::keys::{self, Key};
 use super::mouse::Report;
-use crate::platform::input::{ControlKeys, KeyRecord, TerminalReport, key as vk};
+use crate::platform::input::{ControlKeys, KeyRecord, key as vk};
 
 const ESC: u8 = 0x1B;
 const BEL: u8 = 0x07;
@@ -24,6 +24,14 @@ pub enum Event {
     Reported(TerminalReport),
     /// Nothing the program uses.
     Nothing,
+}
+
+/// One answer of the terminal (U12b): it draws sixel pictures (its primary device attributes,
+/// `CSI ? 6x ; ... c`, name 4), or its cell's pixels (`CSI 6 ; height ; width t`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TerminalReport {
+    Sixel,
+    Cell(u16, u16),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

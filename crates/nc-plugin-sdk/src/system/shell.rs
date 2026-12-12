@@ -156,7 +156,7 @@ struct ShellLock(Option<OwnedHandle>);
 
 impl ShellLock {
     fn new() -> Self {
-        let name = format!(r"Local\vc-shell-{}", std::process::id());
+        let name = format!(r"Local\nc-shell-{}", std::process::id());
         let name: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
         // SAFETY: no attributes, not owned at first, a NUL-terminated name; the handle checked and owned.
         let handle = unsafe { CreateMutexW(std::ptr::null(), 0, name.as_ptr()) };

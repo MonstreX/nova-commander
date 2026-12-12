@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.0-alpha.19 - 2026-12-12
+
+- **Order**: a release of tidying, not of features - the code regrouped and its duplicates merged,
+  the documents brought up to date; the program works as in alpha.18.
+- The temporary files the program leaves for a moment carry its own name now: a plugin's working copy
+  `.<plugin>.nc-...` (the old `.vc-...` ones left by an earlier version are cleaned away too) and a
+  file being saved `.nc-save-...`.
+- **NetWay**: a WebDAV login by Digest never sends an empty client nonce, even where the system's
+  random source fails.
+- **Pictures** on Linux: the terminal's answer about sixel is taken the same way, now without any
+  Linux-only path through the program (no change to what you see).
+- README: the status points to this change log; how to build on Linux; where Linux keeps the settings.
+  The third-party notices name Colorer's syntax schemes shipped in `hrc`.
+
 ## 0.1.0-alpha.18 - 2026-12-12
 
 - **Pictures**: Esc over the whole monitor closes the picture and brings the panels back at once, as

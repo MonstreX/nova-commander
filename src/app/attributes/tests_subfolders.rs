@@ -173,7 +173,7 @@ fn set_from_the_drive_menu_brings_the_menu_back_when_it_ends_in_front() {
         link_target: None,
         unix: None,
     };
-    let place = crate::app::drive_actions::MenuPlace {
+    let place = crate::app::drive::actions::MenuPlace {
         side: Side::Left,
         selected: 0,
     };
@@ -287,7 +287,7 @@ fn an_attributes_task_counts_nothing_and_sent_back_brings_no_menu() {
         link_target: None,
         unix: None,
     };
-    let place = crate::app::drive_actions::MenuPlace {
+    let place = crate::app::drive::actions::MenuPlace {
         side: Side::Left,
         selected: 0,
     };

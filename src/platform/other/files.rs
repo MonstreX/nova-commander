@@ -3,7 +3,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-/// Unix file systems tell names apart by case (macOS's usually do not; the port decides per volume).
+/// Linux's file systems tell names apart by case.
 pub const NAMES_DIFFER_BY_CASE: bool = true;
 
 /// The marks are Windows' own: nothing to add here.
@@ -23,12 +23,6 @@ pub fn exact_path(path: &Path) -> PathBuf {
 
 /// Unix links are told by `std` (`symlink_metadata`); there are no reparse tags.
 pub fn reparse_tag(_path: &Path) -> Option<u32> {
-    None
-}
-
-/// A folder description file is looked for by the system's wildcards: none on other systems yet.
-#[cfg(not(target_os = "linux"))]
-pub fn first_file_like(_folder: &Path, _pattern: &str) -> Option<std::ffi::OsString> {
     None
 }
 

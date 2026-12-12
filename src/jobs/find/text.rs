@@ -24,6 +24,7 @@ const DETECT: usize = 32768;
 pub const UTF8: u32 = 65001;
 pub const UTF16_LE: u32 = 1200;
 pub const UTF16_BE: u32 = 1201;
+use crate::jobs::work::percent_of;
 /// FAR's default `WordDiv` (ADR-0028).
 use crate::vfs::text::WORD_DIVIDERS;
 
@@ -174,7 +175,8 @@ fn each_block(
         let length = fill(&mut reader, &mut block)?;
         let last = length < BLOCK;
         read += u64::try_from(length).unwrap_or(0);
-        let percent = percent_of(read, total);
+        // FAR's `ToPercent`: 100 of nothing.
+        let percent = u8::try_from(percent_of(read, total, 100)).unwrap_or(100);
         if shown != Some(percent) {
             (reading.percent)(percent);
             shown = Some(percent);
@@ -187,14 +189,6 @@ fn each_block(
         }
         first = false;
     }
-}
-
-/// FAR's `ToPercent`.
-fn percent_of(read: u64, total: u64) -> u8 {
-    if total == 0 {
-        return 100;
-    }
-    u8::try_from((u128::from(read) * 100 / u128::from(total)).min(100)).unwrap_or(100)
 }
 
 /// Reads until `block` is full or the file ends; how many bytes.

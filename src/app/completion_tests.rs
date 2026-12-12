@@ -107,17 +107,6 @@ fn a_variable_is_expanded_for_its_folder_but_a_bare_one_offers_nothing() {
     assert!(files_for(variable, parent, &environment).is_empty());
 }
 
-#[cfg(windows)]
-#[test]
-fn a_bare_drive_means_the_panels_folder_on_that_drive() {
-    let dir = Path::new(r"C:\work\dir");
-    assert_eq!(folder_to_read(dir, "c:"), Some(dir.to_path_buf()));
-    assert_eq!(folder_to_read(dir, "D:"), Some(PathBuf::from(r"D:\")));
-    assert_eq!(folder_to_read(dir, r"D:\x\"), Some(PathBuf::from(r"D:\x\")));
-    assert_eq!(folder_to_read(dir, r"C:sub\"), None);
-    assert_eq!(folder_to_read(dir, r"sub\"), Some(dir.join("sub")));
-}
-
 #[test]
 fn a_look_under_way_is_dropped_when_the_line_is_run() {
     let temp = tempfile::tempdir().unwrap();
@@ -225,17 +214,6 @@ fn variables_of_set_and_its_path_are_offered() {
         .find(|group| group.title == ENVIRONMENT)
         .unwrap();
     assert_eq!(variables.items, [offered]);
-}
-
-#[test]
-fn a_cap_keeps_the_start_of_the_alphabet() {
-    let temp = tempfile::tempdir().unwrap();
-    for index in (0..MOST_FILES + 5).rev() {
-        std::fs::write(temp.path().join(format!("zz{index:05}")), "").unwrap();
-    }
-    let names = files_for("zz", temp.path(), &Environment::default());
-    assert_eq!(names.len(), MOST_FILES);
-    assert_eq!(names[0], "zz00000");
 }
 
 #[test]

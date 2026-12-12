@@ -23,13 +23,6 @@ fn edit(x: u16, y: u16, text: &str, width: u16) -> Item {
     item
 }
 
-fn button(label: &str, default: bool) -> Control {
-    Control::Button {
-        label: label.to_string(),
-        default,
-    }
-}
-
 /// FAR's dialog with `association`'s values.
 fn association_form(association: &Association) -> Form {
     let mut items = vec![
@@ -60,11 +53,15 @@ fn association_form(association: &Association) -> Form {
         items.push(edit(9, 8 + row * 2, &command.command, 62));
     }
     items.push(Item::new(0, 19, Control::Separator));
-    items.push(Item::new(0, 20, button(msg!(Ok, "OK").text(), true)));
     items.push(Item::new(
         0,
         20,
-        button(msg!(Cancel, "Cancel").text(), false),
+        Control::button(msg!(Ok, "OK").text(), true),
+    ));
+    items.push(Item::new(
+        0,
+        20,
+        Control::button(msg!(Cancel, "Cancel").text(), false),
     ));
     Form::new(
         msg!(FileAssocTitle, "Edit file associations").text(),

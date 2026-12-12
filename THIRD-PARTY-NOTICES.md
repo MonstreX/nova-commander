@@ -48,6 +48,15 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
+## Colorer's syntax schemes (the package's `hrc` folder)
+
+The package ships the `base/hrc` folder of [Colorer-schemes](https://github.com/colorer/Colorer-schemes)
+1.3.0 (commit `ebc9b537fd62e8a070410124940f9dc31dfbe555`) unchanged as `hrc`, beside the program, under
+the GNU Lesser General Public License 2.1; its licence text is `hrc/LICENSE.md` in the package (and
+`assets/colorer/hrc/LICENSE.md` in the sources). The program reads the schemes as data for its
+syntax highlighting and links none of Colorer's code; the folder may be replaced by any other version of
+the schemes.
+
 ## encoding_rs (the Linux program)
 
 On Linux the program reads and writes the Chinese, Japanese and Korean code pages with `encoding_rs`

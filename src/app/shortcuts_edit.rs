@@ -25,14 +25,7 @@ fn edit(y: u16, text: &str) -> Item {
 }
 
 fn button(label: &str, default: bool) -> Item {
-    Item::new(
-        0,
-        7,
-        Control::Button {
-            label: label.to_string(),
-            default,
-        },
-    )
+    Item::new(0, 7, Control::button(label, default))
 }
 
 /// FAR's dialog (`DialogBuilder` with two text and edit pairs and OK, Cancel).

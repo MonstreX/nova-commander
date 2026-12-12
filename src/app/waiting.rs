@@ -19,6 +19,7 @@ use ratatui::crossterm::event::KeyEvent;
 use super::App;
 use super::dialog::{Dialog, WaitBar, WaitWindow};
 use super::held::{Cancel, Held, Press};
+use crate::jobs::work::percent_of;
 
 /// What is done to the app when the work has ended.
 pub(super) type Then = Box<dyn FnOnce(&mut App) + Send>;
@@ -125,16 +126,6 @@ pub struct Waiting {
 
 /// How often the busy bar steps on (the window drawn again; `ui::wait_window` draws it).
 pub const BUSY_STEP: Duration = Duration::from_millis(50);
-
-/// `done` of `total` as a percent.
-fn percent_of(done: u64, total: u64) -> u64 {
-    match total {
-        0 => 100,
-        total => {
-            u64::try_from(u128::from(done.min(total)) * 100 / u128::from(total)).unwrap_or(100)
-        }
-    }
-}
 
 impl App {
     /// Runs `work` on its own thread; what it returns is done to the app when it ends. Work that takes
@@ -385,7 +376,7 @@ impl App {
         let bar = match &waiting.progress {
             Some((done, total, _)) => {
                 let done = done.load(std::sync::atomic::Ordering::Relaxed);
-                WaitBar::Percent(percent_of(done, *total))
+                WaitBar::Percent(percent_of(done, *total, 100))
             }
             None => WaitBar::Busy(waiting.began.elapsed()),
         };
@@ -410,8 +401,8 @@ impl App {
                     .progress
                     .as_mut()
                     .is_some_and(|(done, total, drawn)| {
-                        let now =
-                            percent_of(done.load(std::sync::atomic::Ordering::Relaxed), *total);
+                        let done = done.load(std::sync::atomic::Ordering::Relaxed);
+                        let now = percent_of(done, *total, 100);
                         std::mem::replace(drawn, now) != now
                     });
                 // The busy bar's next step, while the window is up.

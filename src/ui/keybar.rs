@@ -7,6 +7,7 @@ use ratatui::Frame;
 use ratatui::layout::Rect;
 
 use super::theme;
+use super::vmenu::to_u16;
 use crate::platform::input::Modifiers;
 
 const KEY_COUNT: usize = 12;
@@ -220,10 +221,6 @@ fn key_widths(total: usize) -> Vec<usize> {
         previous = boundary;
     }
     widths
-}
-
-fn to_u16(value: usize) -> u16 {
-    u16::try_from(value).unwrap_or(u16::MAX)
 }
 
 #[cfg(test)]

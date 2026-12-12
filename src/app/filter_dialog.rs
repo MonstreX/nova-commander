@@ -211,7 +211,7 @@ pub fn filter_form(filter: &Filter, format: TimeFormat) -> Form {
         text(5, 2, msg!(FileFilterName, "&Name:").text()),
         edit(11, 2, 64, &filter.title).with_history(EditHistory::new("FilterName")),
         Item::new(0, 3, Control::Separator),
-        check(
+        Item::check(
             5,
             4,
             msg!(FileFilterMatchMask, "&Mask:").text(),
@@ -219,19 +219,19 @@ pub fn filter_form(filter: &Filter, format: TimeFormat) -> Form {
         ),
         edit(15, 4, 60, &filter.mask).with_history(EditHistory::new("FilterMasks")),
         Item::new(0, 5, Control::Separator),
-        check(5, 6, msg!(FileFilterSize, "Si&ze:").text(), filter.use_size),
+        Item::check(5, 6, msg!(FileFilterSize, "Si&ze:").text(), filter.use_size),
         text(7, 7, ">&="),
         edit(10, 7, 11, &filter.size_above),
         text(7, 8, "&<="),
         edit(10, 8, 11, &filter.size_below),
-        check(
+        Item::check(
             24,
             6,
             msg!(FileFilterDate, "Date&/Time:").text(),
             filter.use_date,
         ),
         date_types(&filter.date_type),
-        check(
+        Item::check(
             24,
             8,
             msg!(FileFilterDateRelative, "Relat&ive").text(),
@@ -242,17 +242,17 @@ pub fn filter_form(filter: &Filter, format: TimeFormat) -> Form {
     items.extend([
         button_at(46, 6, msg!(FileFilterCurrent, "C&urrent").text()),
         button_at(58, 6, msg!(FileFilterBlank, "B&lank").text()),
-        check(68, 6, "UTC", false),
+        Item::check(68, 6, "UTC", false),
         Item::new(0, 9, Control::Separator),
         Item::new(22, 5, Control::VRule(5)),
-        check(
+        Item::check(
             5,
             10,
             msg!(FileFilterAttr2, "Attri&butes").text(),
             filter.use_attributes,
         ),
         button_at(20, 10, "&..."),
-        check(
+        Item::check(
             41,
             10,
             msg!(FileHardLinksCount, "Has more than one hardlin&k").text(),
@@ -521,20 +521,8 @@ fn masked(x: u16, y: u16, mask: &str, text: &str) -> Item {
     Item::new(x, y, Control::Masked(MaskedInput::new(mask, text)))
 }
 
-fn check(x: u16, y: u16, label: &str, checked: bool) -> Item {
-    let control = Control::Check {
-        label: label.to_string(),
-        checked,
-    };
-    Item::new(x, y, control)
-}
-
 fn button(y: u16, label: &str, default: bool) -> Item {
-    let control = Control::Button {
-        label: label.to_string(),
-        default,
-    };
-    Item::new(0, y, control)
+    Item::new(0, y, Control::button(label, default))
 }
 
 /// A button at its own column, not in the row's centred group.

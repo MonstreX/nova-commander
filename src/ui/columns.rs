@@ -1,4 +1,4 @@
-//! Column layout of FAR's file panel modes (the modes are `app::panel_modes`): how the widths are
+//! Column layout of FAR's file panel modes (the modes are `app::panel::modes`): how the widths are
 //! computed (`FileList::PrepareColumnWidths`) and how repeated column groups form stripes
 //! (`FileList::PrepareStripes`).
 

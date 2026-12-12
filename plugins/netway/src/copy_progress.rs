@@ -4,7 +4,9 @@
 //! and left, the bytes sent and the speed, the whole transfer's bar; shown first at once, then twice a
 //! second. While the items are walked for their size: "Calculating directory size" with the folder.
 
-use nc_plugin_sdk::{Msg, msg};
+/// `done` of `total` in percents; nothing to do: none done.
+pub use nc_plugin_sdk::progress::percent;
+use nc_plugin_sdk::{Msg, msg, progress};
 use std::time::Duration;
 
 use crate::copy_work::Snapshot;
@@ -26,22 +28,7 @@ const CPS: Msg = msg!(Cps, "CPS:");
 
 /// NetBox's `ProgressBar`: the bar of `WIDTH - 5` columns and the percent after it.
 pub fn bar(percent: u64) -> String {
-    let percent = percent.min(100);
-    let columns = WIDTH - 5;
-    let filled = usize::try_from(percent).unwrap_or(100) * columns / 100;
-    format!(
-        "{}{}{percent:4}%",
-        "\u{2588}".repeat(filled),
-        "\u{2591}".repeat(columns - filled)
-    )
-}
-
-/// `done` of `total` in percents; nothing to do: none done.
-pub fn percent(done: u64, total: u64) -> u64 {
-    match total {
-        0 => 0,
-        _ => u64::try_from(u128::from(done) * 100 / u128::from(total)).unwrap_or(100),
-    }
+    progress::bar_with_percent(percent, WIDTH)
 }
 
 /// WinSCP's `FormatBytes`: bytes up to 100 KB, then KB up to 100 MB, then MiB.

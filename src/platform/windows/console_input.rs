@@ -27,7 +27,7 @@ use windows_sys::Win32::System::Console::{
 use windows_sys::Win32::System::Threading::WaitForSingleObject;
 
 use crate::platform::input::{
-    ConsoleRecord, ControlKeys, KeyRecord, MouseButtons, MouseKind, MouseRecord,
+    ConsoleRecord, ControlKeys, KeyRecord, MouseButtons, MouseKind, MouseRecord, TerminalAnswers,
 };
 
 /// The program reads the console itself here.
@@ -113,6 +113,12 @@ pub fn set_console_mouse(mouse: bool) -> io::Result<()> {
         return Err(io::Error::last_os_error());
     }
     Ok(())
+}
+
+/// What the terminal told of itself: nothing, the program asks nothing here (U12b; the environment
+/// tells the graphics, `ui::graphics`).
+pub fn terminal_answers() -> TerminalAnswers {
+    TerminalAnswers::default()
 }
 
 /// The mode [`begin_console_input`] found, back; nothing when none is saved. Called on every way out,

@@ -29,7 +29,7 @@ impl ArchivePlugin {
 
     /// `path` read as an archive for what is done to its files (the menu's Extract / Test, `arc:`'s
     /// commands, an archive written anew read again): the first way it opens; none when it is no
-    /// archive. One 7-Zip's library reads is not written until S6.3c (`updating::changeable`).
+    /// archive. Whether it can be written anew is `updating::changeable`'s.
     pub(crate) fn load(&self, path: &Path) -> Result<Option<Opened>, Error> {
         self.load_with(path, &How::default())
     }

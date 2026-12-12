@@ -7,7 +7,8 @@ use std::process::Command;
 use super::unsupported;
 use crate::platform::process::ShellKind;
 
-/// A placeholder: no shell is offered here until the port.
+/// The kind a shell falls back to when none is found: Linux starts the login's POSIX shell first
+/// (`posix_shells`); Windows' shells are not listed here.
 pub const DEFAULT_SHELL: ShellKind = ShellKind::Cmd;
 
 pub fn shells() -> &'static [ShellKind] {
@@ -42,7 +43,7 @@ pub fn set_console_cursor_size(_percent: u32) -> std::io::Result<()> {
     Ok(())
 }
 
-/// No task list here until the port.
+/// No other programs' windows to list on Linux (Windows' task list).
 pub fn task_windows() -> io::Result<Vec<crate::platform::process::TaskWindow>> {
     unsupported()
 }
@@ -61,9 +62,6 @@ pub fn switch_to_window(_window: usize) {}
 pub fn console_window() -> usize {
     0
 }
-
-/// Alt+F9: no window of the system's to maximize here.
-pub fn toggle_console_maximized() {}
 
 /// The system cannot tell which terminal shows the program here (WSL in Windows Terminal draws its
 /// pixels too).
@@ -87,21 +85,6 @@ pub fn show_console_picture(
 
 /// Nothing shown to take away.
 pub fn hide_console_picture() {}
-
-/// No window of the program's own over the monitor here (U10d; Linux's: ADR-0039): the plugin's full
-/// screen hides its title line only.
-#[cfg(not(target_os = "linux"))]
-pub fn screen_pixels() -> Option<(u32, u32)> {
-    None
-}
-
-/// Nothing to show a picture over the monitor in.
-#[cfg(not(target_os = "linux"))]
-pub fn show_screen_picture(_size: (u32, u32), _bgra: Vec<u8>) {}
-
-/// Nothing shown to take away.
-#[cfg(not(target_os = "linux"))]
-pub fn hide_screen_picture() {}
 
 /// A terminal's title cannot be read back (xterm's query is off almost everywhere): it is kept on the
 /// terminal's own stack instead (`remember_title`).
@@ -128,11 +111,6 @@ fn write_to_terminal(bytes: &[u8]) -> io::Result<()> {
 }
 
 pub fn survive_ctrl_break() {}
-
-#[cfg(not(target_os = "linux"))]
-pub fn reopen_in_plain_console() -> bool {
-    false
-}
 
 pub fn console_colors() -> Option<[(u8, u8, u8); 16]> {
     None
@@ -171,7 +149,7 @@ pub fn pass_ctrl_c_to_children() -> io::Result<()> {
     unsupported()
 }
 
-/// The port reads the environment again from the login's files; until then nothing changes.
+/// Linux tells no change of the environment (Windows' `WM_SETTINGCHANGE`): nothing changes.
 pub fn take_environment_change() -> bool {
     false
 }

@@ -17,6 +17,7 @@
 
 mod elevate;
 mod engine;
+mod existing;
 mod file;
 mod job;
 mod link_contents;
@@ -35,6 +36,8 @@ mod tests;
 mod tests_elevation;
 #[cfg(test)]
 mod tests_elevation_temporary;
+#[cfg(test)]
+mod tests_exact_names;
 #[cfg(test)]
 mod tests_filter;
 #[cfg(test)]

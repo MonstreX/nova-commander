@@ -8,7 +8,7 @@ use super::ViewMode;
 use super::command::{Command, Side};
 use super::editing::is_text_input;
 use super::sorting;
-use super::{cmdline_insert, guest_link, line_edit, panel_clipboard, quick_search, selection};
+use super::{cmdline_insert, guest_link, line_edit, panel, quick_search, selection};
 use crate::settings::history::List;
 
 pub fn handle_panels_key(app: &mut App, key: KeyEvent) {
@@ -57,7 +57,7 @@ pub fn handle_panels_key(app: &mut App, key: KeyEvent) {
         }
         return;
     }
-    if panel_clipboard::handle_key(app, key) {
+    if panel::clipboard::handle_key(app, key) {
         return;
     }
     let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);

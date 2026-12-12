@@ -107,7 +107,7 @@ impl App {
             confirm_read_only: self.config.delete_settings.confirm_read_only,
             delete_show_total: self.config.delete_settings.show_total,
             delete_show_selected: self.config.delete_settings.show_selected,
-            drive_menu: super::drive_menu::column_ids(&self.config.drive_columns),
+            drive_menu: super::drive::menu::column_ids(&self.config.drive_columns),
             location_menu: self.config.location_menu.clone(),
             active_panel: match self.active {
                 Side::Left => "left",
@@ -212,7 +212,7 @@ pub fn restored_panel(
         settings.show_hidden,
         settings.auto_update_remote_drives,
     );
-    panel.options = super::panel_options::PanelOptions {
+    panel.options = super::panel::options::PanelOptions {
         highlight: settings.highlight,
         select_folders: settings.select_folders,
         allow_reverse: settings.allow_reverse_sort,

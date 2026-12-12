@@ -22,17 +22,18 @@ mod date_text;
 #[cfg(any(target_os = "linux", test))]
 mod tty;
 
+#[cfg(not(any(windows, target_os = "linux")))]
+compile_error!("Nova Commander builds for Windows and Linux (ADR-0032)");
+
 #[cfg(target_os = "linux")]
 mod linux;
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 mod other;
 #[cfg(windows)]
 mod windows;
 
 #[cfg(target_os = "linux")]
 use linux as os;
-#[cfg(not(any(windows, target_os = "linux")))]
-use other as os;
 #[cfg(windows)]
 use windows as os;
 

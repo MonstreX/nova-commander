@@ -9,10 +9,10 @@ use crate::platform::files::AsText as _;
 use ratatui::Frame;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
-use ratatui::style::Style;
 use ratatui::widgets::{Block, BorderType};
 
 use super::theme;
+use super::vmenu::{set_text, width_of};
 use crate::app::tree_panel::{TreeItem, TreePanel};
 
 /// FAR's `TreeLineSymbol`: a level above whose folder was the last, one that was not, the folder
@@ -47,14 +47,6 @@ fn prefix(item: &TreeItem, room: usize) -> String {
         text.push_str(LINES[if *last { 2 } else { 3 }]);
     }
     text
-}
-
-fn set_text(buffer: &mut Buffer, x: u16, y: u16, text: &str, style: Style) {
-    super::vmenu::set_text(buffer, x, y, text, style);
-}
-
-fn width_of(text: &str) -> u16 {
-    u16::try_from(text.chars().count()).unwrap_or(u16::MAX)
 }
 
 /// One folder's line at row `y` (FAR's `DisplayTree` loop and `DisplayTreeName`).

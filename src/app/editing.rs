@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventState, KeyModifiers};
 
-use super::editor_text::EditorText;
+use super::editor::text::EditorText;
 use crate::editor::view::edit_view::Step;
 use crate::vfs::VfsPath;
 
@@ -28,10 +28,10 @@ pub struct EditorScreen {
     pub quoting: bool,
     /// What a plugin shows in the status line and the key bar (API 10).
     pub plugin_bars: PluginBars,
-    /// What saving asks about (`editor_save`).
-    pub saving: super::editor_save::Saving,
+    /// What saving asks about (`editor::save`).
+    pub saving: super::editor::save::Saving,
     /// The file's stamp and identity being looked at on a thread of their own (R7 review F5).
-    pub saving_told: Option<std::sync::mpsc::Receiver<super::editor_save::Saving>>,
+    pub saving_told: Option<std::sync::mpsc::Receiver<super::editor::save::Saving>>,
 }
 
 /// A plugin's title and key bar labels in the editor (FAR's `ECTL_SETTITLE`, `ECTL_SETKEYBAR`).
@@ -117,8 +117,8 @@ impl EditorScreen {
             settings: crate::settings::EditorSettings::default(),
             quoting: false,
             plugin_bars: PluginBars::default(),
-            saving: super::editor_save::Saving::default(),
-            saving_told: super::editor_save::Saving::later(path),
+            saving: super::editor::save::Saving::default(),
+            saving_told: super::editor::save::Saving::later(path),
         }
     }
 

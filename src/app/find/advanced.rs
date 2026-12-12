@@ -24,11 +24,7 @@ fn edit(y: u16, text: &str) -> Item {
 }
 
 fn button(label: &str, default: bool) -> Item {
-    let control = Control::Button {
-        label: label.to_string(),
-        default,
-    };
-    Item::new(0, 10, control)
+    Item::new(0, 10, Control::button(label, default))
 }
 
 /// FAR's `CheckFileSizeStringFormat`, an empty line taken (the whole file).

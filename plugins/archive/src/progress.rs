@@ -3,7 +3,9 @@
 //! hand, how much of how much at what speed, the bar. arclite's lines of its write cache are not there:
 //! the plugin writes each piece as it comes.
 
-use nc_plugin_sdk::{Msg, msg};
+/// arclite's `calc_percent`.
+pub use nc_plugin_sdk::progress::percent;
+use nc_plugin_sdk::{Msg, msg, progress};
 use std::time::{Duration, Instant};
 
 use crate::layout::fit;
@@ -84,24 +86,7 @@ impl Progress {
 
 /// arclite's `get_progress_bar_str`: `percent` of the window's width filled.
 pub fn bar(percent: u64) -> String {
-    let filled = usize::try_from(u128::from(percent) * WIDTH as u128 / 100).unwrap_or(WIDTH);
-    format!(
-        "{}{}",
-        "\u{2588}".repeat(filled.min(WIDTH)),
-        "\u{2591}".repeat(WIDTH - filled.min(WIDTH))
-    )
-}
-
-/// arclite's `calc_percent`.
-pub fn percent(done: u64, total: u64) -> u64 {
-    if total == 0 {
-        0
-    } else {
-        (u128::from(done) * 100 / u128::from(total))
-            .try_into()
-            .unwrap_or(100)
-            .min(100)
-    }
+    progress::bar(percent, WIDTH)
 }
 
 /// The window as arclite's `do_update_ui` and `display` write it.

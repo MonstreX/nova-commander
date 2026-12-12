@@ -2,7 +2,7 @@
 //! in a frame with its title, the cursor moved by Up / Down / Home / End round the ends and PgUp / PgDn
 //! by the lines shown, over the separators; Enter is the dialog's (FAR passes it on to close the
 //! dialog) but on a list that does not close (`DIF_LISTNOCLOSE`: nothing), the mouse puts the cursor on
-//! a line and a double click closes the dialog with the list (`mouse_dialogs`).
+//! a line and a double click closes the dialog with the list (`mouse::dialogs`).
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 

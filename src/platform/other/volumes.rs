@@ -1,12 +1,10 @@
-//! The volumes' stubs on every OS but Windows: no drive letters, Recycle Bin or network drives (Linux
-//! replaces what it has: `platform/linux/volumes.rs`, `mounts.rs`, `trash.rs`).
+//! The volumes' stubs Linux takes: no drive letters or Windows' network drives (Linux puts its own in
+//! place of what it has: `platform/linux/volumes.rs`, `mounts.rs`, `trash.rs`).
 
 use std::io;
 use std::path::{Path, PathBuf};
 
 use super::unsupported;
-#[cfg(not(target_os = "linux"))]
-use crate::platform::volumes::{DriveKind, VolumeFacts};
 use crate::platform::volumes::{HotplugDevice, VolumeId, VolumeRoot};
 
 pub fn connect_network_drive(
@@ -25,23 +23,8 @@ pub fn disconnect_network_drive(_root: &str, _forget: bool) -> io::Result<()> {
     unsupported()
 }
 
-#[cfg(not(target_os = "linux"))]
-pub fn disk_size(_root: &str) -> Option<(u64, u64)> {
-    None
-}
-
-#[cfg(not(target_os = "linux"))]
-pub fn drive_kind(_root: &str) -> DriveKind {
-    DriveKind::Unknown
-}
-
 pub fn eject_media(_root: &str, _removable: bool) -> io::Result<()> {
     unsupported()
-}
-
-#[cfg(not(target_os = "linux"))]
-pub fn free_space(_dir: &Path) -> Option<u64> {
-    None
 }
 
 pub fn hotplug_device(_root: &str) -> Option<HotplugDevice> {
@@ -84,20 +67,6 @@ pub fn storage_device(_root: &str) -> Option<crate::platform::volumes::StorageDe
     None
 }
 
-/// The disks' kinds come with the port: none is taken for a local one.
-#[cfg(not(target_os = "linux"))]
-pub fn on_local_disk(_path: &std::path::Path) -> bool {
-    false
-}
-
-/// The names come with the port; nothing is known here.
-#[cfg(not(target_os = "linux"))]
-pub fn system_facts(
-    _names: crate::platform::system::NameFormats,
-) -> crate::platform::system::SystemFacts {
-    crate::platform::system::SystemFacts::default()
-}
-
 /// The terminal's bell (far2l's console beep): BEL to it.
 pub fn beep() {
     use std::io::Write;
@@ -137,25 +106,14 @@ pub fn unmounted_volumes() -> Vec<String> {
     Vec::new()
 }
 
-#[cfg(not(target_os = "linux"))]
-pub fn volume_facts(_root: &str) -> Option<VolumeFacts> {
-    None
-}
-
-/// The port listens for mounts (udev, DiskArbitration); until then the menu is read again on Ctrl+R.
+/// No device's coming or going is heard on Linux (Windows' `WM_DEVICECHANGE`): the drive menu is read
+/// again as it opens and on Ctrl+R.
 pub fn take_device_changes() -> Vec<String> {
     Vec::new()
 }
 
 pub fn volume_id(path: &Path) -> VolumeId {
     VolumeId::Root(crate::platform::volumes::volume_of(path))
-}
-
-#[cfg(not(target_os = "linux"))]
-pub fn volume_of(path: &Path) -> PathBuf {
-    path.ancestors()
-        .last()
-        .map_or_else(PathBuf::new, Path::to_path_buf)
 }
 
 pub fn volume_roots() -> Vec<VolumeRoot> {

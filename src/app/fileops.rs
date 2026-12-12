@@ -11,7 +11,7 @@ use super::dialog::{ConfirmAction, Dialog, FormAction};
 use super::form::Form;
 use super::make_dir_form;
 use crate::jobs::transfer::{Report, Request};
-use crate::jobs::tree_cache::{TreeCache, first_missing};
+use crate::jobs::tree::cache::{TreeCache, first_missing};
 use crate::platform;
 use crate::platform::files::NewLink;
 
@@ -48,28 +48,20 @@ impl App {
             FormAction::AnswerDelete { task, replies } => {
                 self.answer_delete(task, form, &replies, button);
             }
-            FormAction::Attributes(session) => self.finish_attributes(*session, form, button),
+            action @ (FormAction::Attributes(_)
+            | FormAction::UnixAttributes(_)
+            | FormAction::AttributesMore { .. }
+            | FormAction::AnswerAttributes { .. }) => {
+                self.finish_attributes_form(action, form, button);
+            }
             FormAction::SudoPassword => self.finish_sudo_password(form, button),
             FormAction::ReadElevated => self.finish_read_question(form, button),
             FormAction::LocationOptions(place) => self.finish_location_options(form, button, place),
-            FormAction::UnixAttributes(session) => {
-                self.finish_unix_attributes(*session, form, button);
-            }
-            FormAction::AttributesMore { session, main } => {
-                self.finish_more(*session, *main, form, button);
-            }
-            FormAction::AnswerAttributes { task } => self.answer_attributes(task, form, button),
             FormAction::Options(page) => self.finish_options(form, button, page),
-            FormAction::Plugin(window) => self.finish_plugin_form(window, form, button),
-            FormAction::PluginHotkey(edit) => self.finish_plugin_hotkey(*edit, form, button),
-            FormAction::LocationHotkey {
-                name,
-                side,
-                selected,
-            } => self.finish_location_hotkey((name, side, selected), form, button),
-            FormAction::PluginInfo(menu, selected, side) => {
-                self.plugin_info_closed(menu, selected, side);
-            }
+            action @ (FormAction::Plugin(_)
+            | FormAction::PluginHotkey(_)
+            | FormAction::LocationHotkey { .. }
+            | FormAction::PluginInfo(..)) => self.finish_plugin_forms(action, form, button),
             FormAction::UserShell(place) => self.finish_user_shell(form, button, place),
             FormAction::MenuItem(edit) => self.finish_menu_item(form, button, *edit),
             FormAction::MenuInput(expanded) => self.finish_menu_input(form, button, &expanded),
@@ -108,6 +100,39 @@ impl App {
             FormAction::SelectGroup { side, on } => {
                 self.finish_select_form(form, button, (side, on));
             }
+        }
+    }
+
+    /// Ctrl+A's forms: Windows' and Unix's attributes, the "More" page, a running task's question.
+    fn finish_attributes_form(&mut self, action: FormAction, form: &Form, button: Option<usize>) {
+        match action {
+            FormAction::Attributes(session) => self.finish_attributes(*session, form, button),
+            FormAction::UnixAttributes(session) => {
+                self.finish_unix_attributes(*session, form, button);
+            }
+            FormAction::AttributesMore { session, main } => {
+                self.finish_more(*session, *main, form, button);
+            }
+            FormAction::AnswerAttributes { task } => self.answer_attributes(task, form, button),
+            _ => {}
+        }
+    }
+
+    /// The plugins' forms: a plugin's own window, a hotkey of the plugins' or the location menu, a
+    /// plugin's information.
+    fn finish_plugin_forms(&mut self, action: FormAction, form: &Form, button: Option<usize>) {
+        match action {
+            FormAction::Plugin(window) => self.finish_plugin_form(window, form, button),
+            FormAction::PluginHotkey(edit) => self.finish_plugin_hotkey(*edit, form, button),
+            FormAction::LocationHotkey {
+                name,
+                side,
+                selected,
+            } => self.finish_location_hotkey((name, side, selected), form, button),
+            FormAction::PluginInfo(menu, selected, side) => {
+                self.plugin_info_closed(menu, selected, side);
+            }
+            _ => {}
         }
     }
 

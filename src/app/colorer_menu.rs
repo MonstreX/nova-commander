@@ -13,7 +13,7 @@ use crate::lang::{Msg, msg};
 use ratatui::crossterm::event::KeyEvent;
 
 use super::dialog::{Dialog, FormAction};
-use super::editor_syntax::{self, Choice};
+use super::editor::syntax::{self as editor_syntax, Choice};
 use super::form::{Control, Form, Item};
 use super::masked_input::MaskedInput;
 use super::plugins::{MenuOutcome, PluginMenu};

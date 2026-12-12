@@ -314,7 +314,7 @@ fn temp_candidate(path: &Path, attempt: u32) -> io::Result<PathBuf> {
     let file_name = path
         .file_name()
         .ok_or_else(|| invalid_input("path has no file name"))?;
-    let suffix = format!(".vc-save-{}-{attempt}.tmp", std::process::id());
+    let suffix = format!(".nc-save-{}-{attempt}.tmp", std::process::id());
     // A name the suffix would take past a name's 255 characters goes without it (R7 review C10: such a
     // file could not be saved).
     let long = file_name.text().encode_utf16().count() + suffix.len() > 255;

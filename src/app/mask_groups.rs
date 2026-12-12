@@ -175,14 +175,7 @@ fn edit(y: u16, text: &str) -> Item {
 }
 
 fn button(y: u16, label: &str, default: bool) -> Item {
-    Item::new(
-        0,
-        y,
-        Control::Button {
-            label: label.to_string(),
-            default,
-        },
-    )
+    Item::new(0, y, Control::button(label, default))
 }
 
 /// FAR's `DialogBuilder` of the group: its name and its masks, OK and Cancel.

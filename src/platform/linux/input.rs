@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::io::Errno;
 
-use crate::platform::input::ConsoleRecord;
+use crate::platform::input::{ConsoleRecord, TerminalAnswers};
 use crate::platform::tty::Parser;
 
 /// The program reads the terminal itself here.
@@ -31,7 +31,7 @@ const MOUSE_OFF: &[u8] = b"\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l";
 const KEYS_ON: &[u8] = b"\x1b[?9001h\x1b=";
 /// U12b: what the terminal draws, asked once - its primary device attributes (4: sixel; VTE's
 /// GNOME Terminal and Ptyxis, Konsole, xterm as a VT340 name no variable of their own) and its cell's
-/// pixels (`CSI 16 t`); the answers come with the keys (`ConsoleRecord::Reported`).
+/// pixels (`CSI 16 t`); the answers come with the keys, kept by the parser ([`terminal_answers`]).
 const QUESTIONS: &[u8] = b"\x1b[c\x1b[16t";
 const KEYS_OFF: &[u8] = b"\x1b>\x1b[?9001l";
 
@@ -138,6 +138,17 @@ pub fn end_console_input() {
         && let Some(terminal) = terminal.take()
     {
         signal_hook::low_level::unregister(terminal.signal);
+    }
+}
+
+/// What the terminal answered of itself so far (U12b), as [`read_console`] read it.
+pub fn terminal_answers() -> TerminalAnswers {
+    match TERMINAL.lock() {
+        Ok(terminal) => terminal
+            .as_ref()
+            .map(|terminal| terminal.parser.answers())
+            .unwrap_or_default(),
+        Err(_) => TerminalAnswers::default(),
     }
 }
 

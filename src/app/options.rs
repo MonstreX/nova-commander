@@ -188,13 +188,6 @@ fn visible(label: &str) -> u16 {
     u16::try_from(label.chars().filter(|&ch| ch != '&').count()).unwrap_or(u16::MAX)
 }
 
-fn button(label: &str, default: bool) -> Control {
-    Control::Button {
-        label: label.to_string(),
-        default,
-    }
-}
-
 /// A field's items at `y`; returns the next free row and the columns it needs.
 fn add_field(app: &App, field: &Field, items: &mut Vec<Item>, y: u16) -> (u16, u16) {
     match field {
@@ -313,11 +306,15 @@ fn form_of(app: &App, options: OptionsPage) -> Form {
         widest = widest.max(width);
     }
     items.push(Item::new(0, y, Control::Separator));
-    items.push(Item::new(0, y + 1, button(msg!(Ok, "OK").text(), true)));
     items.push(Item::new(
         0,
         y + 1,
-        button(msg!(Cancel, "Cancel").text(), false),
+        Control::button(msg!(Ok, "OK").text(), true),
+    ));
+    items.push(Item::new(
+        0,
+        y + 1,
+        Control::button(msg!(Cancel, "Cancel").text(), false),
     ));
     let width = (widest + MARGINS).max(LEAST_WIDTH);
     Form::new(title, width, y + 4, items)

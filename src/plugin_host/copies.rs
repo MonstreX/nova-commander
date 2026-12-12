@@ -10,7 +10,9 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// What a copy's name has: `.<library>.nc-<pid>-<n>.<extension>`.
-const MARK: &str = ".vc-";
+const MARK: &str = ".nc-";
+/// The mark of the copies the program made before alpha.19 (its old name's), swept as well.
+const OLD_MARK: &str = ".vc-";
 
 /// The copies made by this run, for their names.
 static NEXT: AtomicU64 = AtomicU64::new(0);
@@ -41,7 +43,8 @@ pub(super) fn sweep(folder: &Path) {
     for entry in entries.flatten() {
         let name = entry.file_name();
         let name = name.text();
-        if name.starts_with('.') && name.contains(MARK) && entry.path().is_file() {
+        let marked = name.contains(MARK) || name.contains(OLD_MARK);
+        if name.starts_with('.') && marked && entry.path().is_file() {
             let _ = std::fs::remove_file(entry.path());
         }
     }
@@ -63,13 +66,16 @@ mod tests {
         assert_eq!(first.parent(), Some(temp.path()));
         let name = first.file_name().unwrap().text().into_owned();
         assert!(
-            name.starts_with(".probe.vc-") && name.ends_with(".dll"),
+            name.starts_with(".probe.nc-") && name.ends_with(".dll"),
             "{name}"
         );
         assert_eq!(std::fs::read(&first).unwrap(), b"code");
         std::fs::write(temp.path().join(".notes"), "").unwrap();
+        let old = temp.path().join(".probe.vc-1-0.dll");
+        std::fs::write(&old, b"code").unwrap();
         sweep(temp.path());
         assert!(!first.exists() && !second.exists());
+        assert!(!old.exists(), "a copy of the program's old name");
         assert!(
             library.exists() && temp.path().join(".notes").exists(),
             "only copies"

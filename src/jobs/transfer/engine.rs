@@ -1,12 +1,12 @@
-//! Walking the sources: refusals, moves by rename, folders merged into, links, the choice for an
-//! existing name, and the error question with Retry. Files themselves are `file`'s.
+//! Walking the sources: refusals, moves by rename, folders merged into, links, and the error question
+//! with Retry. Files themselves are `file`'s, the choice for an existing name `existing`'s.
 
 use std::collections::HashSet;
 use std::io;
 
 use super::sides::{self, disks};
 use super::texts;
-use super::{Answer, Existing, Host, Question, Report, Request};
+use super::{Answer, Host, Question, Report, Request};
 use crate::jobs::elevation::{Approval, Verb};
 use crate::platform::files::{Attributes, FileTimes};
 use crate::vfs::local::elevated::Request as Elevated;
@@ -32,9 +32,9 @@ pub(super) struct Run<'a> {
     pub(super) request: &'a Request,
     pub(super) host: &'a mut dyn Host,
     /// "Remember choice" in the question about an existing file.
-    exists: Option<Answer>,
+    pub(super) exists: Option<Answer>,
     /// "All" (true) or "Skip all" (false) in the read-only question.
-    read_only: Option<bool>,
+    pub(super) read_only: Option<bool>,
     /// "All in place" in the low-space warning.
     pub(super) in_place_all: bool,
     /// The target's provider renames nothing (a plugin's panel that only writes): a file is replaced
@@ -406,98 +406,6 @@ impl Run<'_> {
             self.discard(&temp, true);
         }
         Ok(replaced?.is_some())
-    }
-
-    /// The dialog's choice for an existing target, the question when it is Ask, then the read-only
-    /// question when the choice writes into a read-only file.
-    pub(super) fn decide(
-        &mut self,
-        source: &VfsPath,
-        target: &VfsPath,
-        read_only: bool,
-    ) -> Result<Action, Stopped> {
-        let mut name = None;
-        let answer = match self.exists {
-            Some(answer) => answer,
-            None => match self.request.existing {
-                Existing::Ask => {
-                    let question = Question::Exists {
-                        source: sides::facts(source),
-                        target: sides::facts(target),
-                        append: self.request.link.is_none(),
-                        free: sides::free_name(target),
-                    };
-                    let reply = self.host.ask(question);
-                    if reply.for_all {
-                        self.exists = Some(reply.answer);
-                    }
-                    name = reply.name;
-                    reply.answer
-                }
-                Existing::Overwrite => Answer::Overwrite,
-                Existing::Skip => Answer::Skip,
-                Existing::Rename => Answer::Rename,
-                Existing::Append => Answer::Append,
-                Existing::OnlyNewer
-                    if sides::facts(target).modified < sides::facts(source).modified =>
-                {
-                    Answer::Overwrite
-                }
-                Existing::OnlyNewer => Answer::Skip,
-            },
-        };
-        let writes = matches!(answer, Answer::Overwrite | Answer::Append);
-        if writes && read_only && !self.may_write_read_only(target)? {
-            return Ok(Action::Skip);
-        }
-        match answer {
-            Answer::Overwrite => Ok(Action::Replace(target.clone())),
-            Answer::Append => Ok(Action::Append(target.clone())),
-            Answer::Rename => match name {
-                Some(name) => self.rename_to(source, &name),
-                None => Ok(Action::New(sides::free_name(target))),
-            },
-            Answer::Cancel => self.stop(),
-            _ => Ok(Action::Skip),
-        }
-    }
-
-    /// FAR's Rename with a name (its `Retry`): a free name is written, one that exists is asked about
-    /// again; a folder, or the source itself, fails.
-    fn rename_to(&mut self, source: &VfsPath, name: &VfsPath) -> Result<Action, Stopped> {
-        match sides::stat(name) {
-            Err(_) => Ok(Action::New(name.clone())),
-            Ok(existing) if sides::is_real_folder(&existing) => {
-                self.fail(name, &texts::FOLDER_EXISTS);
-                Ok(Action::Skip)
-            }
-            Ok(_) if sides::is_same(source, name) => {
-                self.fail_itself(source, &texts::ONTO_ITSELF);
-                Ok(Action::Skip)
-            }
-            Ok(existing) => self.decide(source, name, existing.attributes.is_read_only()),
-        }
-    }
-
-    fn may_write_read_only(&mut self, target: &VfsPath) -> Result<bool, Stopped> {
-        if !self.request.ask_read_only {
-            return Ok(true);
-        }
-        if let Some(all) = self.read_only {
-            return Ok(all);
-        }
-        let reply = self.host.ask(Question::ReadOnly {
-            target: target.clone(),
-        });
-        let yes = match reply.answer {
-            Answer::Overwrite => true,
-            Answer::Cancel => return self.stop(),
-            _ => false,
-        };
-        if reply.for_all {
-            self.read_only = Some(yes);
-        }
-        Ok(yes)
     }
 
     /// Runs `op` until it succeeds, asking Retry / Skip / Skip all / Cancel after each failure.

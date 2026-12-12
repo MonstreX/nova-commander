@@ -45,7 +45,7 @@ impl App {
     pub(super) fn start_in_front(&mut self, request: Request) {
         // Its volumes asked off the screen's thread: the share that failed may not answer (review R19).
         self.wait_to_start(None, move || {
-            let volumes = crate::jobs::task_volumes::of_transfer(&request);
+            let volumes = crate::jobs::tasks::volumes::of_transfer(&request);
             Box::new(move |app: &mut App| app.retry_skipped_on(request, volumes))
         });
         self.label_waiting(msg!(TrLookingAtTheDisks, "Looking at the disks…").text());
@@ -114,7 +114,7 @@ impl App {
             let planned: Vec<(Request, Vec<crate::platform::volumes::VolumeId>)> = (requests
                 .into_iter())
             .map(|request| {
-                let volumes = crate::jobs::task_volumes::of_transfer(&request);
+                let volumes = crate::jobs::tasks::volumes::of_transfer(&request);
                 (request, volumes)
             })
             .collect();

@@ -6,7 +6,7 @@
 
 use super::super::App;
 use super::TreePanel;
-use crate::jobs::tree_worker::Order;
+use crate::jobs::tree::worker::Order;
 use crate::platform::files::AsText as _;
 use crate::vfs;
 

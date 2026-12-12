@@ -66,14 +66,8 @@ fn radio(x: u16, label: &str, checked: bool, group: bool) -> Item {
     )
 }
 
-fn check(x: u16, y: u16, label: &str, checked: bool) -> Item {
-    let label = label.to_string();
-    Item::new(x, y, Control::Check { label, checked })
-}
-
 fn button(label: &str, default: bool) -> Item {
-    let label = label.to_string();
-    Item::new(0, 9, Control::Button { label, default })
+    Item::new(0, 9, Control::button(label, default))
 }
 
 /// FAR's `GetSearchReplaceString` for the viewer (76 by 12; "Find previous" and "Find next").
@@ -99,25 +93,25 @@ pub fn form(params: &SearchParams) -> Form {
             .with_history(EditHistory::new("SearchText").use_last()),
         Item::new(5, 3, Control::Masked(MaskedInput::new(&mask, &params.hex))).wide(66),
         Item::new(0, 4, Control::Separator),
-        check(
+        Item::check(
             5,
             5,
             msg!(FindFileCase, "&Case sensitive").text(),
             params.case_sensitive,
         ),
-        check(
+        Item::check(
             5,
             6,
             msg!(FindFileWholeWords, "&Whole words").text(),
             params.whole_words,
         ),
-        check(
+        Item::check(
             5,
             7,
             msg!(FindFileFuzzy, "Fu&zzy search").text(),
             params.fuzzy,
         ),
-        check(
+        Item::check(
             39,
             5,
             msg!(SearchReplaceRegexp, "R&egular expressions").text(),
@@ -305,7 +299,7 @@ pub fn follow_dialog(dialog: &mut super::super::Dialog) {
         super::super::Dialog::Form {
             form,
             action: super::super::dialog::FormAction::EditorSearch,
-        } => crate::app::editor_search_form::follow(form),
+        } => crate::app::editor::search_form::follow(form),
         _ => {}
     }
 }

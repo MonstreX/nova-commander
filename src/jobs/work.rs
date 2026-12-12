@@ -276,10 +276,33 @@ impl<Q, R, P> Worker<Q, R, P> {
     }
 }
 
+/// `done` of `total` as a percent, rounded down, never past 100; `of_nothing` when `total` is 0 (FAR's
+/// `ToPercent` gives 100, a task with nothing counted shows 0).
+pub fn percent_of(done: impl Into<u128>, total: impl Into<u128>, of_nothing: u64) -> u64 {
+    let total = total.into();
+    if total == 0 {
+        return of_nothing;
+    }
+    u64::try_from((done.into() * 100 / total).min(100)).unwrap_or(100)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::time::Instant;
+
+    /// Rounded down, never past 100, the case of nothing as asked; no overflow at the ends.
+    #[test]
+    fn the_percent_stays_within_the_whole() {
+        assert_eq!(percent_of(2u64, 3u64, 0), 66);
+        assert_eq!(percent_of(11u64, 10u64, 0), 100, "capped");
+        assert_eq!(percent_of(0u64, 0u64, 100), 100);
+        assert_eq!(percent_of(0u64, 0u64, 0), 0);
+        assert_eq!(percent_of(u64::MAX, 1u64, 0), 100);
+        assert_eq!(percent_of(1u64, u64::MAX, 100), 0);
+        let total = u128::from(u64::MAX) * 4;
+        assert_eq!(percent_of(total / 2, total, 0), 50, "sums past u64");
+    }
 
     type TestJob = Job<&'static str, bool, u32>;
 

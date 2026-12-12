@@ -8,7 +8,7 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
 use super::super::tests::{app, ctrl_t, current, on_tree, press, settle};
 use crate::app::console_input::{Mouse, MouseAction};
-use crate::app::mouse_drag_tests::asked;
+use crate::app::mouse::drag_tests::asked;
 use crate::app::{App, ListArea, PanelArea, Side};
 use crate::platform::input::MouseButtons;
 

@@ -2,7 +2,7 @@
 
 use super::command::Command;
 use super::dialog::{ConfirmAction, Dialog, DialogOutcome, InputAction, ListAction};
-use super::drive_actions::DriveAction;
+use super::drive::actions::DriveAction;
 use super::menu::MenuState;
 use super::viewer::Viewer;
 use super::{App, Overlay, Panel, Screen, Side, ViewMode};

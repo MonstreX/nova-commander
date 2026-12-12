@@ -97,20 +97,12 @@ fn run_job(loaded: &Loaded, plugin: &str, job: Job) -> Option<Event> {
             target,
             serial,
         } => ran(loaded, plugin, (place, index), (target, serial)),
-        Job::List {
-            instance,
-            path,
-            reply,
-        } => {
-            let _ = reply.send(loaded.list(&instance, &path));
-            None
-        }
-        Job::Look {
-            instance,
-            path,
-            reply,
-        } => {
-            let _ = reply.send(loaded.panel_look(&instance, &path));
+        job @ (Job::List { .. }
+        | Job::Look { .. }
+        | Job::File { .. }
+        | Job::QuickView { .. }
+        | Job::SearchOpen { .. }) => {
+            replied(loaded, job);
             None
         }
         Job::Close(instance) => {
@@ -120,15 +112,6 @@ fn run_job(loaded: &Loaded, plugin: &str, job: Job) -> Option<Event> {
         Job::EditorKey { key, serial } => Some(editor_key(loaded, plugin, &key, serial)),
         job @ (Job::Synchro(_) | Job::Items { .. } | Job::Language(_)) => {
             told(loaded, job);
-            None
-        }
-        Job::File {
-            instance,
-            path,
-            call,
-            reply,
-        } => {
-            let _ = reply.send(loaded.file(&instance, &path, call));
             None
         }
         job @ (Job::Key { .. }
@@ -146,19 +129,6 @@ fn run_job(loaded: &Loaded, plugin: &str, job: Job) -> Option<Event> {
             side,
             serial,
         } => Some(created(loaded, plugin, &files, (side, serial))),
-        Job::QuickView {
-            path,
-            size,
-            graphics,
-            reply,
-        } => {
-            let _ = reply.send(loaded.quick_view(&path, size, graphics));
-            None
-        }
-        Job::SearchOpen { path, reply } => {
-            super::search_open::answer(loaded, &path, &reply);
-            None
-        }
         Job::DiskFile {
             path,
             purpose,
@@ -171,6 +141,46 @@ fn run_job(loaded: &Loaded, plugin: &str, job: Job) -> Option<Event> {
             (&path, &purpose, folder.as_deref()),
             (side, serial),
         )),
+    }
+}
+
+/// What the program asks with a reply of its own: a panel's list and look, a call on its file, a
+/// quick view, a folder opened for the search.
+fn replied(loaded: &Loaded, job: Job) {
+    match job {
+        Job::List {
+            instance,
+            path,
+            reply,
+        } => {
+            let _ = reply.send(loaded.list(&instance, &path));
+        }
+        Job::Look {
+            instance,
+            path,
+            reply,
+        } => {
+            let _ = reply.send(loaded.panel_look(&instance, &path));
+        }
+        Job::File {
+            instance,
+            path,
+            call,
+            reply,
+        } => {
+            let _ = reply.send(loaded.file(&instance, &path, call));
+        }
+        Job::QuickView {
+            path,
+            size,
+            graphics,
+            reply,
+        } => {
+            let _ = reply.send(loaded.quick_view(&path, size, graphics));
+        }
+        Job::SearchOpen { path, reply } => super::search_open::answer(loaded, &path, &reply),
+        // `run_job` hands it only the five above.
+        other => debug_assert!(false, "not a replied job: {other:?}"),
     }
 }
 

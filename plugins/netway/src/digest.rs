@@ -92,8 +92,26 @@ fn hash(algorithm: &str, text: &str) -> String {
 /// A client nonce: 16 random bytes in hex.
 pub fn client_nonce() -> String {
     let mut bytes = [0u8; 16];
-    let _ = ring::rand::SystemRandom::new().fill(&mut bytes);
+    if ring::rand::SystemRandom::new().fill(&mut bytes).is_err() {
+        // The system's random source failed (it does not on a working system): a nonce of this moment
+        // and process instead of sixteen zeros - one that never repeats is what the answer needs.
+        bytes = unrepeated_nonce();
+    }
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+/// 16 bytes no other call makes: the time, the process and a count, hashed.
+pub(crate) fn unrepeated_nonce() -> [u8; 16] {
+    static COUNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_nanos());
+    let count = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let seed = format!("{nanos}:{}:{count}", std::process::id());
+    let digest = ring::digest::digest(&ring::digest::SHA256, seed.as_bytes());
+    let mut bytes = [0u8; 16];
+    bytes.copy_from_slice(&digest.as_ref()[..16]);
+    bytes
 }
 
 /// The `Authorization` value for `method` of `uri` by `user` with `password`, the `count`th request

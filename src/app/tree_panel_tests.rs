@@ -345,7 +345,7 @@ fn a_hidden_tree_does_not_follow_and_the_menu_moves_it() {
 /// The trees' files in a folder of their own; the tree's root is the test's.
 fn keep_files(app: &mut App, root: &Path) -> tempfile::TempDir {
     let files = tempfile::tempdir().unwrap();
-    let cache = crate::jobs::tree_cache::TreeCache::under(files.path().into(), root.into());
+    let cache = crate::jobs::tree::cache::TreeCache::under(files.path().into(), root.into());
     app.tasks.tree_cache = Some(cache);
     files
 }
@@ -448,7 +448,7 @@ fn a_file_that_cannot_be_saved_says_so() {
     // The folder of the files is a file.
     let not_a_folder = files.path().join("TreeCache");
     std::fs::write(&not_a_folder, "x").unwrap();
-    let cache = crate::jobs::tree_cache::TreeCache::under(not_a_folder, temp.path().into());
+    let cache = crate::jobs::tree::cache::TreeCache::under(not_a_folder, temp.path().into());
     app.tasks.tree_cache = Some(cache);
     ctrl_t(&mut app);
     settle(&mut app);

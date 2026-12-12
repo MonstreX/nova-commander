@@ -57,7 +57,7 @@ impl Plugins {
 pub enum HotkeyMenu {
     /// F11's "Plugin commands" (`plugins_menu`).
     Commands,
-    /// The drive menu (`drive_menu`).
+    /// The drive menu (`drive::menu`).
     Disks,
     /// Options > Plugins configuration (`config_menu`).
     Config,

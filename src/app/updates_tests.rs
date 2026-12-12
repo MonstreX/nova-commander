@@ -153,11 +153,10 @@ fn a_newer_release_is_told_with_its_notes_and_update_offered() {
     assert_eq!(buttons, ["Update", "&Open the page", "Cancel"]);
 }
 
-#[test]
-fn the_notes_scroll_in_their_list_and_the_page_opens_with_the_window_kept() {
-    use crate::app::form::Control;
+/// Release 9.0.0 of 2026-12-04 with forty lines of notes.
+fn long_notes_release() -> Release {
     let notes: String = (1..=40).map(|n| format!("- line {n}\n")).collect();
-    let release = Release {
+    Release {
         version: semver::Version::new(9, 0, 0),
         notes,
         published: Some("2026-12-04".to_string()),
@@ -167,11 +166,42 @@ fn the_notes_scroll_in_their_list_and_the_page_opens_with_the_window_kept() {
             url: "https://example.com/p.zip".to_string(),
             sha256: Some(SOME_SUM.to_string()),
         },
-    };
+    }
+}
+
+/// The wheel turned by `notches` over the window.
+fn wheel(notches: i32) -> crate::app::console_input::Mouse {
+    crate::app::console_input::Mouse {
+        column: 10,
+        row: 10,
+        buttons: crate::platform::input::MouseButtons::default(),
+        pressed: crate::platform::input::MouseButtons::default(),
+        action: crate::app::console_input::MouseAction::Wheel(notches),
+        modifiers: KeyModifiers::NONE,
+    }
+}
+
+/// The line the cursor of the window's list is on.
+fn list_cursor(app: &App) -> usize {
+    use crate::app::form::Control;
+    match &app.overlay {
+        Some(Overlay::Dialog(Dialog::Form { form, .. })) => (form.items.iter())
+            .find_map(|item| match &item.control {
+                Control::ListBox(list) => Some(list.list.cursor),
+                _ => None,
+            })
+            .unwrap(),
+        _ => panic!("no window"),
+    }
+}
+
+#[test]
+fn the_notes_scroll_in_their_list_and_the_page_opens_with_the_window_kept() {
+    use crate::app::form::Control;
     let temp = tempfile::tempdir().unwrap();
     own_program(&temp);
     let mut app = App::new(temp.path(), 100, 25, &Settings::default());
-    app.offer_update(release, 0);
+    app.offer_update(long_notes_release(), 0);
     let Some(Overlay::Dialog(Dialog::Form { form, .. })) = &app.overlay else {
         panic!("no window");
     };
@@ -197,29 +227,12 @@ fn the_notes_scroll_in_their_list_and_the_page_opens_with_the_window_kept() {
     assert_eq!(buttons, ["Update", "&Open the page", "Cancel"]);
 
     // The wheel scrolls the list: down three, up one, never above its first line.
-    let wheel = |notches: i32| crate::app::console_input::Mouse {
-        column: 10,
-        row: 10,
-        buttons: crate::platform::input::MouseButtons::default(),
-        pressed: crate::platform::input::MouseButtons::default(),
-        action: crate::app::console_input::MouseAction::Wheel(notches),
-        modifiers: KeyModifiers::NONE,
-    };
-    let cursor = |app: &App| match &app.overlay {
-        Some(Overlay::Dialog(Dialog::Form { form, .. })) => (form.items.iter())
-            .find_map(|item| match &item.control {
-                Control::ListBox(list) => Some(list.list.cursor),
-                _ => None,
-            })
-            .unwrap(),
-        _ => panic!("no window"),
-    };
     app.handle_mouse(wheel(-3));
-    assert_eq!(cursor(&app), 3);
+    assert_eq!(list_cursor(&app), 3);
     app.handle_mouse(wheel(1));
-    assert_eq!(cursor(&app), 2);
+    assert_eq!(list_cursor(&app), 2);
     app.handle_mouse(wheel(9));
-    assert_eq!(cursor(&app), 0);
+    assert_eq!(list_cursor(&app), 0);
     let Some(Overlay::Dialog(Dialog::Form { form, .. })) = &app.overlay else {
         panic!("no window");
     };
@@ -481,113 +494,7 @@ fn long_notes_scroll_in_a_list_that_fits_the_screen() {
     assert_eq!(rows((80, 10)).0, 3, "never under 3 rows");
 }
 
-#[test]
-fn the_daily_check_is_due_once_a_day() {
-    let temp = tempfile::tempdir().unwrap();
-    let file = temp.path().join("settings").join("update-check");
-    assert!(due(&file, 20_000), "never checked");
-    assert_eq!(std::fs::read_to_string(&file).unwrap(), "20000");
-    assert!(!due(&file, 20_000), "not again that day");
-    assert!(due(&file, 20_001), "the next day");
-    assert!(due(&file, 19_999), "a clock put back");
-    std::fs::write(&file, "nonsense").unwrap();
-    assert!(due(&file, 20_001), "a file that says no day");
-}
-
-/// The app with the daily check started (`daily` the setting) against a server listing `tag`, its
-/// day file in its folder; ticked until it offers or a while has gone.
-fn daily(on: bool, tag: &str, dialog_up: bool) -> (tempfile::TempDir, App) {
-    let address = serve(vec![("/releases".to_string(), plain_list(tag))]);
-    TEST_RELEASES.with(|url| *url.borrow_mut() = format!("{address}/releases"));
-    let temp = tempfile::tempdir().unwrap();
-    own_program(&temp);
-    let settings = Settings {
-        check_updates_daily: on,
-        ..Settings::default()
-    };
-    let mut app = App::new(temp.path(), 100, 40, &settings);
-    if dialog_up {
-        app.show_dialog(Dialog::message("Other", vec!["up".to_string()]));
-    }
-    app.start_daily_update_check(&temp.path().join("update-check"));
-    let most = if dialog_up { 1 } else { 5 };
-    pumped(&mut app, std::time::Duration::from_secs(most));
-    (temp, app)
-}
-
-/// The loop's update step run until it tells something (true) or the check has ended or `most` gone.
-fn pumped(app: &mut App, most: std::time::Duration) -> bool {
-    let deadline = std::time::Instant::now() + most;
-    while std::time::Instant::now() < deadline {
-        if app.pump_updates() {
-            return true;
-        }
-        if app.work.daily_update.is_none() && app.work.updated.is_none() {
-            return false;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
-    false
-}
-
-#[test]
-fn the_daily_check_offers_a_newer_release_at_start_with_cancel_focused() {
-    let (temp, app) = daily(true, "v99.0.0", false);
-    let (_, lines, buttons, _) = shown(&app);
-    assert!(lines[0].contains("99.0.0 is available"), "{lines:?}");
-    assert_eq!(buttons, ["Update", "&Open the page", "Cancel"]);
-    assert!(
-        matches!(&app.overlay, Some(Overlay::Dialog(Dialog::Form { form, .. })) if form.focus == form.items.len() - 1),
-        "Cancel focused"
-    );
-    assert!(temp.path().join("update-check").exists());
-}
-
-#[test]
-fn an_update_s_end_after_esc_is_told_once_the_screen_is_free() {
-    let temp = tempfile::tempdir().unwrap();
-    let mut app = App::new(temp.path(), 100, 40, &Settings::default());
-    let (sender, outcome) = mpsc::channel();
-    app.work.updated = Some(outcome);
-    app.show_dialog(Dialog::message("Stopped", vec!["Esc's notice".to_string()]));
-    let release = Release {
-        version: semver::Version::new(99, 0, 0),
-        notes: String::new(),
-        published: None,
-        package: update::release::Asset {
-            name: String::new(),
-            size: 0,
-            url: String::new(),
-            sha256: None,
-        },
-    };
-    sender.send((Ok(()), release)).unwrap();
-    assert!(!app.pump_updates(), "the notice in front kept");
-    app.handle_key(ENTER);
-    assert!(app.pump_updates());
-    let (_, lines, buttons, _) = shown(&app);
-    assert_eq!(lines[0], "Nova Commander 99.0.0 is installed.");
-    assert_eq!(buttons, ["Exit now", "Later"]);
-}
-
-#[test]
-fn the_daily_check_tells_nothing_when_off_or_newest() {
-    let (temp, app) = daily(false, "v99.0.0", false);
-    assert!(app.overlay.is_none(), "off: no check");
-    assert!(!temp.path().join("update-check").exists());
-    let (_temp, app) = daily(true, "v0.0.1", false);
-    assert!(app.overlay.is_none(), "the newest: nothing told");
-}
-
-#[test]
-fn the_daily_check_waits_for_the_dialog_in_front() {
-    let (_temp, mut app) = daily(true, "v99.0.0", true);
-    let (title, ..) = shown(&app);
-    assert_eq!(title, "Other", "the dialog in front kept");
-    app.handle_key(ENTER);
-    assert!(pumped(&mut app, std::time::Duration::from_secs(5)));
-    let (_, lines, ..) = shown(&app);
-    assert!(lines[0].contains("99.0.0 is available"), "{lines:?}");
-}
-#[path = "updates_more_tests.rs"]
-mod more;
+#[path = "updates_daily_tests.rs"]
+mod daily_check;
+#[path = "updates_window_tests.rs"]
+mod window;

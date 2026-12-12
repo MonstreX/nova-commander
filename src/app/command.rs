@@ -1,3 +1,6 @@
+//! What a key asks of the program (`Command`, as FAR's key bindings name it) and the panel side it is
+//! asked of.
+
 use super::ViewMode;
 use crate::vfs::SortMode;
 

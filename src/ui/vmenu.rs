@@ -365,6 +365,11 @@ pub fn to_u16(value: usize) -> u16 {
     u16::try_from(value).unwrap_or(u16::MAX)
 }
 
+/// `text`'s characters counted as columns (one each).
+pub fn width_of(text: &str) -> u16 {
+    to_u16(text.chars().count())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -41,9 +41,9 @@ pub struct PluginMenu {
     pub code_pages: bool,
     /// FarColorer's menu or its type menu in the editor (`app::colorer_menu`).
     pub colorer: Option<crate::app::colorer_menu::ColorerMenu>,
-    /// The editor's F7 "All" list (the program's own menu, `app::editor_found`).
-    pub found_all: Option<Box<crate::app::editor_found::FoundAll>>,
-    /// The editor's Ctrl+Space words in the code mode (`app::editor_code`): the characters typed.
+    /// The editor's F7 "All" list (the program's own menu, `app::editor::found`).
+    pub found_all: Option<Box<crate::app::editor::found::FoundAll>>,
+    /// The editor's Ctrl+Space words in the code mode (`app::editor::code`): the characters typed.
     pub completion: Option<usize>,
     /// Each line's characters drawn marked (FAR's item annotations), none: plain.
     pub marks: Vec<Option<(usize, usize)>>,

@@ -1,14 +1,6 @@
-//! Locale and text on every OS but Windows: the user's formats as `std` gives none (Linux's locale:
-//! review D10), no folding for the fuzzy search but Linux's (`platform/linux/fuzzy.rs`; the code pages:
-//! `code_pages`).
-
-#[cfg(not(target_os = "linux"))]
-use super::super::locale::{DateFormat, DigitGroups, NumberFormat};
-
-#[cfg(not(target_os = "linux"))]
-pub fn date_format() -> DateFormat {
-    DateFormat::default()
-}
+//! Locale and text Linux takes as they are: the months' names, the two-digit year, a program's output
+//! as UTF-8 (Linux's own formats: `platform/linux/locale.rs`, review D10; its folding for the fuzzy
+//! search: `platform/linux/fuzzy.rs`).
 
 /// The short name of `month` (1 .. 12), English as FAR's for a system that names none.
 pub fn month_name(month: u16) -> String {
@@ -17,16 +9,6 @@ pub fn month_name(month: u16) -> String {
     ];
     let at = usize::from(month.clamp(1, 12)) - 1;
     MONTHS[at].to_string()
-}
-
-#[cfg(not(target_os = "linux"))]
-pub fn number_format() -> NumberFormat {
-    NumberFormat::default()
-}
-
-#[cfg(not(target_os = "linux"))]
-pub fn digit_groups() -> DigitGroups {
-    DigitGroups::default()
 }
 
 pub fn two_digit_year_max() -> u32 {
@@ -41,10 +23,4 @@ pub fn decode_oem(bytes: &[u8]) -> String {
 
 pub fn take_locale_change() -> bool {
     false
-}
-
-/// FAR's fuzzy search folds nothing here until the port (Linux: `platform/linux/fuzzy.rs`).
-#[cfg(not(target_os = "linux"))]
-pub fn fuzzy_fold(text: &str) -> String {
-    text.to_string()
 }

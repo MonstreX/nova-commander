@@ -217,7 +217,7 @@ fn a_unix_save_keeps_the_file_and_its_extended_attributes() {
 }
 
 /// Review R1v C1: in a folder the user may not write, the editor's save reads the bytes it did not change
-/// from the very file it replaces, and lets it go when `written` runs (`editor_save_file::save_to`):
+/// from the very file it replaces, and lets it go when `written` runs (`app::editor::save_file::save_to`):
 /// the file was cut first and saved empty. Now the content is whole before the file is written over.
 #[cfg(unix)]
 #[test]

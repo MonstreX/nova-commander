@@ -3175,7 +3175,7 @@ dependencies = [
 
 [[package]]
 name = "nova-commander"
-version = "0.1.0-alpha.18"
+version = "0.1.0-alpha.19"
 dependencies = [
  "align",
  "archive",

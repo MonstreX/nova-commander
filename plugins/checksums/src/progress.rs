@@ -4,7 +4,10 @@
 
 use std::time::{Duration, Instant};
 
-use nc_plugin_sdk::msg;
+use nc_plugin_sdk::{msg, progress};
+
+/// `done` of `total` in percent (0 for nothing to do).
+pub use nc_plugin_sdk::progress::percent;
 
 use crate::files::shortened;
 
@@ -105,23 +108,9 @@ impl Progress {
     }
 }
 
-/// `done` of `total` in percent (0 for nothing to do).
-pub fn percent(done: u64, total: u64) -> u64 {
-    done.saturating_mul(100)
-        .checked_div(total)
-        .unwrap_or(0)
-        .min(100)
-}
-
 /// Integrity Checker's `ProgressBarString`: `█` for the part done, `░` for the rest, the percent after.
 pub fn bar(percent: u64) -> String {
-    let room = WIDTH - 5;
-    let full = usize::try_from(percent.min(100)).unwrap_or(100) * room / 100;
-    format!(
-        "{}{}{percent:4}%",
-        "\u{2588}".repeat(full),
-        "\u{2591}".repeat(room - full)
-    )
+    progress::bar_with_percent(percent, WIDTH)
 }
 
 /// `left` and `right` on one line of the window, `pad` blanks after `right` (`JoinProgressLine`).

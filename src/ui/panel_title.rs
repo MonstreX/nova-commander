@@ -4,8 +4,8 @@ use crate::app::text_cut::truncate_path;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 
-use super::panel::{set_text, to_u16};
 use super::theme;
+use super::vmenu::{set_text, to_u16};
 
 /// The path centred in the top frame (FAR's `ShowFileList`): shortened to fit, and moved or limited only
 /// when it would run into the clock at `clock_x`.

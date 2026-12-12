@@ -514,17 +514,8 @@ impl<S: Read + Write> Client<S> {
                     fields.finish()?;
                     return Err(io::Error::from(io::ErrorKind::Interrupted));
                 }
-                FAILED => {
-                    let code: [u8; 4] = fields.bytes(4)?.try_into().map_err(|_| malformed())?;
-                    fields.finish()?;
-                    return Err(helper_error(i32::from_le_bytes(code)));
-                }
-                PROGRESS => {
-                    let (done, total) = (fields.number()?, fields.number()?);
-                    fields.finish()?;
-                    let go_on = progress(done, total);
-                    write_frame(&mut self.stream, GO_ON, &[u8::from(go_on)])?;
-                }
+                FAILED => return Err(failure(&mut fields)?),
+                PROGRESS => self.answer_progress(&mut fields, progress)?,
                 RECORDS if matches!(request, Request::ReadDirectory(_)) => {
                     records::read_records(&bytes, found)?;
                 }
@@ -533,10 +524,29 @@ impl<S: Read + Write> Client<S> {
         }
     }
 
+    /// A copy's progress told to `progress` and its answer sent back: go on or stop.
+    fn answer_progress(
+        &mut self,
+        fields: &mut Fields<'_>,
+        progress: &mut dyn FnMut(u64, u64) -> bool,
+    ) -> io::Result<()> {
+        let (done, total) = (fields.number()?, fields.number()?);
+        fields.finish()?;
+        let go_on = progress(done, total);
+        write_frame(&mut self.stream, GO_ON, &[u8::from(go_on)])
+    }
+
     /// Tells the helper to end.
     pub fn exit(mut self) -> io::Result<()> {
         write_frame(&mut self.stream, EXIT, &[])
     }
+}
+
+/// The error a `FAILED` answer carries; a malformed answer is an error of its own.
+fn failure(fields: &mut Fields<'_>) -> io::Result<io::Error> {
+    let code: [u8; 4] = fields.bytes(4)?.try_into().map_err(|_| malformed())?;
+    fields.finish()?;
+    Ok(helper_error(i32::from_le_bytes(code)))
 }
 
 fn helper_error(code: i32) -> io::Error {

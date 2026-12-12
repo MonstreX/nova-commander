@@ -98,7 +98,7 @@ fn main() -> io::Result<()> {
     // The helper after the console (review B6): one stuck in a call is not waited for long.
     vfs::local::elevated_session::end();
     // The trees closed with the program finish saving their files.
-    jobs::tree_worker::wait_for_saves(jobs::tree_worker::LAST_SAVES);
+    jobs::tree::worker::wait_for_saves(jobs::tree::worker::LAST_SAVES);
     let (settings, exit_code) = result?;
     if let Some(settings) = settings {
         settings::save(&settings_path, &settings)?;
@@ -153,7 +153,7 @@ fn open_stores(app: &mut App, settings_path: &Path) {
     app.positions = Some(settings::positions::positions_path(settings_path));
     app.themes.built_in = ui::theme::built_in_names();
     app.themes.dir = settings::themes_dir(settings_path);
-    app.tasks.tree_cache = Some(jobs::tree_cache::TreeCache::new(settings::tree_cache_dir(
+    app.tasks.tree_cache = Some(jobs::tree::cache::TreeCache::new(settings::tree_cache_dir(
         settings_path,
     )));
     app.set_main_menu_file(settings::user_menu::main_menu_path(settings_path));
@@ -436,8 +436,7 @@ fn handle_input(app: &mut App, input: Input, focused: &mut bool) -> bool {
             *focused = now;
             app.focus_changed();
         }
-        #[cfg(any(target_os = "linux", test))]
-        Input::Reported(report) => return app.terminal_reported(report),
+        Input::Reported(answers) => return app.terminal_reported(answers),
     }
     true
 }

@@ -125,7 +125,7 @@ impl App {
                 super::filter_edit::follow(&mut dialog);
                 super::transfer_filter::follow(&mut dialog);
                 super::make_dir_form::follow(&mut dialog);
-                super::editor_save_as::follow(&mut dialog, &self.config.code_pages);
+                super::editor::save_as::follow(&mut dialog, &self.config.code_pages);
                 match outcome {
                     dialog::DialogOutcome::Stay => {
                         self.preview_theme(&dialog);

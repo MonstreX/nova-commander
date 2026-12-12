@@ -256,8 +256,8 @@ pub struct PluginWindows {
     /// What the terminal draws in real pixels, as the program found it at its start and as the
     /// terminal answered (U12b).
     pub graphics: Graphics,
-    #[cfg(any(target_os = "linux", test))]
-    answers: crate::plugin_host::plugin_window::Answers,
+    /// The sixel is the terminal's answer (U12b), its cell taken as told.
+    sixel_answered: bool,
 }
 
 fn changed_at(path: &std::path::Path) -> Option<SystemTime> {
@@ -269,10 +269,11 @@ fn changed_at(path: &std::path::Path) -> Option<SystemTime> {
 impl App {
     /// U12b: the terminal told what it draws (it answers as the program starts, before any picture):
     /// the windows opened from now on draw by it; whether that changed.
-    #[cfg(any(target_os = "linux", test))]
-    pub fn terminal_reported(&mut self, report: crate::platform::input::TerminalReport) -> bool {
+    pub fn terminal_reported(&mut self, answers: crate::platform::input::TerminalAnswers) -> bool {
         let windows = &mut self.plugin_windows;
-        windows.graphics.answered(&mut windows.answers, report)
+        windows
+            .graphics
+            .answered(&mut windows.sixel_answered, answers)
     }
 
     /// A plugin's window asked for: in front, its first frame asked.

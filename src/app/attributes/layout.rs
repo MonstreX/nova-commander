@@ -100,11 +100,7 @@ fn text(x: u16, y: u16, text: &str) -> Item {
 }
 
 fn button(y: u16, label: &str, default: bool) -> Item {
-    let control = Control::Button {
-        label: label.to_string(),
-        default,
-    };
-    Item::new(0, y, control)
+    Item::new(0, y, Control::button(label, default))
 }
 
 /// The dialog as FAR first shows it for `session`.

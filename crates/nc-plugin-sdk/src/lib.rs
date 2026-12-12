@@ -30,6 +30,7 @@ mod panels;
 mod panics;
 mod picture;
 mod program;
+pub mod progress;
 mod put;
 mod settings;
 pub mod sevenzip;

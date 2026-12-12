@@ -103,11 +103,7 @@ pub struct FindResults {
 }
 
 fn button(label: &str, default: bool, disabled: bool) -> Item {
-    let control = Control::Button {
-        label: label.to_string(),
-        default,
-    };
-    Item::new(0, 0, control).disabled(disabled)
+    Item::new(0, 0, Control::button(label, default)).disabled(disabled)
 }
 
 impl FindResults {

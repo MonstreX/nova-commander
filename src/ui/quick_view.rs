@@ -14,6 +14,7 @@ use ratatui::widgets::{Block, BorderType};
 
 use super::info_panel::size_text;
 use super::theme;
+use super::vmenu::{set_text, width_of};
 use crate::app::text_cut::{truncate_left, truncate_path};
 use crate::app::{FileText, FolderCounted as Counted, FolderLink, QuickView, Showing, Shown};
 use crate::lang::{Msg, msg};
@@ -262,18 +263,6 @@ fn draw_lines(buffer: &mut Buffer, area: Rect, lines: &[Line]) {
         };
         set_text(buffer, x + width_of(&label), y, &value, style);
     }
-}
-
-fn width_of(text: &str) -> u16 {
-    u16::try_from(text.chars().count()).unwrap_or(u16::MAX)
-}
-
-fn set_text(buffer: &mut Buffer, x: u16, y: u16, text: &str, style: Style) {
-    let area = buffer.area;
-    if y >= area.bottom() || x >= area.right() {
-        return;
-    }
-    buffer.set_stringn(x, y, text, usize::from(area.right() - x), style);
 }
 
 #[cfg(test)]

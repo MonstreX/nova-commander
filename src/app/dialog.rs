@@ -1,3 +1,6 @@
+//! The modal windows over the panels (`Dialog`): confirmations, input lines, lists, forms and waiting
+//! windows, what each does when it closes, and their keys.
+
 use crate::lang::msg;
 use std::path::PathBuf;
 
@@ -6,7 +9,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use super::clipboard::Clipboard;
 use super::command::Side;
-use super::drive_actions::{DriveAction, MenuPlace};
+use super::drive::actions::{DriveAction, MenuPlace};
 use super::form::{Form, FormOutcome};
 use super::line_edit;
 use super::line_input::LineInput;
@@ -49,8 +52,8 @@ pub enum ConfirmAction {
         window: u64,
         modal: bool,
     },
-    /// A question of FAR's before the editor saves (`editor_save`).
-    EditorSave(Box<super::editor_save::PendingSave>),
+    /// A question of FAR's before the editor saves (`editor::save`).
+    EditorSave(Box<super::editor::save::PendingSave>),
     /// Esc during a copy or move: Yes stops that task, No goes on.
     StopTransfer(TaskId),
     /// Esc while a folder is read: Yes shows what was read so far, No goes on.
@@ -223,7 +226,7 @@ pub enum Dialog {
         /// F1's topic (FAR's `Message`'s `HelpTopic`), none for most.
         topic: Option<super::help::topics::Topic>,
     },
-    /// F3's count: no buttons, Esc breaks it (`panel_sizes`).
+    /// F3's count: no buttons, Esc breaks it (`panel::sizes`).
     Counting(FolderCount),
     Confirm {
         title: String,
@@ -265,7 +268,7 @@ pub enum FormAction {
     /// Whether the helper may read a folder a panel may not (`read_question`).
     ReadElevated,
     /// F9 in far2l's location menu (`location_options`), the menu's place to come back to.
-    LocationOptions(super::drive_actions::MenuPlace),
+    LocationOptions(super::drive::actions::MenuPlace),
     /// Shift+F4's "Editor" (FAR's `dlgOpenEditor`).
     EditNew,
     /// The editor's Shift+F2: "Save file as" (FAR's `dlgSaveFileAs`).
@@ -349,7 +352,7 @@ pub enum FormAction {
     /// F7 in the groups of file masks: the name their masks must take.
     FindMaskGroup,
     /// A file panel mode's dialog.
-    PanelMode(super::panel_modes_menu::ModeEdit),
+    PanelMode(super::panel::modes_menu::ModeEdit),
     /// Alt+F7's dialog.
     FindFile,
     /// Its Advanced.
@@ -378,7 +381,7 @@ pub enum FormAction {
     PluginInfo(super::plugins::HotkeyMenu, usize, Side),
     /// Gray+ / Gray-: Select (`on`) or Deselect on the panel of `side` (`select_dialog`).
     SelectGroup { side: Side, on: bool },
-    /// A drive that cannot be read: Retry or Cancel (`drive_retry`).
+    /// A drive that cannot be read: Retry or Cancel (`drive::retry`).
     DriveRetry { side: Side, root: String },
     /// Del on a network drive: the Yes button's item and the "Reconnect at logon" item.
     Disconnect {
@@ -387,7 +390,7 @@ pub enum FormAction {
         yes: usize,
         reconnect: Option<usize>,
     },
-    /// Ins on a network drive whose saved name or password was refused (`drive_actions::login`).
+    /// Ins on a network drive whose saved name or password was refused (`drive::actions::login`).
     NetworkLogin {
         root: String,
         share: String,

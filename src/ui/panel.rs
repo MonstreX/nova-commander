@@ -15,6 +15,7 @@ use super::highlight::{entry_styles, name_marks, status_cell};
 use super::panel_cells::{CellLook, cell_in, fit_status_columns};
 use super::panel_title::draw_title;
 use super::size_format::{SizeStyle, format_size, group_digits};
+use super::vmenu::{set_text, to_u16};
 use super::{format, theme};
 use crate::app::ModeSpec;
 use crate::app::{HighlightState, Highlighting, ListArea, Panel};
@@ -480,19 +481,6 @@ fn draw_centered(buffer: &mut Buffer, layout: &Layout, y: u16, text: &str, style
     set_text(buffer, x, y, &format!(" {text} "), style);
 }
 
-pub(super) fn set_text(buffer: &mut Buffer, x: u16, y: u16, text: &str, style: Style) {
-    let area = buffer.area;
-    if y >= area.bottom() || x >= area.right() {
-        return;
-    }
-    let width = usize::from(area.right() - x);
-    buffer.set_stringn(x, y, text, width, style);
-}
-
-pub(super) fn to_u16(value: usize) -> u16 {
-    u16::try_from(value).unwrap_or(u16::MAX)
-}
-
 /// FAR's `ScrollBar` at column `x` from row `y`, `length` rows for items `top..` of `count`: drawn only
 /// when they do not all fit (`ScrollBarRequired`).
 pub(super) fn draw_bar_at(
@@ -509,7 +497,7 @@ pub(super) fn draw_bar_at(
         .into_iter()
         .enumerate()
     {
-        buffer.set_string(x, y + super::vmenu::to_u16(row), ch.to_string(), style);
+        buffer.set_string(x, y + to_u16(row), ch.to_string(), style);
     }
 }
 

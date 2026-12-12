@@ -293,8 +293,8 @@ fn without_the_list_typing_opens_no_completion() {
 #[test]
 fn a_click_outside_a_dialog_can_be_turned_off() {
     use crate::app::console_input::{Mouse, MouseAction};
-    use crate::app::mouse_dialogs::DialogArea;
-    use crate::app::mouse_menus::Cells;
+    use crate::app::mouse::dialogs::DialogArea;
+    use crate::app::mouse::menus::Cells;
     use crate::platform::input::MouseButtons;
     let (_temp, mut app) = app();
     app.prefs.click_outside_dialog = false;

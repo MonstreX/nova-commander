@@ -72,7 +72,7 @@ pub enum Ask {
     SaveAndClose,
     /// A message: what went wrong.
     Problem(Problem),
-    /// Any other key for what the later steps add (search, export...).
+    /// A key the table does nothing with: the window answers nothing.
     Key,
 }
 

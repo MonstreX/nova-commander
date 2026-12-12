@@ -10,7 +10,7 @@ use super::rules::{self, list_text, remember};
 use super::{APPEND, IMMUTABLE, INFO_TITLES, MODE_BITS, Names, UnixSession};
 use crate::app::App;
 use crate::app::dialog::{ConfirmAction, Dialog, FormAction};
-use crate::app::drive_actions::MenuPlace;
+use crate::app::drive::actions::MenuPlace;
 use crate::app::form::{Control, Form};
 use crate::jobs::attributes::{Request, TimeEdit, UnixRequest};
 use crate::lang::msg;

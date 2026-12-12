@@ -326,8 +326,9 @@ fn a_draw_tells_the_graphics_and_keeps_the_picture_with_its_frame() {
 /// first; the windows opened after draw so. A protocol the environment named stays as it is.
 #[test]
 fn a_terminal_that_answers_sixel_gets_its_pictures_in_sixel() {
-    use crate::platform::input::TerminalReport;
+    use crate::platform::input::TerminalAnswers;
     use crate::plugin_host::plugin_window::{GRAPHICS_KITTY, GRAPHICS_NONE, GRAPHICS_SIXEL};
+    let told = |sixel, cell| TerminalAnswers { sixel, cell };
     let temp = tempfile::tempdir().unwrap();
     let mut app = app_in(temp.path());
     app.plugin_windows.graphics = Graphics {
@@ -335,15 +336,11 @@ fn a_terminal_that_answers_sixel_gets_its_pictures_in_sixel() {
         found: GRAPHICS_NONE,
     };
     assert!(
-        !app.terminal_reported(TerminalReport::Cell(9, 18)),
+        !app.terminal_reported(told(false, Some((9, 18)))),
         "a cell alone draws nothing"
     );
     assert_eq!(app.plugin_windows.graphics.found, GRAPHICS_NONE);
-    let mut translator = crate::app::console_input::Translator::default();
-    let record = crate::platform::input::ConsoleRecord::Reported(TerminalReport::Sixel);
-    let input = crate::app::console_input::Input::Reported(TerminalReport::Sixel);
-    assert_eq!(translator.translate(&record), vec![input], "passed on");
-    assert!(app.terminal_reported(TerminalReport::Sixel));
+    assert!(app.terminal_reported(told(true, Some((9, 18)))));
     let sixel = Graphics {
         cell: (9, 18),
         found: GRAPHICS_SIXEL,
@@ -352,7 +349,7 @@ fn a_terminal_that_answers_sixel_gets_its_pictures_in_sixel() {
     let _heard = opened(&mut app);
     assert_eq!(window(&app).graphics, sixel, "a window opened after");
     assert!(
-        app.terminal_reported(TerminalReport::Cell(8, 16)),
+        app.terminal_reported(told(true, Some((8, 16)))),
         "a later cell"
     );
     assert_eq!(app.plugin_windows.graphics.cell, (8, 16));
@@ -363,8 +360,8 @@ fn a_terminal_that_answers_sixel_gets_its_pictures_in_sixel() {
     };
     app.plugin_windows = PluginWindows::default();
     app.plugin_windows.graphics = kitty;
-    assert!(!app.terminal_reported(TerminalReport::Sixel));
-    assert!(!app.terminal_reported(TerminalReport::Cell(9, 18)));
+    assert!(!app.terminal_reported(told(true, None)));
+    assert!(!app.terminal_reported(told(true, Some((9, 18)))));
     assert_eq!(app.plugin_windows.graphics, kitty, "the environment's kept");
 }
 
@@ -563,9 +560,32 @@ fn a_question_first_waits_for_its_answer_and_f6_keeps_the_file_open() {
     assert!(matches!(app.screen, Screen::Editor(_)), "F6: the editor");
     app.pump_plugin_window();
     assert!(ended.try_recv().is_err(), "the file still open");
+    editor_read(&mut app);
+    app.handle_key(KeyEvent::new(KeyCode::F(6), KeyModifiers::NONE));
+    assert!(
+        matches!(app.screen, Screen::Viewer(_)),
+        "F6 back: the viewer"
+    );
+    app.pump_plugin_window();
+    assert!(ended.try_recv().is_err(), "the file still open, back");
     app.close_window();
     app.pump_plugin_window();
     assert!(ended.try_recv().is_ok());
+}
+
+/// The editor in front has read its file (its keys wait for that).
+fn editor_read(app: &mut App) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while std::time::Instant::now() < deadline {
+        app.tick();
+        if let Screen::Editor(editor) = &mut app.screen {
+            editor.text.room.set((40, 5));
+            if editor.text.place().is_some() && !app.is_waiting() {
+                return;
+            }
+        }
+    }
+    panic!("the editor did not read its file");
 }
 
 #[path = "plugin_window_more_tests.rs"]

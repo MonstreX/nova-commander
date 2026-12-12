@@ -48,8 +48,8 @@ pub(super) struct ShortcutState {
     pub(super) all: Option<ShortcutMenu>,
     /// The menu a dialog of it stands over.
     pub(super) behind: Option<ShortcutMenu>,
-    /// The location menu they were opened from, back when they close (`drive_menu::bookmarks`).
-    pub(super) drive_menu: Option<super::drive_actions::MenuPlace>,
+    /// The location menu they were opened from, back when they close (`drive::menu::bookmarks`).
+    pub(super) drive_menu: Option<super::drive::actions::MenuPlace>,
 }
 
 impl ShortcutState {

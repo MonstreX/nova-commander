@@ -19,20 +19,6 @@ fn text(label: &str) -> Control {
     Control::Text(label.to_string())
 }
 
-fn check(label: &str, checked: bool) -> Control {
-    Control::Check {
-        label: label.to_string(),
-        checked,
-    }
-}
-
-fn button(label: &str, default: bool) -> Control {
-    Control::Button {
-        label: label.to_string(),
-        default,
-    }
-}
-
 fn radio(label: &str, checked: bool, group: bool) -> Control {
     Control::Radio {
         label: label.to_string(),
@@ -86,13 +72,27 @@ fn rights_items() -> [Item; 4] {
     ]
 }
 
-/// The buttons' row: the default one, the tree, the filter (not yet), cancel.
+/// The buttons' row: the default one, the tree, the filter (disabled until "Use filter" is checked:
+/// `transfer_filter`), cancel.
 fn buttons(y: u16, default: &str) -> [Item; 4] {
     [
-        Item::new(0, y, button(default, true)),
-        Item::new(0, y, button(&msg!(CopyDlgTree, "F10-&Tree"), false)),
-        Item::new(0, y, button(&msg!(CopySetFilter, "Filt&er"), false)).disabled(true),
-        Item::new(0, y, button(&msg!(CopyDlgCancel, "Ca&ncel"), false)),
+        Item::new(0, y, Control::button(default, true)),
+        Item::new(
+            0,
+            y,
+            Control::button(&msg!(CopyDlgTree, "F10-&Tree"), false),
+        ),
+        Item::new(
+            0,
+            y,
+            Control::button(&msg!(CopySetFilter, "Filt&er"), false),
+        )
+        .disabled(true),
+        Item::new(
+            0,
+            y,
+            Control::button(&msg!(CopyDlgCancel, "Ca&ncel"), false),
+        ),
     ]
 }
 
@@ -117,21 +117,25 @@ pub(super) fn transfer_form(prompt: &str, target: &str, move_: bool) -> Form {
         Item::new(
             5,
             8,
-            check(
+            Control::check(
                 &msg!(CopyPreserveAllTimestamps, "Preserve all timestamps"),
                 false,
             ),
         ),
         links,
-        Item::new(5, 10, check(&multiple, false)).disabled(move_),
+        Item::new(5, 10, Control::check(&multiple, false)).disabled(move_),
         // The program's own: after "Process multiple destinations" whatever its length.
         Item::new(
             (5 + 4 + shown_width(&multiple) + 3).max(42),
             10,
-            check(&msg!(CopyVerifyTheCopies, "&Verify the copies"), false),
+            Control::check(&msg!(CopyVerifyTheCopies, "&Verify the copies"), false),
         ),
         Item::new(0, 11, Control::Separator),
-        Item::new(5, 12, check(&msg!(CopyUseFilter, "&Use filter"), false)),
+        Item::new(
+            5,
+            12,
+            Control::check(&msg!(CopyUseFilter, "&Use filter"), false),
+        ),
         Item::new(0, 13, Control::Separator),
     ]);
     let (default, title) = if move_ {
@@ -162,13 +166,17 @@ pub(super) fn link_form(prompt: &str, target: &str, files: bool) -> Form {
         Item::new(
             5,
             7,
-            check(
+            Control::check(
                 &msg!(CopyMultiActions, "Process &multiple destinations"),
                 false,
             ),
         ),
         Item::new(0, 8, Control::Separator),
-        Item::new(5, 9, check(&msg!(CopyUseFilter, "&Use filter"), false)),
+        Item::new(
+            5,
+            9,
+            Control::check(&msg!(CopyUseFilter, "&Use filter"), false),
+        ),
         Item::new(0, 10, Control::Separator),
     ];
     items.extend(buttons(11, &msg!(CopyDlgLink, "Create &link")));

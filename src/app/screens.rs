@@ -11,6 +11,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use super::App;
 use super::dialog::{ConfirmAction, Dialog};
 use crate::jobs::tasks::{Kind, Status, Task, TaskId};
+use crate::jobs::work::percent_of;
 
 mod list;
 
@@ -32,7 +33,7 @@ pub enum ScreenEntry {
 /// jump back and forth.
 pub fn task_percent(task: &Task) -> Option<u64> {
     let (done, total) = task_amounts(task)?;
-    Some(percent_of(u128::from(done.min(total)), u128::from(total)))
+    Some(percent_of(done.min(total), total, 0))
 }
 
 /// What a task has done and has to do, once that is known.
@@ -49,13 +50,6 @@ fn task_amounts(task: &Task) -> Option<(u64, u64)> {
     }
     let progress = task.progress();
     progress.totals_known.then(|| progress.amounts())
-}
-
-fn percent_of(done: u128, total: u128) -> u64 {
-    if total == 0 {
-        return 0;
-    }
-    u64::try_from(done * 100 / total).unwrap_or(100)
 }
 
 /// What a task line says: `Copy 45%`, `Copy …` while its total is counted, `Move queued`, `Copy question!`, `Copy 2 failed`.
@@ -121,7 +115,7 @@ fn combined_percent(shares: &[Share]) -> Option<u64> {
         let all = u128::from(*all);
         (done + u128::from(*now).min(all), total + all)
     });
-    Some(percent_of(done, total))
+    Some(percent_of(done, total, 0))
 }
 
 impl App {

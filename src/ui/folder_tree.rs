@@ -6,6 +6,7 @@
 use ratatui::Frame;
 use ratatui::layout::{Position, Rect};
 
+use super::vmenu::width_of;
 use super::{theme, tree_panel, vmenu};
 use crate::app::Cells;
 use crate::app::tree_panel::FolderTree;
@@ -61,10 +62,6 @@ pub fn draw(frame: &mut Frame, screen: Rect, found: &FolderTree) -> Option<Posit
     vmenu::set_text(buffer, left, y, &field, theme::input_field());
     let column = found.search.cursor().saturating_sub(from);
     Some(Position::new(left + u16::try_from(column).unwrap_or(0), y))
-}
-
-fn width_of(text: &str) -> u16 {
-    u16::try_from(text.chars().count()).unwrap_or(u16::MAX)
 }
 
 #[cfg(test)]

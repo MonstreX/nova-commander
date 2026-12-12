@@ -4,8 +4,8 @@
 
 pub use super::os::{
     READS_CONSOLE, begin_console_input, double_click_time, end_console_input, is_altgr_text,
-    key_for_char, keyboard_repeat, read_console, set_console_mouse, wheel_scroll_chars,
-    wheel_scroll_lines,
+    key_for_char, keyboard_repeat, read_console, set_console_mouse, terminal_answers,
+    wheel_scroll_chars, wheel_scroll_lines,
 };
 
 /// far2l's rule where a terminal does not tell the keypad's `+` `-` `*` from the main row's
@@ -105,19 +105,17 @@ pub enum ConsoleRecord {
     Mouse(MouseRecord),
     Resized,
     Focus(bool),
-    /// The terminal's answer to what the program asked it as the input began (Linux, U12b).
-    #[cfg(any(target_os = "linux", test))]
-    Reported(TerminalReport),
     Other,
 }
 
-/// What a terminal told of itself (U12b): it draws sixel pictures (its primary device attributes,
-/// `CSI ? 6x ; ... c`, name 4), or its cell's pixels (`CSI 6 ; height ; width t`).
-#[cfg(any(target_os = "linux", test))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TerminalReport {
-    Sixel,
-    Cell(u16, u16),
+/// What the terminal told of itself so far, answering what the program asked it as the input began
+/// (U12b; Linux asks, [`terminal_answers`]; elsewhere nothing is asked and nothing told): it draws sixel
+/// pictures (its primary device attributes, `CSI ? 6x ; ... c`, name 4), its cell's pixels
+/// (`CSI 6 ; height ; width t`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TerminalAnswers {
+    pub sixel: bool,
+    pub cell: Option<(u16, u16)>,
 }
 
 /// Virtual-key codes.

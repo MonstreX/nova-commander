@@ -11,6 +11,7 @@ use ratatui::style::Style;
 use ratatui::widgets::{Block, BorderType, Borders, Widget};
 
 use super::theme::{self, Role};
+use super::vmenu::to_u16;
 use super::{dialog, form, keybar, vmenu};
 use crate::app::App;
 use crate::app::help::HelpWindow;
@@ -164,10 +165,6 @@ fn draw_row(
         }
         column += len;
     }
-}
-
-fn to_u16(value: usize) -> u16 {
-    u16::try_from(value).unwrap_or(u16::MAX)
 }
 
 #[cfg(test)]

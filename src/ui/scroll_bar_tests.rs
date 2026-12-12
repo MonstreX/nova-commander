@@ -1,5 +1,5 @@
 //! FAR's "Show scrollbar" on the panels: the files' bar beside their list, the tree's from under its top
-//! frame (the mouse on them is `app::mouse_scroll_bar`'s).
+//! frame (the mouse on them is `app::mouse::scroll_bar`'s).
 
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
