@@ -295,8 +295,8 @@ impl PictureWindow {
             self.goto = None;
         }
         match act {
-            // U10d: Esc over the whole monitor goes back to the window.
-            Act::Close if self.screen => self.switch_screen(),
+            // U12a (the owner's friend): Esc over the whole monitor closes the picture too, as
+            // PictureView's does (`PictureView_Display.cpp:2573`); the middle button comes back.
             Act::Close => Reply::close(),
             Act::Go(go, pages) => self.go(go, pages),
             Act::Space(pages) => {

@@ -321,6 +321,53 @@ fn a_draw_tells_the_graphics_and_keeps_the_picture_with_its_frame() {
     assert_eq!(window(&app).graphics, graphics);
 }
 
+/// U12b (the owner's friend: pictures as squares in Ubuntu's terminal): a terminal no variable names
+/// that answers it draws sixel gets its pictures in sixel at the cell it told, whichever answer came
+/// first; the windows opened after draw so. A protocol the environment named stays as it is.
+#[test]
+fn a_terminal_that_answers_sixel_gets_its_pictures_in_sixel() {
+    use crate::platform::input::TerminalReport;
+    use crate::plugin_host::plugin_window::{GRAPHICS_KITTY, GRAPHICS_NONE, GRAPHICS_SIXEL};
+    let temp = tempfile::tempdir().unwrap();
+    let mut app = app_in(temp.path());
+    app.plugin_windows.graphics = Graphics {
+        cell: (10, 20),
+        found: GRAPHICS_NONE,
+    };
+    assert!(
+        !app.terminal_reported(TerminalReport::Cell(9, 18)),
+        "a cell alone draws nothing"
+    );
+    assert_eq!(app.plugin_windows.graphics.found, GRAPHICS_NONE);
+    let mut translator = crate::app::console_input::Translator::default();
+    let record = crate::platform::input::ConsoleRecord::Reported(TerminalReport::Sixel);
+    let input = crate::app::console_input::Input::Reported(TerminalReport::Sixel);
+    assert_eq!(translator.translate(&record), vec![input], "passed on");
+    assert!(app.terminal_reported(TerminalReport::Sixel));
+    let sixel = Graphics {
+        cell: (9, 18),
+        found: GRAPHICS_SIXEL,
+    };
+    assert_eq!(app.plugin_windows.graphics, sixel, "at the cell told");
+    let _heard = opened(&mut app);
+    assert_eq!(window(&app).graphics, sixel, "a window opened after");
+    assert!(
+        app.terminal_reported(TerminalReport::Cell(8, 16)),
+        "a later cell"
+    );
+    assert_eq!(app.plugin_windows.graphics.cell, (8, 16));
+
+    let kitty = Graphics {
+        cell: (7, 14),
+        found: GRAPHICS_KITTY,
+    };
+    app.plugin_windows = PluginWindows::default();
+    app.plugin_windows.graphics = kitty;
+    assert!(!app.terminal_reported(TerminalReport::Sixel));
+    assert!(!app.terminal_reported(TerminalReport::Cell(9, 18)));
+    assert_eq!(app.plugin_windows.graphics, kitty, "the environment's kept");
+}
+
 /// The next event the plugin hears answered with `reply` as it is (a draw without its frame).
 fn answer_bare(heard: &Receiver<WindowMessage>, reply: WindowReply) -> WindowEventKind {
     match heard.try_recv() {

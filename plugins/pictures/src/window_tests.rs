@@ -117,9 +117,9 @@ fn the_mouse_drags_and_closes() {
 }
 
 /// U10d: the middle button over a monitor the program shows pictures on: the whole monitor, its
-/// pixels every one of the picture's, the title line gone; Esc or the button again back, not closed.
+/// pixels every one of the picture's, the title line gone; the button again back, Esc closes (U12a).
 #[test]
-fn the_middle_button_shows_the_whole_monitor_and_esc_comes_back() {
+fn the_middle_button_shows_the_whole_monitor_and_esc_closes() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("a.png");
     image::RgbaImage::from_pixel(8, 4, image::Rgba([200, 10, 10, 255]))
@@ -169,13 +169,19 @@ fn the_middle_button_shows_the_whole_monitor_and_esc_comes_back() {
         shown.pixels[middle_row], 200,
         "the picture fills the middle"
     );
-    assert!(!window.apply(Act::Close).close, "Esc back, not closed");
-    assert!(!window.screen);
     middle.action = MouseAction::Press;
-    window.on_mouse(&middle);
     assert!(
         window.on_mouse(&middle).draw && !window.screen,
         "the button again back"
+    );
+    window.on_mouse(&middle);
+    assert!(window.screen);
+    // U12a (the owner's friend, 2026-12-11): Esc over the whole monitor closes the picture, as
+    // PictureView's Esc does in its full screen (`PictureView_Display.cpp:2573`, `RequestTerminate`);
+    // before, it came back to the window with its title line and a second Esc closed it.
+    assert!(
+        window.apply(Act::Close).close,
+        "Esc closes from the whole monitor"
     );
 }
 

@@ -4,7 +4,7 @@
 
 use super::keys::{self, Key};
 use super::mouse::Report;
-use crate::platform::input::{ControlKeys, KeyRecord, key as vk};
+use crate::platform::input::{ControlKeys, KeyRecord, TerminalReport, key as vk};
 
 const ESC: u8 = 0x1B;
 const BEL: u8 = 0x07;
@@ -20,6 +20,8 @@ pub enum Event {
     Focus(bool),
     /// Windows Terminal's whole record (`CSI Vk;Sc;Uc;Kd;Cs;Rc _`).
     Win32(KeyRecord),
+    /// The terminal's answer to the program's question (U12b).
+    Reported(TerminalReport),
     /// Nothing the program uses.
     Nothing,
 }
@@ -144,6 +146,9 @@ fn numbers(parameters: &[u8]) -> Option<Vec<u32>> {
 }
 
 fn csi_event(parameters: &[u8], last: u8) -> Event {
+    if let (Some(b'?'), b'c') = (parameters.first(), last) {
+        return attributes(&parameters[1..]);
+    }
     let Some(numbers) = numbers(parameters) else {
         return Event::Nothing;
     };
@@ -166,8 +171,30 @@ fn csi_event(parameters: &[u8], last: u8) -> Event {
         }
         (b'~', [number]) => key(keys::tilde(*number, ControlKeys::default())),
         (b'~', [number, modifier]) => key(keys::tilde(*number, keys::modifiers(*modifier))),
+        // XTWINOPS' answer to `CSI 16 t`: a cell's height and width in pixels.
+        (b't', [6, height, width]) if *height > 0 && *width > 0 => Event::Reported(
+            TerminalReport::Cell(cell_pixels(*width), cell_pixels(*height)),
+        ),
         _ => Event::Nothing,
     }
+}
+
+/// The primary device attributes (`CSI ? 64 ; 1 ; 4 ; 22 c`): a VT220 or later (a class from 62 up)
+/// naming 4 draws sixel pictures; an older one's numbers after its class are no attributes, and a
+/// terminal without sixel tells the program nothing it uses.
+fn attributes(parameters: &[u8]) -> Event {
+    let sixel = numbers(parameters).is_some_and(|numbers| match numbers.split_first() {
+        Some((class, rest)) => *class >= 62 && rest.contains(&4),
+        None => false,
+    });
+    match sixel {
+        true => Event::Reported(TerminalReport::Sixel),
+        false => Event::Nothing,
+    }
+}
+
+fn cell_pixels(number: u32) -> u16 {
+    u16::try_from(number).unwrap_or(u16::MAX)
 }
 
 /// win32-input-mode's record: the virtual key, the scan code, the character, down, the control keys'

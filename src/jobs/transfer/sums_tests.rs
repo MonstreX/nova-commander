@@ -81,7 +81,15 @@ fn a_text_upload_is_summed_as_it_was_written() {
         &verified(copy_into(&[&file], &root), TextMode::All),
         &mut Script::default(),
     ));
-    assert_eq!(tree::read(&root.join("t.txt")), b"a\nb\n");
+    // Linux check before alpha.18: the text mode turns lines only where a disk's end otherwise than a
+    // server's (`DISK_LINES_DIFFER`, Windows' CR/LF; a Linux disk's LF is the server's, as far2l's), so
+    // there the file goes as written; the sum is the written bytes' either way.
+    let written: &[u8] = if cfg!(windows) {
+        b"a\nb\n"
+    } else {
+        b"a\r\nb\r\n"
+    };
+    assert_eq!(tree::read(&root.join("t.txt")), written);
     assert_eq!(calls("sum-text-up", "open-read", "t.txt"), 0);
 }
 

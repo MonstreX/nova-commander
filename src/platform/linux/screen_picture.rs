@@ -190,7 +190,7 @@ impl ApplicationHandler<Command> for App {
         match event {
             WindowEvent::RedrawRequested => self.draw(),
             WindowEvent::Resized(_) => shown.window.request_redraw(),
-            // Alt+F4 or the like: back, as by Esc.
+            // Alt+F4 or the like: as Esc (the plugin's picture closes, U12a).
             WindowEvent::CloseRequested => {
                 inject_terminal_bytes(&key_bytes(&WindowKey::Escape, Held::default()));
             }

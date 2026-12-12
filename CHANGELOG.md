@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.0-alpha.18 - 2026-12-12
+
+- **Pictures**: Esc over the whole monitor closes the picture and brings the panels back at once, as
+  PictureView does; before, it came back to the picture's window first and a second Esc was needed.
+  The middle mouse button still goes back to the window.
+- **Pictures** on Linux: a terminal that draws sixel but names itself by no variable - Ubuntu's GNOME
+  Terminal and Ptyxis, Konsole, xterm as a VT340 - now shows pictures in real pixels instead of
+  squares: the program asks the terminal what it draws as it starts.
+
 ## 0.1.0-alpha.17 - 2026-12-10
 
 - **Pictures**: a camera's RAW file (CR2, CR3, NEF, ARW, DNG, ORF, RW2, RAF, PEF and others) is shown:

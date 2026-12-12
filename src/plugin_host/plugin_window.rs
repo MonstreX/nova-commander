@@ -8,6 +8,9 @@ pub use nc_plugin_api::{
     GRAPHICS_KITTY, GRAPHICS_NONE, GRAPHICS_SCREEN, GRAPHICS_SIXEL, GRAPHICS_WINDOW,
 };
 
+#[cfg(any(target_os = "linux", test))]
+use crate::platform::input::TerminalReport;
+
 /// A colour of a plugin's cell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CellColor {
@@ -65,6 +68,39 @@ impl Frame {
 pub struct Graphics {
     pub cell: (u16, u16),
     pub found: u32,
+}
+
+/// U12b: what the terminal answered of itself so far (Linux asks it as the input begins): whether its
+/// sixel was taken from its answer, the cell it told.
+#[cfg(any(target_os = "linux", test))]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Answers {
+    sixel: bool,
+    cell: Option<(u16, u16)>,
+}
+
+#[cfg(any(target_os = "linux", test))]
+impl Graphics {
+    /// The terminal's answer taken: sixel where its environment named no protocol (GNOME Terminal's and
+    /// Ptyxis' VTE, Konsole, xterm as a VT340 name none), drawn at the cell it tells, whichever answer
+    /// comes first; whether what pictures are drawn by changed.
+    pub fn answered(&mut self, answers: &mut Answers, report: TerminalReport) -> bool {
+        let before = *self;
+        match report {
+            TerminalReport::Sixel if self.found == GRAPHICS_NONE => {
+                self.found = GRAPHICS_SIXEL;
+                answers.sixel = true;
+            }
+            TerminalReport::Sixel => {}
+            TerminalReport::Cell(width, height) => answers.cell = Some((width, height)),
+        }
+        if answers.sixel
+            && let Some(cell) = answers.cell
+        {
+            self.cell = cell;
+        }
+        *self != before
+    }
 }
 
 /// A picture's pixels, RGBA (shown in a debug print by their length only).

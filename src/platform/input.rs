@@ -105,7 +105,19 @@ pub enum ConsoleRecord {
     Mouse(MouseRecord),
     Resized,
     Focus(bool),
+    /// The terminal's answer to what the program asked it as the input began (Linux, U12b).
+    #[cfg(any(target_os = "linux", test))]
+    Reported(TerminalReport),
     Other,
+}
+
+/// What a terminal told of itself (U12b): it draws sixel pictures (its primary device attributes,
+/// `CSI ? 6x ; ... c`, name 4), or its cell's pixels (`CSI 6 ; height ; width t`).
+#[cfg(any(target_os = "linux", test))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TerminalReport {
+    Sixel,
+    Cell(u16, u16),
 }
 
 /// Virtual-key codes.

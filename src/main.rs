@@ -436,6 +436,8 @@ fn handle_input(app: &mut App, input: Input, focused: &mut bool) -> bool {
             *focused = now;
             app.focus_changed();
         }
+        #[cfg(any(target_os = "linux", test))]
+        Input::Reported(report) => return app.terminal_reported(report),
     }
     true
 }

@@ -90,8 +90,8 @@ $^#The mouse#
  #Left button#               Drag the picture.
  #Double click#              Full screen, or the title line.
  #Middle button#             The picture over the whole monitor, in a
-                           window without frames; the button again or
-                           #Esc# back. Where the program shows no such
+                           window without frames; the button again
+                           back, #Esc# closes. Where the program shows no such
                            window (a terminal on Linux, a remote one) the
                            window's own full screen, as #F#.
  #Right button#              Close the picture.

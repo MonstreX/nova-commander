@@ -1,7 +1,6 @@
-//! Console input read by ourselves (ADR-0012 3e step 1): what a console record becomes.
-//!
-//! Given a translator and the records that came before, when one more record is translated, then
-//! the whole list of inputs it yields is what the numbered rule says: nothing more, nothing less.
+//! Console input read by ourselves (ADR-0012 3e step 1): what a console record becomes. Given a
+//! translator and the records that came before, when one more record is translated, then the whole
+//! list of inputs it yields is what the numbered rule says: nothing more, nothing less.
 
 use crate::app::console_input::{Input, Translator};
 use crate::platform::input::{ConsoleRecord, ControlKeys, KeyRecord, Modifiers};
@@ -67,6 +66,7 @@ fn exact(input: Input) -> Seen {
         Input::Resize(width, height) => Seen::Resize(width, height),
         Input::Focus(gained) => Seen::Focus(gained),
         Input::Mouse(mouse) => Seen::Mouse(mouse),
+        Input::Reported(report) => panic!("a terminal's answer (U12b): {report:?}"),
     }
 }
 

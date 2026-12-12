@@ -2,7 +2,8 @@ use std::time::{Duration, Instant};
 
 use super::{ESC_WAIT, HELD_FOR, Parser};
 use crate::platform::input::{
-    ConsoleRecord, ControlKeys, KeyRecord, MouseButtons, MouseKind, MouseRecord, key as vk,
+    ConsoleRecord, ControlKeys, KeyRecord, MouseButtons, MouseKind, MouseRecord, TerminalReport,
+    key as vk,
 };
 
 const DOUBLE: Duration = Duration::from_millis(500);
@@ -272,6 +273,29 @@ fn sequences_of_no_use_are_skipped_whole() {
     assert_eq!(fed(b"\x1bP1$r0 q\x1b\\a"), a, "DCS to ST");
     assert_eq!(fed(b"\x1b[?1;2ca"), a, "a device's attributes");
     assert_eq!(fed(b"\x1b[200~a"), a, "a paste's start");
+}
+
+/// U12b: the terminal's answers to the program's questions - sixel named among a VT220's (or later)
+/// attributes, a cell's pixels; a terminal without sixel, an older one's numbers and other window
+/// reports tell nothing.
+#[test]
+fn a_terminals_answers_of_sixel_and_its_cell() {
+    let sixel = vec![ConsoleRecord::Reported(TerminalReport::Sixel)];
+    assert_eq!(
+        fed(b"\x1b[?63;1;2;4;6;9;15;16;22;28c"),
+        sixel,
+        "xterm as a VT340"
+    );
+    assert_eq!(fed(b"\x1b[?65;1;4;9c"), sixel, "VTE with sixel");
+    assert_eq!(fed(b"\x1b[?65;1;9c"), vec![], "VTE without");
+    assert_eq!(fed(b"\x1b[?1;4c"), vec![], "a VT100's option, no attribute");
+    assert_eq!(
+        fed(b"\x1b[6;20;10t"),
+        vec![ConsoleRecord::Reported(TerminalReport::Cell(10, 20))],
+        "height then width"
+    );
+    assert_eq!(fed(b"\x1b[6;0;10t"), vec![], "no cell");
+    assert_eq!(fed(b"\x1b[4;600;800t"), vec![], "the window's pixels");
 }
 
 #[test]

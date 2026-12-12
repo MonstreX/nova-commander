@@ -29,6 +29,10 @@ const MOUSE_ON: &[u8] = b"\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h";
 const MOUSE_OFF: &[u8] = b"\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l";
 /// Windows Terminal's whole key records (far2l's `?9001`), the keypad's application keys (`DECKPAM`).
 const KEYS_ON: &[u8] = b"\x1b[?9001h\x1b=";
+/// U12b: what the terminal draws, asked once - its primary device attributes (4: sixel; VTE's
+/// GNOME Terminal and Ptyxis, Konsole, xterm as a VT340 name no variable of their own) and its cell's
+/// pixels (`CSI 16 t`); the answers come with the keys (`ConsoleRecord::Reported`).
+const QUESTIONS: &[u8] = b"\x1b[c\x1b[16t";
 const KEYS_OFF: &[u8] = b"\x1b>\x1b[?9001l";
 
 /// The modes are asked of the terminal: [`end_console_input`] takes them back.
@@ -112,7 +116,7 @@ pub fn begin_console_input(mouse: bool) -> io::Result<()> {
         .map_err(|_| io::Error::other("the input is broken"))? = Some(terminal);
     BEGUN.store(true, Ordering::SeqCst);
     let mouse_mode: &[u8] = if mouse { MOUSE_ON } else { MOUSE_OFF };
-    write_modes(&[KEYS_ON, mouse_mode])
+    write_modes(&[KEYS_ON, mouse_mode, QUESTIONS])
 }
 
 /// The mouse on or off, as Options > Interface says.

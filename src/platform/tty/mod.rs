@@ -155,6 +155,7 @@ impl Parser {
                 self.held_until = None;
                 records.push(ConsoleRecord::Key(record));
             }
+            Event::Reported(report) => records.push(ConsoleRecord::Reported(report)),
             Event::Nothing => {}
         }
     }

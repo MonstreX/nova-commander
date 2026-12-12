@@ -237,8 +237,11 @@ fn a_disks_copy_leaves_a_servers_settings_out() {
     let temp = tempfile::tempdir().unwrap();
     let file = temp.path().join("A%3AB.TXT");
     fs::write(&file, b"a\nb\n").unwrap();
-    let marked = Attributes::from_windows_bits(0).with(Flag::ReadOnly, true);
-    crate::platform::files::set_attributes(&file, marked).unwrap();
+    // The read-only mark by the standard library: Linux has no `set_attributes` (its stub refused, the
+    // Linux check before alpha.18); on Windows it is the same attribute.
+    let mut permissions = fs::metadata(&file).unwrap().permissions();
+    permissions.set_readonly(true);
+    fs::set_permissions(&file, permissions).unwrap();
     let into = temp.path().join("into");
     fs::create_dir(&into).unwrap();
     let settings = TransferSettings {
@@ -256,9 +259,12 @@ fn a_disks_copy_leaves_a_servers_settings_out() {
         read_only || !cfg!(windows),
         "a disk's copy keeps Windows' mark"
     );
-    let plain = Attributes::from_windows_bits(0).with(Flag::ReadOnly, false);
-    for made in [&copy, &file] {
-        crate::platform::files::set_attributes(made, plain).unwrap();
+    // Windows keeps a read-only file from the temporary folder's removal; Linux does not.
+    if cfg!(windows) {
+        let plain = Attributes::from_windows_bits(0).with(Flag::ReadOnly, false);
+        for made in [&copy, &file] {
+            crate::platform::files::set_attributes(made, plain).unwrap();
+        }
     }
 }
 

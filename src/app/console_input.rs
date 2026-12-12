@@ -25,6 +25,9 @@ pub enum Input {
     Resize(u16, u16),
     Focus(bool),
     Mouse(Mouse),
+    /// The terminal told what it draws (U12b; Linux asks it).
+    #[cfg(any(target_os = "linux", test))]
+    Reported(input::TerminalReport),
 }
 
 /// The mouse at a cell of the screen.
@@ -130,6 +133,8 @@ impl Translator {
                 }
                 inputs.push(Input::Focus(*focused));
             }
+            #[cfg(any(target_os = "linux", test))]
+            ConsoleRecord::Reported(report) => inputs.push(Input::Reported(*report)),
             ConsoleRecord::Resized | ConsoleRecord::Other => {}
         }
         inputs
