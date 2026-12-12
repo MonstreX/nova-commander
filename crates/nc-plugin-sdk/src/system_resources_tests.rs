@@ -7,7 +7,33 @@ fn program_copy() -> (tempfile::TempDir, std::path::PathBuf) {
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("copy.exe");
     std::fs::copy(std::env::current_exe().unwrap(), &path).unwrap();
+    free_of_others(&path);
     (temp, path)
+}
+
+/// A fresh program is often held for a moment by the system's virus scanner (alpha.19's public CI:
+/// os error 32 at the update): waited for until it opens with no sharing, as the update opens it.
+fn free_of_others(path: &std::path::Path) {
+    use std::os::windows::fs::OpenOptionsExt;
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    loop {
+        let opened = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .share_mode(0)
+            .open(path);
+        match opened {
+            Ok(_) => return,
+            Err(error) if error.raw_os_error() == Some(32) => {
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "{path:?} held: {error}"
+                );
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            Err(error) => panic!("{path:?}: {error}"),
+        }
+    }
 }
 
 /// A numbered and a named resource written in one update, each listed with its language and read back;

@@ -142,6 +142,7 @@ fn a_file_of_a_protocol_needing_its_size_is_sent_whole_at_its_end() {
         !srv.join("kept.txt").exists(),
         "nothing sent before its end"
     );
+    let spool = spool_of(&files);
     done(&session, files.end(fs, path));
     assert_eq!(
         fs::read_to_string(srv.join("kept.txt")).unwrap(),
@@ -151,16 +152,9 @@ fn a_file_of_a_protocol_needing_its_size_is_sent_whole_at_its_end() {
         read_all(&session, &mut files, "/srv/kept.txt", 3),
         b"kept whole"
     );
-    let spools = std::fs::read_dir(std::env::temp_dir())
-        .unwrap()
-        .filter_map(Result::ok)
-        .filter(|entry| {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            name.starts_with(&format!("nc-netway-{}-", std::process::id()))
-                && name.ends_with(".spool")
-        })
-        .count();
-    assert_eq!(spools, 0, "the spool removed");
+    // Its own spool: the other tests of this binary keep theirs in the same folder meanwhile
+    // (alpha.19's public CI counted one of them).
+    assert!(!spool.exists(), "the spool removed");
 }
 
 /// `files`' spool, which must be there.
