@@ -182,11 +182,13 @@ fn names_are_one_in_any_case_as_the_registry_takes_them() {
 fn a_key_tells_where_it_really_is() {
     let own = Own::new("real");
     let open = |view| Key::open(Root::CurrentUser, &own.0, view, false).unwrap();
+    // The system tells each name in the case its key was made with (`SOFTWARE` on some machines).
+    let lower = |text: &str| text.to_lowercase();
     let (root, path) = open(View::Native).real().unwrap();
     assert_eq!(root, Root::Users);
-    assert!(path.ends_with(&own.0), "{path}");
+    assert!(lower(&path).ends_with(&lower(&own.0)), "{path}");
     let (_, user) = Key::of_current_user().unwrap().real().unwrap();
-    assert_eq!(path, format!(r"{user}\{}", own.0));
+    assert_eq!(lower(&path), lower(&format!(r"{user}\{}", own.0)));
     assert_eq!(open(View::Bits32).real().unwrap(), (root, path.clone()));
     let again = Key::open(Root::Users, &path, View::Native, false).unwrap();
     assert_eq!(again.real().unwrap(), (root, path));
@@ -196,7 +198,7 @@ fn a_key_tells_where_it_really_is() {
     assert!(path.to_lowercase().ends_with("wow6432node"), "{path}");
     let long = format!(r"{}\{}", own.0, ["x".repeat(200).as_str(); 5].join(r"\"));
     let key = Key::create(Root::CurrentUser, &long, View::Native).unwrap();
-    assert!(key.real().unwrap().1.ends_with(&long));
+    assert!(lower(&key.real().unwrap().1).ends_with(&lower(&long)));
     assert_eq!(root_of(r"\REGISTRY\A\x"), None);
     assert_eq!(root_of("elsewhere"), None);
     assert_eq!(
