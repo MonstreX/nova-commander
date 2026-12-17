@@ -23,8 +23,11 @@ impl Drop for Own {
             let _ = key.delete_tree(name, &mut |_| false, &mut 0);
             if key.subkeys().is_ok_and(|keys| keys.is_empty()) {
                 drop(key);
+                // Only while empty: a test running beside this one may have made its key meanwhile,
+                // and the system deletes no key with one in it.
+                let only_itself = &mut |name: &str| name != "NovaCommander-tests";
                 if let Ok(software) = Key::open(Root::CurrentUser, "Software", View::Native, true) {
-                    let _ = software.delete_tree("NovaCommander-tests", &mut |_| false, &mut 0);
+                    let _ = software.delete_tree("NovaCommander-tests", only_itself, &mut 0);
                 }
             }
         }

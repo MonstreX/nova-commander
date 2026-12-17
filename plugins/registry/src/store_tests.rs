@@ -43,8 +43,12 @@ impl Drop for Own {
     fn drop(&mut self) {
         let _ = STORE.apply(&[Section::deleted(self.0.clone())], &mut |_| false);
         let (parent, _) = self.0.parent().unwrap();
-        if STORE.list(&parent).is_ok_and(|entries| entries.is_empty()) {
-            let _ = STORE.apply(&[Section::deleted(parent)], &mut |_| false);
+        let (software, _) = parent.parent().unwrap();
+        // Only while empty: a test running beside this one may have made its key meanwhile, and the
+        // system deletes no key with one in it.
+        let only_itself = &mut |name: &str| name != "NovaCommander-tests";
+        if let Ok(software) = Key::open(Root::CurrentUser, &software.key, View::Native, true) {
+            let _ = software.delete_tree("NovaCommander-tests", only_itself, &mut 0);
         }
     }
 }
