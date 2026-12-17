@@ -1,0 +1,107 @@
+.Language=English,English
+.PluginContents=Registry
+.Options CtrlColorChar=\
+
+@Contents
+$^#Registry#
+ The plugin shows Windows' registry as a panel. It follows Registry
+Browser by Michael Yutsis, its ways and most of its keys.
+
+ Keys are folders, values are files. A value is shown in the #Value#
+column (#Ctrl+3#, #Ctrl+6# and #Ctrl+7#), its type beside it; a key shows
+its default value there and, with #Ctrl+7#, when it was last written. The
+default value of a key is the file #(Default)#.
+
+ The registry opens by #F11# > #Registry# and by the ~command line~@Command@.
+Alt+F7 searches in it as on a disk: by the names and in the values' text.
+
+ What your rights do not allow (most of #HKEY_LOCAL_MACHINE#) is asked
+about and done as administrator; the panel itself stays yours.
+
+ ~Keys~@Keys@
+ ~Values and their types~@Values@
+ ~Copying, .reg files~@Copy@
+ ~Command line~@Command@
+
+@Keys
+$^#Registry: keys#
+ #Enter#            Open the key
+ #F3#               View the value, or the key as a .reg file
+                  (on #..#: the key the panel is at)
+ #F4#               ~Edit the value~@Values@
+ #Shift+F4#         New value
+ #Ctrl+A#           Change the value's type
+ #F5#, #F6#           ~Copy, move~@Copy@
+ #Shift+F6#         Rename the key or the value
+ #F7#               New key (#a\\b# makes both)
+ #F8#               Delete: a key goes with all in it. One question
+                  is asked
+ #Shift+F3#         The other view: the 64-bit registry, or the one
+                  32-bit programs see
+
+ A #/# in a name is shown as #∕#; a value named as a subkey beside it has
+#(value)# after its name. Whenever two entries would look alike, one gets
+#(key)# or #(value)#: what the panel shows is always one entry. A name no
+text can hold (the registry allows it) shows #␀# and is left as it is.
+
+ A symbolic link to another key (#CurrentControlSet#) is opened as that
+key, but never deleted, nor is a key with one in it: what it points to is
+elsewhere. Such a key is found before anything is deleted.
+
+ A move deletes the source only when the copy is whole and the source has
+not changed meanwhile, and never when the two are one key under two names
+(#HKEY_CURRENT_USER# is a key of #HKEY_USERS#, most keys are in both views).
+
+@Values
+$^#Registry: values and their types#
+ #F4# edits a value on a line, as its type is written:
+
+ #REG_SZ#, #REG_EXPAND_SZ#   the text
+ #REG_DWORD#, #REG_QWORD#    the number: decimal, or hexadecimal after #0x#
+ #REG_BINARY# and others   the bytes: pairs of hexadecimal digits
+
+ A #REG_MULTI_SZ# and a text of several lines open in the editor, a string
+on each line; saved, the value is put back as the editor closes. The type
+always stays.
+
+ #Shift+F4# asks the name (empty: the key's default value), the type and the
+value.
+
+ #Ctrl+A# chooses another type. A text that is a number, a number and the
+strings of a #REG_MULTI_SZ# say the same in the new type; any other value
+keeps its bytes.
+
+ A value whose bytes do not fit its type (a #REG_DWORD# of three bytes) is
+shown and edited as bytes.
+
+@Copy
+$^#Registry: copying, .reg files#
+ #F5# and #F6# go to the other panel.
+
+ #The registry there#: the keys and values are copied into its key. What is
+there already is asked about; a key is added to the one there.
+
+ #A disk there#: one .reg file with all chosen (a key with everything under
+it), or, without keys, each value a file: texts in UTF-8, numbers in
+decimal, the rest byte for byte.
+
+ #From a disk into the registry#: a file becomes a value of its name - a
+text a #REG_SZ#, other bytes a #REG_BINARY#, over a value already there its
+type kept. A .reg file makes the changes it tells, wherever they are: how
+many keys it writes and deletes is asked about first. #F11# > #Import a .reg
+file# does the same for a file named.
+
+ Files are written as the system's registry editor writes them (Version
+5.00); the old #REGEDIT4# ones are read too.
+
+@Command
+$^#Registry: command line#
+ #reg:#key       opens the key: #reg:HKCU\\Software#
+ #reg32:#key     in the view 32-bit programs see
+ #reg64:#key     in the 64-bit view
+
+ A key is named in full or by its root's short name: #HKCR#, #HKCU#, #HKLM#,
+#HKU#, #HKCC#. One pasted from the registry editor's address line or from a
+.reg file, with its brackets, is taken as well. When the last name is a
+value's, its key is opened with the cursor on it. Without a key the root
+keys are shown.

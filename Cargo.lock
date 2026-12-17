@@ -2630,6 +2630,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "jsonxml"
+version = "0.1.0"
+dependencies = [
+ "nc-plugin-sdk",
+ "quick-xml 0.42.0",
+ "tempfile",
+]
+
+[[package]]
 name = "kasuari"
 version = "0.4.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3175,7 +3184,7 @@ dependencies = [
 
 [[package]]
 name = "nova-commander"
-version = "0.1.0-alpha.19"
+version = "0.1.0-alpha.20"
 dependencies = [
  "align",
  "archive",
@@ -3193,6 +3202,7 @@ dependencies = [
  "libc",
  "memchr",
  "nc-plugin-api",
+ "pictures",
  "portable-pty",
  "probe",
  "quick-xml 0.42.0",
@@ -4484,6 +4494,14 @@ name = "regex-syntax"
 version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
+
+[[package]]
+name = "registry"
+version = "0.1.0"
+dependencies = [
+ "nc-plugin-sdk",
+ "tempfile",
+]
 
 [[package]]
 name = "reqwest"
@@ -6029,6 +6047,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0bb28d6e049a9766c3bd91a8326e6179f5b132dec87906bb97018ef7a2f3431a"
 dependencies = [
  "winnow",
+]
+
+[[package]]
+name = "torrent"
+version = "0.1.0"
+dependencies = [
+ "nc-plugin-sdk",
+ "sha1 0.11.0",
+ "sha2 0.11.1",
+ "tempfile",
 ]
 
 [[package]]

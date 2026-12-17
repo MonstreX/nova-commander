@@ -39,7 +39,7 @@ pub use find::FindSettings;
 pub use highlight::{HighlightColors, HighlightGroup, HighlightGroups};
 pub use info_panel::InfoPanelSettings;
 pub use language::LanguageSettings;
-pub use location_menu::{LocationMenuSettings, favorites_path};
+pub use location_menu::{DriveLink, LocationMenuSettings, favorites_path};
 pub use panel_modes::{PanelMode, PanelModes};
 pub use panels::PanelSwitches;
 pub use plugins::{plugin_enabled, plugin_logs_dir};

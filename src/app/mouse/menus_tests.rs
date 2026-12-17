@@ -268,6 +268,7 @@ fn the_mouse_passes_over_the_drive_menus_separator_onto_the_plugins_items() {
         side: Side::Left,
         drives: vec![drive('C'), drive('D')],
         bookmarks: Vec::new(),
+        links: Default::default(),
         plugins: vec![item(0), item(1)],
         selected: 1,
         columns: crate::vfs::local::DriveColumns::default(),

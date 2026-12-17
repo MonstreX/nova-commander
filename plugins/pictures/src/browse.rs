@@ -6,14 +6,14 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use nc_plugin_sdk::{Host, Reply, Which};
+use nc_plugin_sdk::Reply;
 
 use crate::config::{Config, Keep};
-use crate::files::{Files, Go, Item};
+use crate::files::{Go, Item, Place};
 use crate::loader::State;
 use crate::view::{Auto, View};
 use crate::window::{GOTO_WAIT, PictureWindow, Previous};
-use crate::{decode, raw};
+use crate::{config, decode, raw};
 
 /// Whether the file at `path` is one to show: not of the ignored extensions, its bytes a picture's of a
 /// format not turned off, a head its decoder reads (U8g: a file named `.jpg` that is none goes on to
@@ -30,25 +30,14 @@ pub fn is_picture(config: &Config, path: &Path) -> bool {
         && decode::described(path).is_some()
 }
 
-/// The active panel's files with `path` the one shown; it alone when the panel is a plugin's or it is
-/// not there.
-pub fn panel_files(host: &Host, path: &Path) -> Files {
-    let Some(panel) = host
-        .panel(Which::Active)
-        .filter(|panel| panel.plugin.is_none())
-    else {
-        return Files::single(path);
-    };
-    let folder = PathBuf::from(&panel.folder);
-    let items = (host.panel_items(Which::Active).into_iter())
-        .filter(|item| !item.folder && !item.parent)
-        .map(|item| Item {
-            path: (item.path.as_ref()).map_or_else(|| folder.join(&item.name), PathBuf::from),
-            name: item.name,
-            marked: item.selected,
-        })
-        .collect();
-    Files::of_panel(items, path)
+/// Whether the panel's `item` is one to go to: a file at hand by its bytes, one still in its plugin's
+/// panel by its name (its bytes tell once it is copied, `fetch`).
+pub fn may_show(config: &Config, item: &Item) -> bool {
+    match item.place {
+        Place::Never => false,
+        _ if item.is_here() => is_picture(config, &item.path),
+        _ => !config.is_ignored(&item.path) && config::is_named_picture(&item.path),
+    }
 }
 
 /// U11d: how many pictures shown before stay decoded, and the most bytes they take together (the
@@ -91,16 +80,25 @@ impl PictureWindow {
         let config = &self.config;
         let found = self
             .files
-            .find(go, config.loop_jump, &|path| is_picture(config, path));
+            .find(go, config.loop_jump, &|item| may_show(config, item));
+        // Somewhere else now: the picture still copied is not waited for.
+        let waited = self.wanted.take().is_some();
         let Some(at) = found else {
-            return Reply::default();
+            return if waited {
+                self.redraw()
+            } else {
+                Reply::default()
+            };
         };
+        if !self.files.items[at].is_here() {
+            return self.want(at, go);
+        }
         self.open(at, go);
         self.redraw()
     }
 
     /// The file at `at` shown: decoded ahead already or decoding, the one after it decoded ahead.
-    fn open(&mut self, at: usize, go: Go) {
+    pub(crate) fn open(&mut self, at: usize, go: Go) {
         let Some(path) = self.files.items.get(at).map(|item| item.path.clone()) else {
             return;
         };
@@ -218,6 +216,7 @@ impl PictureWindow {
 
     /// The picture after the one shown `onward` decoding ahead, when the settings say so.
     pub(crate) fn decode_ahead(&mut self, onward: Go) {
+        self.ahead_wanted = None;
         if !self.config.ahead {
             self.ahead = None;
             self.kept.clear();
@@ -226,10 +225,15 @@ impl PictureWindow {
         let config = &self.config;
         let found = self
             .files
-            .find(onward, config.loop_jump, &|path| is_picture(config, path));
-        let Some(path) = found.map(|at| self.files.items[at].path.clone()) else {
+            .find(onward, config.loop_jump, &|item| may_show(config, item));
+        let Some(at) = found else {
             return;
         };
+        if !self.files.items[at].is_here() {
+            self.ahead_wanted = Some((at, onward));
+            return;
+        }
+        let path = self.files.items[at].path.clone();
         let kept = self.kept.iter().any(|kept| kept.path == path);
         if path != self.path && !kept && self.ahead.as_ref().is_none_or(|(file, _)| *file != path) {
             self.ahead = Some((path.clone(), State::start(path, 0)));

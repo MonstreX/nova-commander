@@ -15,6 +15,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventState, KeyModifiers};
 use super::App;
 use super::associations::AssocMode;
 use super::command::Side;
+use super::file_copy::FileCopy;
 use super::metasymbols::PanelFacts;
 use super::quick_view_plugin::{PluginShown, Pumped};
 use super::quick_view_text::{FileText, viewer_move};
@@ -49,7 +50,7 @@ pub enum Showing {
         type_name: Option<String>,
         text: Box<FileText>,
     },
-    /// A disk's file of plugins' view masks, drawn by them (API 17, ADR-0038 §5).
+    /// A file of plugins' view masks, drawn by them (API 17, ADR-0038 §5); an archive's copied first.
     Plugin {
         type_name: Option<String>,
         shown: Box<PluginShown>,
@@ -186,12 +187,11 @@ impl App {
             view.and_then(|view| view.shown.as_ref())
                 .is_none_or(|shown| shown.path != *path)
         });
-        // A disk's file of plugins' view masks: theirs first.
+        // A file of plugins' view masks: theirs first.
         let viewing = (new.as_ref())
             .filter(|(_, folder)| !folder)
-            .and_then(|(path, _)| path.as_local())
-            .and_then(|local| local.file_name())
-            .map(|name| self.plugins_viewing(&name.text()))
+            .and_then(|(path, _)| path.file_name())
+            .map(|name| self.plugins_viewing(&name))
             .unwrap_or_default();
         let Some(view) = &mut self.quick_view else {
             return false;
@@ -204,10 +204,14 @@ impl App {
                     count: InfoCount::start(path.clone()),
                     seen: Counted::default(),
                 }
-            } else if let (false, Some(local)) = (viewing.is_empty(), path.as_local()) {
+            } else if !viewing.is_empty() {
+                let shown = match path.as_local() {
+                    Some(local) => PluginShown::new(local.to_path_buf(), viewing),
+                    None => PluginShown::copied(FileCopy::start(path.clone()), viewing),
+                };
                 Showing::Plugin {
                     type_name: view.type_name(&name),
-                    shown: Box::new(PluginShown::new(local.to_path_buf(), viewing)),
+                    shown: Box::new(shown),
                 }
             } else {
                 Showing::File {

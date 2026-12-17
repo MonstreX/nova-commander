@@ -32,6 +32,9 @@ pub(super) fn let_wait_go(wait: &KeyWait) -> bool {
         | WaitKind::Get(Getting::View(GetView { folder, .. }) | Getting::Open { folder, .. }) => {
             folder
         }
+        WaitKind::View {
+            copy: Some(copy), ..
+        } => &copy.folder,
         _ => return false,
     };
     super::super::panel::forget_copy(folder.clone());
@@ -88,6 +91,25 @@ impl App {
         let name = self.plugins.host.plugins[plugin].name.clone();
         let side = self.active;
         let folder = self.far_folder(self.command_side());
+        let enter = KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE);
+        let serial = self.wait_for_plugin(WaitKind::Command, &name, side, enter);
+        let to = (side.index(), serial);
+        (self.plugins.host).command(plugin, (prefix, command), folder.as_deref(), to);
+        true
+    }
+
+    /// A link of the drive menu that is a command `prefix:text` (`drive::menu::links`): to the plugin of
+    /// its prefix for the panel of `side`, whichever is active, not echoed; false when no plugin has it.
+    pub(in crate::app) fn plugin_command_for(&mut self, line: &str, side: Side) -> bool {
+        let Some(prefix) = command_prefix(line) else {
+            return false;
+        };
+        let Some(plugin) = self.plugins.host.prefix_plugin(prefix) else {
+            return false;
+        };
+        let command = line.get(prefix.len() + 1..).unwrap_or_default();
+        let name = self.plugins.host.plugins[plugin].name.clone();
+        let folder = self.far_folder(side);
         let enter = KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE);
         let serial = self.wait_for_plugin(WaitKind::Command, &name, side, enter);
         let to = (side.index(), serial);
@@ -318,9 +340,10 @@ impl App {
     fn passed_on(&mut self, wait: &KeyWait) -> bool {
         match &wait.kind {
             WaitKind::File { .. } => self.file_passed(wait),
-            WaitKind::View { path, next } => {
-                self.view_passed(wait.side, path.clone(), next.clone())
-            }
+            WaitKind::View { path, next, copy } => match copy {
+                Some(copy) => self.copy_passed(wait, (**copy).clone(), next.clone()),
+                None => self.view_passed(wait.side, path.clone(), next.clone()),
+            },
             // Not a share it goes up from: FAR's `ChangeDisk`, while the panels are as they were.
             WaitKind::ShareUp if self.still_where(wait) => self.open_drive_menu(wait.side),
             WaitKind::ShareUp => {}
@@ -431,6 +454,10 @@ impl App {
         let held = wait.held.keys.clone();
         if answer.pass && self.passed_on(&wait) {
             return self.release_plugin_keys(held);
+        }
+        if matches!(wait.kind, WaitKind::View { .. }) {
+            // Shown, its window closed: the copy goes.
+            let_wait_go(&wait);
         }
         if answer.reread {
             self.panels[wait.side.index()].reload();

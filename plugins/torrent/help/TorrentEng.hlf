@@ -1,0 +1,26 @@
+.Language=English,English
+.PluginContents=Torrent
+.Options CtrlColorChar=\
+
+@Contents
+$^#Torrent#
+ The plugin shows a #.torrent# file as a panel. It follows Torrent Info by
+Artem Senichev.
+
+ The files the torrent names are in a folder of the torrent's name, with
+their sizes; a torrent of one file has it at once. The torrent has no data of
+them, so they can be neither viewed nor copied.
+
+ The file #Torrent info.txt# tells the rest: the size, the pieces, when and by
+what it was created, the info hash (of both versions, if it has them), the
+magnet link, the comment, the trackers by their tiers, the web seeds and the
+DHT nodes. It is viewed and copied as any file.
+
+ A torrent opens by #Enter# or #Ctrl+PgDn# on it, or from the command line:
+#torrent:#file. #Shift+Enter# gives it to the program the system opens torrents
+with.
+
+ #F3# on #..#         What the torrent tells, in the viewer
+ #Alt+Shift+Ins#    The magnet link to the clipboard
+
+ The panel is read-only.

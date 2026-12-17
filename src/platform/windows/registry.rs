@@ -1,17 +1,28 @@
-//! Reading the registry: a string value.
+//! Reading the registry: a string value, its variables replaced or as they are kept.
 
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
 
 use windows_sys::Win32::Foundation::ERROR_SUCCESS;
 use windows_sys::Win32::System::Registry::{
-    HKEY, KEY_QUERY_VALUE, RRF_RT_REG_SZ, RegCloseKey, RegGetValueW, RegOpenKeyExW,
+    HKEY, KEY_QUERY_VALUE, REG_ROUTINE_FLAGS, RRF_NOEXPAND, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ,
+    RegCloseKey, RegGetValueW, RegOpenKeyExW,
 };
 
 use super::wide;
 
 /// A `REG_SZ` value (`value` empty: the key's default one).
 pub(super) fn string(key: HKEY, subkey: &str, value: &str) -> Option<String> {
+    text(key, subkey, value, RRF_RT_REG_SZ)
+}
+
+/// A `REG_SZ` or `REG_EXPAND_SZ` value as it is kept, its variables not replaced.
+pub(super) fn unexpanded(key: HKEY, subkey: &str, value: &str) -> Option<String> {
+    let kinds = RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ | RRF_NOEXPAND;
+    text(key, subkey, value, kinds)
+}
+
+fn text(key: HKEY, subkey: &str, value: &str, kinds: REG_ROUTINE_FLAGS) -> Option<String> {
     let subkey = wide(subkey);
     let value = wide(value);
     let mut size: u32 = 0;
@@ -21,7 +32,7 @@ pub(super) fn string(key: HKEY, subkey: &str, value: &str) -> Option<String> {
             key,
             subkey.as_ptr(),
             value.as_ptr(),
-            RRF_RT_REG_SZ,
+            kinds,
             std::ptr::null_mut(),
             std::ptr::null_mut(),
             &raw mut size,
@@ -37,7 +48,7 @@ pub(super) fn string(key: HKEY, subkey: &str, value: &str) -> Option<String> {
             key,
             subkey.as_ptr(),
             value.as_ptr(),
-            RRF_RT_REG_SZ,
+            kinds,
             std::ptr::null_mut(),
             data.as_mut_ptr().cast(),
             &raw mut size,

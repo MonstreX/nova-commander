@@ -57,10 +57,10 @@ impl DriveMenu {
         self.bookmarks.get(line.checked_sub(self.drives.len() + 1)?)
     }
 
-    /// The line of the plugins' separator: after the places, and the bookmarks with theirs.
+    /// The line of the plugins' separator: after the places, the bookmarks and the user's links, each
+    /// with theirs.
     pub fn plugins_separator(&self) -> usize {
-        let bookmarks = self.bookmarks.len();
-        self.drives.len() + if bookmarks == 0 { 0 } else { bookmarks + 1 }
+        self.links_start() + self.links.lines.len()
     }
 
     /// The bookmark of digit `key`, unless a place has that hot key (the places' lines come first, as

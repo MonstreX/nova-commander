@@ -20,11 +20,11 @@ fn both_tables_start_with_the_version_and_their_size() {
 #[cfg(all(windows, target_pointer_width = "64"))]
 #[test]
 fn the_structs_fingerprint_is_pinned() {
-    /// The fingerprint of API 21's structs on 64-bit Windows (`NcHost::clipboard_picture` joined: a
-    /// picture on the clipboard; `NcWindowEvent::screen_width` and `screen_height`: the monitor's).
-    const PINNED: u64 = 0xafe2_d6e2_fca6_bb01;
+    /// The fingerprint of API 22's structs on 64-bit Windows (`NcHost::panel_file` joined: a file of a
+    /// plugin's panel as one on a disk).
+    const PINNED: u64 = 0x98ab_fcc6_db2e_3649;
     assert_eq!(nc_plugin_api::ABI, PINNED, "{:#x}", nc_plugin_api::ABI);
-    assert_eq!(nc_plugin_api::API_VERSION, 21);
+    assert_eq!(nc_plugin_api::API_VERSION, 22);
 }
 
 #[test]

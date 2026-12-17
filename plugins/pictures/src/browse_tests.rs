@@ -4,6 +4,7 @@ use image::{Rgba, RgbaImage};
 use nc_plugin_sdk::{MouseAction, MouseEvent};
 
 use super::*;
+use crate::files::Files;
 use crate::keys::Act;
 
 /// A folder of a.png (80 x 40), b.txt, c.png (60 x 40), d.gif (three frames), e.tif (two pages).
@@ -39,6 +40,7 @@ fn folder() -> (tempfile::TempDir, Vec<Item>) {
             path: dir.path().join(name),
             name: (*name).to_string(),
             marked: false,
+            place: Default::default(),
         })
         .collect();
     (dir, items)

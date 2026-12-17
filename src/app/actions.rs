@@ -330,16 +330,34 @@ impl App {
                 },
                 0,
             ) => return self.open_editor_unasked(&path, remember, place),
-            (ConfirmAction::Drive(action, place), 0) => {
-                return self.run_drive_action(action, place, true);
-            }
-            (ConfirmAction::Drive(_, place) | ConfirmAction::BackToDriveMenu(place), _) => {
-                self.back_to_drive_menu(place);
-            }
+            (
+                action @ (ConfirmAction::Drive(..)
+                | ConfirmAction::DriveLink(..)
+                | ConfirmAction::BackToDriveMenu(_)),
+                button,
+            ) => return self.answer_drive_menu_question(action, button),
             (ConfirmAction::BackToDialog(dialog), _) => return self.show_dialog(*dialog),
             _ => {}
         }
         self.reread_panels();
+    }
+
+    /// A question of the drive menu answered: a drive's action run (its first button), a link's question
+    /// answered; else the menu back, the panels read again.
+    fn answer_drive_menu_question(&mut self, action: ConfirmAction, button: usize) {
+        match (action, button) {
+            (ConfirmAction::Drive(action, place), 0) => {
+                self.run_drive_action(action, place, true);
+            }
+            (ConfirmAction::DriveLink(question, place), button) => {
+                self.answer_link_question(question, place, button == 0);
+            }
+            (ConfirmAction::Drive(_, place) | ConfirmAction::BackToDriveMenu(place), _) => {
+                self.back_to_drive_menu(place);
+                self.reread_panels();
+            }
+            _ => {}
+        }
     }
 
     /// "Stop the search?" / "Stop reading?" answered (Yes: the first button); no reread after it.

@@ -2,7 +2,8 @@
 //! `DriveMenuMode`, opened over the panel it changes. Ctrl+1..9 and Ctrl+H switch columns, F9 sets them
 //! in a dialog, Ctrl+R reads the drives again, Shift+Enter opens the drive in Explorer, the letter or
 //! Enter goes to the drive: to the folder the panels were last in on it, as FAR's `FarChDir("D:")`. The
-//! plugins' items come under the drives (`drive::menu::plugins`).
+//! plugins' items come under the drives (`drive::menu::plugins`), the user's links over them
+//! (`drive::menu::links`).
 
 use crate::lang::{Msg, msg};
 use crate::platform::files::AsText as _;
@@ -28,7 +29,9 @@ pub struct DriveMenu {
     pub drives: Vec<Drive>,
     /// far2l's bookmarks, the lines after the places and "Bookmarks" (`drive::menu::bookmarks`).
     pub bookmarks: Vec<Bookmark>,
-    /// The plugins' items, on the lines after the drives (and bookmarks) and a separator.
+    /// The user's links on the lines after them, or a submenu of them alone (`drive::menu::links`).
+    pub links: Links,
+    /// The plugins' items, on the lines after the drives (bookmarks, links) and a separator.
     pub plugins: Vec<DiskItem>,
     /// The line selected, of the drives, the separators, the bookmarks and the items.
     pub selected: usize,
@@ -42,6 +45,8 @@ impl App {
     /// Alt+F1 / Alt+F2: the menu with the panel's drive selected; on a plugin's panel the drive of the
     /// folder it was opened from (FAR's `ChangeDisk` takes `GetCurDir`); the drives read on a worker.
     pub(in crate::app) fn open_drive_menu(&mut self, side: Side) {
+        self.remembered.links_path.clear();
+        self.remembered.link_chosen = None;
         let columns = self.drive_reading();
         let path = self.panels[side.index()]
             .local_folder()
@@ -60,8 +65,12 @@ impl App {
             .map(Path::to_path_buf)
     }
 
-    /// The menu again with the drives read anew, the selection kept (FAR's `RetCode = SelPos`).
+    /// The menu again with the drives read anew, the selection kept (FAR's `RetCode = SelPos`); a
+    /// submenu of links as it is.
     pub(in crate::app) fn reopen_drive_menu(&mut self, side: Side, selected: usize) {
+        if self.show_links_submenu(side, selected) {
+            return;
+        }
         let columns = self.drive_reading();
         let other = self.other_folder(side);
         self.wait_for(Vec::new(), move || {
@@ -81,7 +90,8 @@ impl App {
         self.plugins
             .host
             .refresh_items(crate::app::plugins::ITEMS_WAIT);
-        let plugins = self.disk_items(&drives);
+        let links = self.links_shown();
+        let plugins = self.disk_items(&drives, &links);
         let mut menu = DriveMenu {
             side,
             bookmarks: self.location_bookmarks(&drives),
@@ -89,17 +99,20 @@ impl App {
                 drives,
                 &self.config.location_menu.hotkeys,
             ),
+            links,
             plugins,
             selected,
             columns: self.config.drive_columns,
             top: std::cell::Cell::new(0),
         };
+        menu.give_links_keys();
         menu.selected = menu.fit(selected);
+        menu.select_link(self.remembered.link_chosen.take());
         self.overlay = (!menu.is_empty()).then_some(Overlay::DriveMenu(menu));
     }
 
     pub(in crate::app) fn handle_drive_menu_key(&mut self, mut menu: DriveMenu, key: KeyEvent) {
-        if self.drive_key(&menu, key) {
+        if self.link_key(&menu, key) || self.drive_key(&menu, key) {
             return;
         }
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
@@ -183,7 +196,7 @@ impl App {
         self.overlay = Some(Overlay::DriveMenu(menu));
     }
 
-    /// A drive's letter or a plugin item's hotkey: chosen (true).
+    /// A drive's letter, a link's or a plugin item's hotkey: chosen (true).
     fn drive_menu_hotkey(&mut self, menu: &DriveMenu, key: char) -> bool {
         let lettered = |letter| menu.drives.iter().find(|d| d.letter == Some(letter));
         if let Some(drive) = (latin_letter(key).and_then(lettered))
@@ -193,6 +206,10 @@ impl App {
             return true;
         }
         // The character itself first: a layout whose digit row types other characters, by its key.
+        if let Some(link) = (menu.link_of_key(key)).or_else(|| menu.link_of_key(latin_key(key))) {
+            self.open_link(link, menu.side);
+            return true;
+        }
         let item = (menu.hotkey_line(key))
             .or_else(|| menu.hotkey_line(latin_key(key)))
             .and_then(|line| menu.plugin_at(line));
@@ -486,6 +503,12 @@ pub use columns::{column_ids, columns_from_ids};
 
 mod bookmarks;
 pub use bookmarks::{BOOKMARKS_TITLE, Bookmark};
+
+pub(in crate::app) mod link_form;
+pub use link_form::LinkEdit;
+
+mod links;
+pub use links::{LinkQuestion, Links};
 
 mod plugins;
 pub use plugins::DiskItem;

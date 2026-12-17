@@ -180,6 +180,11 @@ pub enum PanelRequest {
     Paste,
     /// A picture put on the clipboard (API 21, U10b).
     ClipboardPicture(Box<ClipboardPicture>),
+    /// The panel's file as one on a disk, for the plugin's window (API 22, U13a).
+    File {
+        which: Which,
+        name: String,
+    },
     /// The plugin's help at a topic (FAR's `ShowHelp`).
     Help(String),
     /// A plugin found, loaded or unloaded, by its name or a path of its (FAR's `PluginsControl`).
@@ -208,6 +213,17 @@ pub struct TransferRequest {
     pub moving: bool,
 }
 
+/// [`PanelRequest::File`]'s answer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PanelFile {
+    /// Its path.
+    Here(String),
+    /// Copied out of the panel's plugin meanwhile.
+    Copying,
+    /// No such file, it could not be copied, or the plugin has no window up.
+    Lost,
+}
+
 /// What [`PanelRequest::Plugins`] does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PluginsAction {
@@ -232,4 +248,5 @@ pub enum PanelAnswer {
     Matches(Vec<bool>),
     /// Whether the program asks before the work; none: a name it does not know.
     Confirms(Option<bool>),
+    File(PanelFile),
 }

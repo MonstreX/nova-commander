@@ -259,7 +259,25 @@ pub struct NcHost {
         png: *const u8,
         png_len: usize,
     ) -> i32,
+    /// The file `name` of the folder the panel `which` shows as a file on a disk (API 22, U13a: a
+    /// picture of an archive), asked from the plugin's own window ([`NcHost::window`]) while it is up.
+    /// Never blocks: [`PANEL_FILE_READY`] with its path in `path` (the host's, valid until the
+    /// plugin's next call to the host), [`PANEL_FILE_COPYING`] while the program copies it out of the
+    /// panel's plugin (started by the first call; ask again at a tick), -1 when there is no such file,
+    /// it could not be copied or no window of the plugin's is up. The program's copies go with the
+    /// window, and the ones asked for longest ago past the last sixteen: a copy gone is asked for anew.
+    pub panel_file: unsafe extern "C" fn(
+        context: *mut c_void,
+        which: u32,
+        name: NcStr,
+        path: *mut NcStr,
+    ) -> i32,
 }
+
+/// [`NcHost::panel_file`]'s answers: the file's path given.
+pub const PANEL_FILE_READY: i32 = 0;
+/// Being copied.
+pub const PANEL_FILE_COPYING: i32 = 1;
 
 /// [`NcHost::transfer`]'s flags: from the disk into the panel.
 pub const TRANSFER_UPLOAD: u32 = 1;

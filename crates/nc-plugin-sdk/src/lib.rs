@@ -52,7 +52,7 @@ pub use panel::{
     Attributes, Error, ErrorKind, FileEntry, InfoLine, PanelFlags, PanelMode, SortBy, Times,
     WriteMode,
 };
-pub use panels::{PanelItem, PanelKind, PanelState, Which};
+pub use panels::{PanelFile, PanelItem, PanelKind, PanelState, Which};
 pub use program::{Screen, Synchro, Transfer};
 pub use put::PutRequest;
 pub use table::entry;

@@ -1,0 +1,18 @@
+[package]
+name = "jsonxml"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "JSON and XML documents as panels: objects and elements as folders, values as files (FAR's JSON Browser)"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+nc-plugin-sdk = { path = "../../crates/nc-plugin-sdk" }
+# The program's and NetWay's XML reader already.
+quick-xml = "0.42.0"
+
+[dev-dependencies]
+tempfile = "3.27.0"

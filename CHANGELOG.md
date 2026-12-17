@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.1.0-alpha.20 - 2026-12-17
+
+- **Pictures from archives**: F3 and the quick view (Ctrl+Q) on a picture inside an archive show it as
+  one on a disk, and the picture's window pages through the archive's neighbours (they are copied
+  behind the screen and deleted with the window). Ctrl+Shift+F3 still opens the viewer.
+- **Links in the drive menu** (Alt+F1 / Alt+F2; on Linux the location menu): your own links under
+  "Links" - a folder (with environment variables), a special folder wherever the system keeps it, a
+  plugin's command, on Windows a path read from a registry value, or a submenu of more links. Ctrl+L
+  adds one for the panel's folder; Ins, F4, Del and Ctrl+Up / Ctrl+Down edit them.
+- **New plugin `jsonxml`**: a JSON or XML document as a read-only panel - objects and elements as
+  folders, values as files with the value beside them. Enter or Ctrl+PgDn on the file, `json:` /
+  `xml:` on the command line, or JSON from the clipboard (F11); big documents are read in the
+  background with progress and Esc. Ctrl+F puts the path (JSON pointer, XPath) on the command line.
+- **New plugin `registry`** (Windows): the registry as a panel - keys as folders, values as files.
+  F4 edits a value by its type, Shift+F4 makes one, F7 a key, Shift+F6 renames, F8 deletes (always
+  asked), F5 / F6 copy and move between keys or to the disk as a `.reg` file, a `.reg` file is
+  imported from F11; Shift+F3 shows the 32-bit view. What your rights refuse is offered as
+  administrator. `reg:` opens a key from the command line.
+- **New plugin `torrent`**: Enter on a `.torrent` shows the files it names with their sizes and a text
+  of the rest - trackers, info hashes, the magnet link (Alt+Shift+Ins copies it), pieces, dates,
+  comment.
+
 ## 0.1.0-alpha.19 - 2026-12-12
 
 - **Order**: a release of tidying, not of features - the code regrouped and its duplicates merged,

@@ -32,6 +32,7 @@ mod make_link;
 mod metadata;
 mod owner;
 mod picture_window;
+mod places;
 mod program;
 mod properties;
 mod recycle_bin;
@@ -130,6 +131,7 @@ pub use metadata::{
 };
 pub use owner::set_owner;
 pub use picture_window::{console_picture_cell, hide_console_picture, show_console_picture};
+pub use places::{READS_REGISTRY, SPECIAL_FOLDERS, registry_text, special_folder};
 pub use program::{
     COMMANDS_IN_SHELL, DEFAULT_SHELL, open_url, open_with_association, posix_shells, program_start,
     prompt_mark, shells, system_folder,

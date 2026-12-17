@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::super::dialog::Dialog;
+use super::super::extracted::For;
 use super::super::transfer_dialog::Operation;
 use super::super::{App, Side};
 use super::keys::WaitKind;
@@ -24,7 +25,7 @@ use crate::vfs::VfsPath;
 pub(in crate::app) struct GetView {
     pub folder: PathBuf,
     pub origin: VfsPath,
-    pub edit: bool,
+    pub purpose: For,
 }
 
 /// What files written out by the plugin are for.
@@ -160,8 +161,9 @@ impl App {
         &mut self,
         origin: VfsPath,
         name: String,
-        edit: bool,
+        purpose: For,
     ) -> bool {
+        let edit = purpose == For::Edit;
         let side = self.active;
         let panel = &self.panels[side.index()];
         if !panel.look.gives_files || !self.plugins.host.is_plugin_panel(&panel.path) {
@@ -194,7 +196,7 @@ impl App {
         let view = GetView {
             folder,
             origin,
-            edit,
+            purpose,
         };
         let key = KeyEvent::from(KeyCode::F(if edit { 4 } else { 3 }));
         self.send_get(side, files, Getting::View(view), key);

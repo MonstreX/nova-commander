@@ -70,6 +70,7 @@ topics!(
     ApplyCmd,
     ElevationDlg,
     DriveDlg,
+    DriveLinks,
     ChangeDriveMode,
     DisconnectDrive,
     FindFile,
@@ -233,6 +234,7 @@ fn overlay_topic(overlay: &Overlay) -> Option<Topic> {
             3 => Topic::OptMenu,
             _ => Topic::LeftRightMenu,
         }),
+        Overlay::DriveMenu(menu) if menu.links.submenu.is_some() => Some(Topic::DriveLinks),
         // Linux has far2l's location menu in its place.
         Overlay::DriveMenu(_) if crate::platform::volumes::LOCATION_MENU => {
             Some(Topic::LocationMenu)
@@ -304,6 +306,7 @@ fn confirm_topic(action: &ConfirmAction) -> Option<Topic> {
         | ConfirmAction::QuitWithTasks
         | ConfirmAction::QuitNotStopping
         | ConfirmAction::Drive(..)
+        | ConfirmAction::DriveLink(..)
         | ConfirmAction::BackToDriveMenu(_)
         | ConfirmAction::BackToDialog(_)
         | ConfirmAction::RetrySkipped(_)
@@ -410,6 +413,7 @@ fn form_topic(action: &FormAction) -> Option<Topic> {
         FormAction::MenuItem(_) => Some(Topic::UserMenu),
         FormAction::FolderShortcut { .. } => Some(Topic::FolderShortcuts),
         FormAction::SudoPassword | FormAction::ReadElevated => Some(Topic::ElevationDlg),
+        FormAction::DriveLink(_) => Some(Topic::DriveLinks),
         FormAction::LocationOptions(_) | FormAction::LocationHotkey { .. } => {
             Some(Topic::LocationMenu)
         }

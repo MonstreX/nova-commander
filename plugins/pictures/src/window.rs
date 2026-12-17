@@ -67,6 +67,9 @@ pub struct PictureWindow {
     pub previous: Option<Previous>,
     /// The next picture decoded ahead, by its file.
     pub ahead: Option<(PathBuf, State)>,
+    /// U13a: the panel's file gone to and the one after it, copied out of its plugin's panel first.
+    pub wanted: Option<crate::fetch::Wanted>,
+    pub ahead_wanted: Option<(usize, Go)>,
     /// U11d: the pictures shown before, decoded or decoding, by their files, the latest last.
     pub kept: Vec<crate::browse::Kept>,
     /// The zoom chosen and the one a RAW's full picture was shown at instead (U11c).
@@ -128,6 +131,8 @@ impl PictureWindow {
             files,
             previous: None,
             ahead: None,
+            wanted: None,
+            ahead_wanted: None,
             kept: Vec::new(),
             rescaled: None,
             view,
@@ -178,6 +183,9 @@ impl PictureWindow {
     pub(crate) fn title_line(&self) -> String {
         if let Some(notice) = self.notice_shown() {
             return notice.to_string();
+        }
+        if let Some(copying) = self.copying_text() {
+            return copying;
         }
         match (&self.state, &self.previous) {
             (State::Loading(_, started), Some(_)) if started.elapsed().as_millis() >= QUIET => {
@@ -247,7 +255,7 @@ impl PictureWindow {
             let waited = u32::try_from(typed.elapsed().as_millis()).unwrap_or(GOTO_WAIT);
             GOTO_WAIT.saturating_sub(waited).max(1)
         });
-        [picture, goto, self.notice_left()]
+        [picture, goto, self.notice_left(), self.copy_tick()]
             .into_iter()
             .flatten()
             .min()
@@ -462,8 +470,8 @@ impl Window for PictureWindow {
         self.redraw()
     }
 
-    fn tick(&mut self, _host: &Host) -> Reply {
-        self.on_tick()
+    fn tick(&mut self, host: &Host) -> Reply {
+        self.tick_fetching(&|name| host.panel_file(Which::Active, name))
     }
 }
 
@@ -569,22 +577,6 @@ impl PictureWindow {
         self.view
             .zoom_at(level, point, self.config.mouse_zoom, size);
         self.redraw()
-    }
-}
-
-/// The picture at `path` in its window until it closes, the panel's other files gone through when it
-/// is one of them; the panel's cursor on the last one shown.
-pub fn show(host: &Host, path: &Path) {
-    host.colors(&render::COLORS);
-    let config = Config::load(&|key| host.setting(key));
-    let files = crate::browse::panel_files(host, path);
-    let from_panel = files.items.len() > 1;
-    let mut window = PictureWindow::with(files, config);
-    let title = window.name();
-    // F1 is PictureView's "Controls": the keys.
-    let _ = host.open_window(&title, Some("Keys"), &mut window);
-    if from_panel && let Some(item) = window.files.current() {
-        host.set_cursor_on(Which::Active, &item.name);
     }
 }
 

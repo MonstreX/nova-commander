@@ -53,6 +53,7 @@ fn press_on(app: &mut App, drives: Vec<Drive>, code: KeyCode, modifiers: KeyModi
         side: Side::Right,
         drives,
         bookmarks: Vec::new(),
+        links: Default::default(),
         plugins: Vec::new(),
         selected: 1,
         columns: crate::vfs::local::DriveColumns::default(),

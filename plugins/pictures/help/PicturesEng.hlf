@@ -30,6 +30,10 @@ folders, files of the ignored extensions and files no decoder reads are
 skipped. When the window closes the panel's cursor stands on the last
 picture shown.
 
+ In an archive's panel (or another plugin's) it is the same: the program
+copies each picture to the disk in the background, the last one staying on
+the screen meanwhile, and deletes the copies when the window closes.
+
   ~Keys~@Keys@
   ~The mouse~@Mouse@
   ~Settings~@Config@

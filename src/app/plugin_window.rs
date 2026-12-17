@@ -60,6 +60,8 @@ pub struct PluginWindow {
     next_tick: Option<Instant>,
     /// The plugin closed it, or its thread is gone.
     pub closed: bool,
+    /// The files of a plugin's panel it asked for, copied to the disk (API 22): gone with it.
+    pub(super) copies: super::file_copy::FileCopies,
 }
 
 impl PluginWindow {
@@ -79,6 +81,7 @@ impl PluginWindow {
             size: (0, 0),
             next_tick: None,
             closed: false,
+            copies: super::file_copy::FileCopies::default(),
         }
     }
 

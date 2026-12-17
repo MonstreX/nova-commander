@@ -2,12 +2,13 @@
 //! drawn in character cells - fitted, filling the screen, at 100% or zoomed, scrolled, a TIFF's pages
 //! and an animation's frames. Opened by Enter / Ctrl+PgDn on a picture, by F3 when its setting says
 //! so, from the plugin commands menu (F11), the command line (`pic:file`); the quick view (Ctrl+Q)
-//! shows it fitted.
+//! shows it fitted. A picture of an archive's panel is copied to the disk first (`fetch`).
 
 pub mod browse;
 pub mod config;
 pub mod copy;
 pub mod decode;
+pub mod fetch;
 pub mod files;
 pub mod ico;
 pub mod keys;
@@ -73,21 +74,27 @@ impl Plugin for Pictures {
         vec![msg!(Title, "Pictures").text().to_string()]
     }
 
-    /// F11 on a disk's panel: its current file.
+    /// F11: the panel's current file; one of a plugin's panel by Ctrl+PgDn, which copies it first, as
+    /// PictureView posts it.
     fn run_command(&mut self, _index: usize) -> Result<Option<String>, String> {
         let Some(panel) = self.host.panel(Which::Active) else {
             return Ok(None);
         };
-        if panel.plugin.is_some() || panel.items == 0 {
-            return Ok(None);
-        }
         let items = self.host.panel_items(Which::Active);
         let Some(item) = items.get(panel.current).filter(|item| !item.folder) else {
             return Ok(None);
         };
-        let path = (item.path.as_ref())
-            .map_or_else(|| Path::new(&panel.folder).join(&item.name), PathBuf::from);
-        window::show(&self.host, &path);
+        let path = match &item.path {
+            Some(path) => PathBuf::from(path),
+            None if panel.plugin.is_none() => Path::new(&panel.folder).join(&item.name),
+            None => {
+                if self.config().hook_enter {
+                    self.host.post_keys("Ctrl+PgDn");
+                }
+                return Ok(None);
+            }
+        };
+        fetch::show(&self.host, &path);
         Ok(None)
     }
 
@@ -123,7 +130,7 @@ impl Plugin for Pictures {
         folder: Option<&Path>,
     ) -> Result<KeyAnswer, Error> {
         if !command.trim().is_empty() {
-            window::show(&self.host, &Self::full(command, folder));
+            fetch::show(&self.host, &Self::full(command, folder));
         }
         Ok(KeyAnswer::default())
     }
@@ -143,7 +150,7 @@ impl Plugin for Pictures {
         if !hooked || !browse::is_picture(&config, path) {
             return Ok(KeyAnswer::pass());
         }
-        window::show(&self.host, path);
+        fetch::show(&self.host, path);
         Ok(KeyAnswer::default())
     }
 

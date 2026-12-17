@@ -7,13 +7,18 @@ fn files(at: usize) -> Files {
             path: PathBuf::from(format!("/f/{name}")),
             name: (*name).to_string(),
             marked: false,
+            place: Place::Disk,
         })
         .collect();
     Files { items, at }
 }
 
-fn pictures(path: &Path) -> bool {
+fn png(path: &Path) -> bool {
     path.extension().is_some_and(|ext| ext == "png")
+}
+
+fn pictures(item: &Item) -> bool {
+    png(&item.path)
 }
 
 #[test]
@@ -51,7 +56,7 @@ fn a_file_not_in_the_panel_is_shown_alone() {
     let f = Files::of_panel(files(0).items, Path::new("/f/c.png"));
     assert_eq!(f.at, 2);
     assert_eq!(f.index(&|_| true), (3, 5));
-    assert_eq!(f.index(&pictures), (2, 3));
+    assert_eq!(f.index(&png), (2, 3));
     let f = Files::of_panel(files(0).items, Path::new("/g/x.png"));
     assert_eq!(f.items.len(), 1);
     assert_eq!(f.current().map(|item| item.name.as_str()), Some("x.png"));

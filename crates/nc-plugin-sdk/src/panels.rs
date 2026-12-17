@@ -100,7 +100,35 @@ pub struct PanelItem {
     pub owner: String,
 }
 
+/// A panel's file as one on a disk ([`Host::panel_file`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PanelFile {
+    /// At this path.
+    Here(std::path::PathBuf),
+    /// The program copies it out of the panel's plugin: to be asked again at a tick.
+    Copying,
+    /// No such file, or it could not be copied.
+    Lost,
+}
+
 impl Host {
+    /// The file `name` of the folder the panel `which` shows as a file on a disk (API 22): a disk's
+    /// panel's own, another plugin's copied by the program meanwhile. Asked from the plugin's window
+    /// while it is up; the copy goes with it.
+    pub fn panel_file(&self, which: Which, name: &str) -> PanelFile {
+        let table = self.table();
+        let mut path = api::NcStr::EMPTY;
+        // SAFETY: as every call of the host's; its text is copied before the next call.
+        unsafe {
+            let name = api::NcStr::new(name);
+            match (table.panel_file)(table.context, which.code(), name, &raw mut path) {
+                api::PANEL_FILE_READY => PanelFile::Here(path.as_str().into()),
+                api::PANEL_FILE_COPYING => PanelFile::Copying,
+                _ => PanelFile::Lost,
+            }
+        }
+    }
+
     /// The panel `which` as it is now; none while the plugin starts.
     pub fn panel(&self, which: Which) -> Option<PanelState> {
         let table = self.table();

@@ -22,6 +22,7 @@ mod metadata;
 mod mounts;
 mod names;
 mod pinned;
+mod places;
 mod process;
 mod processes;
 mod properties;
@@ -66,6 +67,7 @@ pub use metadata::{
 pub use mounts::{LOCATION_MENU, cluster_size, mount_points, mount_root, unmount_line};
 pub use names::{compare_names, compare_wide_names};
 pub use pinned::{create_dir, held, modify_link, remove_empty_dir, remove_file};
+pub use places::{READS_REGISTRY, SPECIAL_FOLDERS, registry_text, special_folder};
 pub use process::{
     COMMANDS_IN_SHELL, completion_programs, completion_variables, execute, forget_variables,
     open_url, open_with_association, posix_shells, program_start, prompt_mark,

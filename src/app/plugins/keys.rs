@@ -69,10 +69,11 @@ pub(super) enum WaitKind {
         temp: Option<std::path::PathBuf>,
     },
     /// F3 on a file of its view masks (API 17, `plugins::viewing`); `next` the plugins to ask after it,
-    /// then the program's viewer.
+    /// then the program's viewer; `copy` a plugin's panel's file's, gone once it is shown (U13a).
     View {
         path: std::path::PathBuf,
         next: Vec<usize>,
+        copy: Option<Box<crate::app::extracted::Extracted>>,
     },
     /// Alt+F7's found files; `next` the plugins to ask after it (`plugins::opening`).
     FindList {

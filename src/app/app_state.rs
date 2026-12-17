@@ -160,6 +160,11 @@ pub(super) struct Remembered {
     /// The folder the panels were last in on each drive (FAR's per-drive current folder), by
     /// [`drive::menu::root_key`].
     pub(super) drive_folders: HashMap<String, PathBuf>,
+    /// The submenu of the user's links the drive menu shows (`drive::menu::links`): each number its
+    /// place in the one above; empty: the menu itself.
+    pub(super) links_path: Vec<usize>,
+    /// The link the cursor is to be on when the drive menu comes back.
+    pub(super) link_chosen: Option<usize>,
     /// The last mask of the Select/Deselect dialogs (FAR keeps it for the session).
     pub(super) last_mask: String,
     /// The item of the menu bar chosen last (FAR's `LastHItem`, `LastVItem`), for Shift+F10.
@@ -176,6 +181,8 @@ impl Remembered {
     pub(super) fn saved(settings: &Settings) -> Self {
         Self {
             drive_folders: HashMap::new(),
+            links_path: Vec::new(),
+            link_chosen: None,
             last_mask: "*.*".to_string(),
             last_menu_item: None,
             info_sections: persist::info_sections(settings),

@@ -356,7 +356,10 @@ impl App {
     pub(in crate::app) fn drive_dialog_cancelled(&mut self, dialog: &Dialog) {
         match dialog {
             Dialog::Confirm {
-                action: ConfirmAction::Drive(_, place) | ConfirmAction::BackToDriveMenu(place),
+                action:
+                    ConfirmAction::Drive(_, place)
+                    | ConfirmAction::DriveLink(_, place)
+                    | ConfirmAction::BackToDriveMenu(place),
                 ..
             }
             | Dialog::Input {

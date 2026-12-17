@@ -74,6 +74,7 @@ mod panel;
 /// The panel modes' columns, for ui's tests of their layout (the panel itself stays `app`'s).
 #[cfg(test)]
 pub(crate) use panel::modes as panel_modes;
+pub mod file_copy;
 mod persist;
 pub mod plugin_window;
 mod plugins;

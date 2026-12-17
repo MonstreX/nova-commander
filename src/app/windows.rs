@@ -90,6 +90,22 @@ impl App {
             .chain(behind.map(|(id, screen)| (*id, screen)))
     }
 
+    /// The plugin's window in front most lately of `plugin`'s (a dialog or a viewer may be over it).
+    pub(super) fn window_of_plugin(
+        &mut self,
+        plugin: &str,
+    ) -> Option<&mut super::plugin_window::PluginWindow> {
+        let behind = self.windows.behind.iter_mut().rev();
+        std::iter::once(&mut self.screen)
+            .chain(behind.map(|(_, screen)| screen))
+            .find_map(|screen| match screen {
+                Screen::Plugin(window) if window.plugin.eq_ignore_ascii_case(plugin) => {
+                    Some(&mut **window)
+                }
+                _ => None,
+            })
+    }
+
     /// A new window in front; the one in front goes behind.
     pub(super) fn show_window(&mut self, screen: Screen) {
         let id = self.windows.next;

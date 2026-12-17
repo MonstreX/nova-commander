@@ -23,14 +23,24 @@ const PUTTING_BACK: Msg = msg!(ScrPuttingTheFileBack, "Putting the file back\u{2
 /// The size of one piece copied, between looks at Esc.
 const PIECE: usize = 1 << 20;
 
-/// A copy the viewer or the editor has open.
-#[derive(Debug)]
+/// What a file of a panel that is no disk's is copied for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum For {
+    /// The program's viewer (Ctrl+Shift+F3, a file of no plugin's view masks).
+    View,
+    /// F3 on a file of the plugins' view masks (U13a): offered to them, then the program's viewer.
+    Plugins,
+    Edit,
+}
+
+/// A copy the viewer, the editor or a plugin that shows it has open.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Extracted {
     /// The program's folder that holds it.
-    folder: PathBuf,
-    copy: PathBuf,
+    pub(super) folder: PathBuf,
+    pub(super) copy: PathBuf,
     /// Where it came from.
-    origin: VfsPath,
+    pub(super) origin: VfsPath,
     edit: bool,
     /// The copy as it was made: changed since, it was saved.
     made: (Option<SystemTime>, u64),
@@ -71,10 +81,19 @@ fn new_folder_in(temp: &Path) -> io::Result<PathBuf> {
 }
 
 /// `origin` copied into a new folder of the program's under its own name: the folder and the copy.
-fn extract(origin: &VfsPath, name: &str) -> io::Result<(PathBuf, PathBuf)> {
+pub(super) fn extract(origin: &VfsPath, name: &str) -> io::Result<(PathBuf, PathBuf)> {
     let provider = vfs::provider_for(origin)?;
-    let mut reader = provider.open_read(origin)?;
-    let folder = new_folder()?;
+    let reader = provider.open_read(origin)?;
+    extract_into(reader, name, new_folder()?)
+}
+
+/// What `reader` gives copied under `name` into `folder`, a new one of the program's ([`new_folder`]):
+/// the folder and the copy. Removed when the copy fails.
+pub(super) fn extract_into(
+    mut reader: Box<dyn Read + Send>,
+    name: &str,
+    folder: PathBuf,
+) -> io::Result<(PathBuf, PathBuf)> {
     // The name as the panel shows it: a part of a path, nothing more.
     let copy = folder.join(Path::new(name).file_name().unwrap_or(name.as_ref()));
     let copied =
@@ -159,6 +178,12 @@ impl App {
     /// F3 (`edit` false) or F4 on the file under the cursor of a panel that is no disk's: copied, then
     /// opened (true); false when the cursor is on none such.
     pub(super) fn open_extracted(&mut self, edit: bool) -> bool {
+        self.extract_current(if edit { For::Edit } else { For::View })
+    }
+
+    /// The file under the cursor of a panel that is no disk's copied for `purpose`, then opened
+    /// (true); false when the cursor is on none such.
+    pub(super) fn extract_current(&mut self, purpose: For) -> bool {
         let panel = self.active_panel();
         if panel.path.as_local().is_some() {
             return false;
@@ -171,8 +196,8 @@ impl App {
         };
         let (name, origin) = (entry.name.clone(), panel.path.join(&entry.name));
         // A plugin that writes its files out (FAR's `GetFile` with `OPM_VIEW`): the copy is its.
-        if !self.get_to_view(origin.clone(), name.clone(), edit) {
-            self.open_copy_of(origin, name, edit);
+        if !self.get_to_view(origin.clone(), name.clone(), purpose) {
+            self.copy_for(origin, name, purpose);
         }
         true
     }
@@ -188,13 +213,14 @@ impl App {
             let _ = std::fs::remove_dir_all(&view.folder);
             return;
         };
-        self.open_copy(Extracted {
+        let extracted = Extracted {
             made: stamp(&copy),
             folder: view.folder,
             copy,
             origin: view.origin,
-            edit: view.edit,
-        });
+            edit: view.purpose == For::Edit,
+        };
+        self.open_copy(extracted, view.purpose);
     }
 
     /// The file `origin` (named `name`) of a panel that is no disk's copied, then viewed or (`edit`)
@@ -203,6 +229,11 @@ impl App {
     /// without any window by the plugin that found it, closed after (FAR's `GetPluginFile` with
     /// `OpenFilePlugin(OFP_SEARCH)`).
     pub(super) fn open_copy_of(&mut self, origin: VfsPath, name: String, edit: bool) {
+        self.copy_for(origin, name, if edit { For::Edit } else { For::View });
+    }
+
+    fn copy_for(&mut self, origin: VfsPath, name: String, purpose: For) {
+        let edit = purpose == For::Edit;
         let title = if edit {
             msg!(ScreensEdit, "Edit").text()
         } else {
@@ -215,13 +246,17 @@ impl App {
                 None => extract(&origin, &name),
             };
             Box::new(move |app: &mut App| match extracted {
-                Ok((folder, copy)) => app.open_copy(Extracted {
-                    made: stamp(&copy),
-                    folder,
-                    copy,
-                    origin,
-                    edit,
-                }),
+                Ok((folder, copy)) => {
+                    let made = stamp(&copy);
+                    let extracted = Extracted {
+                        folder,
+                        copy,
+                        origin,
+                        edit,
+                        made,
+                    };
+                    app.open_copy(extracted, purpose);
+                }
                 Err(error) if vfs::stop::is_stopped(&error) => app.show_stopped(),
                 Err(error) => app.show_error(title, &error),
             })
@@ -254,7 +289,16 @@ impl App {
         Ok(())
     }
 
-    fn open_copy(&mut self, extracted: Extracted) {
+    /// The copy opened for `purpose`: the plugins that show such a file first, when offered.
+    fn open_copy(&mut self, extracted: Extracted, purpose: For) {
+        if purpose == For::Plugins {
+            return self.offer_copy(extracted);
+        }
+        self.open_own_copy(extracted);
+    }
+
+    /// The copy in the program's viewer or editor.
+    pub(super) fn open_own_copy(&mut self, extracted: Extracted) {
         let copy = extracted.copy.clone();
         let edit = extracted.edit;
         self.extracted.push(extracted);
@@ -377,11 +421,24 @@ impl App {
     }
 
     /// The program's folders of the copies the panels' plugins' panels were opened from (an archive
-    /// inside an archive): deleted by [`super::remove_copies_now`] as the program ends, once its plugins
-    /// have ended and let them go.
+    /// inside an archive) and of those the plugins show (U13a: F3, the quick view, a window's):
+    /// deleted by [`super::remove_copies_now`] as the program ends, once its plugins have ended and let
+    /// them go.
     pub fn plugin_copies(&self) -> Vec<PathBuf> {
+        let windows = self.all_windows().filter_map(|(_, screen)| match screen {
+            Screen::Plugin(window) => Some(window.copies.folders()),
+            _ => None,
+        });
+        let quick = (self.quick_view.as_ref()).and_then(|view| view.shown.as_ref());
+        let quick = quick.and_then(|shown| match &shown.what {
+            super::Showing::Plugin { shown, .. } => shown.copy_folder(),
+            _ => None,
+        });
         (self.panels.iter())
             .flat_map(super::Panel::plugin_copies)
+            .chain(windows.flatten())
+            .chain(quick)
+            .chain(self.viewed_copies())
             .collect()
     }
 

@@ -83,6 +83,13 @@ pub fn draw(frame: &mut Frame, area: Rect, view: &QuickView, focused: bool, role
             if let (Some(cells), Some(plugin)) = (&shown.frame, &shown.plugin) {
                 let own = roles.get(plugin).map_or(&[][..], Vec::as_slice);
                 super::plugin_window::draw_cells(buffer, rows, cells, (plugin, own));
+            } else if let Some(seconds) = shown.copying {
+                let line: String = msg!(ViewCopyingFile, "Copying the file\u{2026} {0} s")
+                    .fill(&[&seconds])
+                    .chars()
+                    .take(usize::from(rows.width))
+                    .collect();
+                set_text(buffer, rows.x, rows.y, &line, theme::panel());
             }
         }
         Showing::Folder { seen, .. } => {

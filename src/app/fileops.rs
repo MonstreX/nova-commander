@@ -94,6 +94,7 @@ impl App {
                 self.finish_shortcut(form, button, (list, at, raw));
             }
             action @ (FormAction::DriveColumns { .. }
+            | FormAction::DriveLink(_)
             | FormAction::Disconnect { .. }
             | FormAction::NetworkLogin { .. }
             | FormAction::DriveRetry { .. }) => self.finish_drive_form(action, form, button),
@@ -136,12 +137,13 @@ impl App {
         }
     }
 
-    /// The drive menu's forms: its columns, a disconnection, a share's login, a drive's Retry.
+    /// The drive menu's forms: its columns, a link, a disconnection, a share's login, a drive's Retry.
     fn finish_drive_form(&mut self, action: FormAction, form: &Form, button: Option<usize>) {
         match action {
             FormAction::DriveColumns { side, selected } => {
                 self.finish_drive_columns(form, button, side, selected);
             }
+            FormAction::DriveLink(edit) => self.finish_link(edit, form, button),
             FormAction::Disconnect {
                 root,
                 place,

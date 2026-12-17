@@ -7,7 +7,7 @@
 
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
-use super::{Bookmark, DriveMenu};
+use super::{Bookmark, DriveMenu, Links};
 use crate::app::console_input::Mouse;
 use crate::app::plugins::{DRIVE_MENU_HOTKEYS, HotkeyEdit, HotkeyMenu};
 use crate::app::{App, Side, vmenu_keys};
@@ -38,11 +38,12 @@ impl DriveMenu {
             .get(line.checked_sub(self.plugins_separator() + 1)?)
     }
 
-    /// Whether line `line` can be selected: a drive, a bookmark or an item, not a separator (a
-    /// favourite's among the places too).
+    /// Whether line `line` can be selected: a drive, a bookmark, a link or an item, not a separator
+    /// (a favourite's among the places too).
     pub fn choosable(&self, line: usize) -> bool {
         (self.drives.get(line)).is_some_and(|drive| !drive.is_separator())
             || self.bookmark_at(line).is_some()
+            || self.link_at(line).is_some()
             || self.plugin_at(line).is_some()
     }
 
@@ -62,7 +63,7 @@ impl DriveMenu {
     /// Nothing to choose: no drive (a system whose drives the port does not list yet) and no plugin's
     /// item; such a menu is not opened, it would hold the keys unseen.
     pub fn is_empty(&self) -> bool {
-        self.drives.is_empty() && self.bookmarks.is_empty() && self.plugins.is_empty()
+        self.line_count() == 0
     }
 
     /// `line` if it can be selected, else the nearest one above (the drive over the separator when a
@@ -81,8 +82,8 @@ impl DriveMenu {
 
 impl App {
     /// The plugins' items as the menu over `drives` shows them: none when Ctrl+7 hides them; their own
-    /// keys none a drive, a place or a bookmark has.
-    pub(super) fn disk_items(&self, drives: &[Drive]) -> Vec<DiskItem> {
+    /// keys none a drive, a place, a bookmark or a link has.
+    pub(super) fn disk_items(&self, drives: &[Drive], links: &Links) -> Vec<DiskItem> {
         if !self.config.drive_columns.plugins {
             return Vec::new();
         }
@@ -115,6 +116,7 @@ impl App {
                     .iter()
                     .filter_map(Bookmark::hotkey),
             )
+            .chain(links.keys())
             .collect();
         give_free_hotkeys(&mut items, &menu_keys, far_key);
         if self.config.drive_columns.sort_plugins_by_hotkey {
@@ -199,7 +201,7 @@ impl App {
 
 /// The owner's rule over FAR (2026-11-22: FAR leaves an item without the user's key blank): each item
 /// without a hotkey gets `far_key`'s when no other item or line of the menu has it (`menu_keys`: the
-/// drives' letters, the places' and bookmarks' keys), else the first free of `0`-`9`, then of the
+/// drives' letters, the places', bookmarks' and links' keys), else the first free of `0`-`9`, then of the
 /// letters; none when all are taken.
 fn give_free_hotkeys(
     items: &mut [DiskItem],
@@ -217,15 +219,19 @@ fn give_free_hotkeys(
         }
     }
     for item in items.iter_mut().filter(|item| item.hotkey.is_none()) {
-        let Some(key) = ('0'..='9')
-            .chain('A'..='Z')
-            .find(|key| !taken.contains(key))
-        else {
+        let Some(key) = free_key(&taken) else {
             return;
         };
         item.hotkey = Some(key);
         taken.push(key);
     }
+}
+
+/// The first digit, then letter, none of `taken` (upper case) has.
+pub(super) fn free_key(taken: &[char]) -> Option<char> {
+    ('0'..='9')
+        .chain('A'..='Z')
+        .find(|key| !taken.contains(key))
 }
 
 #[cfg(test)]

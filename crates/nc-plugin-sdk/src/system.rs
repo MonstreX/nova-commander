@@ -51,6 +51,15 @@ mod process_memory;
 pub use process_memory::{Module, ProcessMemory, process_memory, process_modules};
 
 #[cfg(windows)]
+pub mod registry;
+
+#[cfg(windows)]
+mod elevated;
+
+#[cfg(windows)]
+pub use elevated::{run_elevated, system_folder};
+
+#[cfg(windows)]
 mod trust;
 
 #[cfg(windows)]

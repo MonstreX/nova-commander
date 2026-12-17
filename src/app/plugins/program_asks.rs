@@ -55,6 +55,11 @@ impl App {
             // then (R7 review B2: a second wait took the first one's place, a debug build panicked).
             PanelRequest::Transfer(_) if self.waiting.is_some() => None,
             PanelRequest::Transfer(transfer) => done(self.plugin_transfer(&ask.plugin, transfer)),
+            PanelRequest::File { name, .. } => Some(PanelAnswer::File(self.window_file(
+                &ask.plugin,
+                ask.side,
+                name,
+            ))),
             PanelRequest::State(_)
             | PanelRequest::Items { .. }
             | PanelRequest::Do(..)

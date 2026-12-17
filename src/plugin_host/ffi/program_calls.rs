@@ -1,14 +1,14 @@
 //! The host's functions beyond the panels and the windows (API 3, P6.0e; FAR's `AdvControl`,
 //! `FileFilterControl`, `CopyToClipboard`, `ShowHelp`): `NcHost::synchro` (any thread), `post_keys`,
-//! `screen`, `filter`, `clipboard`, `paste` (API 15), `clipboard_picture` (API 21) and `show_help` (the
-//! plugin's thread), each asked of
-//! the program as the panels' requests are and its answer waited for.
+//! `screen`, `filter`, `clipboard`, `paste` (API 15), `clipboard_picture` (API 21), `panel_file` (API
+//! 22) and `show_help` (the plugin's thread), each asked of the program as the panels' requests are and
+//! its answer waited for.
 
 use std::ffi::c_void;
 
 use nc_plugin_api::{
-    NcEntry, NcScreen, NcStr, PLUGINS_FIND, PLUGINS_LOAD, PLUGINS_UNLOAD, TRANSFER_MOVE,
-    TRANSFER_UPLOAD,
+    NcEntry, NcScreen, NcStr, PANEL_FILE_COPYING, PANEL_FILE_READY, PLUGINS_FIND, PLUGINS_LOAD,
+    PLUGINS_UNLOAD, TRANSFER_MOVE, TRANSFER_UPLOAD,
 };
 
 use super::calls::{MOST_VALUES, context, shared, slice};
@@ -17,7 +17,7 @@ use super::panel_control_calls::{ask, which};
 use super::text;
 use crate::plugin_host::Event;
 use crate::plugin_host::panel_requests::{
-    ClipboardPicture, PanelAnswer, PanelRequest, PluginsAction, TransferRequest,
+    ClipboardPicture, PanelAnswer, PanelFile, PanelRequest, PluginsAction, TransferRequest,
 };
 
 /// `NcHost::synchro` (FAR's `ACTL_SYNCHRO`): any thread of the plugin's; the program sends the plugin's
@@ -147,6 +147,37 @@ pub unsafe extern "C" fn clipboard_picture(
         png,
     };
     done(raw, PanelRequest::ClipboardPicture(Box::new(picture)))
+}
+
+/// `NcHost::panel_file` (API 22, U13a): the panel's file on a disk, its path kept in the context until
+/// the next answer.
+pub unsafe extern "C" fn panel_file(
+    raw: *mut c_void,
+    which_raw: u32,
+    name: NcStr,
+    path: *mut NcStr,
+) -> i32 {
+    // SAFETY: the host's own context, handed back by the plugin.
+    let Some(context) = (unsafe { context(raw) }) else {
+        return -1;
+    };
+    let Some(which) = which(which_raw) else {
+        return -1;
+    };
+    let name = text(name);
+    let here = match ask(context, PanelRequest::File { which, name }) {
+        Some(PanelAnswer::File(PanelFile::Here(here))) => here,
+        Some(PanelAnswer::File(PanelFile::Copying)) => return PANEL_FILE_COPYING,
+        _ => return -1,
+    };
+    let mut answer = context.answer.borrow_mut();
+    *answer = here;
+    if !path.is_null() {
+        // SAFETY: the plugin hands a writable `NcStr` or null; the text stays in the context until the
+        // next answer replaces it.
+        unsafe { path.write(NcStr::new(&answer)) };
+    }
+    PANEL_FILE_READY
 }
 
 /// `NcHost::show_help` (FAR's `ShowHelp`): the topic as a link into the plugin's file (none: its

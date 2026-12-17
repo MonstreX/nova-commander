@@ -80,6 +80,7 @@ fn menu(plugins: Vec<DiskItem>) -> DriveMenu {
         side: Side::Left,
         drives: vec![drive('C'), drive('D')],
         bookmarks: Vec::new(),
+        links: Default::default(),
         plugins,
         selected: 0,
         columns: DriveColumns::default(),
@@ -174,7 +175,7 @@ mod with_the_probe {
     use crate::plugin_host::tests::{install_probe, load as load_plugins};
 
     fn manifest(name: &str) -> String {
-        format!(r#"{{"name": "{name}", "version": "0.1.0", "api": 21, "library": "probe"}}"#)
+        format!(r#"{{"name": "{name}", "version": "0.1.0", "api": 22, "library": "probe"}}"#)
     }
 
     /// Plugins `one` and `two` (folders `a` and `b`) with their drive menu items.
@@ -218,13 +219,13 @@ mod with_the_probe {
         give_hotkey(&mut app, "one", "Process list", '7');
         give_hotkey(&mut app, "two", "Z01", '8');
         give_hotkey(&mut app, "two", "Gone", '9');
-        let keys = labels_and_keys(&app.disk_items(&[]));
+        let keys = labels_and_keys(&app.disk_items(&[], &Links::default()));
         let has = |label: &str, key: char| keys.contains(&(label.to_string(), Some(key)));
         assert!(has("Список процессов", '7'), "one item: {keys:?}");
         assert!(has("Z01", '8'), "by its text: {keys:?}");
         assert!(!has("Mid", '9'), "two items: no guess");
         (app.plugins.kept_settings).insert("plugins.one.hotkeys.disks.0".into(), "6".into());
-        let keys = labels_and_keys(&app.disk_items(&[]));
+        let keys = labels_and_keys(&app.disk_items(&[], &Links::default()));
         assert!(
             keys.contains(&("Список процессов".to_string(), Some('6'))),
             "its place's first: {keys:?}"
@@ -237,7 +238,7 @@ mod with_the_probe {
         // others get free digits in the lines' order.
         let plugins = two_probes("Zeta\nalpha", "Mid\nZ01\nZ02");
         let mut app = app_with(&plugins);
-        let items = app.disk_items(&[]);
+        let items = app.disk_items(&[], &Links::default());
         let names: Vec<(String, Option<char>)> = labels_and_keys(&items);
         let expected = [
             ("alpha", '0'),
@@ -254,7 +255,7 @@ mod with_the_probe {
         assert_eq!((alpha.plugin, alpha.index), (0, 1), "plugin one's second");
         give_hotkey(&mut app, "two", "Z02", '1');
         give_hotkey(&mut app, "one", "Zeta", '5');
-        let by_name = labels_and_keys(&app.disk_items(&[]));
+        let by_name = labels_and_keys(&app.disk_items(&[], &Links::default()));
         assert_eq!(
             by_name[1],
             ("Mid".to_string(), Some('2')),
@@ -263,11 +264,14 @@ mod with_the_probe {
         assert_eq!(by_name[3], ("Z02".to_string(), Some('1')));
         assert_eq!(by_name[4], ("Zeta".to_string(), Some('5')));
         app.config.drive_columns.sort_plugins_by_hotkey = true;
-        let by_key = labels_and_keys(&app.disk_items(&[]));
+        let by_key = labels_and_keys(&app.disk_items(&[], &Links::default()));
         let order: Vec<&str> = by_key.iter().map(|(label, _)| label.as_str()).collect();
         assert_eq!(order, ["alpha", "Z02", "Mid", "Z01", "Zeta"], "by hotkey");
         app.config.drive_columns.plugins = false;
-        assert!(app.disk_items(&[]).is_empty(), "Ctrl+7 hides them");
+        assert!(
+            app.disk_items(&[], &Links::default()).is_empty(),
+            "Ctrl+7 hides them"
+        );
     }
 
     fn open_menu(app: &mut App) -> DriveMenu {

@@ -1916,6 +1916,8 @@ plugins).
 
  #Ctrl+R# allows to refresh the disk selection menu.
 
+ #Ctrl+L# adds a ~link of your own~@DriveLinks@ to the menu.
+
  #Alt+Shift+F9# allows you to ~configure plugins~@PluginsConfig@ (it works only if
 display of plugin items is enabled).
 
@@ -1927,6 +1929,46 @@ other panel's folder, the home folder, the root, the mounts, your favorites
 and the folder shortcuts as bookmarks.
 
  See also: common ~menu~@MenuCmd@ keyboard commands.
+
+
+@DriveLinks
+$ #Links of the drive menu#
+ The menu of #Alt+F1# and #Alt+F2# can hold links of your own, under the
+drives (on Linux under the places and the bookmarks). #Ctrl+L# on any line
+makes one, at first to the panel's folder.
+
+ A link goes to:
+ - ^<wrap>a #Folder#: local, of a network or a plugin's (#sftp://...#); environment
+variables may be used in its path;
+ - ^<wrap>a #Special folder#, wherever the system keeps it: the desktop, the
+documents, the downloads and others, or the other panel's folder;
+ - ^<wrap>a #Plugin's command#: what you would type in the command line, with the
+plugin's prefix (#tmp:+list.temp#);
+ - ^<wrap>a #Path from the registry# (Windows): the value is written as
+#HKCU\\Key\\Value#, with nothing after the last #\\# for the key's default one; its
+text's variables are replaced;
+ - ^<wrap>a #Submenu# of more links.
+
+ #Separator above# draws a line over the link. A link without a name is shown
+by what it goes to, one without a hotkey gets a free one. A drive's letter
+comes before a link with the same hotkey.
+
+ In the menu, on a link:
+ #Enter#, its hotkey          go there in the menu's panel, open the submenu
+ #Shift+Enter#                open the folder by the system
+ #Ins#, #Ctrl+L#                add a link after it
+ #F4#, #Ctrl+A#                 change it
+ #Del#                        delete it
+ #Ctrl+Up#, #Ctrl+Down#         move it
+
+ In a submenu #Esc#, #BS# and #Left# come back to the menu above it, #F10#
+closes both.
+
+ When the folder is not available, the nearest one above it that is can be
+gone to.
+
+ See also: ~Change drive~@DriveDlg@, ~Location menu~@LocationMenu@,
+~Folder shortcuts~@FolderShortcuts@.
 
 
 @ChangeDriveMode
@@ -3571,6 +3613,8 @@ menu in the place of the ~drive menu~@DriveDlg@:
  - your favorites (the #favorites# file's lines);
  - the ~folder shortcuts~@FolderShortcuts@ as bookmarks (#Ctrl+8# shows or hides them);
  - the plugins.
+
+ #Ctrl+L# adds a ~link of your own~@DriveLinks@ to the menu.
 
  #Enter# or the item's hotkey goes there. On a bookmark #Del# clears it,
 #F4# changes it, #Ins# or #Ctrl+N# opens the folder shortcuts. #Ctrl+6# shows or

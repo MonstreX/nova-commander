@@ -1,17 +1,44 @@
 //! The panel's files the window goes through (PictureView's `GetNextItemRawIdx`): the files of the
 //! panel's folder in its order, folders and `..` left out, the one shown and the next or the previous
 //! picture - those of the ignored extensions and those no decoder reads skipped, round the ends with
-//! loop jumping - or the first and the last; the marks as the panel has them.
+//! loop jumping - or the first and the last; the marks as the panel has them. A file of a plugin's
+//! panel (an archive's, U13a) is a picture by its name until it is copied to the disk (`fetch`).
 
 use std::path::{Path, PathBuf};
 
+/// Where a file of the panel is.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Place {
+    /// On a disk, at its path.
+    #[default]
+    Disk,
+    /// In its plugin's panel: its path its name alone, the file to be copied first.
+    Panel,
+    /// The program's copy at its path (one gone is copied anew).
+    Copy,
+    /// No picture, or a file that could not be copied: passed by.
+    Never,
+}
+
 /// A file of the panel.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Item {
     pub path: PathBuf,
     /// Its name as the panel has it (the one marked and the cursor put on).
     pub name: String,
     pub marked: bool,
+    pub place: Place,
+}
+
+impl Item {
+    /// Whether its file can be read at its path now.
+    pub fn is_here(&self) -> bool {
+        match self.place {
+            Place::Disk => true,
+            Place::Copy => self.path.is_file(),
+            Place::Panel | Place::Never => false,
+        }
+    }
 }
 
 /// The files and the one shown.
@@ -40,6 +67,7 @@ impl Files {
                 path: path.to_path_buf(),
                 name,
                 marked: false,
+                place: Place::Disk,
             }],
             at: 0,
         }
@@ -79,7 +107,7 @@ impl Files {
 
     /// The place of the picture `go` leads to: the first `is_picture` takes; none past the end. The
     /// first and the last stop at the one shown.
-    pub fn find(&self, go: Go, round: bool, is_picture: &dyn Fn(&Path) -> bool) -> Option<usize> {
+    pub fn find(&self, go: Go, round: bool, is_picture: &dyn Fn(&Item) -> bool) -> Option<usize> {
         let order = self.order(go, round);
         let stop = |at: &usize| {
             matches!(go, Go::First if *at > self.at) || matches!(go, Go::Last if *at < self.at)
@@ -87,7 +115,7 @@ impl Files {
         order
             .into_iter()
             .take_while(|at| !stop(at))
-            .find(|&at| is_picture(&self.items[at].path))
+            .find(|&at| is_picture(&self.items[at]))
     }
 
     /// The shown file's number from 1 among those `counts` takes, and how many it takes (PictureView's

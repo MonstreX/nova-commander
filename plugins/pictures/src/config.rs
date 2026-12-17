@@ -12,6 +12,16 @@ pub const IGNORED: &str = "7z,aif,aifc,aiff,ape,arj,asf,au,avi,bat,bbs,bz2,bzip2
 /// The extensions of the formats the decoders read: F3's and the quick view's masks.
 pub const PICTURES: &str = "*.bmp,*.dib,*.dds,*.exr,*.ff,*.gif,*.hdr,*.ico,*.jpg,*.jpeg,*.jpe,*.jfif,*.png,*.apng,*.pbm,*.pgm,*.ppm,*.pnm,*.pam,*.qoi,*.tga,*.tif,*.tiff,*.webp,*.3fr,*.arw,*.cr2,*.cr3,*.crw,*.dcr,*.dng,*.erf,*.iiq,*.kdc,*.mef,*.mos,*.mrw,*.nef,*.nrw,*.orf,*.pef,*.raf,*.raw,*.rw2,*.rwl,*.sr2,*.srf,*.srw,*.x3f";
 
+/// Whether the file name at `path` has an extension of [`PICTURES`].
+pub fn is_named_picture(path: &Path) -> bool {
+    let Some(extension) = path.extension().and_then(|ext| ext.to_str()) else {
+        return false;
+    };
+    (PICTURES.split(','))
+        .filter_map(|mask| mask.strip_prefix("*."))
+        .any(|known| known.eq_ignore_ascii_case(extension))
+}
+
 /// The formats the decoders read, by the names the title shows (U10c: a camera's RAW last).
 pub const FORMATS: [&str; 15] = [
     "BMP", "DDS", "OPENEXR", "FARBFELD", "GIF", "HDR", "ICO", "JPEG", "PNG", "PNM", "QOI", "TGA",

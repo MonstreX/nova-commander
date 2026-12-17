@@ -5,7 +5,7 @@
 A console file manager in the style of [FAR Manager](https://github.com/FarGroup/FarManager), written in Rust:
 two panels, an embedded terminal, a built-in viewer and editor, native plugins.
 
-> **Alpha.** Version 0.1.0-alpha.19 is an early public build. It is used daily by its author, but expect
+> **Alpha.** Version 0.1.0-alpha.20 is an early public build. It is used daily by its author, but expect
 > rough edges; please report what you find in the issues.
 
 ## Why
@@ -40,7 +40,8 @@ portable core meant to run on more than one system. On Linux, where FAR itself d
   NetBox); F5 / F6 copy them through the program's own copy dialog and engine, with NetBox's
   transfer settings, resume and verification by the server's checksum. DBF tables and pictures open in
   windows of their own (after FAR's LookDBF and PictureView), pictures in real pixels where the terminal
-  draws them (sixel, kitty's protocol).
+  draws them (sixel, kitty's protocol), from archives too. JSON and XML documents, torrent files and, on
+  Windows, the registry open as panels.
 - **Plugins in safe Rust.** Plugins are native libraries behind a small, versioned C ABI with a Rust SDK
   that keeps `unsafe` out of plugin code and catches a plugin's panic at the boundary; plugins load and
   unload while the program runs.

@@ -65,6 +65,7 @@ impl App {
             PanelRequest::State(which)
             | PanelRequest::Items { which, .. }
             | PanelRequest::Do(which, _)
+            | PanelRequest::File { which, .. }
             | PanelRequest::Filter { which, .. } => *which,
             _ => Which::Active,
         };

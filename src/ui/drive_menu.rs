@@ -1,6 +1,7 @@
 //! FAR's drive menu (`far/diskmenu.cpp`, `ChangeDiskMenu`): "C: │ fixed │ 465 G │ 120 G", each column
 //! as wide as its widest text, five columns into the panel it changes, centred vertically, scrolled when
-//! the drives do not fit. The plugins' items under a separator: "1  Temporary panel".
+//! the drives do not fit. The user's links under "Links", `►` after a submenu of them (shown alone under
+//! its name); the plugins' items under a separator: "1  Temporary panel".
 
 use crate::lang::{Msg, msg};
 use ratatui::Frame;
@@ -15,7 +16,10 @@ use crate::platform::volumes::CdType;
 use crate::vfs::local::{Drive, DriveColumns, DriveType};
 
 const TITLE: Msg = msg!(ChangeDriveTitle, "Change drive");
-const KEYS: &str = "Del Shift+Del F3 F4 F9";
+const KEYS: &str = "Del Shift+Del F3 F4 F9 Ctrl+L";
+/// The location menu's, and those of a submenu of links.
+const LOCATION_KEYS: &str = "Del Ins F4 F9 Ctrl+L";
+const LINK_KEYS: &str = "Del Ins F4 Ctrl+Up Ctrl+Down";
 /// FAR's `MChangeDriveLabelAbsent`.
 const NO_LABEL: Msg = msg!(ChangeDriveLabelAbsent, "not available");
 
@@ -29,7 +33,7 @@ pub fn draw(
     let all: Vec<Line> = (texts.iter().enumerate())
         .map(|(at, text)| Line {
             label: text,
-            key: "",
+            key: if menu.is_submenu(at) { "\u{25ba}" } else { "" },
             check: None,
             separator: !menu.choosable(at),
             disabled: false,
@@ -44,17 +48,18 @@ pub fn draw(
     let rows = all.len().min(max_rows.max(1));
     let top = crate::app::keep_in_view(&menu.top, menu.selected, all.len(), rows);
     let shown = &all[top.min(all.len())..(top + rows).min(all.len())];
-    // far2l's places have none of the drives' keys yet.
-    let locations = super::drive_locations::are_locations(&menu.drives);
+    let (title, keys) = match &menu.links.submenu {
+        Some(name) => (name.as_str(), LINK_KEYS),
+        None if super::drive_locations::are_locations(&menu.drives) => {
+            (super::drive_locations::TITLE.text(), LOCATION_KEYS)
+        }
+        None => (TITLE.text(), KEYS),
+    };
     let vmenu = vmenu::Menu {
         lines: shown,
         selected: menu.selected - top,
-        title: if locations {
-            super::drive_locations::TITLE.text()
-        } else {
-            TITLE.text()
-        },
-        bottom_title: if locations { "" } else { KEYS },
+        title,
+        bottom_title: keys,
         scroll: Some((top, all.len())),
         shift: 0,
         shift_all: false,
@@ -113,7 +118,7 @@ fn place(area: Rect, panel: Rect, side: Side, box_width: usize, rows: usize) -> 
 }
 
 /// The menu's lines, `&` before each drive letter, bookmark's digit and item hotkey; the bookmarks'
-/// separator "Bookmarks", the plugins' empty.
+/// separator "Bookmarks", the links' "Links", the plugins' empty.
 fn lines(menu: &DriveMenu, numbers: NumberFormat) -> Vec<String> {
     let mut lines = if super::drive_locations::are_locations(&menu.drives) {
         super::drive_locations::lines(&menu.drives, numbers)
@@ -128,6 +133,10 @@ fn lines(menu: &DriveMenu, numbers: NumberFormat) -> Vec<String> {
             &vmenu::escape_ampersands(&bookmark.folder),
             bookmark.hotkey(),
         )
+    }));
+    lines.extend(menu.links.lines.iter().map(|line| match line.link {
+        Some(_) => crate::app::with_hotkey(&vmenu::escape_ampersands(&line.label), line.hotkey),
+        None => line.label.clone(),
     }));
     if !menu.plugins.is_empty() {
         lines.push(String::new());
@@ -354,6 +363,7 @@ mod tests {
             side: Side::Left,
             drives,
             bookmarks: Vec::new(),
+            links: Default::default(),
             plugins: Vec::new(),
             selected: 0,
             columns,

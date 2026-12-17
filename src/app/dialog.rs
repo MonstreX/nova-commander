@@ -66,6 +66,8 @@ pub enum ConfirmAction {
     QuitNotStopping,
     /// The drive menu's questions and its Retry / Cancel: the first button does it, then the menu.
     Drive(DriveAction, MenuPlace),
+    /// A link of the drive menu deleted, or the nearest folder to it gone to; No: the menu back.
+    DriveLink(super::drive::menu::LinkQuestion, MenuPlace),
     /// A message of the drive menu: the menu comes back.
     BackToDriveMenu(MenuPlace),
     /// A message over a dialog: the dialog comes back as it was (a plugin's failure over the copy
@@ -370,6 +372,8 @@ pub enum FormAction {
     Plugin(super::plugins::PluginForm),
     /// F4 in F11's menu or the drive menu: FAR's "Assign plugin hot key" for this item.
     PluginHotkey(Box<super::plugins::HotkeyEdit>),
+    /// A link of the drive menu, new or changed.
+    DriveLink(Box<super::drive::menu::LinkEdit>),
     /// F4 on a place of far2l's location menu: "Assign location hot key" for the place kept as `name`.
     LocationHotkey {
         name: String,

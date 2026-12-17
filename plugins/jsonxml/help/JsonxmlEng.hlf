@@ -1,0 +1,69 @@
+.Language=English,English
+.PluginContents=JSON and XML
+.Options CtrlColorChar=\
+
+@Contents
+$^#JSON and XML#
+ The plugin shows a JSON or XML document as a panel, as an archive is
+shown. It follows JSON Browser by Michael Yutsis (BSD license), its keys
+and its texts; XML is shown the same way.
+
+ JSON's objects and arrays are folders (an array's elements named by their
+index from 0); strings, numbers, #true#, #false# and #null# are files.
+XML's elements are folders, their attributes files #@@name#, their text
+##text and their comments ##comment; an element with text only (or
+nothing) is a file. Repeated names get a number: a JSON key #name (2)#, an
+XML element #item[2]# as XPath writes it. The panel keeps the document's
+order.
+
+ A value is shown in the #Value# column (the medium and full modes,
+#Ctrl+2# and #Ctrl+3#, and the descriptions' ones); a folder shows how many
+entries it has. JSON's syntax is relaxed: comments and a comma before #}#
+or #]# are taken.
+
+ A document opens by #Enter# on a #*.json# or #*.xml# file (and #*.jsonc#,
+#*.geojson#, #*.har#, #*.webmanifest#, #*.xsd#, #*.xsl#, #*.xslt#,
+#*.wsdl#, #*.resx#, #*.xaml#), by #Ctrl+PgDn# on any file that starts as
+JSON or XML, by the ~command line~@Command@ and by #F11# > #JSON or XML
+from the clipboard#. A big document is read with the program's progress
+window; #Esc# stops it. Only the places of its values are kept: they are
+read from the file when shown.
+
+ The panel is read-only. #F3# views a value (a JSON string unescaped,
+XML's text with its references read); #F5# copies values out as files, a
+folder as a folder of them (with objects as files: one file of its text).
+
+  ~Keys~@Keys@
+  ~Command line~@Command@
+
+@Keys
+$^#Keys#
+ #Shift+F7#       Objects, arrays and elements as files, or as folders
+                (JSON Browser's "Objects as files" mode): as files they
+                are viewed and copied as their text.
+
+ #Ctrl+F#         The path of the entry under the cursor to the command
+                line: a JSON pointer (RFC 6901: #~~0# for #~~#, #~~1# for
+                #/#), for XML an XPath (#text()# and #comment()#).
+
+ #Alt+Shift+Ins#  The paths of the selected entries to the clipboard.
+
+ #Ctrl+G#         The value under the cursor to the command line, on one
+                line, at most 1024 characters.
+
+ #F3# on #..#     The folder whole in the viewer, as the document has it.
+
+ #Alt+Shift+F3#   The selected entries in one viewer: for JSON an object
+                of them, for XML each after a comment with its path.
+
+@Command
+$^#Command line#
+ #json:<file>#            The file as a panel (#xml:# is the same; the
+                        format is told by the file's first character).
+ #json:<file>:<pointer>#  The file opened at that place: a folder, or a
+                        value's folder with the cursor on it.
+ #json:clipboard:#        The clipboard's text as a panel; a pointer may
+                        follow too.
+
+ A name without a folder is in the panel's folder; a name with blanks
+may be in quotes.

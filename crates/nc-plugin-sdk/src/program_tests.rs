@@ -85,6 +85,26 @@ pub(crate) unsafe extern "C" fn no_clipboard_picture(
     0
 }
 
+/// The active panel has "here.png" on a disk and "slow.png" being copied, no other.
+pub(crate) unsafe extern "C" fn no_panel_file(
+    _context: *mut c_void,
+    which: u32,
+    name: NcStr,
+    path: *mut NcStr,
+) -> i32 {
+    // SAFETY: the SDK's own text, alive through the call, and a writable place; the path is static.
+    unsafe {
+        match (which, name.as_str()) {
+            (api::WHICH_ACTIVE, "here.png") => {
+                path.write(NcStr::new("/copies/here.png"));
+                api::PANEL_FILE_READY
+            }
+            (api::WHICH_ACTIVE, "slow.png") => api::PANEL_FILE_COPYING,
+            _ => -1,
+        }
+    }
+}
+
 /// The clipboard holds "pasted".
 pub(crate) unsafe extern "C" fn no_paste(_context: *mut c_void, text: *mut NcStr) -> i32 {
     heard("paste".to_string());
@@ -290,6 +310,30 @@ fn the_clipboard_is_read_and_a_text_encoded_by_the_host() {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     assert!(heard.contains(&"paste".to_string()), "{heard:?}");
+}
+
+/// API 22: a panel's file here, being copied, or not to be had.
+#[test]
+fn a_panels_file_is_here_copied_or_lost() {
+    use crate::{PanelFile, Which};
+    let table = host(API_VERSION);
+    let fake = Host {
+        table: &raw const table,
+    };
+    assert_eq!(
+        fake.panel_file(Which::Active, "here.png"),
+        PanelFile::Here("/copies/here.png".into())
+    );
+    assert_eq!(
+        fake.panel_file(Which::Active, "slow.png"),
+        PanelFile::Copying
+    );
+    assert_eq!(fake.panel_file(Which::Active, "no.png"), PanelFile::Lost);
+    assert_eq!(
+        fake.panel_file(Which::Passive, "here.png"),
+        PanelFile::Lost,
+        "the panel asked about"
+    );
 }
 
 /// API 21: a picture handed to the host with its size, pixels and PNG; pixels that are not the size's
