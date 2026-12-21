@@ -25,7 +25,7 @@ const TICKS: i64 = 10_000_000;
 /// The local zone's offset from UTC in seconds at `seconds` after 1970, by the system's rules
 /// (`localtime_r`'s `tm_gmtoff`: summer time where it is in force then); 0 where it cannot tell.
 #[cfg(unix)]
-fn zone_offset(seconds: i64) -> i64 {
+pub fn zone_offset(seconds: i64) -> i64 {
     // 64 bits on the systems the program is built for.
     let moment: libc::time_t = seconds;
     // SAFETY: `tm` is plain data (numbers and a pointer) for which all zeroes is a valid value.
@@ -36,7 +36,7 @@ fn zone_offset(seconds: i64) -> i64 {
 }
 
 #[cfg(not(unix))]
-fn zone_offset(_seconds: i64) -> i64 {
+pub fn zone_offset(_seconds: i64) -> i64 {
     0
 }
 

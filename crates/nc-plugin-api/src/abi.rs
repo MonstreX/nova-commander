@@ -42,6 +42,7 @@ pub const ABI: u64 = layouts!(
     NcEditorAnswer,
     NcEntry,
     NcTimes,
+    NcComing,
     NcPanelInfo,
     NcInfoLine,
     NcPanelKey,

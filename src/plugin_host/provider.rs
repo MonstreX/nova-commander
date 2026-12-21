@@ -16,7 +16,7 @@ use super::calls::Calls;
 use super::ffi::{FileAnswer, FileCall};
 use super::plugin_files;
 use crate::platform::files::{Attributes, FileTimes};
-use crate::vfs::{Entry, PanelLook, Provider, RandomRead, Removal, VfsPath, WriteMode};
+use crate::vfs::{Coming, Entry, PanelLook, Provider, RandomRead, Removal, VfsPath, WriteMode};
 
 /// How often a waiting reading looks whether it was asked to stop.
 const LOOK: Duration = Duration::from_millis(20);
@@ -185,6 +185,10 @@ impl Provider for PluginProvider {
         let file = plugin_files::Random::new(&self.line, path);
         self.stat(path)?;
         Ok(Box::new(file))
+    }
+
+    fn announce(&self, path: &VfsPath, coming: &Coming) -> io::Result<()> {
+        self.line.file(path, FileCall::Coming(*coming)).map(drop)
     }
 
     fn open_write(&self, path: &VfsPath, mode: WriteMode) -> io::Result<Box<dyn io::Write + Send>> {

@@ -1,0 +1,53 @@
+.Language=English,English
+.PluginContents=Phones
+.Options CtrlColorChar=\
+
+@Contents
+$^#Phones#
+ The plugin shows the Android phones connected by USB: the phones, the
+storages of each (its memory, its card), their folders and files.
+
+ #What to do on the phone#
+ 1. Connect it with a cable that carries data, not only power.
+ 2. Unlock its screen.
+ 3. In its notification about USB choose #File transfer# (it may be called MTP
+or "Transferring files").
+
+ #How to open it#
+ The item #Phones# of the drive menu (#Alt+F1#, #Alt+F2#) or of the plugins'
+menu (#F11#), or the command line: #phone:#, #phone:#phone/storage/folder. With
+one phone and one storage the panel opens at the storage.
+
+ #Ctrl+L# tells the phone's model, its version and the free space of its
+storages.
+
+ #What works#
+ #F3#, #F4#, #F5#, #F6#, #F7#, #F8# and the search work as on a disk. A folder with
+thousands of photos may take some seconds to be read; #Esc# stops it.
+
+ #Shift+F6# gives the file or folder under the cursor another name.
+
+ On Linux the desktop may open a phone plugged in by itself. The plugin asks
+whether to close it there: only one program at a time can use a phone.
+
+ A phone takes one file at a time: until a big one is there, only the folders
+read before are shown. A file copied from the phone to itself goes through the
+computer.
+
+ A copy keeps the file's date, but some phones date it by the time of the copy.
+
+ The folder #Android/data# is hidden by Android itself. An entry the phone
+tells nothing of is shown as #(unreadable)#; it is neither copied nor changed.
+
+ #USB debugging (ADB)#
+ A phone with USB debugging on is shown a second time, marked #(ADB)#, when
+Android's program #adb# is on this computer: on the PATH or in Android Studio's
+folder. The plugin starts it when it is needed. The first time the phone asks
+on its screen whether to trust this computer.
+
+ That way is faster, reads and writes at the same time, and besides the phone's
+storages shows its #File system#, as far as Android lets one look.
+
+ One file may be shown in two ways: by both connections, or in the memory and
+in the file system. Moved by one way onto itself by the other, it would be lost:
+the plugin refuses such a move.

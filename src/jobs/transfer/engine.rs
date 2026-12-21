@@ -3,6 +3,7 @@
 
 use std::collections::HashSet;
 use std::io;
+use std::time::SystemTime;
 
 use super::sides::{self, disks};
 use super::texts;
@@ -72,6 +73,8 @@ pub(super) struct Run<'a> {
     pub(super) listed: Option<(VfsPath, Entry)>,
     /// A file next written anew, unasked, into a server's folder this copy made ([`Run::child`]).
     pub(super) fresh: Option<VfsPath>,
+    /// The file at hand as its entry tells it: its size and its last write time.
+    pub(super) at_hand: (u64, Option<SystemTime>),
     pub(super) report: Report,
 }
 
@@ -100,6 +103,7 @@ pub fn run(request: &Request, host: &mut dyn Host) -> Report {
         partial: None,
         listed: None,
         fresh: None,
+        at_hand: (0, None),
         report: Report::default(),
     };
     if !request.retrying.is_empty() {

@@ -323,11 +323,12 @@ fn listed_modules(process: HANDLE) -> Vec<Module> {
     }
     handles
         .iter()
-        .map(|module| module_of(process, *module))
+        .filter_map(|module| module_of(process, *module))
         .collect()
 }
 
-fn module_of(process: HANDLE, module: HMODULE) -> Module {
+/// `None` for a module let go since it was listed: it has neither a place nor a file any more.
+fn module_of(process: HANDLE, module: HMODULE) -> Option<Module> {
     let mut info = MODULEINFO {
         lpBaseOfDll: std::ptr::null_mut(),
         SizeOfImage: 0,
@@ -335,17 +336,19 @@ fn module_of(process: HANDLE, module: HMODULE) -> Module {
     };
     let size = u32::try_from(size_of::<MODULEINFO>()).unwrap_or(0);
     // SAFETY: the process is open; the module is one it listed; the answer goes to a local.
-    unsafe { GetModuleInformation(process, module, &raw mut info, size) };
+    if unsafe { GetModuleInformation(process, module, &raw mut info, size) } == 0 {
+        return None;
+    }
     let mut name = vec![0u16; 32 * 1024];
     let capacity = u32::try_from(name.len()).unwrap_or(u32::MAX);
     // SAFETY: as above; the buffer holds `capacity` units.
     let length = unsafe { GetModuleFileNameExW(process, module, name.as_mut_ptr(), capacity) };
     let length = usize::try_from(length).unwrap_or(0).min(name.len());
-    Module {
+    Some(Module {
         base: info.lpBaseOfDll as u64,
         size: info.SizeOfImage,
         path: String::from_utf16_lossy(&name[..length]),
-    }
+    })
 }
 
 #[cfg(test)]

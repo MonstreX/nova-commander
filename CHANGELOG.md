@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.0-alpha.21 - 2026-12-21
+
+- **New plugin `phones`**: an Android phone plugged in by USB as a panel, on Windows and Linux - its
+  storages with their free room, folders and files. Open it from the drive menu, F11 or `phone:` on the
+  command line; with one phone and one storage it opens at the storage. F3, F4 and the quick view work
+  on its files; F5 / F6 copy and move both ways with the files' dates, over what is there safely (a
+  whole copy first); F7, F8 and Shift+F6 work on the phone. The phone must be set to "File transfer".
+- **The same phone over ADB**: with USB debugging on and Android's `adb` installed, the phone is shown
+  a second time, marked "(ADB)" - faster, reading and writing at once, and its file system as far as
+  Android lets one look.
+- On Linux a phone the desktop opened first (GNOME, KDE) is taken over once you agree; any other
+  program that holds it is named.
+- Plugins: API 23 - a copy tells a plugin's panel a file's size, date and origin before it is written.
+
 ## 0.1.0-alpha.20 - 2026-12-17
 
 - **Pictures from archives**: F3 and the quick view (Ctrl+Q) on a picture inside an archive show it as

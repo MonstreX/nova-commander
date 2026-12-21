@@ -123,6 +123,15 @@ impl Plugin for Store {
         Ok(())
     }
 
+    fn coming(&mut self, instance: &str, path: &str, coming: &crate::Coming) -> Result<(), Error> {
+        if path == "/refused" {
+            return Err(Error::new(ErrorKind::Denied, "no place for it"));
+        }
+        self.heard
+            .push(format!("coming {instance} {path} {coming:?}"));
+        Ok(())
+    }
+
     fn set_times(&mut self, instance: &str, path: &str, times: &crate::Times) -> Result<(), Error> {
         self.heard
             .push(format!("times {instance} {path} {times:?}"));
@@ -479,6 +488,56 @@ fn what_a_file_put_in_keeps_reaches_the_plugin_as_given() {
         );
         assert_eq!(code, ERROR_UNSUPPORTED, "keeps none by default");
         assert_eq!(failure(lister), "/x keeps no times");
+        (lister.release)(lister.state);
+        (table.release)(table.state);
+    }
+}
+
+#[test]
+fn what_is_known_of_a_coming_file_reaches_the_plugin() {
+    use std::time::{Duration, UNIX_EPOCH};
+
+    use crate::Coming;
+    use crate::api::{COMING_FROM_PANEL, ERROR_DENIED, NcComing, SIZE_NONE, TIME_NONE};
+
+    let host = host(API_VERSION);
+    let lister = table::<Lister>(&host);
+    let table = table::<Store>(&host);
+    let told = |table: &NcPlugin, path: &str, coming: *const NcComing| {
+        // SAFETY: the table's own state, one call at a time; what is told lives through the call.
+        unsafe { (table.coming)(table.state, NcStr::new("i"), NcStr::new(path), coming) }
+    };
+    let known = NcComing {
+        size: 5,
+        modified: 2_000,
+        flags: COMING_FROM_PANEL,
+    };
+    assert_eq!(told(table, "/a.txt", &raw const known), 0);
+    let expected = Coming {
+        size: Some(5),
+        modified: Some(UNIX_EPOCH + Duration::from_secs(2)),
+        from_panel: true,
+    };
+    let heard = format!("coming i /a.txt {expected:?}");
+    assert_eq!(store(table).heard.last(), Some(&heard));
+    let unknown = NcComing {
+        size: SIZE_NONE,
+        modified: TIME_NONE,
+        flags: 0,
+    };
+    assert_eq!(told(table, "/a.txt", &raw const unknown), 0);
+    let heard = format!("coming i /a.txt {:?}", Coming::default());
+    assert_eq!(store(table).heard.last(), Some(&heard), "nothing known");
+    assert_eq!(told(table, "/refused", &raw const known), ERROR_DENIED);
+    assert_eq!(failure(table), "no place for it");
+    assert_eq!(told(table, "/x", std::ptr::null()), ERROR_UNSUPPORTED);
+    assert_eq!(
+        told(lister, "/x", &raw const known),
+        0,
+        "nothing is done with it by default"
+    );
+    // SAFETY: each released once, at the end.
+    unsafe {
         (lister.release)(lister.state);
         (table.release)(table.state);
     }

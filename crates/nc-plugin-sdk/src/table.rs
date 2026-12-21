@@ -102,6 +102,7 @@ pub unsafe fn entry<P: Plugin>(host: *const NcHost) -> *const NcPlugin {
         transfer_settings: transfer::transfer_settings::<P>,
         checksum: transfer::checksum::<P>,
         view: crate::view::view::<P>,
+        coming: files::coming::<P>,
     }));
     let state = Box::into_raw(Box::new(State {
         table,

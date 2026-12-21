@@ -102,6 +102,21 @@ impl NcTimes {
     };
 }
 
+/// A file about to be written into a plugin's panel ([`NcPlugin::coming`](crate::NcPlugin::coming), API 23):
+/// what a target that must know it beforehand (a phone) is told. Its size as its source has it now
+/// ([`SIZE_NONE`]: not known, as of a file written as text), its last write time ([`TIME_NONE`]: not to be
+/// kept) and `COMING_*` flags.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct NcComing {
+    pub size: u64,
+    pub modified: i64,
+    pub flags: u32,
+}
+
+/// [`NcComing::flags`]: its source is read from a panel of the same plugin while it is written.
+pub const COMING_FROM_PANEL: u32 = 1;
+
 /// What a plugin's panel shows besides its entries.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]

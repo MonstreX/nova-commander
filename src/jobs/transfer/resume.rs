@@ -69,6 +69,9 @@ impl Run<'_> {
         let limit = self.server().map_or(0, |settings| settings.speed_limit);
         let inner = read_from(source, had)?;
         let mut input = shaping::shaped(inner, None, limit, self.host.stop_flag());
+        if mode == WriteMode::New {
+            self.announce(source, part)?;
+        }
         let mut output = provider_for(part)?.open_write(part, mode)?;
         let result = self.pump(&mut input, &mut output, had);
         drop(output);

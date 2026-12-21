@@ -1,0 +1,24 @@
+[package]
+name = "phones"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Phones: Android phones connected by USB on a panel, their storages browsed and copied (after far2l's MTP plugin)"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# A phone of folders for the live stands (`NC_VIRTUAL_PHONE`); never in a shipped build.
+virtual-phone = ["mtp-rs/virtual-device"]
+
+[dependencies]
+nc-plugin-sdk = { path = "../../crates/nc-plugin-sdk" }
+# MTP (ADR-0043): Windows' own driver (WPD) there, USB on Linux, no C library. Exact: it is young and
+# changes its calls often. Only `src/mtp.rs` names it.
+mtp-rs = "=0.43.1"
+
+[dev-dependencies]
+mtp-rs = { version = "=0.43.1", features = ["virtual-device"] }
+tempfile = "3.27.0"

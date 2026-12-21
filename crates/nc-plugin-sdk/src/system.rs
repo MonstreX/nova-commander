@@ -96,6 +96,12 @@ mod waited;
 #[cfg(windows)]
 pub use waited::{Waited, keep_library_loaded, waited};
 
+#[cfg(unix)]
+mod keep;
+
+#[cfg(unix)]
+pub use keep::keep_library_loaded;
+
 #[cfg(windows)]
 pub use services::{Service, services_by_process};
 
@@ -107,7 +113,7 @@ mod time;
 #[path = "system_time_other.rs"]
 mod time;
 
-pub use time::{LocalTime, dos_time_of, dos_time_ticks, local_time, now_ticks};
+pub use time::{LocalTime, dos_time_of, dos_time_ticks, local_time, now_ticks, zone_offset};
 
 /// Secrets kept for the user: Windows' DPAPI; elsewhere far2l's NetRocks' obfuscation.
 #[cfg(windows)]

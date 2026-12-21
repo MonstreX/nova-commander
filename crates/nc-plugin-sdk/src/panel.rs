@@ -144,6 +144,27 @@ impl Times {
     }
 }
 
+/// A file about to be written into its panel ([`Plugin::coming`](crate::Plugin::coming)).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Coming {
+    /// Its size as its source has it now; `None`: not known.
+    pub size: Option<u64>,
+    /// The last write time it is to have; `None`: not to be kept.
+    pub modified: Option<SystemTime>,
+    /// Its source is read from a panel of this plugin while it is written.
+    pub from_panel: bool,
+}
+
+impl Coming {
+    pub(crate) fn of(raw: &crate::api::NcComing) -> Self {
+        Self {
+            size: (raw.size != crate::api::SIZE_NONE).then_some(raw.size),
+            modified: time(raw.modified),
+            from_panel: raw.flags & crate::api::COMING_FROM_PANEL != 0,
+        }
+    }
+}
+
 /// How a panel is shown and filled (FAR's `OPIF_*`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct PanelFlags {

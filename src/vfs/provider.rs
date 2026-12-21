@@ -7,6 +7,7 @@
 use std::io::{self, Read, Write};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, PoisonError, RwLock};
+use std::time::SystemTime;
 
 use super::local::LocalProvider;
 use super::{Entry, PanelLook, VfsPath};
@@ -58,6 +59,12 @@ pub trait Provider: Send + Sync {
     /// programs may go on writing, renaming or deleting it meanwhile.
     fn open_random(&self, path: &VfsPath) -> io::Result<Box<dyn RandomRead>> {
         Err(unsupported(format!("{path} cannot be read")))
+    }
+
+    /// `path` is about to be written anew by a copy: `coming` told before its `open_write`, for a target
+    /// that must know it beforehand (a phone, ADR-0043). A failure is the copy's, nothing written.
+    fn announce(&self, _path: &VfsPath, _coming: &Coming) -> io::Result<()> {
+        Ok(())
     }
 
     /// Writes a file: a new one (never over an existing object: `AlreadyExists`), or onto the end of one
@@ -117,6 +124,17 @@ pub trait Provider: Send + Sync {
 
 fn unsupported(message: String) -> io::Error {
     io::Error::new(io::ErrorKind::Unsupported, message)
+}
+
+/// What a copy knows of a file it is about to write ([`Provider::announce`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Coming {
+    /// `None`: not known (written as text, its lines' ends change it).
+    pub size: Option<u64>,
+    /// The last write time it is to have; `None`: not to be kept.
+    pub modified: Option<SystemTime>,
+    /// Its source is read from the same plugin's panel while it is written.
+    pub from_panel: bool,
 }
 
 /// How [`Provider::open_write`] writes.

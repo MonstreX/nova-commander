@@ -5,17 +5,17 @@ use std::io;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use nc_plugin_api::{
-    ENTRY_DIR, ENTRY_HIDDEN, ENTRY_READ_ONLY, ENTRY_SYSTEM, ERROR_DENIED, ERROR_EXISTS,
-    ERROR_NOT_FOUND, ERROR_UNSUPPORTED, MODE_ALIGN_EXTENSIONS, MODE_CASE_CONVERSION,
-    MODE_DETAILED_STATUS, MODE_FULL_SCREEN, NcEntry, NcPanelInfo, NcPanelMode, NcStr, NcTimes,
-    PANEL_NAMES_ONLY, PANEL_PRESERVE_CASE, PANEL_RIGHT_ALIGN_NAMES, PANEL_TAKES_PATHS, REMOVE_FILE,
-    REMOVE_FOLDER, RIGHTS_GIVEN, SIZE_NONE, TIME_NONE, WRITE_ABORT, WRITE_APPEND, WRITE_END,
-    WRITE_NEW,
+    COMING_FROM_PANEL, ENTRY_DIR, ENTRY_HIDDEN, ENTRY_READ_ONLY, ENTRY_SYSTEM, ERROR_DENIED,
+    ERROR_EXISTS, ERROR_NOT_FOUND, ERROR_UNSUPPORTED, MODE_ALIGN_EXTENSIONS, MODE_CASE_CONVERSION,
+    MODE_DETAILED_STATUS, MODE_FULL_SCREEN, NcComing, NcEntry, NcPanelInfo, NcPanelMode, NcStr,
+    NcTimes, PANEL_NAMES_ONLY, PANEL_PRESERVE_CASE, PANEL_RIGHT_ALIGN_NAMES, PANEL_TAKES_PATHS,
+    REMOVE_FILE, REMOVE_FOLDER, RIGHTS_GIVEN, SIZE_NONE, TIME_NONE, WRITE_ABORT, WRITE_APPEND,
+    WRITE_END, WRITE_NEW,
 };
 
 use super::{Loaded, text};
 use crate::platform::files::{Attributes, FileTimes};
-use crate::vfs::{Entry, EntryTexts, InfoLine, PanelKey, PanelLook, PanelMode};
+use crate::vfs::{Coming, Entry, EntryTexts, InfoLine, PanelKey, PanelLook, PanelMode};
 
 /// The most entries a folder of a plugin's panel gives; more are not read.
 const MOST_ENTRIES: usize = 10_000_000;
@@ -47,6 +47,8 @@ pub enum FileCall {
         append: bool,
         data: Vec<u8>,
     },
+    /// It is about to be written anew (API 23).
+    Coming(Coming),
     /// No more is written to it: whole (API 9's `WRITE_END`).
     End,
     /// No more is written to it: its copy failed or stopped (API 9's `WRITE_ABORT`).
@@ -227,6 +229,11 @@ impl Loaded {
             },
             // SAFETY: as above.
             FileCall::MakeDir => unsafe { (table.make_dir)(state, instance, path) },
+            FileCall::Coming(coming) => {
+                let raw = raw_coming(&coming);
+                // SAFETY: as above; what is told lives through the call.
+                unsafe { (table.coming)(state, instance, path, &raw const raw) }
+            }
             FileCall::Rename { to, replace } => {
                 // The new name as the plugin knows it, as the old one (review A4).
                 let to = crate::plugin_host::names::plain(&to);
@@ -505,6 +512,18 @@ pub(super) fn raw_times(
         flags_given: u32::from(attributes.is_some()),
         attributes: attributes.map_or(0, Attributes::windows_flags),
         rights: rights.map_or(0, |rights| u32::from(rights & 0o7777) | RIGHTS_GIVEN),
+    }
+}
+
+/// What is told of a file about to be written.
+fn raw_coming(coming: &Coming) -> NcComing {
+    NcComing {
+        size: coming.size.unwrap_or(SIZE_NONE),
+        modified: millis(coming.modified),
+        flags: match coming.from_panel {
+            true => COMING_FROM_PANEL,
+            false => 0,
+        },
     }
 }
 

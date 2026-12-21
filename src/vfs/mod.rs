@@ -24,7 +24,7 @@ pub use mask::{FileMask, matches_prefix};
 pub use opener::{FileOpener, OpenedFile};
 pub use path::{SLASH_STAND_IN, VfsPath, last_name};
 pub use provider::{
-    Capabilities, Provider, RandomRead, Removal, Watch, WriteMode, provider_for, register,
+    Capabilities, Coming, Provider, RandomRead, Removal, Watch, WriteMode, provider_for, register,
     unregister,
 };
 #[cfg(test)]

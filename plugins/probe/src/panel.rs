@@ -371,6 +371,21 @@ impl Panels {
     }
 }
 
+/// What the probe logs of a file about to be written: its size, the seconds of its date.
+pub fn told(instance: &str, path: &str, coming: &nc_plugin_sdk::Coming) -> String {
+    let size = coming.size.map_or("?".to_string(), |size| size.to_string());
+    let date = coming
+        .modified
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or("none".to_string(), |since| since.as_secs().to_string());
+    let from = if coming.from_panel {
+        " from a panel"
+    } else {
+        ""
+    };
+    format!("coming {instance}:{path} of {size} at {date}{from}")
+}
+
 /// `node` put at `path`: its folder there, no entry of that name.
 fn make(tree: &mut BTreeMap<String, Node>, path: &str, node: Node) -> Result<(), Error> {
     if !tree.get(parent(path)).is_some_and(|node| node.folder) {

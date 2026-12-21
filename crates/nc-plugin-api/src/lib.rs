@@ -68,8 +68,9 @@ pub use window::*;
 /// ([`VIEW_DRAWN_MORE`]); 21 (ADR-0038 §10-11, U10): a picture on the clipboard
 /// ([`NcHost::clipboard_picture`]) and over the whole monitor ([`GRAPHICS_SCREEN`],
 /// [`NcWindowEvent::screen_width`]); 22 (ADR-0038 §12, U13a): a file of a plugin's panel copied to
-/// the disk for the window of the plugin that asks ([`NcHost::panel_file`]).
-pub const API_VERSION: u32 = 22;
+/// the disk for the window of the plugin that asks ([`NcHost::panel_file`]); 23 (ADR-0043, U14a): a
+/// file's size and date told before it is written ([`NcPlugin::coming`], [`NcComing`]).
+pub const API_VERSION: u32 = 23;
 
 /// The name of the function a plugin library exports: [`EntryFn`].
 pub const ENTRY: &str = "nc_plugin_entry";

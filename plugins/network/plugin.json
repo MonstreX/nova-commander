@@ -1,7 +1,7 @@
 {
   "name": "network",
   "version": "0.1.0",
-  "api": 22,
+  "api": 23,
   "library": "network",
   "systems": ["windows"]
 }

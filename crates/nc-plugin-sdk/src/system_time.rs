@@ -86,6 +86,33 @@ pub fn local_time(ticks: i64) -> Option<LocalTime> {
     })
 }
 
+/// The local zone's offset from UTC in seconds at `seconds` after 1970, summer time where it was in force
+/// then; 0 where the system cannot tell.
+pub fn zone_offset(seconds: i64) -> i64 {
+    use windows_sys::Win32::System::Time::SystemTimeToFileTime;
+    const TICKS: i64 = 10_000_000;
+    const EPOCH_1601: i64 = 11_644_473_600;
+    let Some(ticks) = (seconds.checked_add(EPOCH_1601)).and_then(|all| all.checked_mul(TICKS))
+    else {
+        return 0;
+    };
+    let utc_file = file_time(ticks);
+    let (mut utc, mut local) = (SYSTEMTIME::default(), SYSTEMTIME::default());
+    let mut local_file = FILETIME::default();
+    // SAFETY: every structure is a local; the current time zone (null).
+    let told = unsafe {
+        FileTimeToSystemTime(&raw const utc_file, &raw mut utc) != 0
+            && SystemTimeToTzSpecificLocalTime(std::ptr::null(), &raw const utc, &raw mut local)
+                != 0
+            && SystemTimeToFileTime(&raw const local, &raw mut local_file) != 0
+    };
+    if !told {
+        return 0;
+    }
+    let local = (u64::from(local_file.dwHighDateTime) << 32) | u64::from(local_file.dwLowDateTime);
+    (local.cast_signed() - ticks).div_euclid(TICKS)
+}
+
 /// A local date and time (an archive's MS-DOS time: `year` from 1980, `second` even) as a moment in 100 ns
 /// units since 1601 (UTC), as 7-Zip reads it (`DosTime_To_FileTime`, then `LocalFileTimeToFileTime`: the
 /// zone's bias now); `None` for a date the system cannot convert.

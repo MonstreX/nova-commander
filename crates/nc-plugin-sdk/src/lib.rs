@@ -49,8 +49,8 @@ pub use lang::{Msg, counted, plural};
 pub use open::{CodePage, OpenHow};
 pub use own_ops::HostFileDone;
 pub use panel::{
-    Attributes, Error, ErrorKind, FileEntry, InfoLine, PanelFlags, PanelMode, SortBy, Times,
-    WriteMode,
+    Attributes, Coming, Error, ErrorKind, FileEntry, InfoLine, PanelFlags, PanelMode, SortBy,
+    Times, WriteMode,
 };
 pub use panels::{PanelFile, PanelItem, PanelKind, PanelState, Which};
 pub use program::{Screen, Synchro, Transfer};
@@ -381,6 +381,13 @@ pub trait Plugin: 'static {
         _buffer: &mut [u8],
     ) -> Result<usize, Error> {
         Err(unsupported(format!("{path} cannot be read")))
+    }
+
+    /// The file `path` is about to be written anew by a copy (API 23): its size and date, told before the
+    /// `New` of it to a plugin whose target must know them beforehand (a phone). A failure is the copy's.
+    /// A file may come without it. By default nothing is done with them.
+    fn coming(&mut self, _instance: &str, _path: &str, _coming: &Coming) -> Result<(), Error> {
+        Ok(())
     }
 
     /// `data` written to the file `path`: `New` makes it (never over an existing entry: `Exists`),

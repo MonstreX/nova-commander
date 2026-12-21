@@ -6,10 +6,10 @@ use std::ffi::c_void;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use crate::api::{
-    ERROR_OTHER, ERROR_UNSUPPORTED, NcEntry, NcStr, NcTimes, REMOVE_FILE, REMOVE_FOLDER,
+    ERROR_OTHER, ERROR_UNSUPPORTED, NcComing, NcEntry, NcStr, NcTimes, REMOVE_FILE, REMOVE_FOLDER,
     WRITE_ABORT, WRITE_APPEND, WRITE_END, WRITE_NEW,
 };
-use crate::panel::{Error, Times, WriteMode, host_text, raw_entry};
+use crate::panel::{Coming, Error, Times, WriteMode, host_text, raw_entry};
 use crate::{Plugin, State, panic_text, state};
 
 /// A call's result as the ABI's code: 0, or the failure's kind with its text kept for `last_error`.
@@ -210,6 +210,28 @@ pub(crate) unsafe extern "C" fn set_times<P: Plugin>(
     code(
         state,
         |plugin| plugin.set_times(instance, path, &times),
+        |_, ()| {},
+    )
+}
+
+pub(crate) unsafe extern "C" fn coming<P: Plugin>(
+    raw: *mut c_void,
+    instance: NcStr,
+    path: NcStr,
+    coming: *const NcComing,
+) -> i32 {
+    // SAFETY: the host passes back the state of this table.
+    let state = unsafe { state::<P>(raw) };
+    // SAFETY: the host's texts live through the call.
+    let (instance, path) = unsafe { (host_text(instance), host_text(path)) };
+    if coming.is_null() {
+        return refuse(state, format!("Nothing told of {path}"));
+    }
+    // SAFETY: the host's, alive through the call.
+    let coming = Coming::of(unsafe { &*coming });
+    code(
+        state,
+        |plugin| plugin.coming(instance, path, &coming),
         |_, ()| {},
     )
 }

@@ -282,6 +282,15 @@ pub struct NcPlugin {
         cells: *mut NcCell,
         pixels: *mut NcViewPixels,
     ) -> i32,
+    /// The file `path` is about to be written anew into the panel `instance` by a copy (API 23): `*coming`
+    /// tells its size and date, before the `WRITE_NEW` of it. Not a must: a file of no known copy comes
+    /// without it. A failure is the copy's, nothing written.
+    pub coming: unsafe extern "C" fn(
+        state: *mut c_void,
+        instance: NcStr,
+        path: NcStr,
+        coming: *const NcComing,
+    ) -> i32,
 }
 
 /// [`NcPlugin::write`]'s modes.

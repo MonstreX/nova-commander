@@ -109,15 +109,24 @@ impl Run<'_> {
         let Some(settings) = self.server() else {
             return Ok(inner);
         };
+        let text = self
+            .written_as_text(source, destination)
+            .then(|| TextMode::new(destination.as_local().is_some()));
+        let limit = if paced { settings.speed_limit } else { 0 };
+        Ok(shaping::shaped(inner, text, limit, self.host.stop_flag()))
+    }
+
+    /// Whether the copy of `source` at `destination` is written as text: its size is not its source's.
+    pub(super) fn written_as_text(&self, source: &VfsPath, destination: &VfsPath) -> bool {
+        let Some(settings) = self.server() else {
+            return false;
+        };
         let download = destination.as_local().is_some();
         // Between a disk and a server only: a server's copy to a server keeps its bytes, as WinSCP's;
         // and only where the disk's lines end otherwise than a server's (Windows' CR/LF): a Linux disk's
         // LF is the server's already (far2l's).
         let one_side_local = download != source.as_local().is_some();
-        let text = (one_side_local && DISK_LINES_DIFFER && goes_as_text(settings, source))
-            .then(|| TextMode::new(download));
-        let limit = if paced { settings.speed_limit } else { 0 };
-        Ok(shaping::shaped(inner, text, limit, self.host.stop_flag()))
+        one_side_local && DISK_LINES_DIFFER && goes_as_text(settings, source)
     }
 
     /// Whether a copy keeps its source's last write time (the settings' "Preserve timestamp").

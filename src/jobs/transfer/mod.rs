@@ -15,6 +15,7 @@
 //! Either end may be behind a provider (ADR-0013 §6): both on a disk, the OS copies and renames as
 //! before; otherwise the file streams in chunks, and the same rules hold.
 
+mod coming;
 mod elevate;
 mod engine;
 mod existing;

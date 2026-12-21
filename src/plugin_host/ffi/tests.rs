@@ -277,7 +277,17 @@ fn table(version: u32, size: usize) -> NcPlugin {
         transfer_settings: no_transfer_settings,
         checksum: no_checksum,
         view: no_view,
+        coming: no_coming,
     }
+}
+
+unsafe extern "C" fn no_coming(
+    _state: *mut c_void,
+    _instance: NcStr,
+    _path: NcStr,
+    _coming: *const nc_plugin_api::NcComing,
+) -> i32 {
+    0
 }
 
 unsafe extern "C" fn no_language(_state: *mut c_void) {}

@@ -95,15 +95,20 @@ fn within_a_panel_that_renames_nothing_each_file_replaces_its_target_through_a_w
     // A source in the same panel might be its target under another name: never removed before a
     // whole copy of it is there (each under a temporary name, then written in its place).
     assert_eq!(told.matches("made file").count() - before, 4, "{told}");
-    // Its end told (API 9) is no making nor removing: counted on its own.
-    let ended = (told.lines())
-        .filter(|line| line.contains("ended file") && line.contains(".nc-tmp"))
-        .count();
+    // What is told before it (API 23) and its end (API 9) are no making nor removing: counted on their
+    // own.
+    let temporary = |what: &str| {
+        (told.lines())
+            .filter(|line| line.contains(what) && line.contains(".nc-tmp"))
+            .count()
+    };
+    let (coming, ended) = (temporary("coming "), temporary("ended file"));
     assert_eq!(
-        told.matches(".nc-tmp").count() - ended,
+        told.matches(".nc-tmp").count() - coming - ended,
         4,
         "made and removed twice: {told}"
     );
+    assert_eq!(coming, 2, "each temporary file told of before: {told}");
     assert_eq!(ended, 2, "each temporary file's end told: {told}");
     assert!(
         read(&panel.join("readme.txt")) == b"Hello probe!",

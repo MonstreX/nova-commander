@@ -40,8 +40,8 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use nc_plugin_sdk::{
-    Controls, Dialog, DialogEvent, DialogItem, Error, FileEntry, Host, Info, Menu, MenuItem,
-    Message, PanelMode, Plugin, WriteMode, export_plugin,
+    Coming, Controls, Dialog, DialogEvent, DialogItem, Error, FileEntry, Host, Info, Menu,
+    MenuItem, Message, PanelMode, Plugin, WriteMode, export_plugin,
 };
 
 mod editor;
@@ -488,6 +488,11 @@ impl Plugin for Probe {
         if mode == WriteMode::New {
             self.host.log(&format!("made file {instance}:{path}"));
         }
+        Ok(())
+    }
+
+    fn coming(&mut self, instance: &str, path: &str, coming: &Coming) -> Result<(), Error> {
+        self.host.log(&panel::told(instance, path, coming));
         Ok(())
     }
 

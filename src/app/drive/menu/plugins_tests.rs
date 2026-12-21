@@ -175,7 +175,7 @@ mod with_the_probe {
     use crate::plugin_host::tests::{install_probe, load as load_plugins};
 
     fn manifest(name: &str) -> String {
-        format!(r#"{{"name": "{name}", "version": "0.1.0", "api": 22, "library": "probe"}}"#)
+        format!(r#"{{"name": "{name}", "version": "0.1.0", "api": 23, "library": "probe"}}"#)
     }
 
     /// Plugins `one` and `two` (folders `a` and `b`) with their drive menu items.

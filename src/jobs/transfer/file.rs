@@ -26,6 +26,7 @@ enum Done {
 impl Run<'_> {
     pub(super) fn file(&mut self, source: &VfsPath, destination: &VfsPath, entry: &Entry) -> Flow {
         let size = entry.size;
+        self.at_hand = (size, entry.modified);
         let looked = if self.fresh_target(destination) {
             Err(io::ErrorKind::NotFound.into())
         } else {
@@ -183,6 +184,7 @@ impl Run<'_> {
         }
         let mut input = self.open_source(source, path, true)?;
         let target = provider_for(path)?;
+        self.announce(source, path)?;
         let mut output = target.open_write(path, WriteMode::New)?;
         let result = self.pump(&mut input, &mut output, 0);
         drop(output);

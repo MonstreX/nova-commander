@@ -50,6 +50,20 @@ fn the_zone_is_the_systems() {
     assert_eq!(hour, (12 + seconds / 3_600).rem_euclid(24), "{local:?}");
 }
 
+/// The offset at a moment is what its local time is ahead of UTC, on the moment's own day.
+#[test]
+fn the_zones_offset_is_the_local_times() {
+    for moment in [961_070_400_i64, 976_881_600] {
+        let offset = zone_offset(moment);
+        assert!(offset.abs() <= 14 * 3_600, "{offset}");
+        let local = local_time((moment + 11_644_473_600) * 10_000_000).expect("converts");
+        let days = (moment + offset).div_euclid(86_400) - moment.div_euclid(86_400);
+        let day = i64::from(local.day) - 15;
+        assert_eq!(day, days, "{offset}: {local:?}");
+    }
+    assert_eq!(zone_offset(i64::MAX), 0);
+}
+
 /// A moment written as an MS-DOS time reads back as that moment: the zone's bias both ways.
 #[test]
 fn a_dos_time_written_reads_back() {
