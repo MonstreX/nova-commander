@@ -13,7 +13,8 @@ fn load(pairs: &[(&str, &str)]) -> Config {
 fn the_defaults_are_picture_views() {
     let config = load(&[]);
     assert!(config.hook_enter);
-    assert!(!config.hook_view);
+    // F3 is the pictures' at first, unlike PictureView (U15a).
+    assert!(config.hook_view);
     assert!(config.hook_quick);
     assert_eq!(config.prefix, "pic");
     assert!(config.is_ignored(Path::new("a.ZIP")));
@@ -26,13 +27,13 @@ fn the_defaults_are_picture_views() {
 fn the_settings_are_read_by_their_names() {
     let config = load(&[
         ("HookArc", "0"),
-        ("HookView", "1"),
+        ("HookView", "0"),
         ("HookQuickView", "0"),
         ("Prefix", " img: "),
         ("IgnoredExtList", "*.Raw; .psd ,"),
     ]);
     assert!(!config.hook_enter);
-    assert!(config.hook_view);
+    assert!(!config.hook_view);
     assert!(!config.hook_quick);
     assert_eq!(config.prefix, "img");
     assert_eq!(config.ignored, vec!["raw".to_string(), "psd".to_string()]);

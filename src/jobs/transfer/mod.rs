@@ -64,6 +64,8 @@ mod tests_retry;
 #[cfg(test)]
 mod tests_smart_links;
 #[cfg(test)]
+mod tests_totals;
+#[cfg(test)]
 mod tests_verify;
 #[cfg(test)]
 mod tests_vfs;

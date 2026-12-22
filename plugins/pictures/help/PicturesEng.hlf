@@ -19,8 +19,8 @@ above the other, in their own colours (24 bits). It is decoded in the
 background; meanwhile the window says so and #Esc# closes it. The picture
 after it in the panel is decoded ahead, so the next one comes at once.
 
- A picture opens by #Enter# or #Ctrl+PgDn# on its file, by #F3# when the
-setting says so (#Ctrl+Shift+F3# is always the program's viewer), by #F11# >
+ A picture opens by #Enter# or #Ctrl+PgDn# on its file, by #F3# unless the
+setting says no (#Ctrl+Shift+F3# is always the program's viewer), by #F11# >
 #Pictures# on the file under the cursor, or by the command line's
 #pic:<file># (a relative name from the panel's folder). The quick view
 (#Ctrl+Q#) shows it fitted in the panel with three lines about it.
@@ -108,7 +108,7 @@ window, opens a menu of PictureView's tabs; each opens its page.
  #Main#
  #Process actions, prefix# - the command line's prefix (#pic#), and where
 the plugin comes in: #Enter archive# (Enter and Ctrl+PgDn on a file),
-#QuickView#, #View# (F3, off by default).
+#QuickView#, #View# (F3, on by default).
  #Advance decoding of neighbor images# - the next picture decoded ahead.
  #Fullscreen on startup# - no title line when the window opens.
  #Loop jumping# - past the last picture the first, before the first the

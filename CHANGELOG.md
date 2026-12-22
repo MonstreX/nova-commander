@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.0-alpha.22 - 2026-12-22
+
+- **Photos straight from a phone**: Enter or F3 on a picture on a phone's panel opens it in the
+  pictures' window, and PgDn / PgUp page through the folder's other pictures.
+- **Enter on a file of a phone or a server** opens it as on a disk: the file is copied to a temporary
+  folder, then opened by its association, a plugin (an archive as a panel) or the system. Before,
+  Enter did nothing there.
+- **F3 on a picture shows the picture** from the start, on disks too; Ctrl+Shift+F3 opens the viewer
+  as before, and the pictures plugin's "View" setting turns it off.
+- Fixed: moving a folder within one disk could stop at "Access denied" and go through on Retry. The
+  program was counting the folder's files while moving it; such a move counts nothing now, as in FAR.
+
 ## 0.1.0-alpha.21 - 2026-12-21
 
 - **New plugin `phones`**: an Android phone plugged in by USB as a panel, on Windows and Linux - its

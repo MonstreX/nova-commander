@@ -407,8 +407,9 @@ impl App {
 
     /// Enter on a file: run programs on the user screen, open other files with their association.
     pub(super) fn open_current_file(&mut self) {
-        // A plugin's file it writes out: its copy first (FAR's `ProcessEnter` with `PluginMode`).
-        if self.get_to_open(false) {
+        // A plugin's file it writes out, or one the program copies (a phone's, a server's): its copy
+        // first (FAR's `ProcessEnter` with `PluginMode`).
+        if self.get_to_open(false) || self.copy_to_open(false) {
             return;
         }
         // The file's association for Enter first (FAR's `ProcessLocalFileTypes`), then a plugin of its
@@ -465,7 +466,7 @@ impl App {
     /// `OpenFilePlugin` with `OFP_ALTERNATIVE`: an archive by its contents, S6.1a); nothing more when no
     /// plugin takes it, as in FAR.
     pub(super) fn open_current_file_alt(&mut self) {
-        if self.get_to_open(true) {
+        if self.get_to_open(true) || self.copy_to_open(true) {
             return;
         }
         if !self.open_by_association(super::associations::AssocMode::AltExecute) {

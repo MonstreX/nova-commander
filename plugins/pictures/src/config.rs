@@ -115,7 +115,8 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             hook_enter: true,
-            hook_view: false,
+            // On at first, unlike PictureView: F3 shows a picture (the owner 2026-12-21, U15a).
+            hook_view: true,
             hook_quick: true,
             prefix: "pic".to_string(),
             ignored: list_of(IGNORED),

@@ -8,6 +8,7 @@ use std::time::SystemTime;
 use super::{Answer, Host, Progress, Question, Reply, Request, sides};
 use crate::jobs::tree::cache::TreeCache;
 use crate::jobs::work::{Handle, Job as Work, Worker};
+use crate::platform::volumes::volume_id;
 use crate::vfs::filter::AreaFilter;
 use crate::vfs::{Entry, VfsPath, provider_for};
 
@@ -18,14 +19,15 @@ const TOTALS_BATCH: u64 = 256;
 pub type Job = Work<Question, Reply, Progress>;
 
 impl Work<Question, Reply, Progress> {
-    /// Starts the operation on its own thread, with the totals walker beside it; a junction or a
-    /// symbolic link is one object, whatever it leads to. Its folders go into the trees' files as it
-    /// ends.
+    /// Starts the operation on its own thread, with the totals walker beside it (none for a move on one
+    /// disk); a junction or a symbolic link is one object, whatever it leads to. Its folders go into the
+    /// trees' files as it ends.
     pub fn start(request: Request, tree_cache: Option<TreeCache>) -> Self {
         let sources = request.sources.clone();
         let follow = request.keep.link_contents;
         let walks = request.walks();
         let filter = request.filter.clone();
+        let moves_to = request.move_.then(|| request.target.clone());
         let job = Self::spawn(move |worker| {
             let plan = tree_cache.map(|cache| cache.before_transfer(&request));
             let report = super::run(&request, worker);
@@ -40,7 +42,11 @@ impl Work<Question, Reply, Progress> {
             // Under the task's stop: a plugin it waits for hears a cancel (R7 review B4: the thread
             // stayed blocked on a hung plugin after the task was cancelled).
             let stop = totals.cancel_flag();
-            let count = move || count_totals(&totals, sources, follow, filter.as_ref());
+            let count = move || {
+                if !moves_to.is_some_and(|target| on_its_volume(&sources, &target)) {
+                    count_totals(&totals, sources, follow, filter.as_ref());
+                }
+            };
             let _ = thread::Builder::new()
                 .name("copy totals".to_string())
                 .spawn(move || crate::vfs::stop::stopped_by(stop, count));
@@ -69,6 +75,22 @@ impl Host for Worker<Question, Reply, Progress> {
     fn progress(&mut self, change: &mut dyn FnMut(&mut Progress)) {
         Worker::progress(self, change);
     }
+}
+
+/// Whether a move to `target` renames any of `sources` on their disk. Nothing is counted then, as in FAR
+/// (`copy.cpp`: a move within one root has no total): Windows renames no folder while one inside it is
+/// open, and the count opens them one by one, so the move was refused with "Access denied".
+fn on_its_volume(sources: &[VfsPath], target: &VfsPath) -> bool {
+    let Some(target) = target.as_local().map(volume_id) else {
+        return false;
+    };
+    // One look per folder the sources are in, not one per source.
+    let folders: HashSet<VfsPath> = (sources.iter())
+        .map(|source| source.parent().unwrap_or_else(|| source.clone()))
+        .collect();
+    (folders.iter())
+        .filter_map(VfsPath::as_local)
+        .any(|folder| volume_id(folder) == target)
 }
 
 /// What the count takes `entry` for: with links followed what it leads to, once for each place a link

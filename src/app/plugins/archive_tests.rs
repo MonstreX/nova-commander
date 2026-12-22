@@ -206,6 +206,43 @@ fn an_archive_inside_an_archive_opens_over_it() {
     tick_until(&mut app, |_| !copy.exists());
 }
 
+/// A zip on a panel the program copies for (a phone's, a server's: `program_copies`; U15b): Enter
+/// copies it into a folder of the program's as F3 does and opens it over the panel, as an archive
+/// inside an archive; Enter on the panel's other file without a plugin of its masks copies nothing for
+/// none (the plain text opened by the system is not tried here: Ctrl+PgDn lets its copy go).
+#[test]
+fn a_zip_on_a_panel_the_program_copies_for_opens_over_it() {
+    let (_plugins, _files, _out, mut app) = app_with_archives("archivecopied");
+    let root = crate::vfs::test_tree::root("enter-copied");
+    let zip = zip_of(&[("top.txt", b"top")]);
+    crate::vfs::test_tree::write(&root.join("d.zip"), &zip);
+    crate::vfs::test_tree::write(&root.join("plain.txt"), b"plain");
+    app.panels[0].change_dir(&root, None).unwrap();
+    tick_until(&mut app, |app| app.panels[0].reading().is_none());
+    app.panels[0].look.program_copies = true;
+    point(&mut app, "plain.txt");
+    app.handle_key(KeyEvent::new(KeyCode::PageDown, KeyModifiers::CONTROL));
+    tick_until(&mut app, |app| !app.is_waiting());
+    assert_eq!(app.panels[0].path, root, "no plugin took the text");
+    point(&mut app, "d.zip");
+    app.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+    tick_until(&mut app, |app| {
+        app.panels[0].look.title.as_deref() == Some("Archive:zip:d.zip") && in_archive(app, "/")
+    });
+    assert_eq!(names(&app), vec!["top.txt".to_string()]);
+    let copy = (app.panels[0].plugin_stack_mut().last())
+        .and_then(|entered| entered.host.as_ref()?.temp.clone())
+        .unwrap();
+    assert!(
+        copy.join("d.zip").exists(),
+        "its copy in the program's folder"
+    );
+    point(&mut app, "..");
+    app.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+    tick_until(&mut app, |app| app.panels[0].path == root);
+    tick_until(&mut app, |_| !copy.exists());
+}
+
 /// The program's folder the plugin is writing the file under the cursor into for Enter / Ctrl+PgDn.
 fn open_folder(app: &App) -> Option<std::path::PathBuf> {
     match &app.plugins.key_wait.as_ref()?.kind {

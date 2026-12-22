@@ -202,6 +202,38 @@ impl App {
         true
     }
 
+    /// Enter or (`alternative`) Ctrl+PgDn on a file of a panel the program copies for (`program_copies`:
+    /// a phone's, a server's; U15b): copied into a folder of the program's as for F3, then gone on with
+    /// as a copy its plugin wrote out (FAR's `ProcessEnter` with `PluginMode`: the association, the
+    /// plugins of its masks, the system). False when the cursor is on none such.
+    pub(super) fn copy_to_open(&mut self, alternative: bool) -> bool {
+        let panel = self.active_panel();
+        let look = &panel.look;
+        if !look.program_copies || look.gives_files || panel.path.as_local().is_some() {
+            return false;
+        }
+        let Some(entry) = panel
+            .current()
+            .filter(|entry| !entry.is_dir && !entry.is_parent && entry.real_path.is_none())
+        else {
+            return false;
+        };
+        let (name, origin) = (entry.name.clone(), panel.path.join(&entry.name));
+        let title = match alternative {
+            true => msg!(UserOpen, "Open").text(),
+            false => msg!(PlRun, "Run").text(),
+        };
+        self.wait_for_stoppable(vec![EXTRACTING.to_string()], move || {
+            let copied = extract(&origin, &name);
+            Box::new(move |app: &mut App| match copied {
+                Ok((folder, copy)) => app.open_copy_by_plugins((copy, name), folder, alternative),
+                Err(error) if vfs::stop::is_stopped(&error) => app.show_stopped(),
+                Err(error) => app.show_error(title, &error),
+            })
+        });
+        true
+    }
+
     /// The file a plugin wrote into the program's folder for F3 / F4 (FAR's `GetFile`: the folder's first
     /// file) viewed or edited; the folder goes when it holds none.
     pub(super) fn open_got(&mut self, view: super::plugins::GetView) {

@@ -27,6 +27,10 @@ thousands of photos may take some seconds to be read; #Esc# stops it.
 
  #Shift+F6# gives the file or folder under the cursor another name.
 
+ #Enter#, #F3# and the quick view (#Ctrl+Q#) on a photo show it in the
+pictures' window, which pages through the folder's other photos. #Enter# on
+another file copies it to the computer and opens it with its program.
+
  On Linux the desktop may open a phone plugged in by itself. The plugin asks
 whether to close it there: only one program at a time can use a phone.
 

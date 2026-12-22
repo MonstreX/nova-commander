@@ -195,7 +195,7 @@ impl App {
     /// on the copy, run in its folder), then - not a program - the plugins of its masks, a panel over the
     /// archive's (an archive inside an archive); none taking it, Enter opens the copy by the system (the
     /// folder kept for it), Ctrl+PgDn nothing (the folder gone).
-    pub(super) fn open_copy_by_plugins(
+    pub(in crate::app) fn open_copy_by_plugins(
         &mut self,
         (path, name): (PathBuf, String),
         temp: PathBuf,
