@@ -112,7 +112,7 @@ impl Panel {
     }
 
     /// Selects or deselects `index` (never "..").
-    fn select_index(&mut self, index: usize, on: bool) {
+    pub(super) fn select_index(&mut self, index: usize, on: bool) {
         let Some(entry) = self.entries.get(index).filter(|entry| !entry.is_parent) else {
             return;
         };

@@ -15,6 +15,7 @@ mod colorer_actions;
 mod colorer_menu;
 mod colorer_outline;
 mod command;
+mod compare_folders;
 mod completion;
 mod completion_files;
 pub mod console_input;
@@ -31,6 +32,7 @@ mod edit_new;
 mod editing;
 mod editor;
 mod elevation_question;
+mod enter_failure;
 mod extracted;
 mod fileops;
 mod filter_dialog;
@@ -489,7 +491,7 @@ impl App {
     fn pump_panels(&mut self) -> bool {
         let shown = self.panels_on_screen();
         let mut changed = false;
-        for panel in &mut self.panels {
+        for (panel, side) in self.panels.iter_mut().zip([Side::Left, Side::Right]) {
             let shown = shown && panel.visible;
             changed |= panel.poll_folder_sizes();
             changed |= panel.refresh_if_changed(shown, self.config.auto_update_limit);
@@ -499,7 +501,7 @@ impl App {
                 Polled::Failed(title, error) => {
                     // The title's "Reading" goes even while a dialog holds the message back.
                     changed = true;
-                    self.work.late_failures.push((title, error));
+                    self.work.late_failures.push((side, title, error));
                 }
             }
             if let Some(folder) = panel.take_pushed() {
@@ -507,8 +509,8 @@ impl App {
             }
         }
         if !self.screen_busy() && !self.work.late_failures.is_empty() {
-            let (title, error) = self.work.late_failures.remove(0);
-            self.show_error(&title, &error);
+            let (side, title, error) = self.work.late_failures.remove(0);
+            self.show_enter_error(side, &title, &error);
             changed = true;
         }
         changed
@@ -539,8 +541,10 @@ impl App {
         self.overlay = Some(Overlay::Dialog(dialog));
     }
 
+    /// An error under `title`; a disk's folder the active panel could not enter gets FAR's question
+    /// (`enter_failure`).
     pub fn show_error(&mut self, title: &str, error: &std::io::Error) {
-        self.show_dialog(Dialog::error(title, vec![error.to_string()]));
+        self.show_enter_error(self.active, title, error);
     }
 }
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.0-alpha.23 - 2026-12-22
+
+- **Commands > Compare folders**: marks the files found only in one panel or newer there, as in FAR;
+  on a FAT disk times a second or two apart count as the same. On Linux it compares as far2l does:
+  every file, names case-sensitive.
+- **Commands > Plugin commands** (F11) is in the menu again.
+- **A folder that cannot be entered says why**: the folder, what is wrong with it ("The link leads to a
+  folder that does not exist" and where it led, or which part of the path is gone), and FAR's "Jump to
+  the nearest existing folder?". Before, only the system's text was shown. On Linux: Ignore / Retry, as
+  in far2l.
+
 ## 0.1.0-alpha.22 - 2026-12-22
 
 - **Photos straight from a phone**: Enter or F3 on a picture on a phone's panel opens it in the

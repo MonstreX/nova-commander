@@ -120,6 +120,8 @@ pub enum Command {
     SwapPanels,
     /// Ctrl+O: both panels off, or back as they were (FAR).
     TogglePanels,
+    /// Commands > Compare folders (FAR's `CompareDir`): no key of its own, as in FAR.
+    CompareFolders,
     /// Alt+Shift+T: the guest shell (ADR-0006).
     ToggleGuestShell,
     PanelsShorter,

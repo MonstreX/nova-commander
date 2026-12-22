@@ -89,6 +89,7 @@ impl App {
             Command::History(list) => self.open_history_menu(list),
             Command::SwapPanels => self.swap_panels(),
             Command::TogglePanels => self.toggle_panels(),
+            Command::CompareFolders => self.compare_folders(),
             Command::ToggleGuestShell => self.toggle_guest(),
             Command::PanelsShorter => self.change_height_decrement(1),
             Command::PanelsTaller => self.change_height_decrement(-1),

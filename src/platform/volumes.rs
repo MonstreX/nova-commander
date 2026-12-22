@@ -29,6 +29,24 @@ pub fn mount_root(path: &std::path::Path) -> std::path::PathBuf {
     }
 }
 
+/// Whether the files under `path` keep FAT's write times (two-second steps): FAR's "Compare folders"
+/// (`filelist.cpp`, `use_fat_time`) asks the file system of the path's root for "FAT" in its name. On
+/// Linux never: far2l's `CompareDir` asks no disk, only a plugin's flag. The disk is asked: off the
+/// screen's thread.
+pub fn fat_write_times(path: &std::path::Path) -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        let _ = path;
+        false
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let root = mount_root(path);
+        volume_facts(&root.to_string_lossy())
+            .is_some_and(|facts| facts.file_system.to_uppercase().contains("FAT"))
+    }
+}
+
 /// The places Find's "In all non-removable drives" (`network`) or "In all local drives" searches, and
 /// the folders under them it leaves out: on Linux `/` as far2l, less the pseudo file systems (and the
 /// network's without `network`); elsewhere FAR's fixed drives and RAM disks, with or without the

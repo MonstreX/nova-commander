@@ -430,6 +430,7 @@ fn form_topic(action: &FormAction) -> Option<Topic> {
         | FormAction::PluginHotkey(_)
         | FormAction::PluginInfo(..)
         | FormAction::DriveRetry { .. }
+        | FormAction::EnterFailed { .. }
         | FormAction::NetworkLogin { .. } => None,
     }
 }

@@ -101,6 +101,12 @@ impl App {
             FormAction::SelectGroup { side, on } => {
                 self.finish_select_form(form, button, (side, on));
             }
+            FormAction::EnterFailed {
+                side,
+                folder,
+                nearest,
+                first,
+            } => self.finish_enter_failed(button, (side, folder, nearest, first)),
         }
     }
 

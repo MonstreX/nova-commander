@@ -469,8 +469,11 @@ fn esc_while_f4_reads_a_roots_properties_brings_the_menu_back() {
     );
 }
 
+/// FAR's `SetDirectory` after the drive: a disk's folder that fails, late too, gets `TryParentFolder`'s
+/// "Error" naming the folder and what is gone (`enter_failure`, the owner's friend 2026-12-22), the
+/// caller's title kept for other errors.
 #[test]
-fn a_drive_folder_that_fails_after_the_panel_went_on_is_said_under_change_drive() {
+fn a_drive_folder_that_fails_after_the_panel_went_on_is_said_with_the_folder() {
     let temp = tempfile::tempdir().unwrap();
     let mut app = app_in(temp.path());
     // A slow folder: the panel goes on before its reading ends.
@@ -483,8 +486,26 @@ fn a_drive_folder_that_fails_after_the_panel_went_on_is_said_under_change_drive(
         app.tick();
         std::thread::yield_now();
     }
-    assert!(
-        matches!(&app.overlay, Some(Overlay::Dialog(Dialog::Message { title, error: true, .. })) if title == "Change drive")
+    finish_waiting(&mut app);
+    let Some(Overlay::Dialog(Dialog::Form { form, .. })) = &app.overlay else {
+        panic!("FAR's dialog");
+    };
+    assert!(form.warning);
+    assert_eq!(form.title, "Error");
+    let lines: Vec<&str> = (form.items.iter())
+        .filter_map(|item| match &item.control {
+            crate::app::form::Control::Text(text) => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    let folder = temp.path().join("gone").display().to_string();
+    assert_eq!(
+        lines[..3],
+        [
+            folder.as_str(),
+            "This path no longer exists:",
+            folder.as_str()
+        ]
     );
 }
 

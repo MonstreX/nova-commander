@@ -260,13 +260,25 @@ mod tests {
             outcome,
             MenuOutcome::Run(Command::SetViewMode(Side::Left, ViewMode::Detailed))
         ));
-        assert_eq!(MENUS[2].items[12].hotkey(), Some('d'));
-        assert_eq!(MENUS[2].items[13].hotkey(), Some('i'));
-        assert_eq!(MENUS[2].items[16].hotkey(), Some('l'), "FAR's Task list");
-        assert_eq!(MENUS[2].items[16].command(), Some(Command::TaskList));
-        assert_eq!(MENUS[2].items[18].hotkey(), Some('g'));
         assert_eq!(
-            MENUS[2].items[19].hotkey(),
+            MENUS[2].items[9].hotkey(),
+            Some('c'),
+            "FAR's Compare folders"
+        );
+        assert_eq!(MENUS[2].items[9].command(), Some(Command::CompareFolders));
+        assert_eq!(MENUS[2].items[13].hotkey(), Some('d'));
+        assert_eq!(MENUS[2].items[14].hotkey(), Some('i'));
+        assert_eq!(
+            MENUS[2].items[16].hotkey(),
+            Some('u'),
+            "FAR's Plugin commands"
+        );
+        assert_eq!(MENUS[2].items[16].command(), Some(Command::PluginCommands));
+        assert_eq!(MENUS[2].items[18].hotkey(), Some('l'), "FAR's Task list");
+        assert_eq!(MENUS[2].items[18].command(), Some(Command::TaskList));
+        assert_eq!(MENUS[2].items[20].hotkey(), Some('g'));
+        assert_eq!(
+            MENUS[2].items[21].hotkey(),
             Some('e'),
             "Choose shell: L is FAR's Task list, C its Compare folders"
         );

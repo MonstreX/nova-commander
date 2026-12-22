@@ -195,7 +195,7 @@ impl Panel {
                 Ok(listed) => self.entered(listed, focus),
                 Err(error) => {
                     self.plugin_move_failed();
-                    return Err(error);
+                    return Err(crate::app::enter_failure::cannot_enter(path, error));
                 }
             }
         }
@@ -460,6 +460,7 @@ mod reading;
 mod stack;
 
 pub(super) mod clipboard;
+mod compare;
 pub mod modes;
 pub(super) mod modes_menu;
 pub(super) mod options;

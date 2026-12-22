@@ -123,7 +123,7 @@ pub(super) struct Work {
     pub(super) save_requested: bool,
     /// Folders that could not be entered after the panel stopped waiting: shown when no dialog is up,
     /// so the one the user opened meanwhile is not replaced.
-    pub(super) late_failures: Vec<(String, std::io::Error)>,
+    pub(super) late_failures: Vec<(Side, String, std::io::Error)>,
     /// The daily check's newer release, offered once the screen is free (ADR-0036).
     pub(super) daily_update: Option<std::sync::mpsc::Receiver<crate::update::Release>>,
     /// How an update ended, told even after Esc let its window go (its files may have moved).

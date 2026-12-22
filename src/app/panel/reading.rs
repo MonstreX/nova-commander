@@ -242,6 +242,7 @@ impl Panel {
                 self.pushd = None;
                 // A pop that failed leaves the plugins' panels as they are.
                 self.plugin_move_failed();
+                let error = crate::app::enter_failure::cannot_enter(&reading.target, error);
                 Polled::Failed(reading.failure_title, error)
             }
         }

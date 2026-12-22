@@ -387,6 +387,14 @@ pub enum FormAction {
     SelectGroup { side: Side, on: bool },
     /// A drive that cannot be read: Retry or Cancel (`drive::retry`).
     DriveRetry { side: Side, root: String },
+    /// A disk's folder that cannot be entered (`enter_failure`): the panel's side, the folder, the
+    /// nearest one above it with the name under it, the form's first button.
+    EnterFailed {
+        side: Side,
+        folder: PathBuf,
+        nearest: Option<(PathBuf, Option<String>)>,
+        first: usize,
+    },
     /// Del on a network drive: the Yes button's item and the "Reconnect at logon" item.
     Disconnect {
         root: String,

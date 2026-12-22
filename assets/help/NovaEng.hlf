@@ -1156,6 +1156,10 @@ $ #Menus: commands menu#
 
  #Panels On/Off#        Show/hide both panels.
 
+ #Compare folders#      Compare contents of folders.
+                      See ~Compare folders~@CompFolders@ for the
+                      detailed description.
+
  #Edit user menu#       Allows to edit main or local ~user menu~@UserMenu@.
                       You can press #Ins# to insert, #Del# to delete
                       and #F4# to edit menu records.
@@ -1167,6 +1171,8 @@ $ #Menus: commands menu#
  #Folder shortcuts#     Displays current ~folder shortcuts~@FolderShortcuts@.
 
  #File panel filter#    Allows to control file panel ~contents~@FiltersMenu@.
+
+ #Plugin commands#      Show ~plugin commands~@PluginCommands@ list (#F11#).
 
  #Screens list#         Show open ~screens list~@ScrSwitch@.
 
@@ -2500,6 +2506,24 @@ that has ended.
 #Ctrl+Shift+F12#) sends it to the background and the panels come back.
 
  See also: common ~menu~@MenuCmd@ keyboard commands.
+
+
+@CompFolders
+$ #Compare folders#
+ The compare folders command is applicable only when two ~file panels~@FilePanel@
+are displayed. It compares the contents of folders displayed in the two panels.
+Files existing in one panel only, or those which have a date more recent than
+files with the same name in the other panel, become marked.
+
+ Subfolders are not compared. Files are compared only by name, size and
+time, and file contents have no effect on the operation. On a disk with FAT's
+times (FAT, FAT32, exFAT) times one or two seconds apart count as the same.
+
+ On Linux names differing in case are different files, and a folder and a file
+of the same name are compared by time too, as far2l does.
+
+ The #Advanced compare# plugin (#F11#) compares by more: subfolders,
+contents, time zones.
 
 
 @UserMenu

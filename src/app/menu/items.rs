@@ -144,7 +144,7 @@ const FILES_ITEMS: [MenuItem; 15] = [
     ),
 ];
 
-const COMMANDS_ITEMS: [MenuItem; 20] = [
+const COMMANDS_ITEMS: [MenuItem; 22] = [
     item(
         msg!(MenuFindFile, "&Find file"),
         "Alt+F7",
@@ -186,6 +186,11 @@ const COMMANDS_ITEMS: [MenuItem; 20] = [
         "Ctrl+O",
         Command::TogglePanels,
     ),
+    item(
+        msg!(MenuCompareFolders, "&Compare folders"),
+        "",
+        Command::CompareFolders,
+    ),
     SEPARATOR,
     item(
         msg!(MenuUserMenu, "Edit user &menu"),
@@ -208,6 +213,11 @@ const COMMANDS_ITEMS: [MenuItem; 20] = [
         Command::Filter,
     ),
     SEPARATOR,
+    item(
+        msg!(MenuPluginCommands, "Pl&ugin commands"),
+        "F11",
+        Command::PluginCommands,
+    ),
     item(
         msg!(MenuWindowsList, "Sc&reens list"),
         "F12",

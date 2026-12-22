@@ -171,6 +171,10 @@ pub const LISTS_IN_NAME_ORDER: bool = cfg!(windows);
 /// (Unix's start with `/`); Windows' have a drive or a share, which leave the provider by themselves.
 pub const SLASH_PATHS_MAY_BE_LOCAL: bool = cfg!(unix);
 
+/// A folder that cannot be entered: FAR asks "Jump to the nearest existing folder?" (`TryParentFolder`,
+/// Yes / No); far2l offers Ignore / Retry, and "Get out" when the folder above failed (`SetDirectory`).
+pub const NEAREST_FOLDER_QUESTION: bool = cfg!(windows);
+
 /// Whether a read-only file must be made writable to be deleted (Windows' attribute); on Unix who may
 /// delete is the folder's permission.
 pub const READ_ONLY_BLOCKS_DELETE: bool = cfg!(windows);
