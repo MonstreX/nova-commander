@@ -107,7 +107,12 @@ mod themes;
 mod transfer;
 mod transfer_dialog;
 mod transfer_filter;
+#[cfg(test)]
+mod transfer_mask_tests;
 mod transfer_question;
+mod transfer_target;
+#[cfg(test)]
+mod transfer_target_tests;
 #[cfg(test)]
 mod transfer_tests;
 pub mod tree_panel;

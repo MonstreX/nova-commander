@@ -143,6 +143,20 @@ fn a_save_as_converts_the_code_page_the_signature_and_the_line_breaks() {
     );
 }
 
+/// FAR's `DIF_EDITEXPAND` (far2l's `apiExpandEnvironmentStrings`): a variable in the name is its value.
+#[test]
+fn a_variable_in_the_name_is_expanded() {
+    let (temp, mut app) = editing(b"x");
+    app.terminal.environment.set("NC_TEST_SAVED", "saved");
+    let typed = if cfg!(windows) {
+        "%NC_TEST_SAVED%.txt"
+    } else {
+        "$NC_TEST_SAVED.txt"
+    };
+    save_as(&mut app, typed, 65001, (false, 0));
+    assert_eq!(std::fs::read(temp.path().join("saved.txt")).unwrap(), b"x");
+}
+
 /// The same code page, signature and line breaks: the bytes as they are; no signature asked: it goes.
 #[test]
 fn a_save_as_without_changes_keeps_the_bytes_and_one_without_the_signature_drops_it() {

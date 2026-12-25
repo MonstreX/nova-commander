@@ -259,13 +259,15 @@ impl App {
         }
         let multiple = form.is_checked(MULTIPLE);
         self.prefs.multi_make_dir = multiple;
-        let names = names(form.edit_text(NAME), multiple);
+        // FAR's `DIF_EDITEXPAND` on both lines: the variables expanded as the dialog closes.
+        let expand = |text: &str| self.terminal.environment.expand(text);
+        let names = names(&expand(form.edit_text(NAME)), multiple);
         if names.is_empty() {
             let lines = vec![msg!(IncorrectDirList, "Incorrect folders list").to_string()];
             return self.show_dialog(Dialog::error(msg!(Warning, "Warning").text(), lines));
         }
         let link =
-            link_of(form.chosen(LINK_TYPE)).map(|kind| (kind, form.edit_text(TARGET).to_string()));
+            link_of(form.chosen(LINK_TYPE)).map(|kind| (kind, expand(form.edit_text(TARGET))));
         self.make_dirs(names, link, tree);
     }
 

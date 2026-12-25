@@ -147,6 +147,7 @@ fn transfer(sources: &[PathBuf], target: &Path, move_: bool) -> transfer::Reques
     transfer::Request {
         sources: sources.iter().map(VfsPath::local).collect(),
         target: VfsPath::local(target),
+        target_is: transfer::TargetIs::AsFound,
         move_,
         existing: transfer::Existing::Ask,
         ask_read_only: true,

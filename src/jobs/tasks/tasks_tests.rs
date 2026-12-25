@@ -9,6 +9,7 @@ fn copy_request(source: &Path, target: &Path) -> Request {
     Request {
         sources: vec![VfsPath::local(source)],
         target: VfsPath::local(target),
+        target_is: crate::jobs::transfer::TargetIs::AsFound,
         move_: false,
         existing: Existing::Ask,
         ask_read_only: true,

@@ -85,7 +85,7 @@ impl Run<'_> {
     }
 
     /// Shows the file in the progress dialog; the bytes done before it.
-    fn start_file(&mut self, source: &VfsPath, destination: &VfsPath, size: u64) -> u64 {
+    pub(super) fn start_file(&mut self, source: &VfsPath, destination: &VfsPath, size: u64) -> u64 {
         let mut base = 0;
         self.host.progress(&mut |progress| {
             progress.source = source.clone();

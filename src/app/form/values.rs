@@ -18,6 +18,12 @@ impl Form {
         )
     }
 
+    pub fn set_checked(&mut self, index: usize, on: bool) {
+        if let Some(Control::Check { checked, .. }) = self.control_mut(index) {
+            *checked = on;
+        }
+    }
+
     /// A three-state box: `None` is `[?]`.
     pub fn tristate(&self, index: usize) -> Option<bool> {
         match self.control(index) {

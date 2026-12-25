@@ -175,7 +175,9 @@ impl App {
     /// "Save": the name given saved there, converted when another code page, signature or line breaks
     /// were asked; the editor on it after.
     pub(in crate::app) fn finish_save_as(&mut self, form: &Form, button: Option<usize>) {
-        let name = form.edit_text(NAME).trim().replace('"', "");
+        // FAR's `DIF_EDITEXPAND`: the variables expanded as the dialog closes.
+        let typed = self.terminal.environment.expand(form.edit_text(NAME));
+        let name = typed.trim().replace('"', "");
         if button != Some(SAVE) || name.is_empty() {
             return;
         }

@@ -75,15 +75,6 @@ impl Operation {
             Self::Copy | Self::Move => TREE,
         }
     }
-
-    /// The title of its dialogs and messages.
-    pub fn title(self) -> &'static str {
-        match self {
-            Self::Copy => msg!(CopyDlgTitle, "Copy").text(),
-            Self::Move => msg!(OperationMove, "Move").text(),
-            Self::Link => msg!(LinkDlgTitle, "Link").text(),
-        }
-    }
 }
 
 /// The lines of "Already existing files" (FAR's `CM_*`).
@@ -237,9 +228,15 @@ impl App {
             return;
         };
         let mut answers = TransferAnswers::from_form(form, operation);
+        let plugin_text = to_plugin.as_ref().map(|target| target.text.as_str());
+        self.expand_targets(&mut answers.targets, plugin_text);
         answers.transfer_settings = remote.map(|side| side.settings);
         if let Some(line) = links::link_line(form).filter(|_| operation != Operation::Link) {
             self.prefs.how_copy_symlink = line;
+        }
+        // FAR keeps the box as the copy / move left it (copy.cpp: `CMOpt.PreserveTimestamps`).
+        if operation != Operation::Link {
+            self.prefs.copy_preserve_timestamps = answers.preserve_timestamps;
         }
         let moving = operation == Operation::Move;
         match to_plugin.filter(|target| answers.targets == [target.text.clone()]) {
@@ -399,6 +396,7 @@ impl App {
         } else {
             let mut form = transfer_form(&prompt, target, move_);
             links::choose_link_line(&mut form, self.prefs.how_copy_symlink);
+            form.set_checked(PRESERVE_TIMESTAMPS, self.prefs.copy_preserve_timestamps);
             // FAR's `CM_ASKRO` checked by Confirmations > "Overwrite and delete R/O files".
             let ask_read_only = self.config.delete_settings.confirm_read_only;
             form.set_line_checked(EXISTING, ASK_READ_ONLY_LINE, ask_read_only);

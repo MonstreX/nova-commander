@@ -310,6 +310,7 @@ fn confirm_topic(action: &ConfirmAction) -> Option<Topic> {
         | ConfirmAction::BackToDriveMenu(_)
         | ConfirmAction::BackToDialog(_)
         | ConfirmAction::RetrySkipped(_)
+        | ConfirmAction::FolderOrFile(..)
         | ConfirmAction::LinkTargetMissing(..)
         | ConfirmAction::ClearHistory(_)
         | ConfirmAction::RemoveUserShell(_)

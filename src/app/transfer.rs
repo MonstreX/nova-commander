@@ -17,7 +17,6 @@ use super::transfer_question::{
 use super::{App, Overlay};
 use crate::jobs::tasks::{Status, Task, TaskId};
 use crate::jobs::transfer::{Answer, Existing, Question, Reply, Request};
-use crate::platform::files::exact_path;
 use crate::vfs::VfsPath;
 
 /// The progress dialog's buttons, in order.
@@ -71,16 +70,18 @@ impl App {
         answers: &TransferAnswers,
         operation: Operation,
     ) {
-        let title = operation.title();
         let move_ = operation == Operation::Move;
         let base = self.operation_base(sources);
         let mut requests = Vec::new();
-        for target in &answers.targets {
+        for typed in &answers.targets {
             // The dialog dealt with quotes and spaces: what is left is the name exactly.
-            let target = super::typed_local::resolve_typed(&base, target);
+            let (target, target_is) = super::transfer_target::target_of(&base, typed, answers.link);
+            // FAR: a move into `nul` only reads (`Flags &= ~FCOPY_MOVE`).
+            let move_ = move_ && target_is != crate::jobs::transfer::TargetIs::Nul;
             requests.push(Request {
                 sources: sources.to_vec(),
                 target,
+                target_is,
                 move_,
                 existing: existing_mode(answers.existing, self.prefs.confirm.overwrite(move_)),
                 ask_read_only: answers.ask_read_only,
@@ -91,40 +92,11 @@ impl App {
                 filter: self.copy_filter(answers.use_filter),
             });
         }
-        let several = sources.len() > 1;
-        // The disks asked off the screen's thread, a window and Esc past 300 ms (ADR-0019, R19).
-        self.wait_to_start(None, move || {
-            // Several items need an existing folder: otherwise the first would take the target's name
-            // and the rest would land inside it. Behind a provider the job finds that out (only a job
-            // calls a provider).
-            let missing = |folder: &std::path::Path| !exact_path(folder).is_dir();
-            let lacking = (requests.iter())
-                .find(|request| several && request.target.as_local().is_some_and(missing))
-                .map(|request| request.target.clone());
-            if let Some(target) = lacking {
-                let line = msg!(
-                    TrNotADirectory,
-                    "{0} is not an existing directory; several items can only go into a directory."
-                )
-                .fill(&[&target]);
-                return Box::new(move |app: &mut App| {
-                    app.show_dialog(Dialog::error(title, vec![line]))
-                });
-            }
-            let planned: Vec<(Request, Vec<crate::platform::volumes::VolumeId>)> = (requests
-                .into_iter())
-            .map(|request| {
-                let volumes = crate::jobs::tasks::volumes::of_transfer(&request);
-                (request, volumes)
-            })
-            .collect();
-            Box::new(move |app: &mut App| app.start_planned_transfers(planned))
-        });
-        self.label_waiting(msg!(TrLookingAtTheDisks, "Looking at the disks…").text());
+        self.plan_transfers(requests);
     }
 
     /// The tasks of an F5 / F6 whose volumes were worked out: the first one is shown.
-    fn start_planned_transfers(
+    pub(super) fn start_planned_transfers(
         &mut self,
         planned: Vec<(Request, Vec<crate::platform::volumes::VolumeId>)>,
     ) {

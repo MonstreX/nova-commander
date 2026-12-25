@@ -22,6 +22,7 @@ pub(super) fn over(
     Request {
         sources: sources.iter().map(|&source| source.clone()).collect(),
         target: target.clone(),
+        target_is: super::TargetIs::AsFound,
         move_,
         existing,
         ask_read_only: true,

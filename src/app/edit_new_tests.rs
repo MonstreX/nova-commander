@@ -83,6 +83,22 @@ fn the_dialog_is_far_s() {
 }
 
 /// A name not there: a new file made by F2 in the panel's folder; one there: that file.
+/// FAR's `DIF_EDITEXPAND` (far2l's too): a variable in the name is its value.
+#[test]
+fn a_variable_in_the_name_is_expanded() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut app = app_in(temp.path());
+    app.terminal.environment.set("NC_TEST_FILE", "named");
+    let typed = if cfg!(windows) {
+        "%NC_TEST_FILE%.txt"
+    } else {
+        "$NC_TEST_FILE.txt"
+    };
+    open(&mut app, typed, 0);
+    settle(&mut app);
+    assert_eq!(editor_path(&app), temp.path().join("named.txt"));
+}
+
 #[test]
 fn a_new_file_is_made_by_its_save_and_one_there_is_opened() {
     let temp = tempfile::tempdir().unwrap();

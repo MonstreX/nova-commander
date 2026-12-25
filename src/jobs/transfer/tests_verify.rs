@@ -315,6 +315,7 @@ fn a_copy_behind_a_provider_is_read_back_too() {
     let plan = |target: &VfsPath| Request {
         sources: vec![source.join("a.txt")],
         target: target.clone(),
+        target_is: super::TargetIs::AsFound,
         move_: false,
         existing: Existing::Ask,
         ask_read_only: true,

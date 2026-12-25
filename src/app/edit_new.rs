@@ -137,7 +137,8 @@ impl App {
         if button != Some(OK) {
             return;
         }
-        let name = unquoted(form.edit_text(NAME));
+        // FAR's `DIF_EDITEXPAND`: the variables expanded as the dialog closes.
+        let name = unquoted(&self.terminal.environment.expand(form.edit_text(NAME)));
         let (_, chosen) = pages(&self.config.code_pages);
         let page = chosen
             .get(form.chosen(CODE_PAGE))

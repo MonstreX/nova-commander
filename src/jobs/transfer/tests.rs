@@ -116,6 +116,7 @@ pub(super) fn request(
     Request {
         sources: sources.iter().map(crate::vfs::VfsPath::local).collect(),
         target: crate::vfs::VfsPath::local(target),
+        target_is: super::TargetIs::AsFound,
         move_,
         existing,
         ask_read_only: true,

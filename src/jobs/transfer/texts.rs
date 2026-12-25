@@ -5,6 +5,11 @@ use crate::lang::{Msg, msg};
 
 pub(super) const FOLDER_EXISTS: Msg = msg!(JobFolderExists, "a folder with this name exists");
 pub(super) const FILE_EXISTS: Msg = msg!(JobFileExists, "a file with this name exists");
+/// FAR's `MCopyCannotCreateFolder`: a file stands where a folder of the target's way is to be made.
+pub(super) const CANNOT_CREATE_FOLDER: Msg = msg!(
+    JobCannotCreateFolder,
+    "cannot create the folder: a file with this name exists"
+);
 pub(super) const ONTO_ITSELF: Msg = msg!(JobOntoItself, "cannot be copied or moved onto itself");
 pub(super) const INTO_ITSELF: Msg = msg!(
     JobIntoItself,

@@ -344,6 +344,9 @@ pub struct Settings {
     /// far2l's `System.HowCopySymlink`: F5's "With symlinks" line as last left (0 link, 1 smartly, 2 target).
     #[serde(rename = "system.howCopySymlink")]
     pub how_copy_symlink: usize,
+    /// FAR's `System.CopyPreserveTimestamps`: F5 / F6's "Preserve all timestamps" as last left.
+    #[serde(rename = "system.copyPreserveTimestamps")]
+    pub copy_preserve_timestamps: bool,
     /// far2l's `OwnerGroupShowId`: Ctrl+A's "Show Uid / Gid" on Unix as last left.
     #[serde(rename = "system.ownerGroupShowId")]
     pub owner_group_show_id: bool,

@@ -86,6 +86,8 @@ pub struct Preferences {
     pub multi_make_dir: bool,
     /// far2l's `HowCopySymlink`: F5's "With symlinks" line.
     pub how_copy_symlink: usize,
+    /// FAR's `CopyPreserveTimestamps`: F5 / F6's "Preserve all timestamps".
+    pub copy_preserve_timestamps: bool,
     /// far2l's `OwnerGroupShowId`: Ctrl+A's "Show Uid / Gid" on Unix.
     pub owner_group_show_id: bool,
     pub tree: crate::settings::TreeOptions,
@@ -127,6 +129,7 @@ impl Preferences {
             confirm_reedit: settings.confirm_reedit,
             multi_make_dir: settings.multi_make_dir,
             how_copy_symlink: settings.how_copy_symlink,
+            copy_preserve_timestamps: settings.copy_preserve_timestamps,
             owner_group_show_id: settings.owner_group_show_id,
             tree: settings.tree,
             ctrl_f_rule: settings.panel_switches.ctrl_f_rule,
@@ -160,6 +163,7 @@ impl Preferences {
         settings.confirm_reedit = self.confirm_reedit;
         settings.multi_make_dir = self.multi_make_dir;
         settings.how_copy_symlink = self.how_copy_symlink;
+        settings.copy_preserve_timestamps = self.copy_preserve_timestamps;
         settings.owner_group_show_id = self.owner_group_show_id;
         settings.tree = self.tree;
         let switches = &mut settings.panel_switches;

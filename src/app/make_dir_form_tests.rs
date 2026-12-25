@@ -92,6 +92,21 @@ fn the_names_one_or_several() {
 }
 
 /// Several names made, the folders on their way too; the cursor on the last name's first folder; the
+/// FAR's `DIF_EDITEXPAND` (far2l's too): a variable in the name is its value (`%NAME%`, `$NAME`).
+#[test]
+fn a_variable_in_the_name_is_expanded() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut app = app_in(temp.path());
+    app.terminal.environment.set("NC_TEST_FOLDER", "made");
+    let typed = if cfg!(windows) {
+        r"%NC_TEST_FOLDER%\deep"
+    } else {
+        "$NC_TEST_FOLDER/deep"
+    };
+    make(&mut app, typed, (0, ""), false);
+    assert!(temp.path().join("made").join("deep").is_dir());
+}
+
 /// choice kept for the next F7 and the settings.
 #[test]
 fn several_names_are_made_and_the_choice_is_kept() {

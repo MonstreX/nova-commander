@@ -175,6 +175,36 @@ pub const SLASH_PATHS_MAY_BE_LOCAL: bool = cfg!(unix);
 /// Yes / No); far2l offers Ignore / Retry, and "Get out" when the folder above failed (`SetDirectory`).
 pub const NEAREST_FOLDER_QUESTION: bool = cfg!(windows);
 
+/// A copy's or a move's target name with `*` or `?` makes each name anew: by FAR's rules on Windows
+/// (`ConvertWildcards`, as Windows' `ren` reads them), by far2l's older ones on Unix, where a `.` in
+/// the name is taken by `?` and `*.ext` ends at the name's last dot.
+pub const OLDER_NAME_MASKS: bool = cfg!(unix);
+
+/// The device a copy to "nowhere" names in its progress: Windows' `NUL`, Unix' `/dev/null`.
+pub const NULL_DEVICE: &str = if cfg!(windows) {
+    r"\\.\NUL"
+} else {
+    "/dev/null"
+};
+
+/// A copy's target that is the null device: every file read, nothing written. FAR's `CheckNulOrCon` on
+/// Windows (`nul` or `con`, alone or before a separator, after a `\\?\`, `\\.\` or `\??\` too); on Unix
+/// `/dev/null` (far2l writes into the device; reading alone is the same and never asks for sudo).
+pub fn is_null_target(typed: &str) -> bool {
+    if cfg!(unix) {
+        return typed.trim_end_matches('/') == "/dev/null";
+    }
+    let bare = [r"\\?\", r"\\.\", r"\??\"]
+        .iter()
+        .find_map(|prefix| typed.strip_prefix(prefix))
+        .unwrap_or(typed);
+    let device = bare
+        .get(..3)
+        .filter(|name| name.eq_ignore_ascii_case("nul") || name.eq_ignore_ascii_case("con"));
+    let rest = bare.get(3..).unwrap_or("");
+    device.is_some() && (rest.is_empty() || rest.starts_with(['\\', '/']))
+}
+
 /// Whether a read-only file must be made writable to be deleted (Windows' attribute); on Unix who may
 /// delete is the folder's permission.
 pub const READ_ONLY_BLOCKS_DELETE: bool = cfg!(windows);
@@ -344,6 +374,36 @@ pub fn same_place(a: &std::path::Path, b: &std::path::Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// FAR's `CheckNulOrCon` on Windows, `/dev/null` on Unix.
+    #[test]
+    fn the_null_target_is_far_s_nul_or_con_and_unix_dev_null() {
+        let windows = [
+            ("nul", true),
+            ("NUL", true),
+            ("con", true),
+            (r"nul\", true),
+            (r"nul\x.txt", true),
+            (r"\\?\nul", true),
+            (r"\\.\NUL\", true),
+            (r"\??\con", true),
+            ("null", false),
+            ("nul.txt", false),
+            ("console", false),
+            (r"C:\nul", false),
+            ("nu", false),
+        ];
+        for (typed, null) in windows {
+            assert_eq!(is_null_target(typed), cfg!(windows) && null, "{typed}");
+        }
+        for (typed, null) in [
+            ("/dev/null", true),
+            ("/dev/null/", true),
+            ("/dev/nul", false),
+        ] {
+            assert_eq!(is_null_target(typed), cfg!(unix) && null, "{typed}");
+        }
+    }
 
     #[test]
     fn case_follows_the_system() {

@@ -47,6 +47,7 @@ fn a_retry(root: &Path) -> Request {
     Request {
         sources: vec![source.clone()],
         target: target.clone(),
+        target_is: crate::jobs::transfer::TargetIs::AsFound,
         move_: false,
         existing: Existing::Ask,
         ask_read_only: true,
@@ -344,8 +345,10 @@ fn make_dir_puts_cursor_on_new_directory() {
     assert_eq!(current.as_deref(), Some("fresh"));
 }
 
+/// Several items for a target that is not there: nothing moves before FAR's "Does it specify a folder
+/// name or file name?" is answered (U16f; the program refused them before).
 #[test]
-fn several_items_need_an_existing_target_directory() {
+fn several_items_for_a_missing_target_ask_folder_or_file_first() {
     let temp = tempfile::tempdir().unwrap();
     std::fs::write(temp.path().join("a.txt"), "a").unwrap();
     std::fs::write(temp.path().join("b.txt"), "b").unwrap();
@@ -354,12 +357,16 @@ fn several_items_need_an_existing_target_directory() {
 
     let sources = app.active_panel().targets();
     app.start_transfer(&sources, &answers("backup"), Operation::Move);
+    crate::app::waiting::finish_waiting(&mut app);
 
     assert!(!temp.path().join("backup").exists());
     assert!(temp.path().join("a.txt").exists());
     assert!(matches!(
         app.overlay,
-        Some(Overlay::Dialog(Dialog::Message { error: true, .. }))
+        Some(Overlay::Dialog(Dialog::Confirm {
+            action: ConfirmAction::FolderOrFile(..),
+            ..
+        }))
     ));
 }
 

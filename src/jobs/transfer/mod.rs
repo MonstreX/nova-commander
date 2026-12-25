@@ -24,6 +24,7 @@ mod job;
 mod link_contents;
 mod make_links;
 mod metadata;
+mod null_target;
 mod resume;
 mod retry;
 mod server;
@@ -31,6 +32,7 @@ mod server_names;
 mod shaping;
 mod sides;
 mod sums;
+mod target_folders;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -52,6 +54,10 @@ mod tests_link_contents;
 #[cfg(test)]
 mod tests_make_links;
 #[cfg(test)]
+mod tests_masks;
+#[cfg(test)]
+mod tests_null_target;
+#[cfg(test)]
 mod tests_plugin;
 #[cfg(test)]
 mod tests_plugin_keep;
@@ -64,6 +70,8 @@ mod tests_retry;
 #[cfg(test)]
 mod tests_smart_links;
 #[cfg(test)]
+mod tests_target_folders;
+#[cfg(test)]
 mod tests_totals;
 #[cfg(test)]
 mod tests_verify;
@@ -73,6 +81,7 @@ mod tests_vfs;
 mod tests_vfs_safety;
 mod texts;
 mod verify;
+mod wildcards;
 
 use std::time::SystemTime;
 
@@ -124,12 +133,28 @@ pub struct Keep {
     pub verify: bool,
 }
 
+/// What the target was typed as: FAR's `\` at its end, and its answer to "Does it specify a folder name
+/// or file name?" (`copy.cpp`, `MCopyDirectoryOrFile`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TargetIs {
+    /// A folder when there is one, else a name.
+    #[default]
+    AsFound,
+    /// A folder, made with the folders above it when missing: the sources go into it.
+    Folder,
+    /// A name every source is written under in turn ("File" to FAR's question).
+    FileName,
+    /// The null device (FAR's copy to `nul`, `FCOPY_COPYTONUL`): every file read, nothing written.
+    Nul,
+}
+
 /// One copy or move.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Request {
     pub sources: Vec<VfsPath>,
     /// An existing folder (the sources go into it) or a new name (one source).
     pub target: VfsPath,
+    pub target_is: TargetIs,
     pub move_: bool,
     pub existing: Existing,
     /// Ask before replacing a read-only file.
@@ -154,16 +179,39 @@ impl Request {
     }
 
     /// FAR's `strRenamedName`: the one source's new name in its own folder (not `into` a folder there),
-    /// when it got there whole (an item skipped is not there).
+    /// when it got there whole (an item skipped is not there); by a mask the name it made.
     pub(super) fn renamed(&self, into: bool, report: &Report) -> Option<VfsPath> {
         let [source] = self.sources.as_slice() else {
             return None;
         };
+        let target = self.by_mask(source).unwrap_or_else(|| self.target.clone());
         let whole = report.failures.is_empty() && report.skipped.is_empty() && !report.cancelled;
-        let beside = source.parent() == self.target.parent();
-        let renamed = source.file_name() != self.target.file_name();
+        let beside = source.parent() == target.parent();
+        let renamed = source.file_name() != target.file_name();
         let named = whole && !into && beside && renamed && self.link.is_none();
-        (named && sides::stat(&self.target).is_ok()).then(|| self.target.clone())
+        (named && sides::stat(&target).is_ok()).then_some(target)
+    }
+
+    /// The target's name holds `*` or `?` (FAR's `UseWildCards`): each source makes its own name by it
+    /// in the target's folder, and several sources need no folder to go into.
+    pub fn is_masked(&self) -> bool {
+        self.target
+            .file_name()
+            .is_some_and(|name| wildcards::is_mask(&name))
+    }
+
+    /// Where `source` goes by the target's mask (FAR's `ConvertWildcards`); none without a mask. A mask
+    /// that leaves no name puts the source into the target's folder under its own (FAR: the folder's
+    /// path is the target then).
+    pub(super) fn by_mask(&self, source: &VfsPath) -> Option<VfsPath> {
+        let mask = self
+            .target
+            .file_name()
+            .filter(|name| wildcards::is_mask(name))?;
+        let folder = self.target.parent()?;
+        let name = source.file_name()?;
+        let made = wildcards::name_by_mask(&name, &mask);
+        Some(folder.join(if made.is_empty() { &name } else { &made }))
     }
 }
 

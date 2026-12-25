@@ -73,6 +73,7 @@ impl Default for Settings {
             delete_to_recycle_bin: crate::platform::files::TRASH_BY_DEFAULT,
             multi_make_dir: false,
             how_copy_symlink: 1,
+            copy_preserve_timestamps: false,
             owner_group_show_id: false,
             confirm_delete: true,
             confirm_delete_folder: true,

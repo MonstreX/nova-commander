@@ -305,6 +305,7 @@ impl App {
                 ));
             }
             (ConfirmAction::RetrySkipped(request), 1) => self.retry_skipped(*request),
+            (ConfirmAction::FolderOrFile(list, at), key) => self.folder_or_file(list, at, key),
             (ConfirmAction::LinkTargetMissing(request, menu), button) => {
                 self.answer_link_target(*request, menu, button == 1);
             }

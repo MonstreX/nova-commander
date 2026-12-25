@@ -230,6 +230,35 @@ fn a_mask_and_a_name_written_alike_match_whatever_their_letters() {
     assert!(mask("οδος.*").matches("ΟΔΟΣ.txt"));
 }
 
+/// FAR's `filemasks.cpp` test case `masks`, case for case: lists, exclusions and groups (`<duh>` is
+/// `*.txt;*.boo` there, any other group nothing).
+#[test]
+fn far_s_masks_table_with_its_lists_exclusions_and_groups() {
+    const TABLE: &[(&str, &str, bool)] = &[
+        ("..", "", false),
+        ("..", ".", false),
+        ("..", "..", true),
+        ("*.ext", "file.ext", true),
+        ("*.ex*", "file.ext", true),
+        ("*.e?t", "file.est", true),
+        ("*.ext", "file.bin", false),
+        ("file.*", "file", true),
+        ("file.*", "file..", true),
+        ("file.*", "file.bin", true),
+        ("file.*", "file..bin", true),
+        ("file.*|*b*", "file.bin", false),
+        ("*.ext,<duh>", "meow.txt", true),
+        ("<duh>,*.ext", "boo.boo", true),
+        ("*.ext,<doh>", "meow.ext", true),
+        ("<doh>,*.ext", "boo.ext", true),
+    ];
+    let group = |name: &str| (name == "duh").then(|| "*.txt;*.boo".to_string());
+    for (mask, name, matches) in TABLE {
+        let parsed = FileMask::parse_with(mask, &group, "").expect(mask);
+        assert_eq!(parsed.matches(name), *matches, "{name:?} by {mask:?}");
+    }
+}
+
 #[test]
 fn the_quick_search_is_far_s_without_the_legacy_endings_on_the_name_alone() {
     // `CmpName(..., true, false)`: no legacy mode, the path skipped, case ignored everywhere.

@@ -12,7 +12,7 @@ use windows_sys::Win32::Storage::FileSystem::{
     BY_HANDLE_FILE_INFORMATION, COPY_FILE_FAIL_IF_EXISTS, COPY_FILE_NO_BUFFERING, CopyFileExW,
     FILE_ATTRIBUTE_READONLY, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_NO_BUFFERING,
     GetDiskFreeSpaceExW, GetFileInformationByHandle, GetVolumePathNameW, MOVEFILE_REPLACE_EXISTING,
-    MOVEFILE_WRITE_THROUGH, MoveFileExW, PROGRESS_CANCEL, PROGRESS_CONTINUE, SetFileAttributesW,
+    MoveFileExW, PROGRESS_CANCEL, PROGRESS_CONTINUE, SetFileAttributesW,
 };
 
 /// From this size on the copy bypasses the file cache, so one big copy does not push everything else
@@ -146,13 +146,15 @@ pub fn free_space(dir: &Path) -> Option<u64> {
 /// Renames `source` to `target` within one volume (`CrossesDevices` across volumes). With `replace` an
 /// existing file `target` is replaced in one step (until it succeeds it is as it was; a read-only one
 /// is refused); without it an existing `target` is never touched (`AlreadyExists`), unlike
-/// `std::fs::rename`.
+/// `std::fs::rename`. FAR's flags (`copy.cpp`) but its `MOVEFILE_COPY_ALLOWED`: a move to another
+/// volume is the engine's copy, with its progress and questions; no write-through, which FAR never
+/// asks for either.
 pub fn move_file(source: &Path, target: &Path, replace: bool) -> io::Result<()> {
     let (from, to) = (wide_path(source), wide_path(target));
     let flags = if replace {
-        MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH
+        MOVEFILE_REPLACE_EXISTING
     } else {
-        MOVEFILE_WRITE_THROUGH
+        0
     };
     // SAFETY: both names are NUL-terminated and outlive the call.
     let moved = unsafe { MoveFileExW(from.as_ptr(), to.as_ptr(), flags) };

@@ -34,6 +34,8 @@ pub(super) mod drag_tests;
 #[cfg(test)]
 mod menus_tests;
 #[cfg(test)]
+mod over_screens_tests;
+#[cfg(test)]
 mod tests;
 
 /// Where the renderer put a panel on the last draw.
@@ -226,11 +228,12 @@ impl App {
         if self.help_mouse(mouse) {
             return Some(true);
         }
-        let elsewhere = !matches!(self.screen, Screen::Panels)
-            || self.layout.main_view != MainView::Panels
-            || self.waiting.is_some()
-            || self.plugin_key_waits();
-        if elsewhere {
+        // A window over the editor, the viewer or the user screen takes the mouse there too (the
+        // owner 2026-12-25: the editor's "Save?" took no click); work waited for takes it nowhere.
+        let elsewhere =
+            !matches!(self.screen, Screen::Panels) || self.layout.main_view != MainView::Panels;
+        let in_front = self.overlay.is_some() || self.shown_task.is_some();
+        if self.waiting.is_some() || self.plugin_key_waits() || (elsewhere && !in_front) {
             return None;
         }
         if matches!(self.overlay, Some(super::Overlay::FolderTree(_))) {

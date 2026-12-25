@@ -111,6 +111,40 @@ fn f5_keeps_the_with_symlinks_line_it_was_left_with() {
     assert_eq!(app.prefs.how_copy_symlink, kept);
 }
 
+/// FAR's `CopyPreserveTimestamps`: "Preserve all timestamps" as F5 left it is the next F5's and F6's,
+/// and goes into the settings (the owner's friend 2026-12-22: every copy had to tick it again).
+#[test]
+fn f5_keeps_preserve_all_timestamps_for_the_next_copy_and_move() {
+    use super::super::transfer_dialog::{PRESERVE_TIMESTAMPS, TARGET};
+    let (temp, mut app) = app();
+    let target = temp.path().join("target").display().to_string();
+    app.panels[0].go_to_name("a.txt");
+    press(&mut app, KeyCode::F(5), KeyModifiers::NONE);
+    assert!(
+        !form(&mut app).is_checked(PRESERVE_TIMESTAMPS),
+        "off at first"
+    );
+    form(&mut app).set_edit_text(TARGET, &target);
+    form(&mut app).set_checked(PRESERVE_TIMESTAMPS, true);
+    form(&mut app).focus_item(COPY_BUTTON);
+    press(&mut app, KeyCode::Enter, KeyModifiers::NONE);
+    assert!(app.prefs.copy_preserve_timestamps);
+    let mut settings = crate::settings::Settings::default();
+    app.prefs.write_to(&mut settings);
+    assert!(settings.copy_preserve_timestamps, "into the settings");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while app.tasks.active() > 0 || app.shown_task.is_some() {
+        assert!(std::time::Instant::now() < deadline, "the copy did not end");
+        app.tick();
+    }
+    app.overlay = None;
+    for key in [KeyCode::F(5), KeyCode::F(6)] {
+        press(&mut app, key, KeyModifiers::NONE);
+        assert!(form(&mut app).is_checked(PRESERVE_TIMESTAMPS), "{key:?}");
+        app.overlay = None;
+    }
+}
+
 #[test]
 fn filter_opens_copys_menu_and_the_copy_leaves_out_what_it_marks() {
     let (temp, mut app) = app();

@@ -75,6 +75,9 @@ pub enum ConfirmAction {
     BackToDialog(Box<Dialog>),
     /// The report of a copy or move: the second button tries again what errors left out.
     RetrySkipped(Box<Request>),
+    /// FAR's "Does it specify a folder name or file name?" for the destination at the index: Folder,
+    /// File, Cancel.
+    FolderOrFile(Vec<Request>, usize),
     /// far2l's question on a link whose new target does not exist (`SetAttrSymlinkWarn`): Skip (and Esc)
     /// sets all but the target, Change all.
     LinkTargetMissing(Box<crate::jobs::attributes::Request>, Option<MenuPlace>),

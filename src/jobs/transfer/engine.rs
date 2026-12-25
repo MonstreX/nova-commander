@@ -114,8 +114,11 @@ pub fn run(request: &Request, host: &mut dyn Host) -> Report {
     }
     // A case-only rename of the one selected item ("dir" to "Dir"): the target "is" a folder only
     // because the file system ignores case.
+    let masked = request.is_masked();
     if let [source] = request.sources.as_slice()
         && request.move_
+        && !masked
+        && request.target_is == super::TargetIs::AsFound
         && sides::is_same(source, &request.target)
         && source.file_name() != request.target.file_name()
     {
@@ -124,30 +127,14 @@ pub fn run(request: &Request, host: &mut dyn Host) -> Report {
         run.report.renamed = request.renamed(false, &run.report);
         return run.report;
     }
-    let into = sides::leads_to_folder(&request.target).unwrap_or(false);
-    if request.sources.len() > 1 && !into {
-        run.fail(&request.target, &texts::SEVERAL_INTO_FOLDER);
-        return run.report;
-    }
-    for source in &request.sources {
-        let destination = match source.file_name() {
-            Some(name) if into => {
-                let Some(name) = run.fitting_name(source, &name, &request.target) else {
-                    continue;
-                };
-                request.target.join(&name)
-            }
-            Some(_) => request.target.clone(),
-            None => {
-                run.fail(source, &texts::NO_NAME);
-                continue;
-            }
-        };
-        run.top = Some(source.clone());
-        if run.selected(source, &destination).is_err() {
-            break;
+    let into = match run.target_takes(request, masked) {
+        Ok(Some(into)) => into,
+        Ok(None) | Err(Stopped) => {
+            run.report.cancelled = run.stopped;
+            return run.report;
         }
-    }
+    };
+    let _ = run.walk_selected(request, into);
     run.keep_folder_times();
     run.report.cancelled = run.stopped;
     run.report.renamed = request.renamed(into, &run.report);
@@ -155,6 +142,43 @@ pub fn run(request: &Request, host: &mut dyn Host) -> Report {
 }
 
 impl Run<'_> {
+    /// The selected items each to its place; the folders missing before a new name made first (FAR's
+    /// `CreatePath`), the walk ended when they cannot be.
+    fn walk_selected(&mut self, request: &Request, into: bool) -> Flow {
+        for source in &request.sources {
+            let Some(destination) = self.destination(request, source, into) else {
+                continue;
+            };
+            if !into
+                && request.target_is != super::TargetIs::Nul
+                && let Some(folder) = destination.parent()
+                && !self.make_way(&folder)?
+            {
+                return Ok(());
+            }
+            self.top = Some(source.clone());
+            self.selected(source, &destination)?;
+        }
+        Ok(())
+    }
+
+    /// Where a selected item goes: into the target folder under its name (as a server takes it), by the
+    /// target's mask in its folder, or to the target itself; none for an item without a name (reported)
+    /// or a name a server refuses.
+    fn destination(&mut self, request: &Request, source: &VfsPath, into: bool) -> Option<VfsPath> {
+        let Some(name) = source.file_name() else {
+            self.fail(source, &texts::NO_NAME);
+            return None;
+        };
+        let (folder, name) = match request.by_mask(source) {
+            Some(made) => (made.parent()?, made.file_name()?),
+            None if into => (request.target.clone(), name),
+            None => return Some(request.target.clone()),
+        };
+        let name = self.fitting_name(source, &name, &folder)?;
+        Some(folder.join(&name))
+    }
+
     /// A selected item, reported as finished when all of it went (FAR's `ClearLastGetSelection`).
     pub(super) fn selected(&mut self, source: &VfsPath, destination: &VfsPath) -> Flow {
         self.incomplete = false;
@@ -168,6 +192,10 @@ impl Run<'_> {
 
     /// A selected item: the refusals first (onto itself, into itself), then the item.
     fn top(&mut self, source: &VfsPath, destination: &VfsPath) -> Flow {
+        // Into nowhere: nothing to be onto or inside.
+        if self.request.target_is == super::TargetIs::Nul {
+            return self.item(source, destination);
+        }
         if sides::is_same(source, destination) {
             // A case-only rename on a case-insensitive file system is a rename, not a copy onto itself.
             if self.moves() && source.file_name() != destination.file_name() {
@@ -203,6 +231,9 @@ impl Run<'_> {
                 self.incomplete = true;
             }
             return Ok(());
+        }
+        if self.request.target_is == super::TargetIs::Nul {
+            return self.read_for_nul(source, &entry);
         }
         if let Some(kind) = self.request.link {
             return self.linked(source, destination, &entry, kind);

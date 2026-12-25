@@ -64,6 +64,7 @@ fn esc_before_a_copy_starts_leaves_no_task() {
     let request = Request {
         sources: vec![VfsPath::local(temp.path().join("a.txt"))],
         target: VfsPath::local(&target),
+        target_is: crate::jobs::transfer::TargetIs::AsFound,
         move_: false,
         existing: Existing::Ask,
         ask_read_only: true,

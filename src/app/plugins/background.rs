@@ -32,6 +32,7 @@ pub(super) fn request_of(plugin: &str, transfer: &TransferRequest) -> Option<Req
     Some(Request {
         sources,
         target,
+        target_is: crate::jobs::transfer::TargetIs::AsFound,
         move_: transfer.moving,
         existing: Existing::Ask,
         ask_read_only: true,

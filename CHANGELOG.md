@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.0-alpha.24 - 2026-12-25
+
+- **Masks in the copy and move target, as in FAR**: F6 with `*.old` renames `Folder` to `Folder.old`,
+  F5 of several files with `*.bak` gives each its own copy (FAR's `ConvertWildcards`, far2l's rules on
+  Linux). Typed before, the mask reached Windows as a name: "The filename, directory name, or volume
+  label syntax is incorrect (os error 123)".
+- **A target ending with `\` is a folder**: `newdir\` makes the folder and copies into it (it made a file
+  `newdir` before), and the folders missing on the way to a new name are made. Several items for a name
+  that is not there ask FAR's "Does it specify a folder name or file name?".
+- **Environment variables are expanded** in the copy and move target (`%TEMP%\x`, `$HOME/x` on Linux),
+  in F7's name, Shift+F4's name and the editor's "Save as", as in FAR.
+- **Copy to `nul`** (`/dev/null` on Linux) reads every file and writes nothing: FAR's check that
+  everything can be read.
+- **The mouse works in every window over the editor and the viewer**: the editor's "File has been
+  modified. Save?" and the other dialogs there took no click.
+- **"Preserve all timestamps" is kept** in the copy and move dialog (F5 / F6) as you last left it, in
+  the settings too, as in FAR: tick it once to keep the creation time and the folders' dates on every
+  copy.
+- A rename or a move within one disk asks Windows for what FAR asks: no write-through any more. Some
+  disks refused it.
+
 ## 0.1.0-alpha.23 - 2026-12-22
 
 - **Commands > Compare folders**: marks the files found only in one panel or newer there, as in FAR;
