@@ -304,6 +304,7 @@ fn a_plugin_without_panels_lists_none_and_has_no_title() {
             info.info_lines.is_null() && info.info_line_count == 0,
             "no lines"
         );
+        assert_eq!(info.free_size, crate::api::SIZE_NONE, "no free space");
         (table.close_panel)(table.state, NcStr::new("main"));
         let mut panel = NcStr::EMPTY;
         let code = (table.run_item)(table.state, PLACE_COMMANDS, 0, &raw mut panel);
@@ -356,6 +357,11 @@ impl Plugin for Shown {
             crate::InfoLine::separator("Server"),
             crate::InfoLine::new("Path", path),
         ]
+    }
+
+    fn panel_free_size(&self, instance: &str, path: &str) -> Option<u64> {
+        assert_ne!(instance, "panic", "the plugin panics giving its free space");
+        (path != "/").then_some(5_000)
     }
 
     fn panel_modes(&self, instance: &str, _path: &str) -> Vec<Option<PanelMode>> {
@@ -522,6 +528,15 @@ fn a_panels_info_lines_go_with_their_separators_and_a_panic_gives_none() {
     // SAFETY: as above.
     let panicked = unsafe { (table.panel_info)(table.state, NcStr::new("panic"), NcStr::new("/")) };
     assert_eq!(panicked.info_line_count, 0, "a panic: none");
+    // SAFETY: as above.
+    let root = unsafe { (table.panel_info)(table.state, NcStr::new("main"), NcStr::new("/")) };
+    // SAFETY: as above.
+    let other = unsafe { (table.panel_info)(table.state, NcStr::new("panic"), NcStr::new("/a")) };
+    assert_eq!(
+        [given.free_size, root.free_size, other.free_size],
+        [5_000, crate::api::SIZE_NONE, crate::api::SIZE_NONE],
+        "FAR's FreeSize given; none told, or a panic: none"
+    );
     // SAFETY: the table's own state, released once.
     unsafe { (table.release)(table.state) };
 }

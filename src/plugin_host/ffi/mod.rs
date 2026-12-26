@@ -258,6 +258,7 @@ impl Loaded {
             open_file: window_calls::open_file,
             clipboard_picture: program_calls::clipboard_picture,
             panel_file: program_calls::panel_file,
+            generate_name: program_calls::generate_name,
         }));
         // SAFETY: the exported entry has the ABI's signature (the plugin was built against it); a function
         // pointer and a data pointer have one size on the systems the program runs on.

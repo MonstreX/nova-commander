@@ -45,6 +45,7 @@ impl Default for Settings {
             allow_reverse_sort: true,
             right_click_select: false,
             panel_switches: PanelSwitches::default(),
+            panel_layout: PanelLayout::default(),
             dialog_switches: DialogSwitches::default(),
             confirm_transfer: Default::default(),
             click_outside_dialog: true,

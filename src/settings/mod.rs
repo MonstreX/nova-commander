@@ -41,7 +41,7 @@ pub use info_panel::InfoPanelSettings;
 pub use language::LanguageSettings;
 pub use location_menu::{DriveLink, LocationMenuSettings, favorites_path};
 pub use panel_modes::{PanelMode, PanelModes};
-pub use panels::PanelSwitches;
+pub use panels::{PanelLayout, PanelSwitches};
 pub use plugins::{plugin_enabled, plugin_logs_dir};
 pub use shells::UserShell;
 pub use syntax_types::SyntaxTypeSettings;
@@ -298,6 +298,9 @@ pub struct Settings {
     /// Ctrl+F's cases, Ctrl+PgUp, the scroll bar, what each side shows (`settings::panels`).
     #[serde(flatten)]
     pub panel_switches: PanelSwitches,
+    /// What the panels show besides their entries (FAR's Panel settings, `settings::panels`).
+    #[serde(flatten)]
+    pub panel_layout: PanelLayout,
     /// The dialogs' edit histories, the menus' scroll bar (`settings::dialogs`).
     #[serde(flatten)]
     pub dialog_switches: DialogSwitches,

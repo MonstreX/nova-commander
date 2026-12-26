@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use super::App;
 use super::dialog::{ConfirmAction, Dialog, FormAction};
 use super::form::Form;
-use super::make_dir_form;
+use super::{make_dir_failed, make_dir_form};
 use crate::jobs::transfer::{Report, Request};
 use crate::jobs::tree::cache::{TreeCache, first_missing};
 use crate::platform;
@@ -21,6 +21,15 @@ const REPORT_LINES: usize = 20;
 impl App {
     /// A form's button pressed (`None`: Esc).
     pub(super) fn finish_form(&mut self, action: FormAction, form: &Form, button: Option<usize>) {
+        match action {
+            FormAction::SudoPassword => self.finish_sudo_password(form, button),
+            action => self.finish_work_form(action, form, button),
+        }
+    }
+
+    /// The file work's forms: the update, copy and move, their questions, delete, attributes; the
+    /// others go on to `finish_other_form`.
+    fn finish_work_form(&mut self, action: FormAction, form: &Form, button: Option<usize>) {
         match action {
             FormAction::Update {
                 release,
@@ -54,7 +63,13 @@ impl App {
             | FormAction::AnswerAttributes { .. }) => {
                 self.finish_attributes_form(action, form, button);
             }
-            FormAction::SudoPassword => self.finish_sudo_password(form, button),
+            action => self.finish_other_form(action, form, button),
+        }
+    }
+
+    /// The other forms' buttons: settings, menus, editors, panels and drives.
+    fn finish_other_form(&mut self, action: FormAction, form: &Form, button: Option<usize>) {
+        match action {
             FormAction::ReadElevated => self.finish_read_question(form, button),
             FormAction::LocationOptions(place) => self.finish_location_options(form, button, place),
             FormAction::Options(page) => self.finish_options(form, button, page),
@@ -107,6 +122,19 @@ impl App {
                 nearest,
                 first,
             } => self.finish_enter_failed(button, (side, folder, nearest, first)),
+            // Taken by `finish_form` and `finish_work_form`, named so that a new kind of form is not
+            // let through unhandled.
+            FormAction::SudoPassword
+            | FormAction::Update { .. }
+            | FormAction::Transfer { .. }
+            | FormAction::Answer { .. }
+            | FormAction::RenameAnswer { .. }
+            | FormAction::Delete { .. }
+            | FormAction::AnswerDelete { .. }
+            | FormAction::Attributes(_)
+            | FormAction::UnixAttributes(_)
+            | FormAction::AttributesMore { .. }
+            | FormAction::AnswerAttributes { .. } => {}
         }
     }
 
@@ -292,6 +320,17 @@ impl App {
         link: Option<(NewLink, String)>,
         tree: Option<PathBuf>,
     ) {
+        self.make_dirs_skipping(names, link, tree, false);
+    }
+
+    /// [`Self::make_dirs`]; with `skip_errors` (FAR's "Skip all") a name that fails is passed by.
+    pub(super) fn make_dirs_skipping(
+        &mut self,
+        names: Vec<String>,
+        link: Option<(NewLink, String)>,
+        tree: Option<PathBuf>,
+        skip_errors: bool,
+    ) {
         if tree.is_none() && self.active_panel().path.as_local().is_none() {
             return self.make_dir_mounted(&names);
         }
@@ -301,28 +340,50 @@ impl App {
         };
         let tree_cache = self.tasks.tree_cache.clone();
         self.wait_for(Vec::new(), move || {
-            let link = link.as_ref().map(|(kind, target)| (*kind, target.as_str()));
             let mut last = None;
-            for name in &names {
-                let make = |parent: &Path, name: &str| make_dir_form::make_one(parent, name, link);
+            let wanted = link.as_ref().map(|(kind, target)| (*kind, target.as_str()));
+            for (at, name) in names.iter().enumerate() {
+                let make =
+                    |parent: &Path, name: &str| make_dir_form::make_one(parent, name, wanted);
                 match make_dir_keeping(tree_cache.as_ref(), &parent, name, make) {
                     Ok(made) => last = Some(Ok(made)),
+                    // FAR's `GoToFile(LastCreatedPath)`: the cursor on the last name tried, made or
+                    // skipped.
+                    Err(_) if skip_errors => last = Some(Ok(parent.join(name.trim()))),
                     Err(error) => {
-                        last = Some(Err((name.clone(), error)));
+                        last = Some(Err((at, error)));
                         break;
                     }
                 }
             }
-            let linked = link.is_some();
+            let (reason, link_failed) = match &last {
+                Some(Err((at, error))) => {
+                    let path = parent.join(names[*at].trim());
+                    let link_failed = link.is_some() && path.parent().is_some_and(Path::is_dir);
+                    (
+                        make_dir_failed::reason(&parent, &names[*at], error),
+                        link_failed,
+                    )
+                }
+                _ => (String::new(), false),
+            };
             Box::new(move |app: &mut App| match last {
                 // A link is no folder the helper makes: its error stands.
-                Some(Err((name, error)))
-                    if platform::elevation::needs_rights(&error) && !linked =>
+                Some(Err((at, error)))
+                    if platform::elevation::needs_rights(&error) && link.is_none() =>
                 {
-                    app.make_dir_denied(parent, name, &error);
+                    app.make_dir_denied(parent, names[at].clone(), &error);
                 }
-                Some(made) => app.made_dir(&parent, made.map_err(|(_, error)| error)),
-                None => {}
+                Some(Err((at, _))) => app.make_dir_failed(make_dir_failed::Failure {
+                    parent,
+                    names,
+                    at,
+                    link,
+                    reason,
+                    link_failed,
+                }),
+                Some(Ok(made)) => app.made_dir(&parent, Ok(made)),
+                None => app.reread_panels(),
             })
         });
         self.label_waiting(msg!(TrMakingTheFolder, "Making the folder…").text());

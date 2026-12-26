@@ -20,6 +20,8 @@ pub(super) struct Script {
     pub(super) free: Option<u64>,
     /// Renames fail as across volumes: a move copies and deletes.
     pub(super) cross_volume: bool,
+    /// Every file is taken as encrypted and the target as unable to keep it so (FAR's Decrypt question).
+    pub(super) loses_encryption: bool,
     /// Renames fail for want of rights.
     pub(super) deny_moves: bool,
     /// "Access denied" can be offered, and the helper is this script.
@@ -71,6 +73,10 @@ impl Host for Script {
     fn free_space(&mut self, dir: &Path) -> Option<u64> {
         self.free
             .or_else(|| crate::platform::volumes::free_space(dir))
+    }
+
+    fn loses_encryption(&mut self, source: &Path, destination: &Path) -> bool {
+        self.loses_encryption || crate::platform::files::loses_encryption(source, destination)
     }
 
     fn move_item(&mut self, from: &Path, to: &Path, replace: bool) -> std::io::Result<()> {

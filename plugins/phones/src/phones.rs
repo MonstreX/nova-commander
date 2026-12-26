@@ -51,6 +51,9 @@ pub struct Phones {
     told: HashMap<String, Told>,
     /// The names given, by the phones: one is never another phone's while a panel may show it.
     given: HashMap<String, String>,
+    /// The phones (their keys) a file went in or out of since their storages were listed: their free
+    /// space is old.
+    room_changed: HashSet<String>,
 }
 
 /// Which phone it is, by the way it is reached: in another socket too, when its serial number is known.
@@ -74,6 +77,7 @@ impl Phones {
             lines: HashMap::new(),
             told: HashMap::new(),
             given: HashMap::new(),
+            room_changed: HashSet::new(),
         }
     }
 
@@ -201,19 +205,53 @@ impl Phones {
         self.lines.get(key).ok_or(Fault::Gone)
     }
 
-    /// The folder `path` of a phone; its storages are remembered as they are listed.
+    /// The folder `path` of a phone; its storages are remembered as they are listed, and listed again
+    /// with a folder in one when they are not known yet or a file went in or out since (their free
+    /// space, FAR's `FreeSize`).
     pub fn list(&mut self, path: &str, stopped: &dyn Fn() -> bool) -> Result<Vec<Item>, Error> {
         let (facts, items) = self.ask(path, stopped, |phone, path, stop| {
             let items = phone.list(path, stop)?;
             Ok((phone.facts(), items))
         })?;
-        if let Some((name, "/")) = names::first(path)
-            && let Some(found) = self.found.iter().find(|found| found.name == name)
+        let Some((name, inside)) = names::first(path) else {
+            return Ok(items);
+        };
+        if inside == "/" {
+            if let Some(found) = self.found.iter().find(|found| found.name == name) {
+                let storages = items.clone();
+                (self.told).insert(found.key.clone(), Told { facts, storages });
+            }
+        } else if let Some(key) = self.key_of(name)
+            && (self.room_changed.contains(&key) || !self.told.contains_key(&key))
+            // The folder is read: the storages failing leave only their free space unknown, asked for
+            // again with the next folder.
+            && self.list(&names::join("/", name), stopped).is_ok()
         {
-            let storages = items.clone();
-            (self.told).insert(found.key.clone(), Told { facts, storages });
+            self.room_changed.remove(&key);
         }
         Ok(items)
+    }
+
+    /// The key of the phone called `name`, as it was found last.
+    fn key_of(&self, name: &str) -> Option<String> {
+        let found = self.found.iter().find(|found| found.name == name)?;
+        Some(found.key.clone())
+    }
+
+    /// The free space of the storage `path` is in, as the phone told it last (FAR's `FreeSize`); none
+    /// above the storages.
+    pub fn free_space(&self, path: &str) -> Option<u64> {
+        let (_, told) = self.told(path)?;
+        let (storage, _) = names::first(names::first(path)?.1)?;
+        (told.storages.iter().find(|item| item.name == storage))?.free
+    }
+
+    /// A file went in or out at `path`: the storages' free space of its phone is asked anew with the
+    /// phone's next folder listed.
+    pub fn room_changed(&mut self, path: &str) {
+        if let Some(key) = names::first(path).and_then(|(name, _)| self.key_of(name)) {
+            self.room_changed.insert(key);
+        }
     }
 
     /// What the phone `path` begins with told of itself.
@@ -245,6 +283,7 @@ impl Phones {
         self.told.clear();
         self.found.clear();
         self.given.clear();
+        self.room_changed.clear();
     }
 }
 

@@ -36,6 +36,8 @@ mod target_folders;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_decrypt;
+#[cfg(test)]
 mod tests_elevation;
 #[cfg(test)]
 mod tests_elevation_temporary;
@@ -55,6 +57,8 @@ mod tests_link_contents;
 mod tests_make_links;
 #[cfg(test)]
 mod tests_masks;
+#[cfg(test)]
+mod tests_move_read_only;
 #[cfg(test)]
 mod tests_null_target;
 #[cfg(test)]
@@ -82,6 +86,8 @@ mod tests_vfs_safety;
 mod texts;
 mod verify;
 mod wildcards;
+
+pub use wildcards::name_by_mask;
 
 use std::time::SystemTime;
 
@@ -249,6 +255,12 @@ pub enum Question {
     },
     /// The file to replace is read-only: Overwrite (`for_all`: all), Skip (`for_all`: skip all), Cancel.
     ReadOnly { target: VfsPath },
+    /// A moved file's source is read-only, its copy made (FAR's `DeleteAfterMove`): Delete as
+    /// [`Answer::Overwrite`] (`for_all`: all), Skip (`for_all`: skip all; the source stays), Cancel.
+    DeleteReadOnly { source: VfsPath },
+    /// An encrypted file to a volume that cannot keep it encrypted (FAR's `MCopyEncryptWarn`): Decrypt
+    /// as [`Answer::Overwrite`] (`for_all`: all), Skip (`for_all`: skip all), Cancel.
+    Decrypt { source: VfsPath },
     /// Not enough room for the new file next to the old one, enough once the old one is gone:
     /// InPlace (`for_all`: all in place), Skip, Cancel.
     LowSpace {
@@ -366,6 +378,14 @@ pub trait Host {
     /// The bytes the user may write in `dir`; `None` when the file system does not say.
     fn free_space(&mut self, dir: &std::path::Path) -> Option<u64> {
         crate::platform::volumes::free_space(dir)
+    }
+    /// Whether the encrypted file `source` would lose its encryption as `destination` (Windows' EFS).
+    fn loses_encryption(
+        &mut self,
+        source: &std::path::Path,
+        destination: &std::path::Path,
+    ) -> bool {
+        crate::platform::files::loses_encryption(source, destination)
     }
     /// A rename within one volume (`CrossesDevices` otherwise); `replace` replaces an existing file in
     /// one step, without it an existing target is never touched.

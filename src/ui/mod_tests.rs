@@ -358,6 +358,7 @@ fn a_panel_hides_the_shell_output_behind_it_even_where_it_lists_nothing() {
                 now: std::time::SystemTime::now(),
                 mode: app.panel_modes.spec(app.panels[0].view_mode),
                 link_arrows: false,
+                screens: None,
             };
             panel::draw(frame, area, &mut app.panels[0], &look, 60);
         })
@@ -563,4 +564,32 @@ fn a_button_standing_at_its_own_column_is_found_too() {
     assert_eq!(area.controls.len(), 1);
     let text = control_text(terminal.backend().buffer(), area.controls[0].cells);
     assert!(text.contains("More"), "{text}");
+}
+
+/// The review of U18: FAR's `Panel::Show` counts the screens behind on every kind of panel at the
+/// left edge - the info panel and the tree too, not the files' only.
+#[test]
+fn the_screens_counter_is_on_the_info_panel_and_the_tree_too() {
+    let (_temp, mut app) = app(80, 20);
+    app.active_panel_mut().end();
+    press(&mut app, KeyCode::F(3));
+    app.handle_key(KeyEvent::new(KeyCode::Tab, KeyModifiers::CONTROL));
+    assert!(matches!(app.screen, crate::app::Screen::Panels));
+    app.active = crate::app::Side::Right;
+    let first_row = |app: &mut App| render(app, 80, 20).lines().next().unwrap().to_string();
+    assert!(first_row(&mut app).starts_with("[1]"), "the files' panel");
+    for key in ['l', 't'] {
+        let ctrl = |app: &mut App| {
+            app.handle_key(KeyEvent::new(KeyCode::Char(key), KeyModifiers::CONTROL))
+        };
+        ctrl(&mut app);
+        let left = Some(crate::app::Side::Left);
+        assert!(
+            app.info_side() == left || app.tree_side() == left,
+            "Ctrl+{key}"
+        );
+        let row = first_row(&mut app);
+        assert!(row.starts_with("[1]"), "Ctrl+{key}: {row}");
+        ctrl(&mut app);
+    }
 }

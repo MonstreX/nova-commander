@@ -5,6 +5,7 @@ use super::App;
 use super::options::{MenuClick, OptionsPage};
 use crate::lang::msg;
 use crate::platform;
+use crate::settings::PanelLayout;
 use crate::terminal;
 
 /// One field of a settings dialog.
@@ -54,6 +55,8 @@ pub enum Field {
         get: fn(&App) -> usize,
         set: fn(&mut App, usize),
     },
+    /// A line across the dialog between groups of fields (FAR's `AddSeparator`).
+    Separator,
 }
 
 mod editor_pages;
@@ -191,6 +194,11 @@ fn panel() -> Vec<Field> {
             },
         ),
         check(
+            msg!(ConfigSortFolderExt, "Sort folder names by e&xtension").text(),
+            |app| app.prefs.layout.sort_folder_ext,
+            |app, on| app.change_layout(|layout| layout.sort_folder_ext = on),
+        ),
+        check(
             msg!(ConfigAllowReverseSort, "Allow re&verse sort modes").text(),
             |app| app.panels[0].options.allow_reverse,
             |app, on| {
@@ -210,14 +218,67 @@ fn panel() -> Vec<Field> {
             |app| app.config.auto_update_remote_drives,
             App::set_auto_update_remote,
         ),
+        Field::Separator,
+    ]
+    .into_iter()
+    .chain(panel_look())
+    .collect()
+}
+
+/// The Panel settings below the separator: what the panels show besides their entries.
+fn panel_look() -> Vec<Field> {
+    vec![
+        check(
+            msg!(ConfigShowColumns, "Show &column titles").text(),
+            |app| app.prefs.layout.column_titles,
+            |app, on| app.change_layout(|layout| layout.column_titles = on),
+        ),
+        check(
+            msg!(ConfigShowStatus, "Show &status line").text(),
+            |app| app.prefs.layout.status_line,
+            |app, on| app.change_layout(|layout| layout.status_line = on),
+        ),
+        check(
+            msg!(ConfigShowTotal, "Show files &total information").text(),
+            |app| app.prefs.layout.total_info,
+            |app, on| app.change_layout(|layout| layout.total_info = on),
+        ),
+        check(
+            msg!(ConfigShowFree, "Show f&ree size").text(),
+            |app| app.prefs.layout.free_info,
+            |app, on| app.change_layout(|layout| layout.free_info = on),
+        ),
         check(
             msg!(ConfigShowScrollbar, "Show scroll&bar").text(),
             |app| app.prefs.panel_scrollbar,
             |app, on| app.prefs.panel_scrollbar = on,
         ),
+        // FAR's `Bool3Option`: its third state counts the dialogs too.
+        Field::Tristate {
+            label: msg!(ConfigShowScreensNumber, "Show background screens &number").text(),
+            get: |app| match app.prefs.layout.screens_number {
+                0 => Some(false),
+                1 => Some(true),
+                _ => None,
+            },
+            set: |app, state| {
+                let number = state.map_or(2, u8::from);
+                app.change_layout(|layout| layout.screens_number = number);
+            },
+        },
+        check(
+            msg!(ConfigShowSortMode, "Show sort &mode letter").text(),
+            |app| app.prefs.layout.sort_mode_letter,
+            |app, on| app.change_layout(|layout| layout.sort_mode_letter = on),
+        ),
+        check(
+            msg!(ConfigShowDotsInRoot, "Show \"&..\" in root folders").text(),
+            |app| app.prefs.layout.dots_in_root,
+            |app, on| app.change_layout(|layout| layout.dots_in_root = on),
+        ),
         // The program's own (not in FAR): ` →` after a link's name.
         check(
-            msg!(ConfigLinkArrows, "Show an a&rrow after link names").text(),
+            msg!(ConfigLinkArrows, "Show an arro&w after link names").text(),
             |app| app.prefs.link_arrows,
             |app, on| app.prefs.link_arrows = on,
         ),
@@ -477,6 +538,23 @@ impl App {
         }
     }
 
+    /// A Panel settings' switch of the layout changed: both panels told, sorted again for "Sort folder
+    /// names by extension", read again for what the reading gives (a root's "..", the free space).
+    pub(in crate::app) fn change_layout(&mut self, change: impl FnOnce(&mut PanelLayout)) {
+        let before = self.prefs.layout;
+        change(&mut self.prefs.layout);
+        let layout = self.prefs.layout;
+        let read_again =
+            before.dots_in_root != layout.dots_in_root || before.free_info != layout.free_info;
+        for panel in &mut self.panels {
+            panel.layout = layout;
+            panel.sort_folder_extensions(layout.sort_folder_ext);
+            if read_again {
+                panel.reload();
+            }
+        }
+    }
+
     /// Takes effect when a panel next reads its folder (FAR updates the panels after the dialog).
     fn set_auto_update_remote(&mut self, on: bool) {
         if self.config.auto_update_remote_drives == on {
@@ -498,3 +576,7 @@ impl App {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "options_layout_tests.rs"]
+mod layout_tests;

@@ -42,6 +42,34 @@ fn settle(app: &mut App) {
     }
 }
 
+/// The left panel read again with the free space shown (FAR's `ShowPanelFree`).
+fn read_showing_free(app: &mut App) {
+    app.panels[0].layout.free_info = true;
+    app.panels[0].reload_quietly();
+    tick_until(app, |app| app.panels[0].reading().is_none());
+}
+
+#[test]
+fn an_empty_temporary_panel_has_real_names_but_in_safe_mode() {
+    let (_temp, _files, mut app) = opened_with("tmpoptreal", &[], COMMON);
+    assert!(titled(&app, Side::Left, "Temporary panel [0]"));
+    assert!(
+        app.panels[0].has_real_names(),
+        "FAR's TmpPanel: OPIF_REALNAMES, empty too"
+    );
+    assert!(app.panels[0].local_folder().is_some());
+    read_showing_free(&mut app);
+    assert!(
+        app.panels[0].free.is_some(),
+        "the review of U18p: the disk's free space of the folder it stands for, read"
+    );
+    let (_temp, _files, mut app) = opened_with("tmpoptsafe", &[("SafeModePanel", "1")], COMMON);
+    assert!(titled(&app, Side::Left, "(R) Temporary panel [0]"));
+    assert!(!app.panels[0].has_real_names(), "safe mode: none");
+    read_showing_free(&mut app);
+    assert_eq!(app.panels[0].free, None, "safe mode: none told");
+}
+
 #[test]
 fn safe_mode_has_no_real_names_and_enter_and_ctrl_pgup_its_own() {
     let (_temp, files, mut app) = opened_with("tmpoptone", &[("SafeModePanel", "1")], COMMON);

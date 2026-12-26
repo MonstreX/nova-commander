@@ -314,10 +314,12 @@ impl Plugin for TmpPanel {
     /// TmpPanel's `OPIF_ADDDOTS | OPIF_SHOWNAMESONLY` (`TmpClass.cpp` `GetOpenPanelInfo`): names only in
     /// the program's modes, its own mode showing the whole paths; it takes paths (`PutFiles`). Its real
     /// names (`OPIF_REALNAMES`, not in safe mode) are the entries'.
+    /// `TmpClass.cpp`'s `GetOpenPanelInfo`: real names (`OPIF_REALNAMES`) but in safe mode, empty too.
     fn panel_flags(&self, _instance: &str) -> PanelFlags {
         PanelFlags {
             takes_paths: true,
             names_only: true,
+            real_names: !self.options.safe_mode_panel,
             ..PanelFlags::default()
         }
     }

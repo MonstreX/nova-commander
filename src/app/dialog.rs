@@ -88,6 +88,8 @@ pub enum ConfirmAction {
         name: String,
         error: String,
     },
+    /// F7's "Cannot create the folder": Retry, Skip, Skip all, Cancel (`make_dir_failed`).
+    MakeDirFailed(Box<super::make_dir_failed::Failure>),
     /// Del in a history menu: the first button takes out what is not locked.
     ClearHistory(crate::settings::history::List),
     /// Del in the user's shells: the first button removes the one at this place.

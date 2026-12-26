@@ -55,6 +55,7 @@ mod languages;
 mod layout;
 mod line_edit;
 mod line_input;
+mod make_dir_failed;
 mod make_dir_form;
 #[cfg(test)]
 mod marks_tests;
@@ -106,6 +107,8 @@ mod text_screen_keys;
 mod themes;
 mod transfer;
 mod transfer_dialog;
+#[cfg(test)]
+mod transfer_empty_target_tests;
 mod transfer_filter;
 #[cfg(test)]
 mod transfer_mask_tests;
@@ -169,7 +172,7 @@ pub use options::OptionsPage;
 pub use overlay::Overlay;
 use panel::Polled;
 pub use panel::modes::{ColumnDef, ColumnFlags, ColumnKind, ModeSpec, PanelModes};
-pub use panel::{NON_LIST_ROWS, Panel, remove_copies_now};
+pub use panel::{Panel, remove_copies_now};
 pub use plugins::{MenuKind, PLUGIN_MENU_ROWS_LEFT, PLUGINS_KEYS, PluginMenu};
 pub use popup::{Popup, PopupAnchor};
 pub use quick_search::QuickSearch;

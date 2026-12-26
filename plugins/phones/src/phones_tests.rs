@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use nc_plugin_sdk::ErrorKind;
 
@@ -320,4 +320,145 @@ fn a_phone_held_is_made_free_first() {
     assert_eq!(listed(&mut phones, "/Pixel"), ["Internal"]);
     assert_eq!(listed(&mut phones, "/Pixel/Internal"), ["a"]);
     assert_eq!(*asked.borrow(), ["R58M", "R58M", "R58M"]);
+}
+
+/// A phone whose storage `Internal` has the free space `room` says, its storages' listings counted,
+/// failing while `failing` holds.
+struct Roomy {
+    room: Arc<AtomicUsize>,
+    storages_listed: Arc<AtomicUsize>,
+    failing: Arc<AtomicBool>,
+}
+
+impl Phone for Roomy {
+    fn facts(&self) -> Facts {
+        Facts::default()
+    }
+    fn list(&mut self, path: &str, _stop: &Stop) -> Result<Vec<Item>, Fault> {
+        if path != "/" {
+            return Ok(vec![Item::folder("DCIM")]);
+        }
+        self.storages_listed.fetch_add(1, Ordering::SeqCst);
+        if self.failing.load(Ordering::SeqCst) {
+            return Err(Fault::Busy);
+        }
+        let free = u64::try_from(self.room.load(Ordering::SeqCst)).unwrap();
+        Ok(vec![Item {
+            free: Some(free),
+            ..Item::folder("Internal")
+        }])
+    }
+    fn stat(&mut self, _path: &str, _stop: &Stop) -> Result<Item, Fault> {
+        Err(Fault::NotFound)
+    }
+    fn read(&mut self, _: &str, _: u64, _: usize, _: &Stop) -> Result<Vec<u8>, Fault> {
+        Err(Fault::Unsupported)
+    }
+    crate::phone::read_only!();
+}
+
+/// The phones `Pixel` and `Galaxy`, each a [`Roomy`] of its own room; the storages' listings of both
+/// counted, failing while `failing` holds.
+fn roomy(
+    pixel: &Arc<AtomicUsize>,
+    galaxy: &Arc<AtomicUsize>,
+    count: &Arc<AtomicUsize>,
+    failing: &Arc<AtomicBool>,
+) -> Phones {
+    let phones = [
+        ("a", "Pixel", Arc::clone(pixel)),
+        ("b", "Galaxy", Arc::clone(galaxy)),
+    ];
+    let (count, failing) = (Arc::clone(count), Arc::clone(failing));
+    Phones::new(
+        move || {
+            let found = |(key, name, room): &(&str, &str, Arc<AtomicUsize>)| {
+                let (room, count, failing) =
+                    (Arc::clone(room), Arc::clone(&count), Arc::clone(&failing));
+                Found {
+                    key: key.to_string(),
+                    name: name.to_string(),
+                    serial: String::new(),
+                    note: "played".to_string(),
+                    open: Arc::new(move || {
+                        Ok(Box::new(Roomy {
+                            room: Arc::clone(&room),
+                            storages_listed: Arc::clone(&count),
+                            failing: Arc::clone(&failing),
+                        }))
+                    }),
+                }
+            };
+            Ok(phones.iter().map(found).collect())
+        },
+        |_, _| Err(Fault::Held),
+    )
+}
+
+#[test]
+fn a_storages_free_space_is_told_inside_it_and_asked_anew_once_a_file_went() {
+    let (pixel, galaxy) = (
+        Arc::new(AtomicUsize::new(1_000)),
+        Arc::new(AtomicUsize::new(9_000)),
+    );
+    let storages_listed = Arc::new(AtomicUsize::new(0));
+    let failing = Arc::new(AtomicBool::new(false));
+    let mut phones = roomy(&pixel, &galaxy, &storages_listed, &failing);
+    shown(&mut phones);
+    let count = || storages_listed.load(Ordering::SeqCst);
+    assert_eq!(listed(&mut phones, "/Pixel/Internal"), ["DCIM"]);
+    assert_eq!(count(), 1, "the storages not known yet: listed too");
+    assert_eq!(phones.free_space("/Pixel/Internal/DCIM"), Some(1_000));
+    assert_eq!(phones.free_space("/Pixel/Internal"), Some(1_000));
+    pixel.store(400, Ordering::SeqCst);
+    listed(&mut phones, "/Pixel/Internal/DCIM");
+    assert_eq!(count(), 1, "nothing changed through the panel: not asked");
+    assert_eq!(phones.free_space("/Pixel/Internal"), Some(1_000));
+    phones.room_changed("/Pixel/Internal/DCIM/new.jpg");
+    listed(&mut phones, "/Pixel/Internal/DCIM");
+    assert_eq!(count(), 2, "a file went: asked anew");
+    assert_eq!(phones.free_space("/Pixel/Internal/DCIM"), Some(400));
+    listed(&mut phones, "/Pixel/Internal");
+    assert_eq!(count(), 2, "once");
+    for above in ["/Pixel", "/", "/Pixel/Card", "/Other/Internal"] {
+        assert_eq!(phones.free_space(above), None, "{above}: none");
+    }
+}
+
+/// The review of U18p: a file going to one phone leaves the other's storages as they were told, and a
+/// change its next listing could not ask about is asked about with the one after.
+#[test]
+fn a_change_is_its_phones_own_and_waits_out_a_failed_asking() {
+    let (pixel, galaxy) = (
+        Arc::new(AtomicUsize::new(1_000)),
+        Arc::new(AtomicUsize::new(9_000)),
+    );
+    let storages_listed = Arc::new(AtomicUsize::new(0));
+    let failing = Arc::new(AtomicBool::new(false));
+    let mut phones = roomy(&pixel, &galaxy, &storages_listed, &failing);
+    shown(&mut phones);
+    let count = || storages_listed.load(Ordering::SeqCst);
+    listed(&mut phones, "/Pixel/Internal");
+    listed(&mut phones, "/Galaxy/Internal");
+    assert_eq!(count(), 2, "each phone's storages once");
+    galaxy.store(8_000, Ordering::SeqCst);
+    phones.room_changed("/Galaxy/Internal/new.jpg");
+    listed(&mut phones, "/Pixel/Internal/DCIM");
+    assert_eq!(count(), 2, "the other phone's listing asks nothing");
+    assert_eq!(phones.free_space("/Galaxy/Internal"), Some(9_000));
+    failing.store(true, Ordering::SeqCst);
+    listed(&mut phones, "/Galaxy/Internal/DCIM");
+    assert_eq!(count(), 3, "asked, and failing");
+    assert_eq!(
+        phones.free_space("/Galaxy/Internal"),
+        Some(9_000),
+        "as told before"
+    );
+    failing.store(false, Ordering::SeqCst);
+    listed(&mut phones, "/Galaxy/Internal/DCIM");
+    assert_eq!(count(), 4, "the change still waits: asked again");
+    assert_eq!(phones.free_space("/Galaxy/Internal"), Some(8_000));
+    assert_eq!(phones.free_space("/Pixel/Internal"), Some(1_000));
+    listed(&mut phones, "/Galaxy/Internal/DCIM");
+    assert_eq!(count(), 4, "done with");
 }

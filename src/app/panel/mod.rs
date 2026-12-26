@@ -20,11 +20,6 @@ const READ_WAIT: Duration = if cfg!(test) {
     Duration::from_millis(300)
 };
 
-/// Rows of a panel that are not entries: the frame (2), the column titles (1), the status separator and
-/// line (2). FAR can turn titles and the status line off (Options > Panel settings, stage 2b); until then
-/// they are always shown, as in FAR's defaults.
-pub const NON_LIST_ROWS: u16 = 5;
-
 /// Changes come at a high rate while files are written: FAR shows at most one a second.
 const AUTO_REFRESH_GAP: Duration = Duration::from_secs(1);
 
@@ -78,6 +73,12 @@ pub struct Panel {
     watch_remote: bool,
     /// A share's root shows ".." (a plugin goes up from it: `plugins::share_up`).
     share_parent: bool,
+    /// FAR's Panel settings for what the panel shows besides its entries: its rows, a disk root's "..",
+    /// the free space read with the folder (`App::change_layout` keeps it as the settings say).
+    pub layout: crate::settings::PanelLayout,
+    /// The free space of the folder's disk, read with it while the layout shows it (FAR's
+    /// `FreeDiskSize`); `None` when not read or the system does not say.
+    pub free: Option<u64>,
     /// What the folder shown allows, as its listing said.
     capabilities: Capabilities,
     /// The provider's title and modes (a plugin's panel), as the listing said.
@@ -112,12 +113,17 @@ pub enum Polled {
 impl Panel {
     #[cfg(test)]
     pub fn new(path: VfsPath) -> Self {
-        Self::with_settings(path, true, true)
+        Self::with_settings(path, true, true, crate::settings::PanelLayout::default())
     }
 
     /// A panel as the settings make it, its folder read once with them: hidden files listed or not,
-    /// FAR's "Network drives autorefresh".
-    pub fn with_settings(path: VfsPath, show_hidden: bool, watch_remote: bool) -> Self {
+    /// FAR's "Network drives autorefresh", the Panel settings' layout.
+    pub fn with_settings(
+        path: VfsPath,
+        show_hidden: bool,
+        watch_remote: bool,
+        layout: crate::settings::PanelLayout,
+    ) -> Self {
         let mut panel = Self {
             path,
             entries: Vec::new(),
@@ -125,7 +131,10 @@ impl Panel {
             offset: 0,
             selected: totals::Selection::default(),
             options: PanelOptions::default(),
-            sort: SortOrder::default(),
+            sort: SortOrder {
+                folder_extensions: layout.sort_folder_ext,
+                ..SortOrder::default()
+            },
             view_mode: ViewMode::default(),
             error: None,
             visible: true,
@@ -146,6 +155,8 @@ impl Panel {
             pushd: None,
             watch_remote,
             share_parent: false,
+            layout,
+            free: None,
             capabilities: Capabilities::default(),
             look: PanelLook::default(),
             plugin_stack: Vec::new(),
@@ -372,6 +383,17 @@ impl Panel {
         self.place_entries(entries, focus.as_deref());
     }
 
+    /// Folders sorted by their extension or by their whole names (Panel settings' "Sort folder names by
+    /// extension"); the entries sorted again when that changes.
+    pub(in crate::app) fn sort_folder_extensions(&mut self, on: bool) {
+        if self.sort.folder_extensions != on {
+            self.set_sort_order(vfs::SortOrder {
+                folder_extensions: on,
+                ..self.sort
+            });
+        }
+    }
+
     /// Called by the renderer with the rows per column and the number of stripes; keeps the cursor on
     /// screen (FAR's `CorrectPosition`).
     pub fn set_view_metrics(&mut self, height: usize, stripes: usize) {
@@ -429,7 +451,7 @@ impl Panel {
     /// (`FindPartName`: the top at the cursor less half the panel's height, its frame, titles and status
     /// lines in), then kept within the list.
     pub(super) fn centre_cursor(&mut self) {
-        let window = self.height + usize::from(NON_LIST_ROWS);
+        let window = self.height + usize::from(self.layout.frame_rows());
         self.offset = self.cursor.saturating_sub((window - 1) / 2);
         self.correct_position();
     }

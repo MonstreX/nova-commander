@@ -100,6 +100,8 @@ pub struct Preferences {
     pub panel_scrollbar: bool,
     /// The program's own "Show an arrow after link names": ` →` after a link's name in the panels.
     pub link_arrows: bool,
+    /// FAR's Panel settings for what the panels show besides their entries.
+    pub layout: crate::settings::PanelLayout,
     /// FAR's `Dialogs.EditHistory` and `ShowMenuScrollbar`.
     pub dialogs: crate::settings::DialogSwitches,
 }
@@ -136,6 +138,7 @@ impl Preferences {
             ctrl_pg_up_changes_drive: settings.panel_switches.ctrl_pg_up_changes_drive,
             panel_scrollbar: settings.panel_switches.panel_scrollbar,
             link_arrows: settings.panel_switches.link_arrows,
+            layout: settings.panel_layout,
             dialogs: settings.dialog_switches,
         }
     }
@@ -171,6 +174,7 @@ impl Preferences {
         switches.ctrl_pg_up_changes_drive = self.ctrl_pg_up_changes_drive;
         switches.panel_scrollbar = self.panel_scrollbar;
         switches.link_arrows = self.link_arrows;
+        settings.panel_layout = self.layout;
         settings.dialog_switches = self.dialogs;
     }
 }
@@ -251,6 +255,10 @@ fn add_field(app: &App, field: &Field, items: &mut Vec<Item>, y: u16) -> (u16, u
             items.push(field);
             (y + 2, (*width).max(visible(label)))
         }
+        Field::Separator => {
+            items.push(Item::new(0, y, Control::Separator));
+            (y + 1, 0)
+        }
         // A row apart from the field above it.
         Field::Button { item, .. } => {
             let button = item(LEFT, y + 1);
@@ -267,7 +275,7 @@ fn add_field(app: &App, field: &Field, items: &mut Vec<Item>, y: u16) -> (u16, u
 /// How many items `add_field` makes of `field`.
 fn items_of(field: &Field) -> usize {
     match field {
-        Field::Check { .. } | Field::Tristate { .. } | Field::Button { .. } => 1,
+        Field::Check { .. } | Field::Tristate { .. } | Field::Button { .. } | Field::Separator => 1,
         Field::Choice { .. } | Field::Number { .. } | Field::Text { .. } => 2,
         Field::Limit { .. } => 3,
     }
@@ -342,7 +350,7 @@ fn apply(app: &mut App, form: &Form, options: OptionsPage) {
                 set(app, form.chosen(item + 1));
                 item += 2;
             }
-            Field::Button { .. } => item += 1,
+            Field::Button { .. } | Field::Separator => item += 1,
             Field::Limit { set, .. } => {
                 // With the box on, what is no number leaves the value as it was.
                 let number = form.edit_text(item + 2).trim().parse().ok();

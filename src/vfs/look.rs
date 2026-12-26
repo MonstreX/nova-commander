@@ -44,12 +44,20 @@ pub struct PanelLook {
     /// F5 / F6 out of the panel and into it go through the program's copy dialog and engine (API 16,
     /// ADR-0037), `gives_files` and `takes_paths` notwithstanding; its plugin's transfer settings.
     pub program_copies: bool,
+    /// The group selection takes the panel's folders as files, "Select folders" notwithstanding (FAR's
+    /// `OPIF_RAWSELECTION`, API 24: the network's shares).
+    pub raw_selection: bool,
+    /// The panel's items are files on a disk, empty as it may be (FAR's `OPIF_REALNAMES`, API 25).
+    pub real_names: bool,
     /// The provider's own keys on the panel with their key bar labels (FAR's `ProcessPanelInput` keys,
     /// `KeyBar`).
     pub keys: Vec<PanelKey>,
     /// What the info panel beside it shows in its "Plugin" section (FAR's `InfoLines`). Shared: the
     /// drawing reads it for each frame.
     pub info_lines: Arc<[InfoLine]>,
+    /// The free space where the panel is, in bytes (FAR's `FreeSize` with `OPIF_USEFREESIZE`, API 25);
+    /// `None`: not told, and the panel shows none.
+    pub free: Option<u64>,
 }
 
 /// A line of the info panel's "Plugin" section (FAR's `InfoPanelLine`).

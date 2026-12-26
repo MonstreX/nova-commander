@@ -197,6 +197,14 @@ pub enum PanelRequest {
         masks: String,
         name: String,
     },
+    /// The name `name` takes by `mask` as the program's copy to a mask makes it (FAR's `ProcessName`,
+    /// `PN_GENERATENAME`, API 24), its first `part` bytes only when some, answered as
+    /// [`PanelAnswer::Text`].
+    GenerateName {
+        name: String,
+        mask: String,
+        part: Option<usize>,
+    },
     /// A copy done as one of the program's background tasks (API 9's `NcHost::transfer`).
     Transfer(Box<TransferRequest>),
 }

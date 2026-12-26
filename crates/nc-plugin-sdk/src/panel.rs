@@ -200,6 +200,13 @@ pub struct PanelFlags {
     /// ADR-0037), [`PanelFlags::gives_files`] and [`PanelFlags::takes_paths`] notwithstanding; the
     /// dialog's transfer settings are [`Plugin::transfer_settings`](crate::Plugin::transfer_settings).
     pub program_copies: bool,
+    /// The program's group selection (Gray +, -, * and their Ctrl and Alt) takes the panel's folders as
+    /// its files, "Select folders" notwithstanding (FAR's `OPIF_RAWSELECTION`, API 24: the network's
+    /// shares).
+    pub raw_selection: bool,
+    /// The panel's items are files on a disk, when it is empty too (FAR's `OPIF_REALNAMES`, API 25: the
+    /// temporary panel's): its free space is that of the disk of the folder it stands for.
+    pub real_names: bool,
 }
 
 impl PanelFlags {
@@ -216,6 +223,8 @@ impl PanelFlags {
             (self.makes_folders, crate::api::PANEL_MAKES_FOLDERS),
             (self.puts_on_save, crate::api::PANEL_PUTS_ON_SAVE),
             (self.program_copies, crate::api::PANEL_PROGRAM_COPIES),
+            (self.raw_selection, crate::api::PANEL_RAW_SELECTION),
+            (self.real_names, crate::api::PANEL_REAL_NAMES),
         ]
         .iter()
         .filter(|(on, _)| *on)
@@ -464,23 +473,12 @@ pub(crate) unsafe extern "C" fn panel_info<P: Plugin>(
     let keys = catch_unwind(AssertUnwindSafe(|| plugin.panel_keys(instance))).unwrap_or_default();
     let lines = catch_unwind(AssertUnwindSafe(|| plugin.panel_info_lines(instance, path)))
         .unwrap_or_default();
-    state.info_lines = (lines.into_iter())
-        .map(|line| crate::api::NcInfoLine {
-            text: state.kept.text(line.text),
-            data: state.kept.text(line.data),
-            flags: if line.separator {
-                crate::api::INFO_SEPARATOR
-            } else {
-                0
-            },
-        })
-        .collect();
-    state.keys = (keys.into_iter())
-        .map(|key| crate::api::NcPanelKey {
-            key: state.kept.text(key.key),
-            label: state.kept.text(key.label),
-        })
-        .collect();
+    let free_size = catch_unwind(AssertUnwindSafe(|| plugin.panel_free_size(instance, path)))
+        .ok()
+        .flatten()
+        .unwrap_or(crate::api::SIZE_NONE);
+    state.info_lines = raw_info_lines(lines, &mut state.kept);
+    state.keys = raw_keys(keys, &mut state.kept);
     modes.truncate(MOST_MODES);
     let made: Vec<NcPanelMode> = (modes.into_iter())
         .map(|mode| raw_mode(mode, &mut state.kept))
@@ -488,11 +486,7 @@ pub(crate) unsafe extern "C" fn panel_info<P: Plugin>(
     state.modes = made;
     NcPanelInfo {
         title: state.keep(title),
-        modes: if state.modes.is_empty() {
-            std::ptr::null()
-        } else {
-            state.modes.as_ptr()
-        },
+        modes: first_or_null(&state.modes),
         mode_count: state.modes.len(),
         flags: flags.bits(),
         start_mode,
@@ -503,19 +497,46 @@ pub(crate) unsafe extern "C" fn panel_info<P: Plugin>(
             crate::api::ORDER_ASCENDING
         },
         format: state.kept.text(format),
-        keys: if state.keys.is_empty() {
-            std::ptr::null()
-        } else {
-            state.keys.as_ptr()
-        },
+        keys: first_or_null(&state.keys),
         key_count: state.keys.len(),
-        info_lines: if state.info_lines.is_empty() {
-            std::ptr::null()
-        } else {
-            state.info_lines.as_ptr()
-        },
+        info_lines: first_or_null(&state.info_lines),
         info_line_count: state.info_lines.len(),
+        free_size,
     }
+}
+
+/// The start of `list` as the ABI carries it: null for none.
+fn first_or_null<T>(list: &[T]) -> *const T {
+    if list.is_empty() {
+        std::ptr::null()
+    } else {
+        list.as_ptr()
+    }
+}
+
+/// The info panel's lines as the ABI carries them, their texts kept until the plugin's next call.
+fn raw_info_lines(lines: Vec<InfoLine>, kept: &mut Kept) -> Vec<crate::api::NcInfoLine> {
+    (lines.into_iter())
+        .map(|line| crate::api::NcInfoLine {
+            text: kept.text(line.text),
+            data: kept.text(line.data),
+            flags: if line.separator {
+                crate::api::INFO_SEPARATOR
+            } else {
+                0
+            },
+        })
+        .collect()
+}
+
+/// The panel's own keys as the ABI carries them, their texts kept until the plugin's next call.
+fn raw_keys(keys: Vec<crate::PanelKey>, kept: &mut Kept) -> Vec<crate::api::NcPanelKey> {
+    (keys.into_iter())
+        .map(|key| crate::api::NcPanelKey {
+            key: kept.text(key.key),
+            label: kept.text(key.label),
+        })
+        .collect()
 }
 
 pub(crate) unsafe extern "C" fn close_panel<P: Plugin>(raw: *mut c_void, instance: NcStr) {

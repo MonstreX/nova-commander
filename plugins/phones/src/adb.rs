@@ -183,6 +183,7 @@ impl Adb {
                 Place {
                     item: Item {
                         note: room.unwrap_or_default(),
+                        free: volume.room.map(|(free, _)| free),
                         ..Item::folder(&name)
                     },
                     folder: volume.folder,

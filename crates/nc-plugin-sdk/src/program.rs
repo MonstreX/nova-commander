@@ -264,6 +264,26 @@ impl Host {
         }
     }
 
+    /// The name `name` takes by the mask `mask`, as the program's copy to a mask makes it (FAR's
+    /// `ProcessName` with `PN_GENERATENAME`, its `ConvertWildcards`, API 24): `*.old` makes `report`
+    /// `report.old`. The mask's folder comes before the name made, else `name`'s own folder; a mask
+    /// whose name has no `*` or `?` is given back as it is. With `part` some only `name`'s first
+    /// `part` bytes are made by the mask, the rest kept after them. Empty when the mask leaves nothing;
+    /// none from another thread.
+    pub fn generate_name(&self, name: &str, mask: &str, part: Option<usize>) -> Option<String> {
+        let table = self.table();
+        let mut made = NcStr::EMPTY;
+        // SAFETY: as every call; the texts live through it, the answer is copied before the next call.
+        unsafe {
+            let (name, mask) = (NcStr::new(name), NcStr::new(mask));
+            let part = part.unwrap_or(0);
+            if (table.generate_name)(table.context, name, mask, part, &raw mut made) != 0 {
+                return None;
+            }
+            Some(made.as_str().to_string())
+        }
+    }
+
     /// The stop the user asked of the call running forgotten: [`Host::cancelled`] is false again until
     /// the next Esc (arclite's "Do you want to interrupt current operation?" answered No).
     pub fn resume(&self) {

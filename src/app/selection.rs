@@ -79,6 +79,10 @@ impl App {
 }
 
 #[cfg(test)]
+#[path = "selection_keys_tests.rs"]
+mod keys_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

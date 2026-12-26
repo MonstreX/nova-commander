@@ -260,6 +260,11 @@ mod tests {
             outcome,
             MenuOutcome::Run(Command::SetViewMode(Side::Left, ViewMode::Detailed))
         ));
+    }
+
+    /// The Commands menu's letters as FAR's, and the program's own beside them.
+    #[test]
+    fn the_commands_menu_has_far_s_letters() {
         assert_eq!(
             MENUS[2].items[9].hotkey(),
             Some('c'),
@@ -268,6 +273,16 @@ mod tests {
         assert_eq!(MENUS[2].items[9].command(), Some(Command::CompareFolders));
         assert_eq!(MENUS[2].items[13].hotkey(), Some('d'));
         assert_eq!(MENUS[2].items[14].hotkey(), Some('i'));
+        assert_eq!(MENUS[2].items[0].hotkey(), Some('f'));
+        assert_eq!(MENUS[2].items[1].hotkey(), Some('h'));
+        assert_eq!(MENUS[2].items[2].hotkey(), Some('v'), "FAR's Video mode");
+        assert_eq!(MENUS[2].items[3].hotkey(), Some('n'), "FAR's Find folder");
+        assert_eq!(MenuItem::Separator.hotkey(), None);
+    }
+
+    /// The Commands menu's lower items: FAR's Plugin commands and Task list, the program's own.
+    #[test]
+    fn the_commands_menu_s_lower_items_have_their_letters() {
         assert_eq!(
             MENUS[2].items[16].hotkey(),
             Some('u'),
@@ -282,11 +297,6 @@ mod tests {
             Some('e'),
             "Choose shell: L is FAR's Task list, C its Compare folders"
         );
-        assert_eq!(MENUS[2].items[0].hotkey(), Some('f'));
-        assert_eq!(MENUS[2].items[1].hotkey(), Some('h'));
-        assert_eq!(MENUS[2].items[2].hotkey(), Some('v'), "FAR's Video mode");
-        assert_eq!(MENUS[2].items[3].hotkey(), Some('n'), "FAR's Find folder");
-        assert_eq!(MenuItem::Separator.hotkey(), None);
     }
 
     #[test]

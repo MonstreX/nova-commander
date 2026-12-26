@@ -63,9 +63,20 @@ pub struct Remote {
     pub unfollowed: std::cell::RefCell<Option<String>>,
     /// The connection of its own the program's tasks read and write through (S6.8b), at their first call.
     pub background: Option<crate::background_panel::Background>,
+    /// The folder read last and the free space the server told with it (FAR's `FreeSize`); none: not
+    /// told. Another folder's (Find's, a folder size's) is not the panel's.
+    pub free: Option<(String, u64)>,
 }
 
 impl Remote {
+    /// The free space the server told with the folder `path` when it was read last; none for another
+    /// folder's.
+    pub fn free_at(&self, path: &str) -> Option<u64> {
+        let (folder, free) = self.free.as_ref()?;
+        let bare = |folder: &str| folder.trim_end_matches('/').to_string();
+        (bare(folder) == bare(path)).then_some(*free)
+    }
+
     /// The panel at `folder` now (NetBox's path history): the folder it leaves kept last, the one it
     /// comes to out of the history.
     pub fn moved_to(&mut self, folder: &str) {

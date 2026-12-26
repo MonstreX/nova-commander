@@ -552,6 +552,15 @@ impl Fs {
         }
     }
 
+    /// The free space at `path` for the user (FAR's `FreeSize`): SFTP's, when the server tells it; none
+    /// for the others.
+    pub async fn free_space(&self, path: &str) -> Option<u64> {
+        match &self.files {
+            Files::Sftp(sftp) => crate::sftp::free_space(sftp, path).await,
+            Files::Scp(_) | Files::Ftp(_) | Files::WebDav(_) | Files::S3(_) => None,
+        }
+    }
+
     /// The folder's items as they are, a link as a link (deleting, walking).
     pub async fn list_raw(&self, path: &str) -> Result<Vec<RemoteEntry>, String> {
         let listed = match &self.files {

@@ -9,10 +9,11 @@ use std::path::Path;
 use super::{wide_os, wide_path};
 use windows_sys::Win32::Foundation::HANDLE;
 use windows_sys::Win32::Storage::FileSystem::{
-    BY_HANDLE_FILE_INFORMATION, COPY_FILE_FAIL_IF_EXISTS, COPY_FILE_NO_BUFFERING, CopyFileExW,
-    FILE_ATTRIBUTE_READONLY, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_NO_BUFFERING,
-    GetDiskFreeSpaceExW, GetFileInformationByHandle, GetVolumePathNameW, MOVEFILE_REPLACE_EXISTING,
-    MoveFileExW, PROGRESS_CANCEL, PROGRESS_CONTINUE, SetFileAttributesW,
+    BY_HANDLE_FILE_INFORMATION, COPY_FILE_ALLOW_DECRYPTED_DESTINATION, COPY_FILE_FAIL_IF_EXISTS,
+    COPY_FILE_NO_BUFFERING, CopyFileExW, FILE_ATTRIBUTE_ENCRYPTED, FILE_ATTRIBUTE_READONLY,
+    FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_NO_BUFFERING, GetDiskFreeSpaceExW,
+    GetFileInformationByHandle, GetVolumeInformationW, GetVolumePathNameW,
+    MOVEFILE_REPLACE_EXISTING, MoveFileExW, PROGRESS_CANCEL, PROGRESS_CONTINUE, SetFileAttributesW,
 };
 
 /// From this size on the copy bypasses the file cache, so one big copy does not push everything else
@@ -38,8 +39,56 @@ pub fn copy_file(
     destination: &Path,
     report: &mut dyn FnMut(u64, u64) -> bool,
 ) -> io::Result<()> {
+    copy_with(source, destination, COPY_FILE_FAIL_IF_EXISTS, report)
+}
+
+/// [`copy_file`] of an encrypted file to a volume that cannot keep it encrypted: the copy is plain
+/// (FAR's `FCOPY_DECRYPTED_DESTINATION`, `COPY_FILE_ALLOW_DECRYPTED_DESTINATION`).
+pub fn copy_file_decrypting(
+    source: &Path,
+    destination: &Path,
+    report: &mut dyn FnMut(u64, u64) -> bool,
+) -> io::Result<()> {
+    let flags = COPY_FILE_FAIL_IF_EXISTS | COPY_FILE_ALLOW_DECRYPTED_DESTINATION;
+    copy_with(source, destination, flags, report)
+}
+
+/// Whether `source` is encrypted and the volume of `destination` cannot keep it so (FAR's check before
+/// its "Decrypt" question: `FILE_ATTRIBUTE_ENCRYPTED`, no `FILE_SUPPORTS_ENCRYPTION`).
+pub fn loses_encryption(source: &Path, destination: &Path) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    /// `FILE_SUPPORTS_ENCRYPTION` of `GetVolumeInformationW`'s flags.
+    const SUPPORTS_ENCRYPTION: u32 = 0x0002_0000;
+    let encrypted = std::fs::metadata(source)
+        .is_ok_and(|meta| meta.file_attributes() & FILE_ATTRIBUTE_ENCRYPTED != 0);
+    if !encrypted {
+        return false;
+    }
+    let root = wide_os(volume_of(destination).as_os_str());
+    let mut flags = 0u32;
+    // SAFETY: `root` is NUL-terminated; `flags` is a valid out value; the other outputs may be null.
+    let ok = unsafe {
+        GetVolumeInformationW(
+            root.as_ptr(),
+            std::ptr::null_mut(),
+            0,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            &raw mut flags,
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    ok != 0 && flags & SUPPORTS_ENCRYPTION == 0
+}
+
+fn copy_with(
+    source: &Path,
+    destination: &Path,
+    mut flags: u32,
+    report: &mut dyn FnMut(u64, u64) -> bool,
+) -> io::Result<()> {
     let size = std::fs::metadata(source)?.len();
-    let mut flags = COPY_FILE_FAIL_IF_EXISTS;
     if size >= NO_BUFFERING_FROM {
         flags |= COPY_FILE_NO_BUFFERING;
     }
@@ -287,6 +336,24 @@ pub fn create_dir(path: &Path) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// U18m: a file that is not encrypted loses nothing, and the decrypting copy copies it as it is.
+    #[test]
+    fn a_plain_file_loses_no_encryption_and_its_decrypting_copy_is_the_copy() {
+        let temp = tempfile::tempdir().unwrap();
+        let source = temp.path().join("plain.txt");
+        std::fs::write(&source, "text").unwrap();
+        let copy = temp.path().join("copy.txt");
+        assert!(!loses_encryption(&source, &copy));
+        copy_file_decrypting(&source, &copy, &mut |_, _| true).unwrap();
+        assert_eq!(std::fs::read_to_string(&copy).unwrap(), "text");
+        let again = copy_file_decrypting(&source, &copy, &mut |_, _| true).unwrap_err();
+        assert_eq!(
+            again.kind(),
+            io::ErrorKind::AlreadyExists,
+            "never over a file"
+        );
+    }
 
     #[test]
     fn a_folder_and_a_place_not_made_yet_in_it_are_on_one_volume() {

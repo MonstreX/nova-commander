@@ -218,6 +218,22 @@ impl App {
         if button != Some(operation.button()) {
             return;
         }
+        let mut answers = TransferAnswers::from_form(form, operation);
+        if answers.targets.is_empty() {
+            // FAR's `MCopyIncorrectTargetList`: destinations with no name; the dialog stays.
+            let back = Dialog::Form {
+                form: form.clone(),
+                action,
+            };
+            return self.show_dialog(Dialog::Confirm {
+                title: msg!(Warning, "Warning").to_string(),
+                lines: vec![msg!(CopyIncorrectTargetList, "Incorrect target list").to_string()],
+                buttons: vec![msg!(Ok, "OK").text()],
+                focused: 0,
+                danger: true,
+                action: super::dialog::ConfirmAction::BackToDialog(Box::new(back)),
+            });
+        }
         let FormAction::Transfer {
             sources,
             to_plugin,
@@ -227,7 +243,6 @@ impl App {
         else {
             return;
         };
-        let mut answers = TransferAnswers::from_form(form, operation);
         let plugin_text = to_plugin.as_ref().map(|target| target.text.as_str());
         self.expand_targets(&mut answers.targets, plugin_text);
         answers.transfer_settings = remote.map(|side| side.settings);

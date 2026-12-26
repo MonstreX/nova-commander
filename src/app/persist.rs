@@ -211,6 +211,7 @@ pub fn restored_panel(
         path,
         settings.show_hidden,
         settings.auto_update_remote_drives,
+        settings.panel_layout,
     );
     panel.options = super::panel::options::PanelOptions {
         highlight: settings.highlight,
@@ -218,7 +219,10 @@ pub fn restored_panel(
         allow_reverse: settings.allow_reverse_sort,
         right_click_select: settings.right_click_select,
     };
-    panel.set_sort_order(sort);
+    panel.set_sort_order(crate::vfs::SortOrder {
+        folder_extensions: settings.panel_layout.sort_folder_ext,
+        ..sort
+    });
     // A user's mode that is not there any more is Medium.
     let custom = settings
         .panel_modes
@@ -349,6 +353,7 @@ pub fn sort_order(
         selected_first,
         sort_groups,
         names_only: false,
+        folder_extensions: false,
     }
 }
 

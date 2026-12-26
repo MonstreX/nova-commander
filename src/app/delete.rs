@@ -531,3 +531,7 @@ mod bin_tests;
 #[cfg(test)]
 #[path = "delete_names_tests.rs"]
 mod names_tests;
+
+#[cfg(test)]
+#[path = "delete_after_tests.rs"]
+mod after_tests;

@@ -38,10 +38,13 @@ pub struct Listed {
     pub capabilities: Capabilities,
     /// The provider's title and modes for `dir` (a plugin's panel).
     pub look: PanelLook,
+    /// The free space shown with the folder, when `Request::free_space` asked for it (FAR's
+    /// `FreeDiskSize`, read with the folder): see [`free_space`].
+    pub free: Option<u64>,
 }
 
 /// How a folder is read.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct Request {
     /// The panel's own folder read again: one that is gone gives the nearest existing folder above it,
     /// as FAR's `SetCurPath` does.
@@ -50,6 +53,13 @@ pub struct Request {
     pub watch_remote: bool,
     /// A share's root (`\\server\share`) has a ".." too (FAR's with its Network plugin there).
     pub share_parent: bool,
+    /// Every disk's root has a ".." (FAR's `ShowDotsInRoot`, Panel settings).
+    pub dots_in_root: bool,
+    /// The disk's free space is read too (FAR's `ShowPanelFree`).
+    pub free_space: bool,
+    /// The folder on a disk a plugin's panel stands for (FAR's `m_CurDir`): its disk's free space is
+    /// that of a plugin's panel with real names.
+    pub disk_folder: Option<std::path::PathBuf>,
 }
 
 /// Starts reading `dir`; a ".." entry comes first unless `dir` is a root (a plugin's root has one).
@@ -149,8 +159,8 @@ fn read_existing(
     cancel: &AtomicBool,
 ) -> io::Result<Listed> {
     loop {
-        let watch = start_watch(&dir, request);
-        match read_all(&dir, request, read, cancel) {
+        let watch = start_watch(&dir, &request);
+        match read_all(&dir, &request, read, cancel) {
             Ok(entries) => {
                 let provider = vfs::provider_for(&dir).ok();
                 let capabilities = (provider.as_ref())
@@ -158,12 +168,15 @@ fn read_existing(
                     .unwrap_or_default();
                 let look =
                     (provider.map(|provider| provider.look(&dir, cancel))).unwrap_or_default();
+                let disk = crate::platform::volumes::free_space;
+                let free = free_space(&dir, &request, &entries, &look, disk);
                 return Ok(Listed {
                     dir,
                     entries,
                     watch,
                     capabilities,
                     look,
+                    free,
                 });
             }
             Err(error) if request.refresh && error.kind() == io::ErrorKind::NotFound => {
@@ -177,26 +190,62 @@ fn read_existing(
     }
 }
 
-fn start_watch(dir: &VfsPath, request: Request) -> Option<Box<dyn Watch>> {
+/// FAR's `FreeDiskSize` while the panel shows it (`ShowPanelFree`): a disk folder's disk's; on a
+/// plugin's panel with real names (`OPIF_REALNAMES`) that of the disk folder it stands for (`m_CurDir`),
+/// else what its plugin tells (`OPIF_USEFREESIZE`). `None` where it is not known. `disk`: a disk
+/// folder's free space.
+fn free_space(
+    dir: &VfsPath,
+    request: &Request,
+    entries: &[Entry],
+    look: &PanelLook,
+    disk: impl Fn(&std::path::Path) -> Option<u64>,
+) -> Option<u64> {
+    if !request.free_space {
+        return None;
+    }
+    if let Some(path) = dir.as_local() {
+        return disk(path);
+    }
+    if real_names(look, entries) {
+        return request.disk_folder.as_deref().and_then(disk);
+    }
+    look.free
+}
+
+/// Whether a provider's panel is of files on a disk (FAR's `OPIF_REALNAMES`): it says so, empty as it
+/// may be, or its first entry besides ".." has a real path.
+pub fn real_names(look: &PanelLook, entries: &[Entry]) -> bool {
+    let first = entries.iter().find(|entry| !entry.is_parent);
+    look.real_names || first.is_some_and(|entry| entry.real_path.is_some())
+}
+
+fn start_watch(dir: &VfsPath, request: &Request) -> Option<Box<dyn Watch>> {
     if !request.watch_remote && dir.as_local().is_some_and(vfs::local::is_remote) {
         return None;
     }
     vfs::provider_for(dir).ok()?.watch(dir).ok()
 }
 
+/// Whether `dir`'s list starts with `..`: a folder with one above; a plugin's root too, leading back to
+/// where the panel came from (FAR's plugin panels); a share's root while a plugin goes up from it
+/// (`app::plugins::share_up`); a disk's root with FAR's `ShowDotsInRoot`.
+fn has_parent_entry(dir: &VfsPath, leads_back: bool, request: &Request) -> bool {
+    let share_root =
+        || request.share_parent && dir.as_local().and_then(vfs::local::share_of).is_some();
+    let disk_root = || request.dots_in_root && dir.as_local().is_some();
+    dir.parent().is_some() || leads_back || share_root() || disk_root()
+}
+
 fn read_all(
     dir: &VfsPath,
-    request: Request,
+    request: &Request,
     read: &AtomicUsize,
     cancel: &AtomicBool,
 ) -> io::Result<Vec<Entry>> {
     let provider = vfs::provider_for(dir)?;
     let mut entries = Vec::new();
-    // A plugin's root has one too: it leads back to where the panel came from (FAR's plugin panels).
-    // A share's root has one while a plugin goes up from it (`app::plugins::share_up`).
-    let share_root =
-        || request.share_parent && dir.as_local().and_then(vfs::local::share_of).is_some();
-    if dir.parent().is_some() || provider.leads_back() || share_root() {
+    if has_parent_entry(dir, provider.leads_back(), request) {
         entries.push(Entry::parent());
     }
     let mut found = |entry| {
@@ -240,6 +289,168 @@ mod tests {
         assert_eq!(names(&entries), vec!["..", "a.txt"]);
         assert!(entries[0].is_parent);
         assert_eq!(listing.read_so_far(), 1);
+    }
+
+    #[test]
+    fn a_disk_root_has_a_parent_entry_and_the_free_space_only_when_asked() {
+        let temp = tempfile::tempdir().unwrap();
+        // The review of U18: the root is looked at as a path, never read (no real user paths).
+        let root = VfsPath::local(temp.path().ancestors().last().unwrap());
+        assert!(
+            !has_parent_entry(&root, false, &Request::default()),
+            "FAR's default: no \"..\" in a root"
+        );
+        let asked = Request {
+            dots_in_root: true,
+            free_space: true,
+            ..Request::default()
+        };
+        assert!(
+            has_parent_entry(&root, false, &asked),
+            "FAR's ShowDotsInRoot"
+        );
+        let plain = start(VfsPath::local(temp.path()), Request::default())
+            .wait(LONG)
+            .unwrap()
+            .unwrap();
+        assert_eq!(plain.free, None, "not read unless shown");
+        let inside = start(VfsPath::local(temp.path()), asked.clone())
+            .wait(LONG)
+            .unwrap()
+            .unwrap();
+        assert!(inside.free.is_some(), "FAR's FreeDiskSize");
+        assert_eq!(names(&inside.entries), vec![".."], "one parent, not two");
+    }
+
+    /// A request showing the free space, `folder` the disk folder a plugin's panel stands for.
+    fn showing(folder: &std::path::Path) -> Request {
+        Request {
+            free_space: true,
+            disk_folder: Some(folder.to_path_buf()),
+            ..Request::default()
+        }
+    }
+
+    /// An entry with a real path in `folder`, and one without.
+    fn entries(folder: &std::path::Path) -> (Entry, Entry) {
+        let real = Entry {
+            name: "a.txt".to_string(),
+            real_path: Some(folder.join("a.txt")),
+            ..Entry::default()
+        };
+        let plain = Entry {
+            name: "b.txt".to_string(),
+            ..Entry::default()
+        };
+        (real, plain)
+    }
+
+    /// A plugin's panel that tells 5 000 bytes free.
+    fn telling() -> PanelLook {
+        PanelLook {
+            free: Some(5_000),
+            ..PanelLook::default()
+        }
+    }
+
+    /// `free_space` of a plugin's panel, the disk folder the request names 7 000 bytes free (the
+    /// platform's answer played: a real disk's changes between two readings).
+    fn plugin_free(request: &Request, entries: &[Entry], look: &PanelLook) -> Option<u64> {
+        let plugin = VfsPath::parse("plugin://free/");
+        let folder = request.disk_folder.clone();
+        let disk = |path: &std::path::Path| (Some(path) == folder.as_deref()).then_some(7_000);
+        free_space(&plugin, request, entries, look, disk)
+    }
+
+    #[test]
+    fn a_plugins_panel_shows_its_disks_free_space_with_real_names_else_what_it_tells() {
+        let temp = tempfile::tempdir().unwrap();
+        let shown = showing(temp.path());
+        let (real, plain) = entries(temp.path());
+        let told = telling();
+        let disk = |path: &std::path::Path| (path == temp.path()).then_some(7_000);
+        assert_eq!(
+            free_space(&VfsPath::local(temp.path()), &shown, &[], &told, disk),
+            Some(7_000),
+            "a disk folder: its disk's"
+        );
+        let on_disk = [Entry::parent(), real];
+        assert_eq!(
+            plugin_free(&shown, &on_disk, &told),
+            Some(7_000),
+            "FAR's OPIF_REALNAMES: m_CurDir's disk, before the plugin's own"
+        );
+        let own = [Entry::parent(), plain];
+        assert_eq!(
+            plugin_free(&shown, &own, &told),
+            Some(5_000),
+            "FAR's OPIF_USEFREESIZE"
+        );
+        assert_eq!(plugin_free(&shown, &own, &PanelLook::default()), None);
+        let nowhere = Request {
+            disk_folder: None,
+            ..shown.clone()
+        };
+        // Every disk answering: none is asked but the request's folder (not the real paths' own).
+        let plugin = VfsPath::parse("plugin://free/");
+        let every = |_: &std::path::Path| Some(7_000);
+        assert_eq!(
+            free_space(&plugin, &nowhere, &on_disk, &told, every),
+            None,
+            "real names with no disk folder: not known"
+        );
+        let off = Request {
+            free_space: false,
+            ..shown
+        };
+        assert_eq!(plugin_free(&off, &own, &told), None, "not shown");
+        assert_eq!(
+            plugin_free(&off, &on_disk, &told),
+            None,
+            "not read unless shown"
+        );
+    }
+
+    #[test]
+    fn an_empty_plugins_panel_that_says_it_has_real_names_shows_its_disks_free_space() {
+        let temp = tempfile::tempdir().unwrap();
+        let shown = showing(temp.path());
+        let told = telling();
+        let empty = [Entry::parent()];
+        let said = PanelLook {
+            real_names: true,
+            ..told.clone()
+        };
+        assert_eq!(
+            plugin_free(&shown, &empty, &said),
+            Some(7_000),
+            "FAR's empty TmpPanel: OPIF_REALNAMES, the disk's"
+        );
+        assert_eq!(
+            plugin_free(&shown, &empty, &told),
+            Some(5_000),
+            "empty without it: the plugin's own"
+        );
+    }
+
+    #[test]
+    fn a_panel_has_real_names_when_its_plugin_says_so_or_its_first_entry_has_one() {
+        let temp = tempfile::tempdir().unwrap();
+        let (real, plain) = entries(temp.path());
+        let unknown = PanelLook::default();
+        let said = PanelLook {
+            real_names: true,
+            ..PanelLook::default()
+        };
+        let empty = [Entry::parent()];
+        assert!(real_names(
+            &unknown,
+            &[Entry::parent(), real, plain.clone()]
+        ));
+        assert!(!real_names(&unknown, &[Entry::parent(), plain.clone()]));
+        assert!(!real_names(&unknown, &empty), "only \"..\": none");
+        assert!(real_names(&said, &empty), "said so: empty too");
+        assert!(real_names(&said, &[Entry::parent(), plain]));
     }
 
     #[test]

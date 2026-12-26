@@ -375,11 +375,28 @@ fn draw_panels(frame: &mut Frame, area: Rect, app: &mut App) {
     let info_side = app.info_side().map(crate::app::Side::index);
     let tree_side = app.tree_side().map(crate::app::Side::index);
     let view_side = app.quick_view_side().map(crate::app::Side::index);
+    // FAR's `ShowScreensCount`: only the panel at the screen's left edge, whatever its kind.
+    let layout = app.prefs.layout;
+    let counter = (layout.screens_number > 0)
+        .then(|| app.screens_counter(layout.screens_number > 1))
+        .flatten();
     for (index, rect) in panel_rects(area, app).into_iter().enumerate() {
+        let screens = rect.filter(|rect| rect.x == 0).and(counter.clone());
+        let other_kind = |frame: &mut Frame, rect: Rect| {
+            if let Some(screens) = &screens {
+                panel::draw_screens_counter(
+                    frame.buffer_mut(),
+                    rect,
+                    screens,
+                    layout.column_titles,
+                );
+            }
+        };
         if let (Some(rect), Some(info)) = (rect, &app.info_panel)
             && info_side == Some(index)
         {
             info_panel::draw(frame, rect, info, index == active);
+            other_kind(frame, rect);
             app.mouse.areas[index] = Some(panel_area(rect, None));
         } else if let (Some(rect), Some(tree)) = (rect, &mut app.tree_panel)
             && tree_side == Some(index)
@@ -396,12 +413,14 @@ fn draw_panels(frame: &mut Frame, area: Rect, app: &mut App) {
                     (tree.top, tree.items.len()),
                 );
             }
+            other_kind(frame, rect);
             app.mouse.areas[index] = Some(panel_area(rect, None));
         } else if let (Some(rect), Some(view)) = (rect, &app.quick_view)
             && view_side == Some(index)
         {
             let roles = &app.plugin_windows.colors;
             quick_view::draw(frame, rect, view, index == active, roles);
+            other_kind(frame, rect);
             app.mouse.areas[index] = Some(panel_area(rect, None));
         } else if let Some(rect) = rect {
             let shown = &app.panels[index];
@@ -412,6 +431,7 @@ fn draw_panels(frame: &mut Frame, area: Rect, app: &mut App) {
                 now: std::time::SystemTime::now(),
                 mode: &mode,
                 link_arrows: app.prefs.link_arrows,
+                screens,
             };
             let list = panel::draw(frame, rect, &mut app.panels[index], &look, clock_x);
             if app.prefs.panel_scrollbar

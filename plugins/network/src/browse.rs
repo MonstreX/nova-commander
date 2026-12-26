@@ -209,6 +209,10 @@ impl Browser {
         };
         listed = with_hidden_shares(net, options, resource.as_ref(), listed);
         let connected = net.connected().unwrap_or_default();
+        // FAR's `OPIF_REALNAMES` on a server's shares: their names are their real paths.
+        let server = resource
+            .as_ref()
+            .is_some_and(|one| one.display == DISPLAY_SERVER);
         let mut entries = Vec::new();
         for one in listed {
             if one.kind == TYPE_PRINT && !options.show_printers {
@@ -218,7 +222,7 @@ impl Browser {
             if name.is_empty() {
                 continue;
             }
-            entries.push(entry(&one, &name, &connected, options));
+            entries.push(entry(&one, &name, &connected, options, server));
             self.known.insert(key(&join(path, &name)), one);
         }
         Ok(entries)
@@ -227,6 +231,11 @@ impl Browser {
     /// The kind of the folder `path` (`DISPLAY_*`) as already found; none at the top or not found yet.
     pub fn display_of(&self, path: &str) -> Option<u32> {
         self.known.get(&key(path)).map(|resource| resource.display)
+    }
+
+    /// FAR's `OPIF_REALNAMES`: the folder `path` is a server, its shares real folders (empty too).
+    pub fn real_names(&self, path: &str) -> bool {
+        self.display_of(path) == Some(DISPLAY_SERVER)
     }
 
     /// A folder's resource put down as found by another way (the path of a computer by its parents).
@@ -284,12 +293,14 @@ fn hidden_shares(
 }
 
 /// FAR's panel item: a folder (a printer a file), hidden when a `$` share is shown as hidden; its
-/// columns the disk it is connected as (FAR's `GetLocalName`) and its comment.
+/// columns the disk it is connected as (FAR's `GetLocalName`) and its comment; in a server (`real`)
+/// its real path, FAR's `FileName` (the resource's `RemoteName`, `\\SERVER\share`).
 fn entry(
     resource: &NetResource,
     name: &str,
     connected: &[NetResource],
     options: &Options,
+    real: bool,
 ) -> FileEntry {
     let local = (connected.iter())
         .find(|one| one.remote_name.eq_ignore_ascii_case(&resource.remote_name))
@@ -304,6 +315,7 @@ fn entry(
         attributes: if printer { VIRTUAL } else { 0 },
         columns: vec![local, resource.comment.clone()],
         description: resource.comment.clone(),
+        real_path: real.then(|| std::path::PathBuf::from(&resource.remote_name)),
         ..FileEntry::default()
     }
 }

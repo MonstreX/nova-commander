@@ -182,6 +182,7 @@ fn with_host<T>(fake: Fake, act: impl FnOnce(Host) -> T) -> (T, Vec<String>) {
         open_file: crate::window::tests::no_open_file,
         clipboard_picture: crate::program::tests::no_clipboard_picture,
         panel_file: crate::program::tests::no_panel_file,
+        generate_name: crate::program::tests::no_generate_name,
     };
     let result = act(Host {
         table: &raw const table,

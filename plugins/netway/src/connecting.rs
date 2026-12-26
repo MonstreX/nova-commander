@@ -274,6 +274,7 @@ impl NetWay {
             seen: std::cell::RefCell::new(None),
             unfollowed: std::cell::RefCell::new(None),
             background: None,
+            free: None,
         };
         self.remotes.insert(instance.clone(), remote);
         Some(instance)

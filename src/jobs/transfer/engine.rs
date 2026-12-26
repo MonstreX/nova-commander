@@ -36,6 +36,12 @@ pub(super) struct Run<'a> {
     pub(super) exists: Option<Answer>,
     /// "All" (true) or "Skip all" (false) in the read-only question.
     pub(super) read_only: Option<bool>,
+    /// "All" (true) or "Skip all" (false) in the question about a moved read-only source.
+    pub(super) delete_read_only: Option<bool>,
+    /// "Decrypt all" (true) or "Skip all" (false) for encrypted files the target cannot keep so.
+    pub(super) decrypt: Option<bool>,
+    /// The file being copied goes out decrypted (FAR's `FCOPY_DECRYPTED_DESTINATION`).
+    pub(super) decrypting: bool,
     /// "All in place" in the low-space warning.
     pub(super) in_place_all: bool,
     /// The target's provider renames nothing (a plugin's panel that only writes): a file is replaced
@@ -85,6 +91,9 @@ pub fn run(request: &Request, host: &mut dyn Host) -> Report {
         host,
         exists: None,
         read_only: None,
+        delete_read_only: None,
+        decrypt: None,
+        decrypting: false,
         in_place_all: false,
         no_rename: false,
         skip_errors: false,
@@ -248,7 +257,7 @@ impl Run<'_> {
             return self.link_contents(source, destination);
         }
         if entry.points_elsewhere() {
-            return self.link(source, destination);
+            return self.link(source, destination, &entry);
         }
         if entry.is_dir {
             return self.dir(source, destination, &entry);
@@ -372,6 +381,11 @@ impl Run<'_> {
         }
         let stop = self.host.stop_flag();
         if self.moves() && sides::names(source, &stop).is_ok_and(|names| names.is_empty()) {
+            // FAR's `DeleteAfterMove` for the folder too: a read-only one is asked about.
+            if !self.may_remove_moved(source, destination, entry)? {
+                self.incomplete = true;
+                return Ok(());
+            }
             self.attempt(source, |run| {
                 run.elevating(
                     source,
@@ -386,7 +400,7 @@ impl Run<'_> {
 
     /// A link is copied as a link; one that exists is replaced through a temporary link. Only a disk
     /// holds links for now (3b step 5).
-    pub(super) fn link(&mut self, source: &VfsPath, destination: &VfsPath) -> Flow {
+    pub(super) fn link(&mut self, source: &VfsPath, destination: &VfsPath, entry: &Entry) -> Flow {
         if disks(source, destination).is_none() {
             self.fail(source, &texts::LINK_NOT_BETWEEN);
             self.host.progress(&mut |progress| progress.files_done += 1);
@@ -416,7 +430,12 @@ impl Run<'_> {
         };
         self.incomplete |= !done;
         if done && self.moves() {
-            self.attempt(source, |run| run.remove_link(source))?;
+            // FAR's `DeleteAfterMove` for a link too: a read-only one is asked about.
+            if self.may_remove_moved(source, destination, entry)? {
+                self.attempt(source, |run| run.remove_link(source))?;
+            } else {
+                self.incomplete = true;
+            }
         }
         self.host.progress(&mut |progress| progress.files_done += 1);
         Ok(())

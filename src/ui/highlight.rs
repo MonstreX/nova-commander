@@ -222,6 +222,7 @@ mod tests {
                     now: std::time::SystemTime::now(),
                     mode: modes.spec(panel.view_mode),
                     link_arrows: false,
+                    screens: None,
                 };
                 super::super::panel::draw(frame, frame.area(), &mut panel, &look, 40);
             })

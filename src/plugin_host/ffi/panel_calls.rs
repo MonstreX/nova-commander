@@ -407,8 +407,11 @@ fn look(info: &NcPanelInfo) -> PanelLook {
         makes_folders: info.flags & nc_plugin_api::PANEL_MAKES_FOLDERS != 0,
         puts_on_save: info.flags & nc_plugin_api::PANEL_PUTS_ON_SAVE != 0,
         program_copies: info.flags & nc_plugin_api::PANEL_PROGRAM_COPIES != 0,
+        raw_selection: info.flags & nc_plugin_api::PANEL_RAW_SELECTION != 0,
+        real_names: info.flags & nc_plugin_api::PANEL_REAL_NAMES != 0,
         keys: keys(info),
         info_lines: info_lines(info),
+        free: Some(info.free_size).filter(|free| *free != nc_plugin_api::SIZE_NONE),
     }
 }
 

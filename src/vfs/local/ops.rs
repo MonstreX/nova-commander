@@ -39,6 +39,21 @@ pub fn make_dir(parent: &Path, name: &str) -> io::Result<PathBuf> {
     Ok(path)
 }
 
+/// One file copied between disks, by the program and by the helper's `CopyFile` alike: decrypted
+/// (FAR's `MCopyEncryptWarn` answered Decrypt) or as it is.
+pub fn copy_file(
+    from: &Path,
+    to: &Path,
+    decrypt: bool,
+    progress: &mut dyn FnMut(u64, u64) -> bool,
+) -> io::Result<()> {
+    if decrypt {
+        platform::files::copy_file_decrypting(from, to, progress)
+    } else {
+        platform::files::copy_file(from, to, progress)
+    }
+}
+
 /// Removes one object for the provider's `remove`: a file or a link to a file, an empty folder or a link
 /// to a folder (never followed), or a file or folder into the Recycle Bin. A read-only object loses
 /// the attribute first, as FAR does after its question: Windows refuses to delete it otherwise.

@@ -64,8 +64,13 @@ pub enum Request {
         to: PathBuf,
         replace: bool,
     },
-    /// `platform::files::copy_file`: never over an existing file; answered with progress on the way.
-    CopyFile { from: PathBuf, to: PathBuf },
+    /// `ops::copy_file`: never over an existing file, decrypted when asked; answered with progress on
+    /// the way.
+    CopyFile {
+        from: PathBuf,
+        to: PathBuf,
+        decrypt: bool,
+    },
     /// `platform::files::set_read_only`.
     SetReadOnly { path: PathBuf, read_only: bool },
     /// `platform::files::make_link`.
@@ -268,9 +273,10 @@ impl Request {
                 fields.push(u8::from(*replace));
                 MOVE_FILE
             }
-            Self::CopyFile { from, to } => {
+            Self::CopyFile { from, to, decrypt } => {
                 put_path(&mut fields, from)?;
                 put_path(&mut fields, to)?;
+                fields.push(u8::from(*decrypt));
                 COPY_FILE
             }
             Self::SetReadOnly { path, read_only } => {
@@ -320,6 +326,7 @@ impl Request {
             COPY_FILE => Self::CopyFile {
                 from: fields.path()?,
                 to: fields.path()?,
+                decrypt: fields.flag()?,
             },
             SET_READ_ONLY => Self::SetReadOnly {
                 path: fields.path()?,
@@ -354,7 +361,7 @@ fn carry_out(request: &Request, progress: &mut dyn FnMut(u64, u64) -> bool) -> i
         Request::DeleteFile(path) => ops::remove(path, Removal::File),
         Request::MoveToTrash(path) => ops::remove(path, Removal::Trash),
         Request::MoveFile { from, to, replace } => files::move_file(from, to, *replace),
-        Request::CopyFile { from, to } => files::copy_file(from, to, progress),
+        Request::CopyFile { from, to, decrypt } => ops::copy_file(from, to, *decrypt, progress),
         Request::SetReadOnly { path, read_only } => files::set_read_only(path, *read_only),
         Request::MakeLink { kind, target, link } => files::make_link(*kind, target, link),
         Request::CopyLink {

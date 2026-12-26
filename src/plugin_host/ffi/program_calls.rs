@@ -232,6 +232,37 @@ pub unsafe extern "C" fn match_masks(context: *mut c_void, masks: NcStr, name: N
     }
 }
 
+/// `NcHost::generate_name` (FAR's `ProcessName` with `PN_GENERATENAME`, API 24): the name made in the
+/// context's answer until the plugin's next call.
+pub unsafe extern "C" fn generate_name(
+    raw: *mut c_void,
+    name: NcStr,
+    mask: NcStr,
+    part: usize,
+    out: *mut NcStr,
+) -> i32 {
+    // SAFETY: the host's own context, handed back by the plugin.
+    let Some(context) = (unsafe { self::context(raw) }) else {
+        return -1;
+    };
+    let request = PanelRequest::GenerateName {
+        name: text(name),
+        mask: text(mask),
+        part: (part > 0).then_some(part),
+    };
+    let Some(PanelAnswer::Text(made)) = ask(context, request) else {
+        return -1;
+    };
+    let mut answer = context.answer.borrow_mut();
+    *answer = made;
+    if !out.is_null() {
+        // SAFETY: the plugin hands a writable `NcStr` or null; the text stays in the context until the
+        // next answer replaces it.
+        unsafe { out.write(NcStr::new(&answer)) };
+    }
+    0
+}
+
 /// `NcHost::screen` (FAR's `ACTL_GETFARRECT`, `ACTL_GETFARHWND`).
 pub unsafe extern "C" fn screen(context: *mut c_void, out: *mut NcScreen) -> i32 {
     // SAFETY: the host's own context, handed back by the plugin.

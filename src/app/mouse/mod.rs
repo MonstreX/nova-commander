@@ -32,6 +32,8 @@ mod dialogs_tests;
 #[cfg(test)]
 pub(super) mod drag_tests;
 #[cfg(test)]
+mod every_window_tests;
+#[cfg(test)]
 mod menus_tests;
 #[cfg(test)]
 mod over_screens_tests;
@@ -204,7 +206,7 @@ impl App {
         if self.go_on_holding(&mouse) {
             return false;
         }
-        if self.top_line_mouse(&mouse) {
+        if self.sort_letter_on_top_line(&mouse) || self.top_line_mouse(&mouse) {
             return true;
         }
         if mouse.buttons.middle {
@@ -217,6 +219,21 @@ impl App {
             return self.panel_mouse(side, &area, &mouse);
         }
         self.key_bar_press(&mouse) || self.command_line_mouse(&mouse)
+    }
+
+    /// FAR's `FilePanels::ProcessMouse`: on the screen's top line a panel without column titles takes
+    /// its sort letter before the menu bar does.
+    fn sort_letter_on_top_line(&mut self, mouse: &Mouse) -> bool {
+        let Some((side, area)) = self.panel_under(mouse) else {
+            return false;
+        };
+        let shows = self.panels[side.index()].layout;
+        let on_letter = mouse.row == 0 && area.y == 0 && mouse.column == area.x + 1;
+        on_letter
+            && !shows.column_titles
+            && shows.sort_mode_letter
+            && self.shows_files(side)
+            && self.panel_mouse(side, &area, mouse)
     }
 
     /// What stands in front takes the mouse: the help over any screen; "Find folder", a menu, a
@@ -238,6 +255,15 @@ impl App {
         }
         if matches!(self.overlay, Some(super::Overlay::FolderTree(_))) {
             return Some(self.folder_tree_mouse(mouse));
+        }
+        // FAR's `FastFind::ProcessMouse`: the left or right button closes the quick search, the
+        // record going no further; the rest (a move, the wheel) is taken and does nothing.
+        if matches!(self.overlay, Some(super::Overlay::QuickSearch(_))) {
+            let button = mouse.buttons.left || mouse.buttons.right;
+            if button {
+                self.overlay = None;
+            }
+            return Some(button);
         }
         if let Some(changed) = self.menu_mouse(mouse) {
             return Some(changed);
@@ -341,8 +367,17 @@ impl App {
                 return button_event;
             }
         };
-        // FAR's sort letter in the corner: the drive menu, or the sort menu with the right button.
-        if button_event && row == area.y + 1 && (area.x + 1..=area.x + 2).contains(&column) {
+        // FAR's sort letter in the corner (on the column titles' row, else on the frame): the drive menu,
+        // or the sort menu with the right button.
+        let shows = self.panels[side.index()].layout;
+        let titles = u16::from(shows.column_titles);
+        let on_letter =
+            row == area.y + titles && (area.x + 1..=area.x + 1 + titles).contains(&column);
+        // Without the titles the top frame is no panel's but for the letter (FAR's `ProcessMouse`).
+        if titles == 0 && row == area.y && !(on_letter && shows.sort_mode_letter && button_event) {
+            return false;
+        }
+        if button_event && shows.sort_mode_letter && on_letter {
             let command = if mouse.buttons.left {
                 Command::ChangeDrive(side)
             } else {

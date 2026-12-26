@@ -42,7 +42,11 @@ pub use clipboard::{
 pub use code_pages::{
     ansi_code_page, decode_page, encode_page, installed_code_pages, oem_code_page,
 };
-pub use copy::{copy_file, move_file, open_past_cache, replace_file, set_read_only};
+/// Linux has no file system encryption a copy could lose (Windows' EFS): the copy is the copy.
+pub use copy::copy_file as copy_file_decrypting;
+pub use copy::{
+    copy_file, loses_encryption, move_file, open_past_cache, replace_file, set_read_only,
+};
 pub use elevation::{
     HelperProcess, PipeListener, PipeStream, askpass_socket, can_elevate, connect_pipe,
     decode_path, encode_path, needs_rights, new_pipe_name, run_askpass, set_password_asker,

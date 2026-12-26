@@ -146,6 +146,9 @@ pub struct NcPanelInfo {
     /// `InfoLines`, API 3).
     pub info_lines: *const NcInfoLine,
     pub info_line_count: usize,
+    /// The free space where the panel is, in bytes, shown on its bottom frame (FAR's `FreeSize` with
+    /// `OPIF_USEFREESIZE`, API 25); [`SIZE_NONE`]: not told, and none shown.
+    pub free_size: u64,
 }
 
 /// A line of the info panel's "Plugin" section (FAR's `InfoPanelLine`): `text` at the left, `data` at
@@ -334,6 +337,14 @@ pub const PANEL_PUTS_ON_SAVE: u32 = 512;
 /// (they then serve F3 / F4, Enter, the editor's saves and Shift+F1 only); the dialog's "Transfer
 /// settings" are the plugin's ([`NcPlugin::transfer_settings`](crate::NcPlugin::transfer_settings)).
 pub const PANEL_PROGRAM_COPIES: u32 = 1024;
+/// The program's group selection (Gray +, Gray -, Gray * and their Ctrl and Alt) takes the panel's
+/// folders as its files, "Select folders" notwithstanding (FAR's `OPIF_RAWSELECTION`, API 24, U18g:
+/// the network's shares).
+pub const PANEL_RAW_SELECTION: u32 = 2048;
+/// The panel's items are files on a disk, empty as it may be (FAR's `OPIF_REALNAMES`, API 25, U18p: the
+/// temporary panel's): it is taken as one with real names, as its entries' real paths make it too - its
+/// free space that of the disk of the folder it stands for.
+pub const PANEL_REAL_NAMES: u32 = 4096;
 
 /// [`NcPlugin::get`]'s `mode` (FAR's `OPM_*` of `GetFilesW`): no windows but the errors' (`OPM_SILENT`).
 ///

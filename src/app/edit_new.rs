@@ -172,10 +172,27 @@ impl App {
                 true => new_file_name(&folder),
                 false => folder.join(&name),
             };
+            // FAR's `FileEditor::Init`: a folder is no file to edit.
+            if path.is_dir() {
+                return Box::new(|app: &mut App| app.refuse_folder_edit());
+            }
             let exists = path.exists();
             let parent_missing = !exists && path.parent().is_some_and(|parent| !parent.exists());
             Box::new(move |app: &mut App| app.edit_new_looked(path, page, exists, parent_missing))
         });
+    }
+
+    /// FAR's `MEditCanNotEditDirectory`, the name typed being a folder's.
+    fn refuse_folder_edit(&mut self) {
+        let lines = vec![
+            msg!(
+                EditCanNotEditDirectory,
+                "It is impossible to edit the folder"
+            )
+            .to_string(),
+        ];
+        // FAR's `MSG_WARNING`: in the warning's colours.
+        self.show_dialog(Dialog::error(msg!(EditTitle, "Editor").text(), lines));
     }
 
     /// Shift+F4's file looked at: FAR's question about a folder not there, else the file edited.

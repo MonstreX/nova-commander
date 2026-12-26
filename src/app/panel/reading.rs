@@ -113,6 +113,11 @@ impl Panel {
             refresh: !entering,
             watch_remote: self.watch_remote,
             share_parent: self.share_parent,
+            dots_in_root: self.layout.dots_in_root,
+            free_space: self.layout.free_info,
+            disk_folder: (self.layout.free_info && dir.as_local().is_none())
+                .then(|| self.local_folder().map(std::path::Path::to_path_buf))
+                .flatten(),
         };
         let listing = listing::start(dir.clone(), request);
         let result = listing.wait(wait);
@@ -136,6 +141,7 @@ impl Panel {
         self.path = listed.dir;
         self.watch = listed.watch;
         self.capabilities = listed.capabilities;
+        self.free = listed.free;
         self.change_pending = false;
         self.selected.clear();
         // Before the sort: selected first sorts them up (FAR's `PopPrevData` sorts after `MoveSelection`).
@@ -168,6 +174,7 @@ impl Panel {
                 // The new watch was opened before the reading: what the old one saw is in it.
                 self.watch = listed.watch;
                 self.capabilities = listed.capabilities;
+                self.free = listed.free;
                 self.look = listed.look;
                 self.change_pending = false;
                 self.set_entries(listed.entries, focus.as_deref());

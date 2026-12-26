@@ -5,6 +5,7 @@
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use crate::lang::msg;
 use crate::platform::files::FileTimes;
 use crate::platform::locale::{self, DateOrder, LocalTime};
 
@@ -46,19 +47,19 @@ impl TimeFormat {
         format!("99{t}99{t}99{d}9999999")
     }
 
-    /// The title over the dates (FAR's `MSetAttrDateTitle*`).
+    /// The title over the dates (FAR's `MSetAttrDateTitle*`, in the interface's language).
     pub fn date_title(self) -> String {
-        let s = self.date_separator;
-        match self.order {
-            DateOrder::YearMonthDay => format!("YYYYY{s}MM{s}DD"),
-            DateOrder::DayMonthYear => format!("DD{s}MM{s}YYYYY"),
-            DateOrder::MonthDayYear => format!("MM{s}DD{s}YYYYY"),
-        }
+        let title = match self.order {
+            DateOrder::YearMonthDay => msg!(SetAttrDateTitleYMD, "YYYYY{0}MM{0}DD"),
+            DateOrder::DayMonthYear => msg!(SetAttrDateTitleDMY, "DD{0}MM{0}YYYYY"),
+            DateOrder::MonthDayYear => msg!(SetAttrDateTitleMDY, "MM{0}DD{0}YYYYY"),
+        };
+        title.fill(&[&self.date_separator])
     }
 
+    /// The title over the times (FAR's `MSetAttrTimeTitle`).
     pub fn time_title(self) -> String {
-        let t = self.time_separator;
-        format!("hh{t}mm{t}ss")
+        msg!(SetAttrTimeTitle, "hh{0}mm{0}ss").fill(&[&self.time_separator])
     }
 }
 
@@ -343,6 +344,27 @@ mod tests {
         assert_eq!(DMY.date_title(), "DD.MM.YYYYY");
         assert_eq!(YMD.date_title(), "YYYYY-MM-DD");
         assert_eq!(DMY.time_title(), "hh:mm:ss");
+    }
+
+    /// U18b: the titles in the interface's language, as FAR's Russian file has them.
+    #[test]
+    fn the_titles_are_in_the_interface_s_language() {
+        let settings = tempfile::tempdir().unwrap();
+        let place = crate::lang::Place {
+            program: (std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets")).join("lang"),
+            settings: settings.path().to_path_buf(),
+        };
+        crate::lang::start("Russian", "Russian", place);
+        let titles = (DMY.date_title(), YMD.date_title(), DMY.time_title());
+        crate::lang::choose_main("English").unwrap();
+        assert_eq!(
+            titles,
+            (
+                "ДД.ММ.ГГГГГ".into(),
+                "ГГГГГ-ММ-ДД".into(),
+                "чч:мм:сс".into()
+            )
+        );
     }
 
     #[test]

@@ -57,51 +57,57 @@ fn asked(played: &Played) -> Vec<String> {
 fn its_storages_and_folders_are_listed_in_either_form() {
     for features in [NEW, OLD] {
         let (_root, played, mut adb) = phone(features);
-        let top = adb.list("/", &stop()).unwrap();
-        let shown: Vec<(&str, &str)> = (top.iter())
-            .map(|item| (item.name.as_str(), item.note.as_str()))
-            .collect();
-        let expected = [
-            ("Internal storage", "1.0 MB free of 2.0 MB"),
-            ("Card 1A2B-3C4D", ""),
-            ("File system", ""),
-        ];
-        assert_eq!(shown, expected);
-        let facts = adb.facts();
-        assert_eq!(
-            (facts.maker.as_str(), facts.model.as_str()),
-            ("Google", "Pixel 6")
-        );
-        assert_eq!(
-            (facts.version.as_str(), facts.serial.as_str()),
-            ("15", "R58M")
-        );
-        assert_eq!(listed(&mut adb, "/Internal storage"), ["DCIM"]);
-        assert_eq!(listed(&mut adb, "/Card 1A2B-3C4D"), [""; 0]);
-        let top = listed(&mut adb, "/File system");
-        assert_eq!(top, ["sdcard", "storage", "system"]);
-        let photo = adb.stat("/Internal storage/DCIM/a.jpg", &stop()).unwrap();
-        assert!(
-            !photo.folder && photo.size == 12 && photo.modified.is_some(),
-            "{photo:?}"
-        );
-        assert!(adb.stat("/Internal storage", &stop()).unwrap().folder);
-        let none = adb.stat("/Internal storage/none", &stop());
-        assert_eq!(none, Err(Fault::NotFound));
-        let none = adb.list("/Internal storage/none", &stop());
-        assert_eq!(none, Err(Fault::NotFound), "told from an empty one");
-        assert_eq!(adb.list("/Card 9/x", &stop()), Err(Fault::NotFound));
-        played.with(|phone| phone.shut.push("/system".to_string()));
-        assert_eq!(adb.list("/File system/system", &stop()), Err(Fault::Denied));
-        let stopped = stop();
-        stopped.set();
-        assert_eq!(adb.list("/File system", &stopped), Err(Fault::Cancelled));
-        assert_eq!(
-            listed(&mut adb, "/Internal storage"),
-            ["DCIM"],
-            "after a stop"
-        );
+        storages_and_facts(&mut adb);
+        entries_and_refusals(&played, &mut adb);
     }
+}
+
+/// The storages at the top with their room, the phone's facts, the folders of each storage.
+fn storages_and_facts(adb: &mut Adb) {
+    let top = adb.list("/", &stop()).unwrap();
+    let shown: Vec<(&str, &str)> = (top.iter())
+        .map(|item| (item.name.as_str(), item.note.as_str()))
+        .collect();
+    let expected = [
+        ("Internal storage", "1.0 MB free of 2.0 MB"),
+        ("Card 1A2B-3C4D", ""),
+        ("File system", ""),
+    ];
+    assert_eq!(shown, expected);
+    let facts = adb.facts();
+    assert_eq!(
+        (facts.maker.as_str(), facts.model.as_str()),
+        ("Google", "Pixel 6")
+    );
+    assert_eq!(
+        (facts.version.as_str(), facts.serial.as_str()),
+        ("15", "R58M")
+    );
+    assert_eq!(listed(adb, "/Internal storage"), ["DCIM"]);
+    assert_eq!(listed(adb, "/Card 1A2B-3C4D"), [""; 0]);
+    let top = listed(adb, "/File system");
+    assert_eq!(top, ["sdcard", "storage", "system"]);
+}
+
+/// A file's and a folder's facts, a name not there, a folder shut, a stop and what follows it.
+fn entries_and_refusals(played: &Played, adb: &mut Adb) {
+    let photo = adb.stat("/Internal storage/DCIM/a.jpg", &stop()).unwrap();
+    assert!(
+        !photo.folder && photo.size == 12 && photo.modified.is_some(),
+        "{photo:?}"
+    );
+    assert!(adb.stat("/Internal storage", &stop()).unwrap().folder);
+    let none = adb.stat("/Internal storage/none", &stop());
+    assert_eq!(none, Err(Fault::NotFound));
+    let none = adb.list("/Internal storage/none", &stop());
+    assert_eq!(none, Err(Fault::NotFound), "told from an empty one");
+    assert_eq!(adb.list("/Card 9/x", &stop()), Err(Fault::NotFound));
+    played.with(|phone| phone.shut.push("/system".to_string()));
+    assert_eq!(adb.list("/File system/system", &stop()), Err(Fault::Denied));
+    let stopped = stop();
+    stopped.set();
+    assert_eq!(adb.list("/File system", &stopped), Err(Fault::Cancelled));
+    assert_eq!(listed(adb, "/Internal storage"), ["DCIM"], "after a stop");
 }
 
 #[test]

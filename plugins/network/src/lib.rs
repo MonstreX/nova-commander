@@ -272,10 +272,15 @@ impl nc_plugin_sdk::Plugin for NetworkPlugin {
         Some(self.saved_mode())
     }
 
-    /// FAR's `OPIF_SHOWPRESERVECASE`.
-    fn panel_flags(&self, _instance: &str) -> PanelFlags {
+    /// FAR's `OPIF_SHOWPRESERVECASE` and `OPIF_RAWSELECTION` (`NetClass.cpp`: the shares, folders, taken
+    /// by Gray + and Gray *); `OPIF_REALNAMES` in a server, its shares real folders (their free space
+    /// shown, FAR's M#650), empty too.
+    fn panel_flags(&self, instance: &str) -> PanelFlags {
+        let path = self.instances.get(instance).map(|one| one.path.as_str());
         PanelFlags {
             preserve_case: true,
+            raw_selection: true,
+            real_names: path.is_some_and(|path| self.browser.real_names(path)),
             ..PanelFlags::default()
         }
     }

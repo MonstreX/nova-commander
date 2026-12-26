@@ -69,8 +69,11 @@ pub use window::*;
 /// ([`NcHost::clipboard_picture`]) and over the whole monitor ([`GRAPHICS_SCREEN`],
 /// [`NcWindowEvent::screen_width`]); 22 (ADR-0038 §12, U13a): a file of a plugin's panel copied to
 /// the disk for the window of the plugin that asks ([`NcHost::panel_file`]); 23 (ADR-0043, U14a): a
-/// file's size and date told before it is written ([`NcPlugin::coming`], [`NcComing`]).
-pub const API_VERSION: u32 = 23;
+/// file's size and date told before it is written ([`NcPlugin::coming`], [`NcComing`]); 24 (U18g,
+/// U18j): a name made by a mask ([`NcHost::generate_name`]), a panel whose folders the group selection
+/// takes as files ([`PANEL_RAW_SELECTION`]); 25 (U18p): the free space a plugin's panel shows
+/// ([`NcPanelInfo::free_size`]), a panel of real names when empty too ([`PANEL_REAL_NAMES`]).
+pub const API_VERSION: u32 = 25;
 
 /// The name of the function a plugin library exports: [`EntryFn`].
 pub const ENTRY: &str = "nc_plugin_entry";

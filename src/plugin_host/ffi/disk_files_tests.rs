@@ -156,6 +156,7 @@ unsafe extern "C" fn looked(
         key_count: 0,
         info_lines: std::ptr::null(),
         info_line_count: 0,
+        free_size: nc_plugin_api::SIZE_NONE,
     }
 }
 

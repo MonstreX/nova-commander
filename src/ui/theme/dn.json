@@ -68,6 +68,7 @@
     "panel.title.focused": "black on cyan",
     "panel.total": "lightcyan on darkgray",
     "panel.scrollbar": "white on darkgray",
+    "panel.screensNumber": "lightcyan on black",
     "shadow": "darkgray on black",
     "text": "lightcyan on blue",
     "text.status": "black on cyan",

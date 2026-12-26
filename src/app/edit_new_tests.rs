@@ -201,3 +201,55 @@ fn the_editor_s_shift_f4_opens_another_editor() {
     settle(&mut app);
     assert_eq!(editor_path(&app), temp.path().join("b.txt"));
 }
+
+/// U18e: a folder's name is no file to edit (FAR's `MEditCanNotEditDirectory`).
+#[test]
+fn a_folder_s_name_is_refused() {
+    let temp = tempfile::tempdir().unwrap();
+    std::fs::create_dir(temp.path().join("sub")).unwrap();
+    let mut app = app_in(temp.path());
+    open(&mut app, "sub", 0);
+    settle(&mut app);
+    assert!(matches!(app.screen, Screen::Panels), "no editor");
+    let Some(Overlay::Dialog(Dialog::Message {
+        title,
+        lines,
+        error,
+        ..
+    })) = &app.overlay
+    else {
+        panic!("no message: {:?}", app.overlay.is_some());
+    };
+    assert_eq!(
+        (title.as_str(), lines.as_slice()),
+        (
+            "Editor",
+            &["It is impossible to edit the folder".to_string()][..]
+        )
+    );
+    assert!(*error, "the review of U18: FAR's MSG_WARNING");
+}
+
+/// U18e: bytes the code page cannot read are kept as they were by the save. FAR loses them (its
+/// `BadConversion`: "During the file editing some data was lost." / "It is not recommended to save this
+/// file."); the program keeps them, so there is nothing to warn about.
+#[test]
+fn bytes_the_code_page_cannot_read_are_kept_by_the_save() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("bad.txt");
+    std::fs::write(&path, b"a\xFFb").unwrap();
+    let mut app = app_in(temp.path());
+    let (_, pages) = pages(&app.config.code_pages);
+    let utf8 = (pages.iter())
+        .position(|page| *page == Some(Page::Number(65001)))
+        .unwrap();
+    open(&mut app, "bad.txt", utf8);
+    settle(&mut app);
+    press(&mut app, KeyCode::End, KeyModifiers::NONE);
+    press(&mut app, KeyCode::Char('x'), KeyModifiers::NONE);
+    settle(&mut app);
+    press(&mut app, KeyCode::F(2), KeyModifiers::NONE);
+    settle(&mut app);
+    assert!(app.overlay.is_none(), "nothing asked");
+    assert_eq!(std::fs::read(&path).unwrap(), b"a\xFFbx");
+}

@@ -1374,6 +1374,10 @@ $ #Settings dialog: panel#
  #Right click selects files#
  If this option is on, #right mouse click# selects files. Otherwise, it opens Windows Explorer Context menu.
 
+ #Sort folder names by extension#
+ Applies sort by extension not only to files, but also to folders. If the option is turned off, in the
+extension sort mode the folders are sorted by name, as they are in the name sort mode.
+
  #Allow reverse sort modes#
  If this option is on and the current file panel sort mode is reselected, reverse sort mode will be set.
 
@@ -1387,8 +1391,34 @@ To force an update of the panels press #Ctrl+R#.
  This option enables panel autorefresh when the file system state of a network drive is changed.
 It may be helpful to disable this option on slow network connections.
 
+ #Show column titles#
+ Enables displaying file panel column titles. Without them the sort mode letter stands in the panel's
+top frame.
+
+ #Show status line#
+ Enables displaying file panel status line.
+
+ #Show files total information#
+ Enables displaying the file totals at the bottom line of the file panel.
+
+ #Show free size#
+ Enables displaying the current disk free space at the bottom line of the file panel, after the totals
+or alone.
+
  #Show scrollbar#
  Enables displaying file and ~tree panel~@TreePanel@ scrollbars.
+
+ #Show background screens number#
+ Enables displaying the number of background viewers and editors, #[viewers+editors]#, in the corner
+of the left panel. In its third state #[?]# the dialogs, tasks and searches going on behind are counted
+too, after a comma.
+
+ #Show sort mode letter#
+ Displays current sort mode in the upper left-hand corner of the panel.
+
+ #Show ".." in root folders#
+ Enables displaying of ".." item in root folders.
+Pressing #Enter# on this item opens the ~Change drive menu~@DriveDlg@.
 
  #Show an arrow after link names#
  Shows #→# after the name of a symbolic link or a junction in the file panel. The status line names

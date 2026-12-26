@@ -583,6 +583,9 @@ fn quitting_saves_on_yes_and_goes_on_to_the_viewers_bytes() {
     assert!(app.window_lines().is_empty());
 }
 
+#[path = "windows_tests_counter.rs"]
+mod counter;
+
 #[path = "windows_tests_quit.rs"]
 mod quit;
 

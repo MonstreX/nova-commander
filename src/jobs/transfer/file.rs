@@ -9,6 +9,7 @@ use super::{Answer, Question, Reply};
 use crate::jobs::elevation::Verb;
 use crate::platform;
 use crate::vfs::local::elevated::Request as Elevated;
+use crate::vfs::local::ops;
 use crate::vfs::{Entry, Removal, VfsPath, WriteMode, provider_for};
 
 /// The fallback copy's buffer.
@@ -49,6 +50,7 @@ impl Run<'_> {
                 self.decide(source, destination, read_only)?
             }
         };
+        let action = self.decrypt_or_skip(source, action)?;
         let base = self.start_file(source, destination, size);
         // The room the copy takes: a sparse file's holes stay holes.
         let needed =
@@ -74,7 +76,12 @@ impl Run<'_> {
             _ => {}
         }
         if matches!(done, Done::Copied) && self.moves() {
-            self.attempt(source, |run| run.remove_file(source))?;
+            // FAR's `DeleteAfterMove`: a read-only source is asked about; skipped, it stays.
+            if !self.may_remove_moved(source, destination, entry)? {
+                self.incomplete = true;
+            } else {
+                self.attempt(source, |run| run.remove_file(source))?;
+            }
         }
         self.host.progress(&mut |progress| {
             progress.files_done += 1;
@@ -82,6 +89,41 @@ impl Run<'_> {
             progress.file_done = size;
         });
         Ok(())
+    }
+
+    /// FAR's `MCopyEncryptWarn`: an encrypted file to a volume that cannot keep it encrypted goes out
+    /// decrypted or is skipped, as the user says ("Decrypt all" / "Skip all" for the rest).
+    fn decrypt_or_skip(&mut self, source: &VfsPath, action: Action) -> Result<Action, Stopped> {
+        self.decrypting = false;
+        // FAR's `ShellCopyFile` asks before an append too.
+        let (Action::New(path) | Action::Replace(path) | Action::Append(path)) = &action else {
+            return Ok(action);
+        };
+        let Some((from, to)) = sides::disks(source, path) else {
+            return Ok(action);
+        };
+        if !self.host.loses_encryption(&from, &to) {
+            return Ok(action);
+        }
+        let decrypt = match self.decrypt {
+            Some(all) => all,
+            None => {
+                let reply = self.host.ask(Question::Decrypt {
+                    source: source.clone(),
+                });
+                let yes = match reply.answer {
+                    Answer::Overwrite => true,
+                    Answer::Cancel => return self.stop(),
+                    _ => false,
+                };
+                if reply.for_all {
+                    self.decrypt = Some(yes);
+                }
+                yes
+            }
+        };
+        self.decrypting = decrypt;
+        Ok(if decrypt { action } else { Action::Skip })
     }
 
     /// Shows the file in the progress dialog; the bytes done before it.
@@ -149,8 +191,10 @@ impl Run<'_> {
             return self.stream(source, path);
         };
         let base = self.bytes_before_file();
+        // One call for the program and the helper, the answer to FAR's Decrypt question with it.
+        let decrypt = self.decrypting;
         let Run { host, stopped, .. } = self;
-        let result = platform::files::copy_file(&from, &to, &mut |done, total| {
+        let result = ops::copy_file(&from, &to, decrypt, &mut |done, total| {
             host.progress(&mut |progress| {
                 progress.file_done = done;
                 progress.file_size = total;
@@ -162,7 +206,7 @@ impl Run<'_> {
         if !self.wants_helper(source, Verb::Copy, &result) {
             return result;
         }
-        let request = Elevated::CopyFile { from, to };
+        let request = Elevated::CopyFile { from, to, decrypt };
         self.through_helper(result, &request, Some(base))
     }
 

@@ -51,6 +51,9 @@ impl App {
             PanelRequest::MatchMasks { masks, name } => Some(PanelAnswer::Confirms(
                 self.file_mask(masks).map(|mask| mask.matches(name)),
             )),
+            PanelRequest::GenerateName { name, mask, part } => {
+                Some(PanelAnswer::Text(generated_name(name, mask, *part)))
+            }
             // Started only with no other work waited for (it waits for its target's volumes): kept until
             // then (R7 review B2: a second wait took the first one's place, a debug build panicked).
             PanelRequest::Transfer(_) if self.waiting.is_some() => None,
@@ -164,6 +167,33 @@ impl App {
     pub(super) fn run_command_for_plugin(&mut self, line: &str) -> bool {
         self.run_menu_line_in(line, None)
     }
+}
+
+/// FAR's `PN_GENERATENAME`: `name` by `mask` as the copy to a mask makes it; with `part` (a byte
+/// count at a character's start inside the name) only that much of it, the rest kept after.
+fn generated_name(name: &str, mask: &str, part: Option<usize>) -> String {
+    let cut = part.filter(|&at| at > 0 && at < name.len() && name.is_char_boundary(at));
+    let (made, rest) = name.split_at(cut.unwrap_or(name.len()));
+    convert_wildcards(made, mask) + rest
+}
+
+/// FAR's `ConvertWildcards`: a mask whose name has no `*` or `?` is the name itself; else the mask's
+/// name part makes the name's (`name_by_mask`), behind the mask's folder or, when it has none, the
+/// name's.
+fn convert_wildcards(name: &str, mask: &str) -> String {
+    // FAR's `PointToName`: after the last separator (both slashes on Windows, `/` elsewhere).
+    let name_start = |text: &str| text.rfind(std::path::is_separator).map_or(0, |at| at + 1);
+    let mask_name = name_start(mask);
+    let wild = &mask[mask_name..];
+    if !wild.contains(['*', '?']) {
+        return mask.to_string();
+    }
+    let source_name = name_start(name);
+    let folder = match mask_name {
+        0 => &name[..source_name],
+        _ => &mask[..mask_name],
+    };
+    folder.to_string() + &crate::jobs::transfer::name_by_mask(&name[source_name..], wild)
 }
 
 #[cfg(test)]

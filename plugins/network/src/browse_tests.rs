@@ -168,6 +168,48 @@ fn the_folders_down_to_a_servers_shares() {
     assert!(!all[1].is_dir && all[1].attributes == VIRTUAL, "a printer");
 }
 
+/// FAR's `OPIF_REALNAMES` on a server (`NetClass.cpp`, M#650): its shares, hidden ones and printers
+/// too, are their real paths (FAR's `FileName`, the `RemoteName`), short names or not; above a server
+/// nothing is.
+#[test]
+fn a_servers_shares_have_their_real_paths() {
+    let net = Fake::default();
+    let short = Options {
+        full_path_shares: false,
+        show_printers: true,
+        ..Options::default()
+    };
+    let mut browser = Browser::default();
+    let path = format!("/{MS}/WORKGROUP/SERVER");
+    let shares = browser.list(&net, &short, &path).unwrap();
+    assert_eq!(names(&shares), ["Music", "Printer", "C$", "ADMIN$"]);
+    let real: Vec<_> = (shares.iter())
+        .map(|one| one.real_path.as_deref().and_then(std::path::Path::to_str))
+        .collect();
+    assert_eq!(
+        real,
+        [
+            Some(r"\\SERVER\Music"),
+            Some(r"\\SERVER\Printer"),
+            Some(r"\\SERVER\C$"),
+            Some(r"\\SERVER\ADMIN$")
+        ]
+    );
+    assert!(browser.real_names(&path), "a server: the panel's flag");
+    for above in [
+        "/".to_string(),
+        format!("/{MS}"),
+        format!("/{MS}/WORKGROUP"),
+    ] {
+        let listed = browser.list(&net, &short, &above).unwrap();
+        assert!(
+            listed.iter().all(|one| one.real_path.is_none()),
+            "{above}: no real names"
+        );
+        assert!(!browser.real_names(&above));
+    }
+}
+
 /// A path listed before is not walked again; one never listed is walked from the top once.
 #[test]
 fn a_path_is_walked_once() {

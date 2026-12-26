@@ -34,6 +34,8 @@ pub fn question_dialog(question: &Question) -> QuestionDialog {
             ..
         } => exists(source, target, *append),
         Question::ReadOnly { target } => read_only(target),
+        Question::DeleteReadOnly { source } => delete_read_only(source),
+        Question::Decrypt { source } => decrypt(source),
         Question::LowSpace {
             target,
             new_size,
@@ -86,6 +88,57 @@ fn read_only(target: &VfsPath) -> QuestionDialog {
         ),
         (
             msg!(CopyDeleteAllRO, "&All").text(),
+            Reply::always(Answer::Overwrite),
+        ),
+        skip(),
+        skip_all(),
+        cancel(),
+    ];
+    message(msg!(Warning, "Warning").text(), &lines, &buttons)
+}
+
+/// FAR's `DeleteAfterMove`: a moved read-only source - delete it, all of them, skip, skip all, cancel.
+fn delete_read_only(source: &VfsPath) -> QuestionDialog {
+    let lines = [
+        msg!(CopyFileRO, "The file is read only").to_string(),
+        source.to_string(),
+        msg!(CopyAskDelete, "Do you wish to delete it?").to_string(),
+    ];
+    let buttons = [
+        (
+            msg!(CopyDeleteRO, "&Delete").text(),
+            Reply::once(Answer::Overwrite),
+        ),
+        (
+            msg!(CopyDeleteAllRO, "&All").text(),
+            Reply::always(Answer::Overwrite),
+        ),
+        skip(),
+        skip_all(),
+        cancel(),
+    ];
+    message(msg!(Warning, "Warning").text(), &lines, &buttons)
+}
+
+/// FAR's `MCopyEncryptWarn`: an encrypted file the target cannot keep so - decrypt it, all of them,
+/// skip, skip all, cancel.
+fn decrypt(source: &VfsPath) -> QuestionDialog {
+    let lines = [
+        msg!(CopyEncryptWarn1, "The file").to_string(),
+        format!("\"{source}\""),
+        msg!(
+            CopyEncryptWarn2,
+            "cannot be copied or moved without losing its encryption."
+        )
+        .to_string(),
+    ];
+    let buttons = [
+        (
+            msg!(CopyDecrypt, "&Decrypt").text(),
+            Reply::once(Answer::Overwrite),
+        ),
+        (
+            msg!(CopyDecryptAll, "Decrypt &all").text(),
             Reply::always(Answer::Overwrite),
         ),
         skip(),

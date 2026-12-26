@@ -174,3 +174,127 @@ fn a_junction_and_a_symbolic_link_are_made() {
         Err(_) => assert!(!link.exists()),
     }
 }
+
+/// Ticks until the work is done and something is in front; its lines and buttons.
+fn failed(app: &mut App) -> (Vec<String>, Vec<String>) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while app.overlay.is_none() || app.is_waiting() {
+        assert!(std::time::Instant::now() < deadline, "nothing said");
+        app.tick();
+    }
+    match &app.overlay {
+        Some(Overlay::Dialog(Dialog::Confirm { lines, buttons, .. })) => (
+            lines.clone(),
+            buttons.iter().map(ToString::to_string).collect(),
+        ),
+        _ => panic!("no question"),
+    }
+}
+
+fn settled(app: &mut App) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while app.is_waiting() {
+        assert!(std::time::Instant::now() < deadline, "never done");
+        app.tick();
+    }
+}
+
+/// U18i: a file where the folder would be: FAR's "Cannot create the folder", the name, why; Retry /
+/// Skip / Skip all / Cancel (`retryable_ui_operation`); the file stays.
+#[test]
+fn a_file_in_the_way_is_far_s_error_with_the_name() {
+    let temp = tempfile::tempdir().unwrap();
+    std::fs::write(temp.path().join("taken"), "x").unwrap();
+    let mut app = app_in(temp.path());
+    make(&mut app, "taken", (0, ""), false);
+    let (lines, buttons) = failed(&mut app);
+    let name = temp.path().join("taken").display().to_string();
+    assert_eq!(
+        lines,
+        [
+            "Cannot create the folder",
+            name.as_str(),
+            "a file with this name exists"
+        ]
+    );
+    assert_eq!(buttons, ["&Retry", "&Skip", "S&kip all", "Cancel"]);
+    assert!(temp.path().join("taken").is_file());
+    // Retry once the file is gone makes the folder.
+    std::fs::remove_file(temp.path().join("taken")).unwrap();
+    submit_dialog(&mut app, DialogOutcome::Button(0));
+    settled(&mut app);
+    assert!(temp.path().join("taken").is_dir());
+}
+
+/// Several names: Skip goes on with the ones after the failed one, Skip all passes by every one that
+/// fails.
+#[test]
+fn skip_goes_on_with_the_next_names_and_skip_all_asks_no_more() {
+    let temp = tempfile::tempdir().unwrap();
+    for name in ["b", "d"] {
+        std::fs::write(temp.path().join(name), "x").unwrap();
+    }
+    let mut app = app_in(temp.path());
+    make(&mut app, "a;b;c;d;e", (0, ""), true);
+    assert_eq!(failed(&mut app).0[2], "a file with this name exists");
+    submit_dialog(&mut app, DialogOutcome::Button(1));
+    assert!(failed(&mut app).0[1].ends_with('d'), "c made, d failed");
+    submit_dialog(&mut app, DialogOutcome::Button(1));
+    settled(&mut app);
+    let made: Vec<_> = ["a", "c", "e"]
+        .iter()
+        .map(|name| temp.path().join(name).is_dir())
+        .collect();
+    assert_eq!(made, [true, true, true]);
+
+    let temp = tempfile::tempdir().unwrap();
+    for name in ["b", "d"] {
+        std::fs::write(temp.path().join(name), "x").unwrap();
+    }
+    let mut app = app_in(temp.path());
+    make(&mut app, "a;b;c;d;e", (0, ""), true);
+    failed(&mut app);
+    submit_dialog(&mut app, DialogOutcome::Button(2));
+    settled(&mut app);
+    assert!(app.overlay.is_none(), "nothing more asked");
+    assert!(temp.path().join("e").is_dir());
+}
+
+fn cursor(app: &App) -> String {
+    (app.active_panel().current())
+        .map(|entry| entry.name.clone())
+        .unwrap_or_default()
+}
+
+/// The review of U18: FAR's `GoToFile(LastCreatedPath)` after its loop - the cursor on the last name
+/// tried, a skipped one too, by Skip as by Skip all.
+#[test]
+fn the_cursor_ends_on_the_last_name_tried_though_it_failed() {
+    for button in [1, 2] {
+        let temp = tempfile::tempdir().unwrap();
+        std::fs::write(temp.path().join("b"), "x").unwrap();
+        std::fs::write(temp.path().join("c"), "x").unwrap();
+        let mut app = app_in(temp.path());
+        make(&mut app, "a;b", (0, ""), true);
+        failed(&mut app);
+        submit_dialog(&mut app, DialogOutcome::Button(button));
+        settled(&mut app);
+        assert!(temp.path().join("a").is_dir());
+        assert_eq!(cursor(&app), "b", "button {button}");
+    }
+}
+
+/// The review of U18: a link that cannot be made is FAR's "Cannot create the link" (`mkdir.cpp`'s
+/// `add_reparse_point`), not the folder's words. Links of this kind are Windows' own.
+#[cfg(windows)]
+#[test]
+fn a_link_that_cannot_be_made_says_so() {
+    let temp = tempfile::tempdir().unwrap();
+    std::fs::write(temp.path().join("taken"), "x").unwrap();
+    let mut app = app_in(temp.path());
+    let target = temp.path().display().to_string();
+    make(&mut app, "taken", (1, &target), false);
+    let (lines, _) = failed(&mut app);
+    assert_eq!(lines[0], "Cannot create the link");
+    assert!(temp.path().join("taken").is_file());
+}

@@ -198,6 +198,74 @@ fn masks_are_matched_as_the_programs() {
     assert_eq!(asked(&mut app, "/(/", "a.zip"), PanelAnswer::Confirms(None));
 }
 
+/// U18j: FAR's `PN_GENERATENAME` as the copy to a mask makes names; a part made, the rest kept.
+#[test]
+fn names_are_made_by_masks_as_the_copy_makes_them() {
+    let (_temp, mut app) = app();
+    let mut made = |name: &str, mask: &str, part: Option<usize>| {
+        let request = PanelRequest::GenerateName {
+            name: name.to_string(),
+            mask: mask.to_string(),
+            part,
+        };
+        match answer(&mut app, request) {
+            PanelAnswer::Text(text) => text,
+            other => panic!("{other:?}"),
+        }
+    };
+    let copy = crate::jobs::transfer::name_by_mask;
+    assert_eq!(made("Курсы", "*.old", None), "Курсы.old");
+    assert_eq!(made("a.txt", "*.bak", None), copy("a.txt", "*.bak"));
+    assert_eq!(made("a.b.txt", "x*", None), copy("a.b.txt", "x*"));
+    assert_eq!(
+        made("a.txt", "*.bak", Some(1)),
+        "a.bak.txt",
+        "the first byte made"
+    );
+    let whole = copy("Курсы", "*.old");
+    assert_eq!(made("Курсы", "*.old", Some(1)), whole, "inside a character");
+    assert_eq!(made("Курсы", "*.old", Some(99)), whole, "past the name");
+}
+
+/// The review of U18: FAR's `ConvertWildcards` around the copy's rule - the mask's folder kept, the
+/// name's folder kept when the mask has none, a mask with no wildcard given back as it is.
+#[test]
+fn a_generated_name_keeps_folders_and_a_plain_mask_as_far_s() {
+    let (_temp, mut app) = app();
+    let mut made = |name: &str, mask: &str| {
+        let request = PanelRequest::GenerateName {
+            name: name.to_string(),
+            mask: mask.to_string(),
+            part: None,
+        };
+        match answer(&mut app, request) {
+            PanelAnswer::Text(text) => text,
+            other => panic!("{other:?}"),
+        }
+    };
+    assert_eq!(made("report.txt", "bak/*.old"), "bak/report.old");
+    assert_eq!(made("src/report.txt", "*.old"), "src/report.old");
+    assert_eq!(made("src/report.txt", "bak/*.old"), "bak/report.old");
+    assert_eq!(made("report.txt", "new."), "new.", "no wildcard: the mask");
+    assert_eq!(made("report.txt", "bak/new"), "bak/new");
+    assert_eq!(made("report.txt", "*."), "report", "a final dot dropped");
+}
+
+#[cfg(windows)]
+#[test]
+fn a_generated_name_takes_backslashes_as_folders_on_windows() {
+    let (_temp, mut app) = app();
+    let request = PanelRequest::GenerateName {
+        name: "report.txt".to_string(),
+        mask: r"C:\bak\*.old".to_string(),
+        part: None,
+    };
+    assert_eq!(
+        answer(&mut app, request),
+        PanelAnswer::Text(r"C:\bak\report.old".to_string())
+    );
+}
+
 /// Windows' own behaviour (its drives, cmd, names and links): not Linux's.
 #[cfg(windows)]
 #[test]
@@ -223,7 +291,7 @@ fn a_command_runs_as_the_command_line_runs_it_leaving_the_line_typed() {
 #[cfg(any(windows, target_os = "linux"))]
 fn a_synchro_asked_by_a_plugins_own_thread_comes_back_on_the_plugins_thread() {
     let temp = tempfile::tempdir().unwrap();
-    let manifest = r#"{"name": "synchroone", "version": "1", "api": 23, "library": "probe"}"#;
+    let manifest = r#"{"name": "synchroone", "version": "1", "api": 25, "library": "probe"}"#;
     let place = crate::plugin_host::tests::install_probe(temp.path(), "synchroone", manifest);
     std::fs::write(place.join("synchro"), "").unwrap();
     let mut app = crate::app::fileops::tests::app_in(temp.path());

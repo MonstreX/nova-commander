@@ -234,15 +234,17 @@ impl Panel {
         self.shift_selection = None;
     }
 
-    /// Gray +/- with a mask (FAR's `SELECT_ADD` / `SELECT_REMOVE`).
+    /// Gray +/- with a mask (FAR's `SELECT_ADD` / `SELECT_REMOVE`); folders too on a plugin's panel
+    /// that asks (`OPIF_RAWSELECTION`).
     pub fn select_by_mask(&mut self, mask: &FileMask, on: bool) {
         self.save_selection();
+        let folders = self.options.select_folders || self.look.raw_selection;
         for index in 0..self.entries.len() {
             let entry = &self.entries[index];
             if !mask.matches(&entry.name) {
                 continue;
             }
-            if !entry.is_dir || self.options.select_folders || !on {
+            if !entry.is_dir || folders || !on {
                 self.select_index(index, on);
             }
         }
@@ -278,8 +280,10 @@ impl Panel {
         self.selection_changed();
     }
 
-    /// Gray* (files, folders too with "Select folders"), Ctrl+Gray* (everything), Alt+Gray* (files).
+    /// Gray* (files, folders too with "Select folders"), Ctrl+Gray* (everything), Alt+Gray* (files);
+    /// folders always on a plugin's panel that asks (`OPIF_RAWSELECTION`).
     pub fn invert_selection(&mut self, folders: bool) {
+        let folders = folders || self.look.raw_selection;
         self.save_selection();
         for index in 0..self.entries.len() {
             let on = !self.is_selected(index);
@@ -396,6 +400,27 @@ mod tests {
         assert_eq!(selected(&panel), ["lib.rs", "main.rs", "notes.md"]);
         panel.select_by_mask(&FileMask::parse("m*").unwrap(), false);
         assert_eq!(selected(&panel), ["lib.rs", "notes.md"]);
+    }
+
+    /// U18g: a plugin's panel with FAR's `OPIF_RAWSELECTION` (the network's shares): its folders are
+    /// taken by the masks and the inversions as files; Shift+Gray+ still as "Select folders" says.
+    #[test]
+    fn a_raw_selection_panel_selects_its_folders_by_masks_and_inversions() {
+        let (_temp, mut panel) = panel(&["share/", "other/", "a.txt"]);
+        panel.look.raw_selection = true;
+        panel.select_by_mask(&FileMask::parse("*").unwrap(), true);
+        assert_eq!(selected(&panel), ["a.txt", "other", "share"]);
+        panel.invert_selection(false);
+        assert!(selected(&panel).is_empty());
+        panel.invert_selection(false);
+        assert_eq!(selected(&panel), ["a.txt", "other", "share"]);
+        panel.clear_selection();
+        panel.select_all();
+        assert_eq!(
+            selected(&panel),
+            ["a.txt"],
+            "FAR's Shift+Gray+ knows no raw selection"
+        );
     }
 
     #[test]

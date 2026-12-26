@@ -272,6 +272,20 @@ pub struct NcHost {
         name: NcStr,
         path: *mut NcStr,
     ) -> i32,
+    /// The name `name` takes by the mask `mask` (FAR's `ProcessName` with `PN_GENERATENAME`, its
+    /// `ConvertWildcards`, API 24, U18j): `*.old` makes `report` `report.old`, as the program's copy to
+    /// a mask does; the mask's folder comes before the name made, else `name`'s own folder; a mask whose
+    /// name has no `*` or `?` is given back as it is. With `part` above 0 only `name`'s first `part` bytes are made by the mask and the
+    /// rest kept after them (FAR's size in the flags); a `part` past the name or inside a character is
+    /// the whole name. The name made in `made` (the host's, valid until the plugin's next call to the
+    /// host; empty when the mask leaves nothing). 0, -1 from another thread.
+    pub generate_name: unsafe extern "C" fn(
+        context: *mut c_void,
+        name: NcStr,
+        mask: NcStr,
+        part: usize,
+        made: *mut NcStr,
+    ) -> i32,
 }
 
 /// [`NcHost::panel_file`]'s answers: the file's path given.

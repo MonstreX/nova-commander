@@ -172,3 +172,28 @@ fn a_save_as_without_changes_keeps_the_bytes_and_one_without_the_signature_drops
         b"x\r\ny"
     );
 }
+
+/// U18e: a folder's name in "Save as" keeps the folder as it is and the editor open, saying why.
+#[test]
+fn a_folder_s_name_saves_nothing_and_says_why() {
+    let (temp, mut app) = editing(b"x");
+    std::fs::create_dir(temp.path().join("sub")).unwrap();
+    save_as(&mut app, "sub", 65001, (false, 0));
+    assert!(temp.path().join("sub").is_dir());
+    assert!(matches!(app.screen, Screen::Editor(_)), "the editor stays");
+    // The review of U18: FAR's `DoNotOverwrite` first ("sub", "already exists", overwrite?), then its
+    // error on Yes - not any dialog at all.
+    let Some(Overlay::Dialog(Dialog::Confirm { lines, .. })) = &app.overlay else {
+        panic!("no question: {}", app.overlay.is_some());
+    };
+    let folder = temp.path().join("sub").to_string_lossy().into_owned();
+    assert_eq!(lines[..2], [folder.as_str(), "already exists"]);
+    press(&mut app, KeyCode::Char('y'), KeyModifiers::NONE);
+    settle(&mut app);
+    assert!(temp.path().join("sub").is_dir());
+    let Some(Overlay::Dialog(Dialog::Message { lines, error, .. })) = &app.overlay else {
+        panic!("no error: {}", app.overlay.is_some());
+    };
+    assert!(*error, "a warning, in the error colours");
+    assert!(!lines.is_empty());
+}

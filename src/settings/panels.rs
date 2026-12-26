@@ -43,6 +43,61 @@ impl Default for PanelSwitches {
     }
 }
 
+/// FAR's Panel settings for the panels' look and their lists (`config.cpp`, `filelist.cpp`), its
+/// defaults; FAR's `DetailedJunction` is not taken (far-parity).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PanelLayout {
+    /// FAR's `SortFolderExt`: "Sort folder names by extension"; off, folders sort by their whole name.
+    #[serde(rename = "panels.sortFolderExt")]
+    pub sort_folder_ext: bool,
+    /// FAR's `ShowColumnTitles`: "Show column titles".
+    #[serde(rename = "panels.columnTitles")]
+    pub column_titles: bool,
+    /// FAR's `ShowPanelStatus`: "Show status line" (with its separator).
+    #[serde(rename = "panels.statusLine")]
+    pub status_line: bool,
+    /// FAR's `ShowPanelTotals`: "Show files total information" on the bottom frame.
+    #[serde(rename = "panels.totalInfo")]
+    pub total_info: bool,
+    /// FAR's `ShowPanelFree`: "Show free size" on the bottom frame.
+    #[serde(rename = "panels.freeInfo")]
+    pub free_info: bool,
+    /// FAR's `ShowScreensNumber`: "Show background screens number" in the left panel's corner; 0 off, 1
+    /// the viewers and editors, 2 (its third state) the dialogs too.
+    #[serde(rename = "panels.screensNumber")]
+    pub screens_number: u8,
+    /// FAR's `ShowSortMode`: "Show sort mode letter".
+    #[serde(rename = "panels.sortModeLetter")]
+    pub sort_mode_letter: bool,
+    /// FAR's `ShowDotsInRoot`: "Show \"..\" in root folders".
+    #[serde(rename = "panels.dotsInRoot")]
+    pub dots_in_root: bool,
+}
+
+impl Default for PanelLayout {
+    fn default() -> Self {
+        Self {
+            sort_folder_ext: false,
+            column_titles: true,
+            status_line: true,
+            total_info: true,
+            free_info: false,
+            screens_number: 1,
+            sort_mode_letter: true,
+            dots_in_root: false,
+        }
+    }
+}
+
+impl PanelLayout {
+    /// The rows of a file panel besides its entries: the frames, the titles, the status line and its
+    /// separator (FAR's `m_Height`).
+    pub fn frame_rows(self) -> u16 {
+        2 + u16::from(self.column_titles) + 2 * u16::from(self.status_line)
+    }
+}
+
 /// `PgUpChangeDisk` as a number (any written by hand, kept within 0 to 2) or as the switch it was.
 fn pg_up_change_disk<'de, D: Deserializer<'de>>(given: D) -> Result<u8, D::Error> {
     #[derive(Deserialize)]
@@ -105,5 +160,39 @@ mod tests {
         assert_eq!(value("300"), 2, "past a byte: still read");
         assert_eq!(value("-1"), 0);
         assert_eq!(value("1.0"), 1);
+    }
+
+    #[test]
+    fn the_layout_keys_are_flat_and_missing_ones_take_fars_defaults() {
+        let read: Settings = serde_json::from_str(
+            r#"{"panels.columnTitles": false, "panels.screensNumber": 2, "panels.dotsInRoot": true}"#,
+        )
+        .unwrap();
+        let layout = read.panel_layout;
+        assert!(!layout.column_titles);
+        assert_eq!(layout.screens_number, 2);
+        assert!(layout.dots_in_root);
+        assert!(
+            layout.status_line && layout.total_info && layout.sort_mode_letter,
+            "FAR's defaults: on"
+        );
+        assert!(
+            !layout.free_info && !layout.sort_folder_ext,
+            "FAR's defaults: off"
+        );
+        assert!(
+            !read.other.contains_key("panels.columnTitles"),
+            "not among the unknown keys"
+        );
+        let written = serde_json::to_value(&read).unwrap();
+        assert_eq!(written["panels.statusLine"], true);
+        assert_eq!(written["panels.freeInfo"], false);
+        assert_eq!(super::PanelLayout::default().frame_rows(), 5);
+        let bare = super::PanelLayout {
+            column_titles: false,
+            status_line: false,
+            ..layout
+        };
+        assert_eq!(bare.frame_rows(), 2, "the frame alone");
     }
 }

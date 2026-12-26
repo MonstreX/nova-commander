@@ -74,6 +74,10 @@ impl App {
         let base = self.operation_base(sources);
         let mut requests = Vec::new();
         for typed in &answers.targets {
+            // FAR's `copy_selected_items`: an empty target or the current folder copies nothing.
+            if names_nothing(typed) {
+                continue;
+            }
             // The dialog dealt with quotes and spaces: what is left is the name exactly.
             let (target, target_is) = super::transfer_target::target_of(&base, typed, answers.link);
             // FAR: a move into `nul` only reads (`Flags &= ~FCOPY_MOVE`).
@@ -467,6 +471,17 @@ fn existing_mode(line: usize, confirm: bool) -> Existing {
         5 => Existing::OnlyNewer,
         _ if confirm => Existing::Ask,
         _ => Existing::Overwrite,
+    }
+}
+
+/// A target that names nothing: empty, `.` or `.` with a separator (FAR's `IsCurrentDirectory`).
+fn names_nothing(typed: &str) -> bool {
+    let mut chars = typed.chars();
+    match (chars.next(), chars.next(), chars.next()) {
+        (None, ..) => true,
+        (Some('.'), None, _) => true,
+        (Some('.'), Some(separator), None) => std::path::is_separator(separator),
+        _ => false,
     }
 }
 

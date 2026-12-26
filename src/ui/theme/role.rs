@@ -38,6 +38,7 @@ roles! {
     PanelInfo = "panel.info", FAR "Panel.Info.Text";
     PanelHighlight = "panel.highlight", FAR "Panel.Text.Highlight";
     PanelError = "panel.error", FAR "(none: an error shown inside a panel)";
+    PanelScreensNumber = "panel.screensNumber", FAR "Panel.ScreensNumber";
     Clock = "clock", FAR "Clock";
     MenuBar = "menuBar", FAR "HMenu.Text";
     MenuBarHotkey = "menuBar.hotkey", FAR "HMenu.Highlight";

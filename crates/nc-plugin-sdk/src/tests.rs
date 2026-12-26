@@ -173,6 +173,7 @@ pub(crate) fn host(version: u32) -> NcHost {
         open_file: crate::window::tests::no_open_file,
         clipboard_picture: crate::program::tests::no_clipboard_picture,
         panel_file: crate::program::tests::no_panel_file,
+        generate_name: crate::program::tests::no_generate_name,
     }
 }
 

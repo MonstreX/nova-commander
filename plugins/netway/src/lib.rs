@@ -309,6 +309,11 @@ impl nc_plugin_sdk::Plugin for NetWay {
         }
     }
 
+    /// A connected session's free space as the server told it with the folder (FAR's `FreeSize`).
+    fn panel_free_size(&self, instance: &str, path: &str) -> Option<u64> {
+        self.remotes.get(instance)?.free_at(path)
+    }
+
     fn panel_modes(&self, instance: &str, _path: &str) -> Vec<Option<PanelMode>> {
         match self.remotes.contains_key(instance) {
             true => remote::modes(),

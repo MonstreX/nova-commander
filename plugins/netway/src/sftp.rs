@@ -95,9 +95,44 @@ pub async fn read(sftp: &SftpSession, path: &str) -> Result<Vec<RemoteEntry>, St
         .collect())
 }
 
+/// The free space at `path` for the user, in bytes, by OpenSSH's `statvfs@openssh.com` (FAR's
+/// `FreeSize`); none from a server without it, or failing.
+pub async fn free_space(sftp: &SftpSession, path: &str) -> Option<u64> {
+    let told = sftp.fs_info(path).await.ok().flatten()?;
+    Some(free_of(
+        told.blocks_avail,
+        told.fragment_size,
+        told.block_size,
+    ))
+}
+
+/// `statvfs`'s free blocks for the user in bytes: counted in `f_frsize`, or in `f_bsize` where a server
+/// says none.
+pub fn free_of(blocks_avail: u64, fragment_size: u64, block_size: u64) -> u64 {
+    let unit = if fragment_size == 0 {
+        block_size
+    } else {
+        fragment_size
+    };
+    blocks_avail.saturating_mul(unit)
+}
+
 /// The user's home folder on the server (the path of "."), where a session without a folder starts.
 pub async fn home(sftp: &SftpSession) -> Result<String, String> {
     sftp.canonicalize(".")
         .await
         .map_err(|error| error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::free_of;
+
+    #[test]
+    fn statvfs_free_blocks_count_in_the_fragment_size_or_the_block_size() {
+        assert_eq!(free_of(10, 4096, 65_536), 40_960, "f_bavail * f_frsize");
+        assert_eq!(free_of(10, 0, 512), 5_120, "no f_frsize: f_bsize");
+        assert_eq!(free_of(0, 4096, 4096), 0, "a full disk");
+        assert_eq!(free_of(u64::MAX, 4096, 4096), u64::MAX, "no overflow");
+    }
 }

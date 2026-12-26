@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.1.0-alpha.25 - 2026-12-26
+
+- **Options > Panel settings has FAR's missing switches**: sort folder names by extension, show column
+  titles, show the status line, show the files' total information, show the free size, show the number
+  of background screens, show the sort mode letter, show ".." in root folders (Enter on it opens the
+  drive menu), with FAR's texts and defaults.
+- **The free space on plugins' panels, as in FAR** (with "Show free size" on): a phone's storage, an
+  SFTP server's disk, the temporary panel's disk (empty too), and a network server's shares, which are
+  real folders now as in FAR: Ctrl+F gives `\\SERVER\share`, Gray + and Gray * select shares.
+- **F7 onto a name that cannot be made** says FAR's "Cannot create the folder" and why, with Retry /
+  Skip / Skip all; a link that cannot be made says "Cannot create the link".
+- **A read-only file moved to another disk is asked about** before its original is deleted (FAR's
+  "The file is read only. Do you wish to delete it?"); skipped, it stays where it was.
+- **An encrypted file copied to a USB stick** (FAT, exFAT) asks FAR's Decrypt question instead of
+  failing.
+- An empty copy target or `.` copies nothing and asks nothing, as in FAR; a list of separators only
+  says "Incorrect target list".
+- Shift+F4 with a folder's name says "It is impossible to edit the folder" instead of opening an
+  editor that never finished.
+- A mouse click closes the quick search (Alt+letter), as in FAR; the attributes dialog's date and time
+  titles are in Russian in the Russian interface.
+- For plugin authors: API 25 (the panel's free size, real names, raw selection, a name made by a mask);
+  plugins built for an earlier API must be rebuilt.
+
 ## 0.1.0-alpha.24 - 2026-12-25
 
 - **Masks in the copy and move target, as in FAR**: F6 with `*.old` renames `Folder` to `Folder.old`,

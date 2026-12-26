@@ -72,6 +72,39 @@ fn masks_are_matched_by_the_program() {
     }
 }
 
+/// A name made by a mask: the program's text handed back, a part of 0 none; -1 with no text.
+#[test]
+fn a_name_by_a_mask_is_the_program_s() {
+    for (part, wanted_part) in [(0, None), (3, Some(3))] {
+        let (context, events) = host_context();
+        let asked = program(events, PanelAnswer::Text("a.txt.bak".to_string()));
+        let mut made = NcStr::EMPTY;
+        // SAFETY: the context is alive; the texts live through the call, `made` is writable.
+        let got = unsafe {
+            let (name, mask) = (NcStr::new("a.txt"), NcStr::new("*.bak"));
+            generate_name(raw(&context), name, mask, part, &raw mut made)
+        };
+        assert_eq!(got, 0);
+        // SAFETY: the context's answer, alive until its next call.
+        assert_eq!(unsafe { made.as_str() }, "a.txt.bak");
+        let wanted = PanelRequest::GenerateName {
+            name: "a.txt".to_string(),
+            mask: "*.bak".to_string(),
+            part: wanted_part,
+        };
+        assert_eq!(asked.join().unwrap(), wanted);
+    }
+    let (context, events) = host_context();
+    let asked = program(events, PanelAnswer::Done(false));
+    // SAFETY: the context is alive; a null answer place is allowed.
+    let got = unsafe {
+        let (name, mask) = (NcStr::new("a"), NcStr::new("*"));
+        generate_name(raw(&context), name, mask, 0, std::ptr::null_mut())
+    };
+    assert_eq!(got, -1);
+    asked.join().unwrap();
+}
+
 #[test]
 fn keys_the_clipboard_and_help_reach_the_program_and_its_word_comes_back() {
     let (context, events) = host_context();

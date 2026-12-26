@@ -3,7 +3,7 @@
 
 use super::engine::{Action, Run, Stopped};
 use super::{Answer, Existing, Question, sides, texts};
-use crate::vfs::VfsPath;
+use crate::vfs::{Entry, VfsPath};
 
 impl Run<'_> {
     /// The dialog's choice for an existing target, the question when it is Ask, then the read-only
@@ -94,6 +94,44 @@ impl Run<'_> {
         };
         if reply.for_all {
             self.read_only = Some(yes);
+        }
+        Ok(yes)
+    }
+
+    /// A moved file, folder or link, its copy made: whether its source may go (FAR's `DeleteAfterMove`
+    /// of `ShellCopy`, the copy between disks: a read-only one is asked about; a plugin's side deletes
+    /// without the question, as FAR's plugins do).
+    pub(super) fn may_remove_moved(
+        &mut self,
+        source: &VfsPath,
+        destination: &VfsPath,
+        entry: &Entry,
+    ) -> Result<bool, Stopped> {
+        if !entry.attributes.is_read_only() || sides::disks(source, destination).is_none() {
+            return Ok(true);
+        }
+        self.may_delete_read_only(source)
+    }
+
+    /// A moved read-only file, its copy made: whether its source may go (FAR's `DeleteAfterMove`,
+    /// asked as the dialog's "Also ask on R/O files" says, which starts as Confirmations' switch).
+    pub(super) fn may_delete_read_only(&mut self, source: &VfsPath) -> Result<bool, Stopped> {
+        if !self.request.ask_read_only {
+            return Ok(true);
+        }
+        if let Some(all) = self.delete_read_only {
+            return Ok(all);
+        }
+        let reply = self.host.ask(Question::DeleteReadOnly {
+            source: source.clone(),
+        });
+        let yes = match reply.answer {
+            Answer::Overwrite => true,
+            Answer::Cancel => return self.stop(),
+            _ => false,
+        };
+        if reply.for_all {
+            self.delete_read_only = Some(yes);
         }
         Ok(yes)
     }

@@ -6,7 +6,6 @@ use crate::platform::files::AsText as _;
 use ratatui::Frame;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
-use ratatui::style::Style;
 use ratatui::text::Span;
 use ratatui::widgets::{Block, BorderType};
 
@@ -14,7 +13,6 @@ use super::columns::{self, Column};
 use super::highlight::{entry_styles, name_marks, status_cell};
 use super::panel_cells::{CellLook, cell_in, fit_status_columns};
 use super::panel_title::draw_title;
-use super::size_format::{SizeStyle, format_size, group_digits};
 use super::vmenu::{set_text, to_u16};
 use super::{format, theme};
 use crate::app::ModeSpec;
@@ -22,12 +20,16 @@ use crate::app::{HighlightState, Highlighting, ListArea, Panel};
 use crate::platform;
 use crate::vfs::Entry;
 
+#[path = "panel_totals.rs"]
+mod totals;
+use totals::{draw_selected_info, draw_totals};
+
 /// Long-name marker drawn over the divider (`MPanelBracketsForLongName`).
 const LONG_NAME_MARK: &str = "}";
 /// FAR's `{` on the divider before a cut name kept to the right (`R`, `F`).
 const LONG_NAME_LEFT_MARK: &str = "{";
 
-use crate::app::NON_LIST_ROWS;
+use crate::settings::PanelLayout;
 
 /// How the entries look: the panel has the focus (its cursor is shown), its highlighting when it is on,
 /// and the time the groups' dates are counted from.
@@ -39,6 +41,9 @@ pub struct Look<'a> {
     pub mode: &'a ModeSpec,
     /// "Show an arrow after link names" (Panel settings).
     pub link_arrows: bool,
+    /// FAR's count of the screens behind (`ShowScreensCount`): given to the panel at the screen's left
+    /// edge while "Show background screens number" is on and there are any.
+    pub screens: Option<String>,
 }
 
 /// Geometry of one panel draw.
@@ -50,6 +55,8 @@ struct Layout {
     /// Rows of entries per column.
     height: u16,
     list_top: u16,
+    /// What the Panel settings show besides the entries.
+    shows: PanelLayout,
 }
 
 impl Layout {
@@ -111,50 +118,43 @@ pub fn draw(
     let text_width = usize::from(area.width - 2);
     let columns = columns::layout(&spec.panel, text_width);
     let (stripes, per_stripe) = columns::stripes(&columns);
+    let shows = panel.layout;
     let layout = Layout {
         area,
         columns,
         per_stripe,
-        height: area.height.saturating_sub(NON_LIST_ROWS),
-        list_top: area.y + 2,
+        height: area.height.saturating_sub(shows.frame_rows()),
+        list_top: area.y + 1 + u16::from(shows.column_titles),
+        shows,
     };
     panel.set_view_metrics(usize::from(layout.height), stripes);
     let widths: Vec<usize> = layout.columns.iter().map(|column| column.width).collect();
     panel.set_drawn_columns(&spec.types, &widths);
 
     let buffer = frame.buffer_mut();
-    let style = theme::panel_border();
-    for (x, double) in layout.dividers().into_iter().flatten() {
-        set_text(buffer, x, area.y, if double { "╦" } else { "╤" }, style);
+    draw_frame_marks(buffer, &layout);
+    if shows.column_titles {
+        draw_column_titles(buffer, &layout, spec);
     }
-    draw_column_titles(buffer, &layout, spec);
     draw_rows(buffer, &layout, spec, panel, look);
-    if layout.height > 0 {
+    if layout.height > 0 && shows.status_line {
         draw_status(buffer, &layout, spec, panel, look);
     }
-    draw_totals(buffer, &layout, panel);
+    // FAR's `ShowTotalSize`: on the bottom frame unless the selection's size is there.
+    if (shows.total_info || shows.free_info) && (shows.status_line || panel.selected.is_empty()) {
+        draw_totals(buffer, &layout, panel);
+    }
     draw_selected_info(buffer, &layout, panel);
-    let mut letter = crate::app::mode_letter(panel.sort.mode, panel.sort.reverse).to_string();
-    // FAR's `*` after the sort mode: a filter is on.
-    if panel.filter_is_on() {
-        letter.push('*');
-    }
-    if panel.sort.selected_first {
-        letter.push('^');
-    }
-    set_text(
-        buffer,
-        area.x + 1,
-        area.y + 1,
-        &letter,
-        theme::panel_header(),
-    );
+    let shift = draw_sort_mode(buffer, &layout, panel);
     // FAR's "Reading: N files" while a folder is read in the background.
     let title = panel.reading().map_or_else(
         || (panel.look.title.clone()).unwrap_or_else(|| panel.path.to_string()),
         |read| crate::lang::msg!(ReadingFiles, "Reading: {0} files").fill(&[&read]),
     );
-    draw_title(buffer, area, &title, focused, clock_x);
+    draw_title(buffer, area, (&title, shift), focused, clock_x);
+    if let Some(counter) = &look.screens {
+        draw_screens_counter(buffer, area, counter, shows.column_titles);
+    }
     (layout.height > 0).then(|| ListArea {
         top: layout.list_top,
         rows: layout.height,
@@ -162,6 +162,48 @@ pub fn draw(
             .map(|stripe| layout.column_x(stripe * layout.per_stripe))
             .collect(),
     })
+}
+
+/// The columns' joints in the top frame, and in the bottom one when no status line's separator has them.
+fn draw_frame_marks(buffer: &mut Buffer, layout: &Layout) {
+    let style = theme::panel_border();
+    for (x, double) in layout.dividers().into_iter().flatten() {
+        set_text(
+            buffer,
+            x,
+            layout.area.y,
+            if double { "╦" } else { "╤" },
+            style,
+        );
+        if !layout.shows.status_line {
+            let bottom = if double { "╩" } else { "╧" };
+            set_text(buffer, x, layout.bottom(), bottom, style);
+        }
+    }
+}
+
+/// FAR's sort mode letter (`*` after it while a filter is on), on the column titles' row or, with no
+/// titles, on the top frame; then `^` for "selected first", shown even without the letter. Returns the
+/// columns the letter takes from the title on the frame (FAR's `XShift`).
+fn draw_sort_mode(buffer: &mut Buffer, layout: &Layout, panel: &Panel) -> u16 {
+    let shows = layout.shows;
+    let mut marks = String::new();
+    if shows.sort_mode_letter {
+        marks.push(crate::app::mode_letter(panel.sort.mode, panel.sort.reverse));
+        if panel.filter_is_on() {
+            marks.push('*');
+        }
+    }
+    let shift = match shows.column_titles {
+        true => 0,
+        false => to_u16(marks.chars().count()),
+    };
+    if panel.sort.selected_first {
+        marks.push('^');
+    }
+    let y = layout.area.y + u16::from(shows.column_titles);
+    set_text(buffer, layout.area.x + 1, y, &marks, theme::panel_header());
+    shift
 }
 
 /// The columns' titles: a provider's mode's own, else the kinds'.
@@ -409,76 +451,16 @@ fn draw_status(buffer: &mut Buffer, layout: &Layout, spec: &ModeSpec, panel: &Pa
     );
 }
 
-/// FAR's `MListFileSize`: "Bytes: 1.21 M, files: 12, folders: 3".
-const TOTALS: crate::lang::Msg =
-    crate::lang::msg!(ListFileSize, "Bytes: {0}, files: {1}, folders: {2}");
-
-/// "Bytes: 1.21 M, files: 12, folders: 3" centred on the bottom frame.
-fn draw_totals(buffer: &mut Buffer, layout: &Layout, panel: &Panel) {
-    let totals = panel.totals();
-    let (bytes, files, folders) = (totals.bytes, totals.files, totals.folders);
-    let size = format_size(
-        bytes,
-        10,
-        false,
-        SizeStyle {
-            float: true,
-            show_unit: true,
-            ..SizeStyle::default()
-        },
-        platform::locale::number_format(),
-    );
-    let text = TOTALS.fill(&[&size.trim(), &files, &folders]);
-    draw_centered(buffer, layout, layout.bottom(), &text, theme::total_info());
-}
-
-/// The selection size, in bytes with grouped digits, on the status separator (or the bottom frame).
-fn draw_selected_info(buffer: &mut Buffer, layout: &Layout, panel: &Panel) {
-    if panel.selected.is_empty() {
-        return;
-    }
-    let selected = panel.selected_totals();
-    // `…` while a marked folder is still being counted (owner: a total that grows).
-    let mark = if selected.counting { "…" } else { "" };
-    let (bytes, files, folders) = (
-        selected.totals.bytes,
-        selected.totals.files,
-        selected.totals.folders,
-    );
-    let numbers = platform::locale::number_format();
-    let available = usize::from(layout.area.width).saturating_sub(4);
-    let message = |size: String| TOTALS.fill(&[&format!("{size}{mark}"), &files, &folders]);
-    let mut text = message(group_digits(bytes, numbers.thousands_separator));
-    if text.chars().count() > available {
-        let plain = bytes.to_string();
-        let size = if plain.len() <= 6 {
-            plain
-        } else {
-            let style = SizeStyle {
-                show_unit: true,
-                ..SizeStyle::default()
-            };
-            format_size(bytes, 6, false, style, numbers)
-                .trim()
-                .to_string()
-        };
-        text = message(size).chars().take(available).collect();
-    }
-    draw_centered(
-        buffer,
-        layout,
-        layout.bottom() - 2,
-        &text,
-        theme::selected_info(),
-    );
-}
-
-fn draw_centered(buffer: &mut Buffer, layout: &Layout, y: u16, text: &str, style: Style) {
-    let available = usize::from(layout.area.width).saturating_sub(4);
-    let text: String = text.chars().take(available).collect();
-    let length = text.chars().count();
-    let x = layout.area.x + 1 + to_u16((available - length) / 2);
-    set_text(buffer, x, y, &format!(" {text} "), style);
+/// FAR's `ShowScreensCount`, the same for every kind of panel (`Panel::Show`): in the corner, after
+/// the sort letter when the column titles are off and it sits on the frame.
+pub(super) fn draw_screens_counter(
+    buffer: &mut Buffer,
+    area: Rect,
+    counter: &str,
+    column_titles: bool,
+) {
+    let x = area.x + if column_titles { 0 } else { 2 };
+    set_text(buffer, x, area.y, counter, theme::panel_screens_number());
 }
 
 /// FAR's `ScrollBar` at column `x` from row `y`, `length` rows for items `top..` of `count`: drawn only
@@ -504,6 +486,10 @@ pub(super) fn draw_bar_at(
 #[cfg(test)]
 #[path = "panel_provider_tests.rs"]
 mod provider_tests;
+
+#[cfg(test)]
+#[path = "panel_layout_tests.rs"]
+mod layout_tests;
 
 #[cfg(test)]
 mod tests {
@@ -537,6 +523,7 @@ mod tests {
                     now: std::time::SystemTime::now(),
                     mode: modes.spec(panel.view_mode),
                     link_arrows: false,
+                    screens: None,
                 };
                 draw(frame, frame.area(), &mut panel, &look, 40);
             })

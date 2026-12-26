@@ -225,6 +225,11 @@ pub fn panel_scrollbar() -> Style {
     style(Role::PanelScrollbar)
 }
 
+/// FAR's count of the screens behind the panels, `[1+2]`.
+pub fn panel_screens_number() -> Style {
+    style(Role::PanelScreensNumber)
+}
+
 /// The focused panel's title differs.
 pub fn panel_title(focused: bool) -> Style {
     style(if focused {

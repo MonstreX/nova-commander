@@ -162,6 +162,40 @@ impl App {
         self.windows.front
     }
 
+    /// FAR's `ShowScreensCount`: `[viewers+editors,dialogs]` of the windows open, the editors and the
+    /// dialogs only when there are any; the dialogs (a plugin's windows, the tasks and searches going on
+    /// behind) counted when `with_dialogs` (FAR's third state of "Show background screens number").
+    /// `None` when there is nothing to count.
+    pub fn screens_counter(&self, with_dialogs: bool) -> Option<String> {
+        let count = |kind: fn(&Screen) -> bool| {
+            (self.all_windows())
+                .filter(|(_, screen)| kind(screen))
+                .count()
+        };
+        let viewers = count(|screen| matches!(screen, Screen::Viewer(_)));
+        let editors = count(|screen| matches!(screen, Screen::Editor(_)));
+        let dialogs = match with_dialogs {
+            true => {
+                count(|screen| matches!(screen, Screen::Plugin(_)))
+                    + self.tasks.active()
+                    + self.background_searches().len()
+            }
+            false => 0,
+        };
+        if viewers + editors + dialogs == 0 {
+            return None;
+        }
+        let mut counter = format!("[{viewers}");
+        if editors > 0 {
+            counter.push_str(&format!("+{editors}"));
+        }
+        if dialogs > 0 {
+            counter.push_str(&format!(",{dialogs}"));
+        }
+        counter.push(']');
+        Some(counter)
+    }
+
     /// The viewers and the editors in the order they were opened.
     pub(super) fn window_lines(&self) -> Vec<WindowLine> {
         let mut lines: Vec<WindowLine> = (self.all_windows())

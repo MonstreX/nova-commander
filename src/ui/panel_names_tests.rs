@@ -318,6 +318,7 @@ fn a_cut_name_kept_to_the_right_has_fars_bracket_on_its_left() {
                 now: std::time::SystemTime::now(),
                 mode: &mode,
                 link_arrows: false,
+                screens: None,
             };
             super::super::panel::draw(frame, frame.area(), &mut panel, &look, 16);
         })

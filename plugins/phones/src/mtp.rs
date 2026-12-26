@@ -249,6 +249,7 @@ impl Mtp {
             let info = place.storage.info();
             Item {
                 note: free_of(info.free_space, info.total_capacity),
+                free: Some(info.free_space),
                 ..Item::folder(&place.name)
             }
         };

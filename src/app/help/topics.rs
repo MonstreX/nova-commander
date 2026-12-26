@@ -311,6 +311,7 @@ fn confirm_topic(action: &ConfirmAction) -> Option<Topic> {
         | ConfirmAction::BackToDialog(_)
         | ConfirmAction::RetrySkipped(_)
         | ConfirmAction::FolderOrFile(..)
+        | ConfirmAction::MakeDirFailed(_)
         | ConfirmAction::LinkTargetMissing(..)
         | ConfirmAction::ClearHistory(_)
         | ConfirmAction::RemoveUserShell(_)

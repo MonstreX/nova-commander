@@ -112,6 +112,9 @@ pub struct SortOrder {
     /// Names compared without their folders (FAR's `list_less` `IgnorePaths`): a provider's whole paths
     /// while the name column shows names only. Not a setting: the panel's view tells it.
     pub names_only: bool,
+    /// Folders' names split at their extension too (FAR's `SortFolderExt`, Panel settings' "Sort folder
+    /// names by extension"; off: a folder's whole name is its name, no extension).
+    pub folder_extensions: bool,
 }
 
 impl SortOrder {
@@ -124,6 +127,7 @@ impl SortOrder {
             selected_first: false,
             sort_groups: false,
             names_only: false,
+            folder_extensions: false,
         }
     }
 }
@@ -189,7 +193,10 @@ fn sorted(
         .map(|entry| {
             let (stem, extension) = match parts {
                 true => {
-                    let (stem, extension) = name_ext(&entry);
+                    let (stem, extension) = match order.folder_extensions {
+                        true => split_extension(&entry.name),
+                        false => name_ext(&entry),
+                    };
                     (wide(named(stem, order.names_only)), wide(extension))
                 }
                 false => (Vec::new(), Vec::new()),
@@ -564,5 +571,25 @@ mod tests {
             "case folded, digits as numbers"
         );
         assert_eq!(SortMode::from_id("description"), SortMode::Description);
+    }
+
+    #[test]
+    fn folders_sort_by_their_extension_only_when_the_setting_says() {
+        let folders = || vec![dir("b.a", 0), dir("a.z", 1), file("c.m", 0, 2)];
+        let order = SortOrder::new(SortMode::Extension);
+        assert_eq!(
+            sorted(folders(), order),
+            ["a.z", "b.a", "c.m"],
+            "FAR's default: a folder's whole name, no extension"
+        );
+        let by_extension = SortOrder {
+            folder_extensions: true,
+            ..order
+        };
+        assert_eq!(
+            sorted(folders(), by_extension),
+            ["b.a", "a.z", "c.m"],
+            "FAR's SortFolderExt"
+        );
     }
 }

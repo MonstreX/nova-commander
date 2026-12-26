@@ -255,6 +255,12 @@ pub trait Plugin: 'static {
         Vec::new()
     }
 
+    /// The free space at `path`, in bytes, the panel's bottom frame shows (FAR's `FreeSize` with
+    /// `OPIF_USEFREESIZE`); `None`: none shown. Asked with the title, after each reading.
+    fn panel_free_size(&self, _instance: &str, _path: &str) -> Option<u64> {
+        None
+    }
+
     /// How its panel `instance` is shown and filled ([`PanelFlags`], FAR's `OPIF_*`).
     fn panel_flags(&self, _instance: &str) -> PanelFlags {
         PanelFlags::default()

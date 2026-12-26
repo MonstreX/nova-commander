@@ -196,6 +196,24 @@ fn the_sort_letter_opens_the_sort_menu_with_the_right_button() {
     assert!(matches!(app.overlay, Some(Overlay::Popup(_))));
 }
 
+/// FAR's `ProcessMouse` without the column titles: the letter on the top frame, one column wide, the
+/// rest of that frame no panel's; with the letter hidden, nothing there.
+#[test]
+fn without_column_titles_the_sort_letter_is_on_the_frame() {
+    let (_temp, mut app) = app_with(3);
+    app.panels[1].layout.column_titles = false;
+    let sort_menu = |app: &App| matches!(app.overlay, Some(Overlay::Popup(_)));
+    click(&mut app, 53, 0, RIGHT);
+    assert!(!sort_menu(&app), "past the letter");
+    app.overlay = None;
+    click(&mut app, 51, 0, RIGHT);
+    assert!(sort_menu(&app));
+    app.overlay = None;
+    app.panels[1].layout.sort_mode_letter = false;
+    click(&mut app, 51, 0, RIGHT);
+    assert!(!sort_menu(&app), "no letter shown");
+}
+
 #[test]
 fn nothing_happens_under_a_dialog_or_with_the_mouse_off() {
     let (_temp, mut app) = app_with(30);

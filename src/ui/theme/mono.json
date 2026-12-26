@@ -52,6 +52,7 @@
     "panel.title.focused": "black on lightgray",
     "panel.total": "lightgray on black",
     "panel.scrollbar": "lightgray on black",
+    "panel.screensNumber": "white on black",
     "text": "lightgray on black",
     "text.status": "black on lightgray",
     "text.selected": "black on lightgray",

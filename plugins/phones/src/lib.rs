@@ -314,6 +314,11 @@ impl Plugin for PhonesPlugin {
         lines
     }
 
+    /// In a storage, its free space (FAR's `FreeSize`).
+    fn panel_free_size(&self, _instance: &str, path: &str) -> Option<u64> {
+        self.phones.free_space(path)
+    }
+
     fn panel_flags(&self, _instance: &str) -> PanelFlags {
         PanelFlags {
             preserve_case: true,
@@ -369,6 +374,7 @@ impl Plugin for PhonesPlugin {
     fn write_end(&mut self, _instance: &str, path: &str) -> Result<(), Error> {
         let host = self.host;
         let ended = (self.writing).end(&mut self.phones, path, &|| host.cancelled());
+        self.phones.room_changed(path);
         self.let_go_once_done();
         ended
     }
@@ -413,6 +419,7 @@ impl Plugin for PhonesPlugin {
 
     fn remove(&mut self, _instance: &str, path: &str, folder: bool) -> Result<(), Error> {
         let host = self.host;
+        self.phones.room_changed(path);
         (self.phones).ask(path, &|| host.cancelled(), move |phone, path, stop| {
             phone.remove(path, folder, stop)
         })

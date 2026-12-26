@@ -418,6 +418,7 @@ fn copy_request(from: &Path, to: &Path) -> Request {
     Request::CopyFile {
         from: from.to_path_buf(),
         to: to.to_path_buf(),
+        decrypt: true,
     }
 }
 

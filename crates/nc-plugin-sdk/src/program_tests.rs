@@ -105,6 +105,26 @@ pub(crate) unsafe extern "C" fn no_panel_file(
     }
 }
 
+/// `*.bak` makes "a.txt" "a.txt.bak" (with a part of 1: "a.bak.txt"); any other mask leaves nothing.
+pub(crate) unsafe extern "C" fn no_generate_name(
+    _context: *mut c_void,
+    name: NcStr,
+    mask: NcStr,
+    part: usize,
+    made: *mut NcStr,
+) -> i32 {
+    // SAFETY: the SDK's own texts, alive through the call, and a writable place; the names are static.
+    unsafe {
+        let answer = match (name.as_str(), mask.as_str(), part) {
+            ("a.txt", "*.bak", 0) => "a.txt.bak",
+            ("a.txt", "*.bak", 1) => "a.bak.txt",
+            _ => "",
+        };
+        made.write(NcStr::new(answer));
+    }
+    0
+}
+
 /// The clipboard holds "pasted".
 pub(crate) unsafe extern "C" fn no_paste(_context: *mut c_void, text: *mut NcStr) -> i32 {
     heard("paste".to_string());
@@ -245,6 +265,18 @@ fn masks_are_matched_by_the_program() {
     assert_eq!(fake.match_masks("*.zip", "a.zip"), Some(true));
     assert_eq!(fake.match_masks("*.zip", "a.rar"), Some(false));
     assert_eq!(fake.match_masks("[", "a.zip"), None);
+}
+
+#[test]
+fn names_are_made_by_masks_by_the_program() {
+    let table = host(API_VERSION);
+    let fake = Host {
+        table: &raw const table,
+    };
+    let made = |part| fake.generate_name("a.txt", "*.bak", part);
+    assert_eq!(made(None).as_deref(), Some("a.txt.bak"));
+    assert_eq!(made(Some(1)).as_deref(), Some("a.bak.txt"));
+    assert_eq!(fake.generate_name("a.txt", "x", None).as_deref(), Some(""));
 }
 
 #[test]

@@ -291,19 +291,9 @@ impl App {
                 self.open_chosen_user_menu(button == 1);
             }
             (
-                ConfirmAction::MakeDirElevated {
-                    parent,
-                    name,
-                    error,
-                },
-                0,
-            ) => self.make_dir_elevated(parent, name, error),
-            (ConfirmAction::MakeDirElevated { error, .. }, 1) => {
-                self.show_dialog(Dialog::error(
-                    msg!(TrMakeDirectory, "Make directory").text(),
-                    vec![error],
-                ));
-            }
+                action @ (ConfirmAction::MakeDirElevated { .. } | ConfirmAction::MakeDirFailed(_)),
+                button,
+            ) => self.answer_make_dir_question(action, button),
             (ConfirmAction::RetrySkipped(request), 1) => self.retry_skipped(*request),
             (ConfirmAction::FolderOrFile(list, at), key) => self.folder_or_file(list, at, key),
             (ConfirmAction::LinkTargetMissing(request, menu), button) => {
@@ -342,6 +332,30 @@ impl App {
             _ => {}
         }
         self.reread_panels();
+    }
+
+    /// F7's questions: the rights asked for, or a folder that could not be made.
+    fn answer_make_dir_question(&mut self, action: ConfirmAction, button: usize) {
+        match (action, button) {
+            (
+                ConfirmAction::MakeDirElevated {
+                    parent,
+                    name,
+                    error,
+                },
+                0,
+            ) => self.make_dir_elevated(parent, name, error),
+            (ConfirmAction::MakeDirElevated { error, .. }, 1) => {
+                self.show_dialog(Dialog::error(
+                    msg!(TrMakeDirectory, "Make directory").text(),
+                    vec![error],
+                ));
+            }
+            (ConfirmAction::MakeDirFailed(failure), button) => {
+                self.answer_make_dir_failed(*failure, button);
+            }
+            _ => {}
+        }
     }
 
     /// A question of the drive menu answered: a drive's action run (its first button), a link's question

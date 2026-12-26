@@ -117,7 +117,24 @@ fn panel() -> Remote {
         seen: std::cell::RefCell::new(None),
         unfollowed: std::cell::RefCell::new(None),
         background: None,
+        free: None,
     }
+}
+
+/// The review of U18p: the free space told is the folder's it was told with (the panel's, with or
+/// without a trailing "/"), not that of a folder Find or a folder's size read after it.
+#[test]
+fn the_free_space_told_is_its_folders_own() {
+    let mut remote = panel();
+    assert_eq!(remote.free_at("/srv"), None, "none told");
+    remote.free = Some(("/srv/".to_string(), 7_000));
+    assert_eq!(remote.free_at("/srv"), Some(7_000));
+    assert_eq!(remote.free_at("/srv/"), Some(7_000));
+    assert_eq!(remote.free_at("/srv/docs"), None, "another folder's");
+    assert_eq!(remote.free_at("/"), None);
+    remote.free = Some(("/".to_string(), 9_000));
+    assert_eq!(remote.free_at("/"), Some(9_000), "the root");
+    assert_eq!(remote.free_at("/srv"), None);
 }
 
 /// A command's move is not followed once: its folder matched with or without a trailing "/" (the root

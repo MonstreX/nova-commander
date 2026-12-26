@@ -28,7 +28,7 @@ impl Run<'_> {
             NewLink::Hard if sides::is_real_folder(entry) => self.dir(source, destination, entry),
             // FAR's walk makes a folder link again as a link (`CreateDirectoryEx` with it as the
             // template): a folder cannot have another name.
-            NewLink::Hard if entry.is_dir => self.link(source, destination),
+            NewLink::Hard if entry.is_dir => self.link(source, destination, entry),
             NewLink::Hard => self.hard_link(source, destination, entry),
             _ => self.new_link(kind, source, destination),
         }

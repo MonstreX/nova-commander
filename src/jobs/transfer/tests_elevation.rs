@@ -196,6 +196,38 @@ fn a_denied_copy_asks_about_the_source_and_goes_through_the_helper() {
         [Elevated::CopyFile {
             from: exact(&source),
             to: exact(&target.join("a.txt")),
+            decrypt: false,
+        }]
+    );
+}
+
+/// The review of U18: FAR's Decrypt answer goes to the helper too, the copy it makes decrypted.
+#[test]
+fn a_denied_copy_to_be_decrypted_reaches_the_helper_decrypting() {
+    if crate::platform::elevation::rights_bypassed() {
+        return; // root passes every refusal (review E11)
+    }
+    let (_temp, source, target) = setup();
+    let _denied = Denied::new(&target, "(WD)");
+    let plan = request(std::slice::from_ref(&source), &target, false, Existing::Ask);
+    let mut script = Script {
+        loses_encryption: true,
+        ..helping(&[Reply::once(Answer::Overwrite), Reply::once(Answer::Elevate)])
+    };
+
+    run(&plan, &mut script);
+
+    assert!(
+        matches!(script.asked[0], Question::Decrypt { .. }),
+        "{:?}",
+        script.asked
+    );
+    assert_eq!(
+        script.elevated,
+        [Elevated::CopyFile {
+            from: exact(&source),
+            to: exact(&target.join("a.txt")),
+            decrypt: true,
         }]
     );
 }

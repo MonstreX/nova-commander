@@ -52,16 +52,20 @@ impl NetWay {
             ));
         };
         let host = self.host;
-        let listed = runtime
-            .wait(remote.fs.list(path), &|| host.cancelled())
-            .map_err(|_| Error::new(ErrorKind::Cancelled, msg!(Cancelled, "Cancelled")))?
-            .map_err(|error| Error::new(ErrorKind::Other, format!("{path}: {error}")))?;
+        // The free space asked with the folder, not after it (FAR's `FreeSize`).
+        let both = async { tokio::join!(remote.fs.list(path), remote.fs.free_space(path)) };
+        let (listed, free) = runtime
+            .wait(both, &|| host.cancelled())
+            .map_err(|_| Error::new(ErrorKind::Cancelled, msg!(Cancelled, "Cancelled")))?;
+        let listed =
+            listed.map_err(|error| Error::new(ErrorKind::Other, format!("{path}: {error}")))?;
         // The first reading sets the panel's folder; its moves are the folders its title shows (`seen`),
         // not the ones Find or a folder's size read.
-        if let Some(remote) = self.remotes.get_mut(instance)
-            && remote.folder.is_empty()
-        {
-            remote.moved_to(path);
+        if let Some(remote) = self.remotes.get_mut(instance) {
+            remote.free = free.map(|free| (path.to_string(), free));
+            if remote.folder.is_empty() {
+                remote.moved_to(path);
+            }
         }
         Ok(listed.iter().map(crate::remote::entry).collect())
     }

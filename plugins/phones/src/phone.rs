@@ -19,6 +19,8 @@ pub struct Item {
     pub created: Option<SystemTime>,
     /// What is worth telling beside the name (a storage's free space).
     pub note: String,
+    /// A storage's free space in bytes, as the phone tells it; `None`: not told.
+    pub free: Option<u64>,
 }
 
 impl Item {
@@ -113,110 +115,102 @@ impl Fault {
 
     /// What the user reads, about `name`.
     pub fn told(&self, name: &str) -> Error {
-        let (kind, text) = match self {
-            Self::NotFound => (
-                ErrorKind::NotFound,
-                msg!(NotThere, "It is not on the phone: {0}").fill(&[&name]),
-            ),
-            Self::Denied => (
-                ErrorKind::Denied,
-                msg!(Denied, "The phone does not allow it: {0}").fill(&[&name]),
-            ),
-            Self::Exists => (
-                ErrorKind::Exists,
-                msg!(Exists, "It is on the phone already: {0}").fill(&[&name]),
-            ),
-            Self::Unsupported => (
-                ErrorKind::Unsupported,
-                msg!(Unsupported, "The phone cannot do it: {0}").fill(&[&name]),
-            ),
-            Self::Cancelled => (
-                ErrorKind::Cancelled,
-                msg!(Cancelled, "Cancelled").to_string(),
-            ),
-            Self::Busy => (
-                ErrorKind::Other,
-                msg!(
-                    Busy,
-                    "The phone is busy with another file. Try again once it is copied."
-                )
-                .to_string(),
-            ),
-            Self::Locked => (
-                ErrorKind::Other,
-                msg!(
-                    Locked,
-                    "The phone shows no storage. Unlock its screen and choose \"File transfer\" in its USB notification."
-                )
-                .to_string(),
-            ),
-            Self::Gone => (
-                ErrorKind::Other,
-                msg!(
-                    Gone,
-                    "The connection with the phone is lost. Check the cable and try again."
-                )
-                .to_string(),
-            ),
-            Self::Held => (
-                ErrorKind::Other,
-                msg!(
-                    Held,
-                    "Another program holds the phone. Close it (the desktop's window of the phone, a photo program) and try again."
-                )
-                .to_string(),
-            ),
-            Self::HeldBy(holder) => (
-                ErrorKind::Other,
-                msg!(
-                    HeldBy,
-                    "The program {0} holds the phone. Close it and try again."
-                )
-                .fill(&[&holder]),
-            ),
-            Self::NoRights => (
-                ErrorKind::Denied,
-                msg!(
-                    NoRights,
-                    "The system does not let you use the phone's USB connection. Your distribution's package with libmtp's udev rules (libmtp-common, libmtp) gives the right; plug the phone in again after it."
-                )
-                .to_string(),
-            ),
-            Self::Untrusted => (
-                ErrorKind::Denied,
-                msg!(
-                    Untrusted,
-                    "Allow USB debugging in the question on the phone's screen and try again."
-                )
-                .to_string(),
-            ),
-            Self::Full => (
-                ErrorKind::Other,
-                msg!(Full, "There is no room on the phone: {0}").fill(&[&name]),
-            ),
-            Self::NotEmpty => (
-                ErrorKind::Other,
-                msg!(NotEmpty, "The folder is not empty: {0}").fill(&[&name]),
-            ),
-            Self::Changed => (
-                ErrorKind::Other,
-                msg!(
-                    Changed,
-                    "The file changed its size while it was copied: {0}"
-                )
-                .fill(&[&name]),
-            ),
-            Self::Itself => (
-                ErrorKind::Other,
-                msg!(
-                    Itself,
-                    "It may be the same file, shown in two ways: {0}. Moved onto itself, it would be lost."
-                )
-                .fill(&[&name]),
-            ),
-            Self::Other(text) => (ErrorKind::Other, format!("{name}: {text}")),
-        };
-        Error::new(kind, text)
+        Error::new(self.kind(), self.text(name))
+    }
+
+    /// The kind of error the program is told.
+    fn kind(&self) -> ErrorKind {
+        match self {
+            Self::NotFound => ErrorKind::NotFound,
+            Self::Denied | Self::NoRights | Self::Untrusted => ErrorKind::Denied,
+            Self::Exists => ErrorKind::Exists,
+            Self::Unsupported => ErrorKind::Unsupported,
+            Self::Cancelled => ErrorKind::Cancelled,
+            _ => ErrorKind::Other,
+        }
+    }
+
+    /// The words about `name`: what is wrong with it, or with the phone.
+    fn text(&self, name: &str) -> String {
+        match self {
+            Self::NotFound => msg!(NotThere, "It is not on the phone: {0}").fill(&[&name]),
+            Self::Denied => msg!(Denied, "The phone does not allow it: {0}").fill(&[&name]),
+            Self::Exists => msg!(Exists, "It is on the phone already: {0}").fill(&[&name]),
+            Self::Unsupported => msg!(Unsupported, "The phone cannot do it: {0}").fill(&[&name]),
+            Self::Full => msg!(Full, "There is no room on the phone: {0}").fill(&[&name]),
+            Self::NotEmpty => msg!(NotEmpty, "The folder is not empty: {0}").fill(&[&name]),
+            Self::Changed => msg!(
+                Changed,
+                "The file changed its size while it was copied: {0}"
+            )
+            .fill(&[&name]),
+            Self::Itself => msg!(
+                Itself,
+                "It may be the same file, shown in two ways: {0}. Moved onto itself, it would be lost."
+            )
+            .fill(&[&name]),
+            Self::Other(text) => format!("{name}: {text}"),
+            Self::Cancelled
+            | Self::Busy
+            | Self::Locked
+            | Self::Gone
+            | Self::Held
+            | Self::HeldBy(_)
+            | Self::NoRights
+            | Self::Untrusted => self.phone_text(),
+        }
+    }
+
+    /// What is wrong with the phone or its connection, no name in it.
+    fn phone_text(&self) -> String {
+        match self {
+            Self::Cancelled => msg!(Cancelled, "Cancelled").to_string(),
+            Self::Busy => msg!(
+                Busy,
+                "The phone is busy with another file. Try again once it is copied."
+            )
+            .to_string(),
+            Self::Locked => msg!(
+                Locked,
+                "The phone shows no storage. Unlock its screen and choose \"File transfer\" in its USB notification."
+            )
+            .to_string(),
+            Self::Gone => msg!(
+                Gone,
+                "The connection with the phone is lost. Check the cable and try again."
+            )
+            .to_string(),
+            Self::Held => msg!(
+                Held,
+                "Another program holds the phone. Close it (the desktop's window of the phone, a photo program) and try again."
+            )
+            .to_string(),
+            Self::HeldBy(holder) => msg!(
+                HeldBy,
+                "The program {0} holds the phone. Close it and try again."
+            )
+            .fill(&[&holder]),
+            Self::NoRights => msg!(
+                NoRights,
+                "The system does not let you use the phone's USB connection. Your distribution's package with libmtp's udev rules (libmtp-common, libmtp) gives the right; plug the phone in again after it."
+            )
+            .to_string(),
+            Self::Untrusted => msg!(
+                Untrusted,
+                "Allow USB debugging in the question on the phone's screen and try again."
+            )
+            .to_string(),
+            // About a name: `text`'s.
+            Self::NotFound
+            | Self::Denied
+            | Self::Exists
+            | Self::Unsupported
+            | Self::Full
+            | Self::NotEmpty
+            | Self::Changed
+            | Self::Itself
+            | Self::Other(_) => self.text(""),
+        }
     }
 }
 

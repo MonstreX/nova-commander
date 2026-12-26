@@ -19,6 +19,11 @@ fn cancelled() -> io::Error {
     io::Error::new(io::ErrorKind::Interrupted, "copy cancelled")
 }
 
+/// Windows' EFS only: nothing on Linux is encrypted by the file system so that a copy could lose it.
+pub fn loses_encryption(_source: &Path, _destination: &Path) -> bool {
+    false
+}
+
 /// Copies `source` to the new file `destination` (one that exists is an error), with its mode and
 /// last write time; `report(done, total)` after each chunk, its `false` cancels. A FIFO or a device is
 /// made again as a node, never read (far2l's `ShellCopyFile`: `mkfifo` / `mknod`); a socket cannot be.

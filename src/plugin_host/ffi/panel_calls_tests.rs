@@ -195,6 +195,7 @@ fn info(modes: &[NcPanelMode]) -> NcPanelInfo {
         key_count: 0,
         info_lines: std::ptr::null(),
         info_line_count: 0,
+        free_size: nc_plugin_api::SIZE_NONE,
     }
 }
 
@@ -239,6 +240,27 @@ fn a_panels_info_lines_are_read_with_their_separators() {
         look(&null).info_lines.is_empty(),
         "a count without lines: none"
     );
+}
+
+#[test]
+fn a_panels_free_space_is_read_and_none_told_is_none() {
+    let told = look(&NcPanelInfo {
+        free_size: 7_000,
+        ..info(&[])
+    });
+    assert_eq!(told.free, Some(7_000), "FAR's FreeSize");
+    let zero = look(&NcPanelInfo {
+        free_size: 0,
+        ..info(&[])
+    });
+    assert_eq!(zero.free, Some(0), "a full disk is told too");
+    assert_eq!(look(&info(&[])).free, None, "not told: none shown");
+    let real = look(&NcPanelInfo {
+        flags: nc_plugin_api::PANEL_REAL_NAMES,
+        ..info(&[])
+    });
+    assert!(real.real_names, "FAR's OPIF_REALNAMES");
+    assert!(!look(&info(&[])).real_names);
 }
 
 #[test]

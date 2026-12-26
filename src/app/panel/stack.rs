@@ -105,12 +105,12 @@ impl Panel {
         self.plugin_stack.first()
     }
 
-    /// FAR's `PFLAGS_REALNAMES` (`OPIF_REALNAMES`): always on a disk's panel; a provider's real names are
-    /// on all its entries or on none, so the first one tells.
+    /// FAR's `PFLAGS_REALNAMES` (`OPIF_REALNAMES`): always on a disk's panel; on a provider's when it
+    /// says so (empty as it may be), or its entries' real paths do - on all of them or on none, so the
+    /// first one tells.
     pub fn has_real_names(&self) -> bool {
         self.path.provider().is_none()
-            || (self.entries.iter().find(|entry| !entry.is_parent))
-                .is_some_and(|entry| entry.real_path.is_some())
+            || crate::jobs::listing::real_names(&self.look, &self.entries)
     }
 
     /// The folder on a disk the panel stands for (FAR's `GetCurDir`): its own, or on a provider's panel the

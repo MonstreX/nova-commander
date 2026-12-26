@@ -65,13 +65,18 @@ fn a_password_logs_in_and_the_root_is_listed() {
                 let items = crate::sftp::list(&sftp, &home)
                     .await
                     .map_err(Failure::Connection)?;
-                Ok::<_, Failure>((home, items))
+                let free = crate::sftp::free_space(&sftp, &home).await;
+                Ok::<_, Failure>((home, items, free))
             },
             &|| false,
         )
         .unwrap()
         .unwrap();
     assert_eq!(listed.0, "/");
+    assert_eq!(
+        listed.2, None,
+        "a server without statvfs@openssh.com tells no free space"
+    );
     let mut items = listed.1;
     items.sort_by(|a, b| a.name.cmp(&b.name));
     let seen: Vec<_> = items

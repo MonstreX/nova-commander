@@ -38,6 +38,7 @@
     "panel.info": "yellow on panelBg",
     "panel.highlight": "lightgray on panelBg",
     "panel.error": "lightred on panelBg",
+    "panel.screensNumber": "lightcyan on black",
     "clock": "black on accent",
     "menuBar": "black on accent",
     "menuBar.hotkey": "yellow on accent",

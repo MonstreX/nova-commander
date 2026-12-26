@@ -82,9 +82,9 @@ pub use console_input::{
     terminal_answers,
 };
 pub use copy::{
-    copy_file, create_dir, file_identity, free_space, move_file, open_file_identity,
-    open_past_cache, owner_names, remove_empty_dir, remove_file, set_read_only, volume_id,
-    volume_of,
+    copy_file, copy_file_decrypting, create_dir, file_identity, free_space, loses_encryption,
+    move_file, open_file_identity, open_past_cache, owner_names, remove_empty_dir, remove_file,
+    set_read_only, volume_id, volume_of,
 };
 pub use device::{
     connect_network_drive, credentials_refused, disconnect_network_drive, eject_media,
