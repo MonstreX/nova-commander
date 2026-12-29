@@ -117,9 +117,7 @@ impl App {
             && matches!(self.screen, super::Screen::Panels)
             && matches!(
                 self.layout.main_view,
-                super::MainView::Guest
-                    | super::MainView::Detached(_)
-                    | super::MainView::CommandOutput
+                super::MainView::Detached(_) | super::MainView::CommandOutput
             );
         // A plugin's window waits for its answer (or tells it is busy): its pump would answer Esc for
         // it while the list's question stood in front.

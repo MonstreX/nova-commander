@@ -49,13 +49,13 @@ pub use copy::{
 };
 pub use elevation::{
     HelperProcess, PipeListener, PipeStream, askpass_socket, can_elevate, connect_pipe,
-    decode_path, encode_path, needs_rights, new_pipe_name, run_askpass, set_password_asker,
-    start_helper,
+    decode_path, encode_path, is_administrator, needs_rights, new_pipe_name, run_askpass,
+    set_password_asker, start_helper,
 };
 pub use favorites::favorite_lines;
 pub use files::{
-    attributes, change_time, file_identity, first_file_like, is_mount_point, name_count,
-    open_file_identity, owner_names, read_directory,
+    attributes, change_time, exists_like, file_identity, first_file_like, is_mount_point,
+    name_count, open_file_identity, owner_names, read_directory,
 };
 pub use fuzzy::fuzzy_fold;
 pub use http::http_get;
@@ -72,9 +72,11 @@ pub use mounts::{LOCATION_MENU, cluster_size, mount_points, mount_root, unmount_
 pub use names::{compare_names, compare_wide_names};
 pub use pinned::{create_dir, held, modify_link, remove_empty_dir, remove_file};
 pub use places::{READS_REGISTRY, SPECIAL_FOLDERS, registry_text, special_folder};
+#[cfg(test)]
+pub use process::forget_variables;
 pub use process::{
-    COMMANDS_IN_SHELL, completion_programs, completion_variables, execute, forget_variables,
-    open_url, open_with_association, posix_shells, program_start, prompt_mark,
+    COMMANDS_IN_SHELL, completion_programs, completion_variables, execute, open_url,
+    open_with_association, program_start, prompt_mark,
 };
 pub use processes::{end_process, process_alive, process_folder, processes};
 pub use properties::{

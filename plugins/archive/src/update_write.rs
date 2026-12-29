@@ -96,7 +96,7 @@ pub fn replace(temp: &Path, archive: &Path) -> io::Result<()> {
     // The new file was written private: it takes the old one's mode, owner and group (a 0600 archive
     // stays its owner's; far2l's loses them), or a new file's mode.
     nc_plugin_sdk::system::keep_rights(archive, temp)?;
-    std::fs::rename(temp, archive)?;
+    nc_plugin_sdk::system::rename_over(temp, archive)?;
     if created.is_some() {
         let times = SetTimes {
             created,

@@ -26,8 +26,13 @@ impl App {
     }
 
     /// The panels' title while they are in front (FAR's `Panel::ShowConsoleTitle` of the focused one);
-    /// none while a command or the guest shell fills the console.
+    /// a command's line while the program's own console is the command's (FAR's `console_session`); none
+    /// while a shell fills the console.
     pub fn panels_title(&self) -> Option<String> {
+        let command = (self.terminal.user_screen.as_ref()).and_then(|screen| screen.title());
+        if let Some(line) = command {
+            return Some(line.to_string());
+        }
         if !matches!(self.screen, Screen::Panels) || self.layout.main_view != MainView::Panels {
             return None;
         }

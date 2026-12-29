@@ -67,7 +67,7 @@ impl FileCopy {
                 match reader {
                     Ok(reader) => extract_into(reader, &name, made),
                     Err(error) => {
-                        let _ = std::fs::remove_dir_all(&made);
+                        let _ = crate::platform::files::remove_own_folder(&made);
                         Err(error)
                     }
                 }
@@ -75,7 +75,7 @@ impl FileCopy {
             let mut stage = locked(&told);
             match (copied, &*stage) {
                 (Ok((folder, _)), Stage::LetGo) => {
-                    let _ = std::fs::remove_dir_all(folder);
+                    let _ = crate::platform::files::remove_own_folder(&folder);
                 }
                 (Ok((folder, copy)), _) => *stage = Stage::Done(folder, copy),
                 (Err(_), Stage::LetGo) => {}

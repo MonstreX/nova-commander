@@ -153,6 +153,8 @@ fn a_user_s_name_is_marked_and_taken_back() {
 #[test]
 fn f8_goes_round_the_systems_pages() {
     let round = crate::platform::locale::f8_pages();
+    let next_f8_page = |page| F8Round::default().press(page);
+    let next_f8_label = |page| F8Round::default().label(page);
     for (at, &page) in round.iter().enumerate() {
         assert_eq!(next_f8_page(Some(page)), round[(at + 1) % round.len()]);
     }
@@ -168,6 +170,21 @@ fn f8_goes_round_the_systems_pages() {
         assert_eq!(round, [UTF8, ansi, oem], "far2l's round");
         assert_eq!(next_f8_label(Some(UTF8)), "ANSI");
         assert_eq!(next_f8_label(Some(oem)), "UTF-8");
+    }
+}
+
+/// The code page the file was in when F8 left it comes again after the system's round, whatever it is.
+#[test]
+fn f8_comes_back_to_the_page_it_left() {
+    for (page, label) in [(UTF16_LE, "U16LE"), (20866, "Back")] {
+        let mut f8 = F8Round::default();
+        let mut now = page;
+        for expected in crate::platform::locale::f8_pages() {
+            now = f8.press(Some(now));
+            assert_eq!(now, expected);
+        }
+        assert_eq!(f8.label(Some(now)), label);
+        assert_eq!(f8.press(Some(now)), page);
     }
 }
 
@@ -204,6 +221,14 @@ fn the_editor_s_detection_takes_the_default_page() {
     };
     assert!(editor.text.set_page(None));
     assert_eq!(page(&mut app), UTF8, "told again: the default");
+    let Screen::Editor(editor) = &mut app.screen else {
+        panic!("no editor");
+    };
+    assert!(editor.text.set_page(Some(UTF16_BE)));
+    for _ in 0..=crate::platform::locale::f8_pages().len() {
+        press(&mut app, KeyCode::F(8), KeyModifiers::NONE);
+    }
+    assert_eq!(page(&mut app), UTF16_BE, "F8 came back to it");
 }
 
 fn press(app: &mut App, code: KeyCode, modifiers: KeyModifiers) {

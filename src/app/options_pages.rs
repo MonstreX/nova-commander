@@ -6,7 +6,6 @@ use super::options::{MenuClick, OptionsPage};
 use crate::lang::msg;
 use crate::platform;
 use crate::settings::PanelLayout;
-use crate::terminal;
 
 /// One field of a settings dialog.
 pub enum Field {
@@ -28,11 +27,12 @@ pub enum Field {
         get: fn(&App) -> usize,
         set: fn(&mut App, usize),
     },
-    /// A button that opens another dialog; this one comes back when that is done.
-    Button {
-        item: fn(u16, u16) -> super::form::Item,
-        /// Given the dialog as it was left, to come back to.
-        press: fn(&mut App, &super::form::Form),
+    /// A check box and, under it, a line of text off with the box (FAR's `LinkFlags`).
+    CheckedText {
+        label: &'static str,
+        width: u16,
+        get: fn(&App) -> (bool, String),
+        set: fn(&mut App, bool, String),
     },
     /// A label and a number beside it.
     Number {
@@ -59,6 +59,7 @@ pub enum Field {
     Separator,
 }
 
+mod command_line_page;
 mod editor_pages;
 mod info_pages;
 mod viewer_pages;
@@ -81,7 +82,7 @@ pub fn page(options: OptionsPage) -> (&'static str, Vec<Field>) {
         OptionsPage::Menu => (msg!(ConfigVMenuTitle, "Menu settings").text(), menu()),
         OptionsPage::CommandLine => (
             msg!(ConfigCmdlineTitle, "Command line settings").text(),
-            command_line(),
+            command_line_page::command_line(),
         ),
         OptionsPage::AutoComplete => (
             msg!(ConfigAutoCompleteTitle, "AutoComplete settings").text(),
@@ -411,37 +412,6 @@ fn menu() -> Vec<Field> {
             set: |app, index| app.prefs.menu_middle = click_at(index),
         },
     ]
-}
-
-fn command_line() -> Vec<Field> {
-    let shells = Field::Button {
-        item: super::user_shells::shells_button,
-        press: App::open_user_shells,
-    };
-    let default_shell = Field::Choice {
-        label: msg!(ConfigDefaultShell, "Default &shell").text(),
-        lines: |app| {
-            terminal::available_shells(&app.terminal.user_shells)
-                .iter()
-                .map(|shell| shell.title().to_string())
-                .collect()
-        },
-        get: |app| {
-            terminal::available_shells(&app.terminal.user_shells)
-                .iter()
-                .position(|shell| shell.id() == app.terminal.shell.id())
-                .unwrap_or(0)
-        },
-        set: |app, index| {
-            let shell = terminal::available_shells(&app.terminal.user_shells)
-                .into_iter()
-                .nth(index);
-            if let Some(shell) = shell.filter(|shell| *shell != app.terminal.shell) {
-                app.choose_guest_shell(shell);
-            }
-        },
-    };
-    vec![default_shell, shells]
 }
 
 fn auto_complete() -> Vec<Field> {

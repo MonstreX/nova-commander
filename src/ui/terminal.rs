@@ -1,19 +1,46 @@
-//! Renders the embedded shell's VT screen into a console area.
+//! Renders the user screen and the embedded shell's VT screen into a console area.
 
 use ratatui::Frame;
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
-use ratatui::widgets::{Clear, Paragraph};
+use ratatui::widgets::Clear;
 
-use crate::terminal::ShellView;
+use super::user_cells;
+use crate::terminal::{ScreenView, ShellView};
+
+/// The user screen over the whole of `area`; the cursor of the command that runs there.
+pub fn draw_user_screen(
+    frame: &mut Frame,
+    area: Rect,
+    view: Option<&ScreenView>,
+) -> Option<Position> {
+    match view {
+        Some(ScreenView::Console { screen, exact }) => {
+            frame.render_widget(Clear, area);
+            user_cells::draw(frame.buffer_mut(), area, screen, *exact);
+            None
+        }
+        Some(ScreenView::Shell(view)) => draw_screen(frame, area, Some(view)),
+        None => draw_screen(frame, area, None),
+    }
+}
+
+/// The user screen behind the panels: the console's rows where they are; a shell's above its prompt.
+pub fn draw_behind(frame: &mut Frame, area: Rect, view: Option<&ScreenView>) {
+    match view {
+        Some(ScreenView::Console { screen, exact }) => {
+            frame.render_widget(Clear, area);
+            user_cells::draw(frame.buffer_mut(), area, screen, *exact);
+        }
+        Some(ScreenView::Shell(view)) => draw_above_cursor(frame, area, Some(view)),
+        None => draw_above_cursor(frame, area, None),
+    }
+}
 
 /// The shell's whole screen (terminal view, running command). Returns the shell's cursor.
 pub fn draw_screen(frame: &mut Frame, area: Rect, view: Option<&ShellView>) -> Option<Position> {
     frame.render_widget(Clear, area);
-    let Some(view) = view else {
-        draw_not_running(frame, area);
-        return None;
-    };
+    let view = view?;
     draw_rows(frame, area, view.screen, &view.rows);
     let (row, col) = view.cursor()?;
     (!view.screen.hide_cursor() && row < area.height && col < area.width)
@@ -22,7 +49,7 @@ pub fn draw_screen(frame: &mut Frame, area: Rect, view: Option<&ShellView>) -> O
 
 /// The shell lines just above its cursor line (the prompt, which our command line replaces), for the
 /// strip uncovered by Ctrl+Up below the panels.
-pub fn draw_above_cursor(frame: &mut Frame, area: Rect, view: Option<&ShellView>) {
+fn draw_above_cursor(frame: &mut Frame, area: Rect, view: Option<&ShellView>) {
     frame.render_widget(Clear, area);
     let Some(view) = view else {
         return;
@@ -36,14 +63,6 @@ pub fn draw_above_cursor(frame: &mut Frame, area: Rect, view: Option<&ShellView>
     let height = u16::try_from(shown).unwrap_or(area.height);
     let strip = Rect::new(area.x, area.y + area.height - height, area.width, height);
     draw_rows(frame, strip, view.screen, &above[above.len() - shown..]);
-}
-
-fn draw_not_running(frame: &mut Frame, area: Rect) {
-    let message = Paragraph::new(
-        "The shell is not running - press any key to start it, Alt+Shift+T to return.",
-    )
-    .style(Style::new().fg(Color::DarkGray));
-    frame.render_widget(message, area);
 }
 
 /// Draws screen `rows` one under another from the top of `area`.

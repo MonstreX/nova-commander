@@ -1,26 +1,29 @@
-//! Command execution (ADR-0006): the user screen where every command line runs as its own process,
-//! the runner those processes are, the program's environment changes, and the guest shell (shell
-//! profiles, a ConPTY session and its VT screen state).
-//! This module has no UI dependencies; the UI renders `vt100::Screen` itself.
+//! Command execution (ADR-0006, ADR-0044): the user screen - on Windows the program's own console, given
+//! to each command as FAR gives it; on Linux a shell in a pseudo terminal, as far2l's - and the
+//! program's environment changes. This module has no UI dependencies; the UI renders the screens itself.
 
 mod back_shell;
 mod builtin;
+mod console_session;
 mod environment;
 pub mod mouse;
+mod order;
+mod pager;
 mod pty;
-pub mod runner;
-mod session;
-mod shell;
-mod shells;
+#[cfg(test)]
+mod runner;
+mod shell_view;
+mod start;
+mod typed_line;
 mod user_screen;
 
 pub use builtin::{Builtin, parse as parse_builtin};
-pub use environment::Environment;
-pub use runner::{StartMode, detached as detached_runner, failure_of as runner_failure};
-pub use session::{Session, ShellView};
-pub use shell::Dialect;
-pub use shells::{Shell, available_shells};
-pub use user_screen::UserScreen;
+pub use environment::{Environment, HOME_VARIABLE};
+pub use order::{Order, Work};
+pub use shell_view::ShellView;
+pub use start::{StartMode, shown_line, start_beside};
+pub use typed_line::{TypedLine, prepare_line};
+pub use user_screen::{ScreenView, UserScreen};
 
 /// Renames `from` to `to`, trying again for up to 2 s: Windows releases the folder of a process that
 /// has just exited a moment after its exit is reported.

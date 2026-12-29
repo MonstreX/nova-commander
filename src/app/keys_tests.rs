@@ -441,3 +441,14 @@ fn alt_f6_opens_fars_link_dialog_on_a_folder_with_a_junction_chosen() {
         "directory junction"
     );
 }
+
+#[test]
+fn ctrl_alt_with_the_movement_keys_scrolls_the_console() {
+    assert_eq!(scrolled_lines(KeyCode::Up, 29), Some(-1));
+    assert_eq!(scrolled_lines(KeyCode::Down, 29), Some(1));
+    assert_eq!(scrolled_lines(KeyCode::PageUp, 29), Some(-29));
+    assert_eq!(scrolled_lines(KeyCode::PageDown, 29), Some(29));
+    assert_eq!(scrolled_lines(KeyCode::Home, 29), Some(i32::MIN));
+    assert_eq!(scrolled_lines(KeyCode::End, 29), Some(i32::MAX));
+    assert_eq!(scrolled_lines(KeyCode::Enter, 29), None);
+}

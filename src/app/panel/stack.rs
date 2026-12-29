@@ -58,7 +58,7 @@ pub(in crate::app) fn forget_copy(folder: std::path::PathBuf) {
 /// `folder` deleted, tried `tries` times a moment apart; whether it is gone.
 fn remove_copy(folder: &std::path::Path, tries: u32) -> bool {
     for _ in 0..tries {
-        if std::fs::remove_dir_all(folder).is_ok() || !folder.exists() {
+        if crate::platform::files::remove_own_folder(folder).is_ok() || !folder.exists() {
             return true;
         }
         std::thread::sleep(COPY_TRIES.1);

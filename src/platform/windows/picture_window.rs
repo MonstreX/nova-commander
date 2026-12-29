@@ -3,31 +3,35 @@
 //! console window). Ours is layered and transparent to the mouse (a click goes on to the console, which
 //! tells the program as before), never activated, and lives on a thread of its own with its message
 //! loop; the console's text drawn under it never covers it. Its place is the picture's cells by the
-//! console's font cell.
+//! console's font cell. Windows 7 has no layered children: a plain one there, painted again by a timer
+//! over what the console drew (PictureView's `TIMER_REDRAWCON`), the mouse's messages passed on.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Sender, channel};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use windows_sys::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows_sys::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BeginPaint, DIB_RGB_COLORS, EndPaint, HALFTONE, HDC,
-    InvalidateRect, PAINTSTRUCT, SRCCOPY, SetStretchBltMode, StretchDIBits,
+    InvalidateRect, MapWindowPoints, PAINTSTRUCT, SRCCOPY, SetStretchBltMode, StretchDIBits,
 };
 use windows_sys::Win32::System::Console::{
     CONSOLE_FONT_INFOEX, GetConsoleWindow, GetCurrentConsoleFontEx, GetStdHandle, STD_OUTPUT_HANDLE,
 };
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows_sys::Win32::UI::HiDpi::{
-    DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetThreadDpiAwarenessContext,
-};
+use windows_sys::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DispatchMessageW, GetClientRect, GetMessageW, HWND_TOP,
-    IsWindowVisible, LWA_ALPHA, MSG, PostMessageW, RegisterClassExW, SW_HIDE, SWP_NOACTIVATE,
-    SWP_SHOWWINDOW, SetLayeredWindowAttributes, SetWindowPos, ShowWindow, TranslateMessage, WM_APP,
-    WM_ERASEBKGND, WM_PAINT, WNDCLASSEXW, WS_CHILD, WS_CLIPSIBLINGS, WS_EX_LAYERED,
-    WS_EX_NOACTIVATE, WS_EX_TRANSPARENT,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect, GetMessageW,
+    GetParent, HWND_TOP, IsWindowVisible, KillTimer, LWA_ALPHA, MSG, PostMessageW, PostQuitMessage,
+    RegisterClassExW, SW_HIDE, SWP_NOACTIVATE, SWP_SHOWWINDOW, SetLayeredWindowAttributes,
+    SetTimer, SetWindowPos, ShowWindow, TranslateMessage, WINDOW_EX_STYLE, WM_APP, WM_CLOSE,
+    WM_DESTROY, WM_ERASEBKGND, WM_MOUSEFIRST, WM_MOUSEHWHEEL, WM_MOUSELAST, WM_MOUSEWHEEL,
+    WM_PAINT, WM_TIMER, WNDCLASSEXW, WS_CHILD, WS_CLIPSIBLINGS, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+    WS_EX_TRANSPARENT,
 };
+
+use super::newer::set_thread_dpi_awareness;
 
 /// The window's message: show what [`SHOWN`] holds, or hide.
 const WM_UPDATE: u32 = WM_APP + 1;
@@ -41,9 +45,23 @@ struct Shown {
     bgra: Arc<Vec<u8>>,
 }
 
+/// The window made over a console's: both as numbers, its own 0 when it could not be made.
+#[derive(Clone, Copy)]
+struct Made {
+    console: usize,
+    window: usize,
+}
+
 static SHOWN: Mutex<Option<Shown>> = Mutex::new(None);
-/// The window, made at the first picture (0: it could not be made).
-static WINDOW: OnceLock<usize> = OnceLock::new();
+/// The window, made at the first picture.
+static WINDOW: Mutex<Option<Made>> = Mutex::new(None);
+/// The window is a plain child: the console draws over it, and the mouse stops at it.
+static PLAIN: AtomicBool = AtomicBool::new(false);
+/// A layered child, transparent to the mouse, never activated.
+const LAYERED: WINDOW_EX_STYLE = WS_EX_NOACTIVATE | WS_EX_LAYERED | WS_EX_TRANSPARENT;
+/// A plain child's timer, and how often it paints the picture again, in milliseconds.
+const REPAINT_TIMER: usize = 1;
+const REPAINT_EVERY: u32 = 250;
 
 /// A cell's pixels in the classic console this program shows in (its font's cell), none in another
 /// terminal (Windows Terminal draws sixel; a pseudo console's window is hidden).
@@ -70,7 +88,7 @@ pub fn show_console_picture(at: (u16, u16), cells: (u16, u16), size: (u32, u32),
             bgra: Arc::new(bgra),
         });
     }
-    tell(window());
+    tell(window(), WM_UPDATE);
 }
 
 /// The picture over the console taken away.
@@ -78,19 +96,20 @@ pub fn hide_console_picture() {
     if let Ok(mut shown) = SHOWN.lock() {
         *shown = None;
     }
-    tell(WINDOW.get().copied().unwrap_or(0));
+    let made = WINDOW.lock().ok().and_then(|made| *made);
+    tell(made.map_or(0, |made| made.window), WM_UPDATE);
 }
 
-/// The window asked to show what [`SHOWN`] holds now.
-fn tell(window: usize) {
+/// The window sent `message` ([`WM_UPDATE`]: to show what [`SHOWN`] holds now).
+fn tell(window: usize, message: u32) {
     if window != 0 {
         // SAFETY: the window made below; a message posted to one that is gone fails.
-        unsafe { PostMessageW(window as HWND, WM_UPDATE, 0, 0) };
+        unsafe { PostMessageW(window as HWND, message, 0, 0) };
     }
 }
 
 /// The console's font cell in pixels.
-fn font_cell() -> Option<(u16, u16)> {
+pub(super) fn font_cell() -> Option<(u16, u16)> {
     // SAFETY: a plain structure the call fills.
     let mut font: CONSOLE_FONT_INFOEX = unsafe { std::mem::zeroed() };
     font.cbSize = u32::try_from(std::mem::size_of::<CONSOLE_FONT_INFOEX>()).unwrap_or(0);
@@ -102,18 +121,34 @@ fn font_cell() -> Option<(u16, u16)> {
     (read != 0 && cell.0 > 0 && cell.1 > 0).then_some(cell)
 }
 
-/// The window, made on its thread the first time (waited for a second at most).
+/// The window over the console the program has now: made the first time, and again after a detach left
+/// the one before to a command.
 fn window() -> usize {
-    *WINDOW.get_or_init(|| {
-        let (reply, made) = channel();
-        let started = std::thread::Builder::new()
-            .name("console-picture".to_string())
-            .spawn(move || run(&reply));
-        if started.is_err() {
-            return 0;
-        }
-        made.recv_timeout(Duration::from_secs(1)).unwrap_or(0)
-    })
+    let console = super::console::console_window();
+    let Ok(mut made) = WINDOW.lock() else {
+        return 0;
+    };
+    if let Some(made) = made.filter(|made| made.console == console) {
+        return made.window;
+    }
+    if let Some(left) = *made {
+        tell(left.window, WM_CLOSE);
+    }
+    let window = start();
+    *made = Some(Made { console, window });
+    window
+}
+
+/// The window made on a thread of its own (waited for a second at most).
+fn start() -> usize {
+    let (reply, made) = channel();
+    let started = std::thread::Builder::new()
+        .name("console-picture".to_string())
+        .spawn(move || run(&reply));
+    if started.is_err() {
+        return 0;
+    }
+    made.recv_timeout(Duration::from_secs(1)).unwrap_or(0)
 }
 
 /// `text` as a C wide string.
@@ -121,8 +156,8 @@ fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(Some(0)).collect()
 }
 
-/// The window's thread: the window made over the console's and its messages handled until the program
-/// ends.
+/// The window's thread: the window made over the console's and its messages handled until it is closed,
+/// alone or with the console.
 fn run(reply: &Sender<usize>) {
     let class = wide("NovaCommanderPicture");
     // SAFETY: none of the calls keeps a pointer past its return but the class's name, alive here
@@ -137,14 +172,18 @@ fn run(reply: &Sender<usize>) {
         RegisterClassExW(&raw const info);
         // The window's pixels the screen's, as the console's font cell is (its own awareness); where
         // the system refuses a child of another awareness than its parent's, the thread's own.
-        let before = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-        let mut window = make(&class, instance);
+        let before = set_thread_dpi_awareness(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        let mut window = make(&class, instance, LAYERED);
         if window.is_null() && !before.is_null() {
-            SetThreadDpiAwarenessContext(before);
-            window = make(&class, instance);
+            set_thread_dpi_awareness(before);
+            window = make(&class, instance, LAYERED);
         }
-        if !window.is_null() {
-            SetLayeredWindowAttributes(window, 0, 255, LWA_ALPHA);
+        if window.is_null() || SetLayeredWindowAttributes(window, 0, 255, LWA_ALPHA) == 0 {
+            if !window.is_null() {
+                DestroyWindow(window);
+            }
+            PLAIN.store(true, Ordering::Relaxed);
+            window = make(&class, instance, WS_EX_NOACTIVATE);
         }
         window
     };
@@ -152,7 +191,7 @@ fn run(reply: &Sender<usize>) {
     if window.is_null() {
         return;
     }
-    // SAFETY: a plain structure the calls fill; the loop ends when the thread's queue is gone.
+    // SAFETY: a plain structure the calls fill; the loop ends with the window (`WM_QUIT`).
     unsafe {
         let mut message: MSG = std::mem::zeroed();
         while GetMessageW(&raw mut message, std::ptr::null_mut(), 0, 0) > 0 {
@@ -162,13 +201,13 @@ fn run(reply: &Sender<usize>) {
     }
 }
 
-/// The window of `class` made over the console's: a child of it, layered, transparent to the mouse,
-/// never activated, hidden until a picture is shown.
-fn make(class: &[u16], instance: HINSTANCE) -> HWND {
+/// The window of `class` made over the console's: a child of it with the extended style `style`, hidden
+/// until a picture is shown.
+fn make(class: &[u16], instance: HINSTANCE, style: WINDOW_EX_STYLE) -> HWND {
     // SAFETY: the class's name alive through the call; the console's window the system's.
     unsafe {
         CreateWindowExW(
-            WS_EX_NOACTIVATE | WS_EX_LAYERED | WS_EX_TRANSPARENT,
+            style,
             class.as_ptr(),
             std::ptr::null(),
             WS_CHILD | WS_CLIPSIBLINGS,
@@ -201,9 +240,54 @@ unsafe extern "system" fn procedure(
             0
         }
         WM_ERASEBKGND => 1,
+        WM_DESTROY => {
+            // SAFETY: a plain value; this thread's own loop ends.
+            unsafe { PostQuitMessage(0) };
+            0
+        }
+        WM_TIMER => {
+            // SAFETY: the window this thread made.
+            unsafe { InvalidateRect(window, std::ptr::null(), 0) };
+            0
+        }
+        WM_MOUSEFIRST..=WM_MOUSELAST => {
+            pass_on(window, message, wparam, lparam);
+            0
+        }
         // SAFETY: the window's own message passed on.
         _ => unsafe { DefWindowProcW(window, message, wparam, lparam) },
     }
+}
+
+/// A mouse message that stopped at a plain child given to the console's window, its place counted from
+/// there (a wheel's is the screen's already).
+fn pass_on(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) {
+    // SAFETY: the window this thread made and its parent; the point is a local.
+    unsafe {
+        let console = GetParent(window);
+        let mut place = lparam;
+        if !matches!(message, WM_MOUSEWHEEL | WM_MOUSEHWHEEL) {
+            let mut point = point_of(lparam);
+            MapWindowPoints(window, console, &raw mut point, 1);
+            place = lparam_of(point);
+        }
+        PostMessageW(console, message, wparam, place);
+    }
+}
+
+/// The point a mouse message has (`GET_X_LPARAM`, `GET_Y_LPARAM`: two signed 16-bit words).
+fn point_of(lparam: LPARAM) -> POINT {
+    let word = |bits: isize| i32::from((bits & 0xFFFF).cast_unsigned() as u16 as i16);
+    POINT {
+        x: word(lparam),
+        y: word(lparam >> 16),
+    }
+}
+
+/// `MAKELPARAM` of the point.
+fn lparam_of(point: POINT) -> LPARAM {
+    let word = |value: i32| isize::try_from(value & 0xFFFF).unwrap_or(0);
+    word(point.y) << 16 | word(point.x)
 }
 
 /// The window put over the picture's cells and painted anew, or hidden.
@@ -235,8 +319,12 @@ fn place(window: HWND) {
                     SWP_NOACTIVATE | SWP_SHOWWINDOW,
                 );
                 InvalidateRect(window, std::ptr::null(), 0);
+                if PLAIN.load(Ordering::Relaxed) {
+                    SetTimer(window, REPAINT_TIMER, REPAINT_EVERY, None);
+                }
             }
             None => {
+                KillTimer(window, REPAINT_TIMER);
                 ShowWindow(window, SW_HIDE);
             }
         }
@@ -299,5 +387,18 @@ pub(super) fn stretch(context: HDC, place: (i32, i32, i32, i32), size: (u32, u32
             DIB_RGB_COLORS,
             SRCCOPY,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_mouse_message_s_place_is_read_and_written_back_with_its_signs() {
+        for (x, y) in [(0, 0), (640, 480), (-3, 12), (7, -1), (-1, -1)] {
+            let point = point_of(lparam_of(POINT { x, y }));
+            assert_eq!((point.x, point.y), (x, y));
+        }
     }
 }

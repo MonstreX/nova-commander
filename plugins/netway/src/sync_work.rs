@@ -232,8 +232,8 @@ impl Job<'_> {
         let headline =
             msg!(ErrorDeletingFile, "Error deleting file '{0}'.").fill(&[&path.display()]);
         let gone = async || match path.is_dir() {
-            true => std::fs::remove_dir_all(path).map_err(fault),
-            false => std::fs::remove_file(path).map_err(fault),
+            true => nc_plugin_sdk::system::remove_folder(path).map_err(fault),
+            false => nc_plugin_sdk::system::remove_file(path).map_err(fault),
         };
         self.retrying_about(&mut answers, &headline, gone)
             .await

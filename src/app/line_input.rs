@@ -1,8 +1,28 @@
 //! A single-line text field as FAR's `Edit` (command line, dialog inputs): the cursor is a character
-//! index; a selected block is replaced by typing and removed by Del/Backspace (FAR's default
-//! non-persistent blocks with "Del removes blocks").
+//! index; a selected block is replaced by typing and removed by Del/Backspace, unless its rules say
+//! another (FAR's persistent blocks, "Del removes blocks" off).
 
 use std::ops::Range;
+
+use super::line_words::{flatten, is_blank, is_word_divider, word_around, word_end, word_start};
+
+/// What becomes of a selected block (FAR's `FEDITLINE_PERSISTENTBLOCKS`, `FEDITLINE_DELREMOVESBLOCKS`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BlockRules {
+    /// It stays while the cursor moves and text is typed or pasted.
+    pub persistent: bool,
+    /// Backspace and Del take it out, and nothing else.
+    pub del_removes: bool,
+}
+
+impl Default for BlockRules {
+    fn default() -> Self {
+        Self {
+            persistent: false,
+            del_removes: true,
+        }
+    }
+}
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LineInput {
@@ -16,9 +36,22 @@ pub struct LineInput {
     /// The first character shown (FAR's `LeftPos`): it moves only when the cursor leaves the view,
     /// so a click does not scroll the text under the mouse. Kept by the renderer.
     left: std::cell::Cell<usize>,
+    rules: BlockRules,
 }
 
 impl LineInput {
+    /// An empty line whose block follows `rules`.
+    pub fn with_rules(rules: BlockRules) -> Self {
+        Self {
+            rules,
+            ..Self::default()
+        }
+    }
+
+    pub fn set_rules(&mut self, rules: BlockRules) {
+        self.rules = rules;
+    }
+
     pub fn with_text(text: &str) -> Self {
         Self {
             text: text.to_string(),
@@ -70,41 +103,58 @@ impl LineInput {
             .map_or(self.text.len(), |(index, _)| index)
     }
 
-    /// Removes characters `range` (clamped) and the selection; the cursor stays on its character.
+    /// Removes characters `range` (clamped); the cursor and the block stay on their characters, a block
+    /// with none left goes.
     fn remove(&mut self, range: Range<usize>) {
         let range = range.start.min(self.len())..range.end.min(self.len());
         let (start, end) = (self.byte_index(range.start), self.byte_index(range.end));
         self.text.replace_range(start..end, "");
-        if self.cursor >= range.end {
-            self.cursor -= range.len();
-        } else if self.cursor > range.start {
-            self.cursor = range.start;
-        }
-        self.selection = None;
+        let moved = |at: usize| at - at.min(range.end).saturating_sub(range.start);
+        self.cursor = moved(self.cursor);
+        self.selection = (self.selection.take())
+            .map(|block| moved(block.start)..moved(block.end))
+            .filter(|block| !block.is_empty());
     }
 
-    /// Removes the selected block, the cursor going to its start; false if nothing was selected.
+    /// The cursor leaves the block: it goes, unless it is persistent.
+    fn leave_block(&mut self) {
+        if !self.rules.persistent {
+            self.selection = None;
+        }
+    }
+
+    /// Removes the selected block, the cursor in it going to its start; false if nothing was selected.
     pub fn delete_selection(&mut self) -> bool {
         let Some(range) = self.selection.take() else {
             return false;
         };
-        self.remove(range.clone());
-        self.cursor = range.start;
+        self.remove(range);
+        self.marking = false;
         true
     }
 
     pub fn insert(&mut self, ch: char) {
-        self.delete_selection();
-        let index = self.byte_index(self.cursor);
-        self.text.insert(index, ch);
-        self.cursor += 1;
+        self.insert_str(ch.encode_utf8(&mut [0; 4]));
     }
 
+    /// `text` at the cursor, in place of the block unless it is persistent: that one moves on, or grows
+    /// around what is put in it.
     pub fn insert_str(&mut self, text: &str) {
-        self.delete_selection();
-        for ch in text.chars() {
-            self.insert(ch);
+        if !self.rules.persistent {
+            self.delete_selection();
         }
+        let index = self.byte_index(self.cursor);
+        self.text.insert_str(index, text);
+        let count = text.chars().count();
+        if let Some(block) = &mut self.selection
+            && self.cursor < block.end
+        {
+            block.end += count;
+            if self.cursor < block.start {
+                block.start += count;
+            }
+        }
+        self.cursor += count;
     }
 
     /// Shift+Ins: clipboard text, its line breaks turned into single spaces (FAR's `flatten_string`).
@@ -112,34 +162,36 @@ impl LineInput {
         self.insert_str(&flatten(text));
     }
 
+    /// Backspace and Del take the block out first, where the rules say so.
+    fn delete_by_rule(&mut self) -> bool {
+        self.rules.del_removes && self.delete_selection()
+    }
+
     pub fn backspace(&mut self) {
-        if !self.delete_selection() && self.cursor > 0 {
+        if !self.delete_by_rule() && self.cursor > 0 {
             self.remove(self.cursor - 1..self.cursor);
         }
     }
 
     pub fn delete(&mut self) {
-        if !self.delete_selection() {
+        if !self.delete_by_rule() {
             self.remove(self.cursor..self.cursor + 1);
         }
     }
 
     /// Ctrl+Y: the whole line.
     pub fn clear(&mut self) {
-        *self = Self::default();
+        *self = Self::with_rules(self.rules);
     }
 
     /// Ctrl+K: from the cursor to the end; a selection keeps its part before the cursor.
     pub fn delete_to_end(&mut self) {
-        let selection = self.selection.take();
         self.remove(self.cursor..self.len());
-        self.selection = selection
-            .map(|range| range.start..range.end.min(self.cursor))
-            .filter(|range| !range.is_empty());
     }
 
-    /// Ctrl+Shift+Backspace: from the start to the cursor.
+    /// Ctrl+Shift+Backspace: from the start to the cursor, as many Backspaces: the block first.
     pub fn delete_to_start(&mut self) {
+        self.delete_by_rule();
         self.remove(0..self.cursor);
     }
 
@@ -147,7 +199,7 @@ impl LineInput {
     /// end and after a word divider. A selected block goes first (FAR's first Backspace removes it)
     /// and the word before it follows unless a divider or the start is there.
     pub fn delete_word_left(&mut self) {
-        if self.delete_selection() {
+        if self.delete_by_rule() {
             let chars = self.chars();
             if self.cursor == 0 || is_word_divider(chars[self.cursor - 1]) {
                 return;
@@ -167,8 +219,14 @@ impl LineInput {
     }
 
     /// Ctrl+Del as in FAR's `Edit`: the word after the cursor, stopping before the next word and at a
-    /// word divider.
+    /// word divider. A selected block goes first, as with Ctrl+Backspace.
     pub fn delete_word_right(&mut self) {
+        if self.delete_by_rule() {
+            let next = self.chars().get(self.cursor).copied();
+            if next.is_none_or(is_word_divider) {
+                return;
+            }
+        }
         let chars = self.chars();
         let start = self.cursor;
         let mut at = start;
@@ -197,9 +255,9 @@ impl LineInput {
         left
     }
 
-    /// A click: the cursor at `index` (at most the end), no block.
+    /// A click: the cursor at `index` (at most the end).
     pub fn place_cursor(&mut self, index: usize) {
-        self.selection = None;
+        self.leave_block();
         self.marking = false;
         self.cursor = index.min(self.len());
     }
@@ -225,50 +283,55 @@ impl LineInput {
     }
 
     /// Moves the cursor with `step` and selects what it passed over (Shift+movement); while marking,
-    /// the block grows or shrinks at its end by the cursor.
+    /// the block grows or shrinks at its end by the cursor. A persistent block is marked on whenever the
+    /// cursor is at its end (FAR's `AdjustPersistentMark`).
     pub fn select_with(&mut self, step: impl FnOnce(&mut Self)) {
-        let from = self.cursor;
-        let anchor = match (&self.selection, self.marking) {
+        let (from, block) = (self.cursor, self.selection.clone());
+        let marking = self.marking || self.rules.persistent;
+        let anchor = match (&block, marking) {
             (Some(range), true) if range.start == from => range.end,
             (Some(range), true) if range.end == from => range.start,
             _ => from,
         };
         step(self);
         let to = self.cursor;
+        if self.rules.persistent && from == to {
+            return;
+        }
         self.selection = (anchor != to).then(|| anchor.min(to)..anchor.max(to));
         self.marking = true;
     }
 
     pub fn left(&mut self) {
-        self.selection = None;
+        self.leave_block();
         self.cursor = self.cursor.saturating_sub(1);
     }
 
     pub fn right(&mut self) {
-        self.selection = None;
+        self.leave_block();
         self.cursor = (self.cursor + 1).min(self.len());
     }
 
     pub fn home(&mut self) {
-        self.selection = None;
+        self.leave_block();
         self.cursor = 0;
     }
 
     pub fn end(&mut self) {
-        self.selection = None;
+        self.leave_block();
         self.cursor = self.len();
     }
 
     /// Ctrl+Left as in FAR's `Edit`: to the start of the word before the cursor.
     pub fn word_left(&mut self) {
-        self.selection = None;
+        self.leave_block();
         self.cursor = word_start(&self.chars(), self.cursor, false);
     }
 
     /// Ctrl+Right as in FAR's `Edit`: to the end of the word or the start of the next one, whichever
     /// comes first.
     pub fn word_right(&mut self) {
-        self.selection = None;
+        self.leave_block();
         self.cursor = word_end(&self.chars(), self.cursor, false);
     }
 
@@ -289,7 +352,10 @@ impl LineInput {
     }
 
     pub fn set(&mut self, text: &str) {
-        *self = Self::with_text(text);
+        *self = Self {
+            rules: self.rules,
+            ..Self::with_text(text)
+        };
     }
 
     pub fn take(&mut self) -> String {
@@ -297,85 +363,6 @@ impl LineInput {
         self.clear();
         text
     }
-}
-
-/// Where Ctrl+Left goes from `cursor`; `after_divider` also stops after a word divider (Ctrl+Shift+Left).
-fn word_start(chars: &[char], cursor: usize, after_divider: bool) -> usize {
-    let mut at = cursor.min(chars.len()).saturating_sub(1);
-    while at > 0 {
-        let (here, before) = (chars[at], chars[at - 1]);
-        let word_start = !is_word_divider(here) && is_word_divider(before) && !is_blank(here);
-        let gap_before = is_blank(before) || (after_divider && is_word_divider(before));
-        if word_start || (!is_blank(here) && gap_before) {
-            break;
-        }
-        at -= 1;
-    }
-    at
-}
-
-/// Where Ctrl+Right goes from `cursor`; `after_divider` also stops after a word divider.
-fn word_end(chars: &[char], cursor: usize, after_divider: bool) -> usize {
-    if cursor >= chars.len() {
-        return cursor;
-    }
-    let mut at = cursor + 1;
-    while at < chars.len() {
-        let (here, before) = (chars[at], chars[at - 1]);
-        let word_end = is_word_divider(here) && !is_word_divider(before);
-        let gap_before = is_blank(before) || (after_divider && is_word_divider(before));
-        if word_end || (!is_blank(here) && gap_before) {
-            break;
-        }
-        at += 1;
-    }
-    at
-}
-
-/// FAR's `flatten_string`: line breaks at the start and the end go, each run inside becomes a space.
-fn flatten(text: &str) -> String {
-    let parts: Vec<&str> = text
-        .split(['\r', '\n'])
-        .filter(|part| !part.is_empty())
-        .collect();
-    parts.join(" ")
-}
-
-/// FAR's `FindWordInString`: the run of word characters around `at`; between two dividers the one
-/// character there (not a blank).
-pub(super) fn word_around(chars: &[char], at: usize) -> Option<Range<usize>> {
-    if chars.is_empty() || at > chars.len() {
-        return None;
-    }
-    let divides = |ch: &char| is_word_divider(*ch) || ch.is_whitespace();
-    let mut begin = chars[..at].iter().rposition(divides).map_or(0, |i| i + 1);
-    let mut end = chars[at..]
-        .iter()
-        .position(divides)
-        .map_or(chars.len(), |i| at + i);
-    if begin == end {
-        if begin == chars.len() {
-            if !chars[begin - 1].is_whitespace() {
-                begin -= 1;
-            }
-        } else if !chars[begin].is_whitespace() {
-            end += 1;
-        } else if begin > 0 && !chars[begin - 1].is_whitespace() {
-            begin -= 1;
-        }
-    }
-    (begin != end).then_some(begin..end)
-}
-
-/// FAR's default word dividers (ADR-0028).
-use crate::vfs::text::WORD_DIVIDERS;
-
-fn is_word_divider(ch: char) -> bool {
-    WORD_DIVIDERS.contains(ch)
-}
-
-fn is_blank(ch: char) -> bool {
-    ch == ' ' || ch == '\t'
 }
 
 #[cfg(test)]

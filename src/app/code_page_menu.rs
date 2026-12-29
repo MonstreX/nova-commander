@@ -46,21 +46,44 @@ pub(super) struct Entry {
     pub page: Option<u32>,
 }
 
-/// F8's next code page after `current` (FAR's `F8CP::NextCP`): the one after it in the system's round
-/// (`platform::locale::f8_pages`), the round's first after any other.
-pub(in crate::app) fn next_f8_page(current: Option<u32>) -> u32 {
-    let round = crate::platform::locale::f8_pages();
-    let at = round.iter().position(|&page| Some(page) == current);
-    let next = at.map_or(0, |at| (at + 1) % round.len());
-    round[next]
+/// F8's round for a file (FAR's `F8CP`): the system's (`platform::locale::f8_pages`), then the code page
+/// the file was in when F8 left it, if the system's round has it not - UTF-16, KOI8 -: FAR never comes
+/// back to that one (the owner 2026-12-29).
+#[derive(Debug, Default)]
+pub(in crate::app) struct F8Round {
+    left: Option<u32>,
 }
 
-/// F8's label: the name of the code page it switches to (FAR's `F8CP::NextCPname`).
-pub(in crate::app) fn next_f8_label(current: Option<u32>) -> &'static str {
-    match next_f8_page(current) {
-        UTF8 => "UTF-8",
-        page if page == oem_code_page() => "OEM",
-        _ => "ANSI",
+impl F8Round {
+    /// F8 pressed in `current`: the code page to switch to.
+    pub fn press(&mut self, current: Option<u32>) -> u32 {
+        let next = self.next(current);
+        let system = crate::platform::locale::f8_pages();
+        if let Some(page) = current.filter(|page| !system.contains(page)) {
+            self.left = Some(page);
+        }
+        next
+    }
+
+    /// The code page after `current` (FAR's `F8CP::NextCP`); the round's first after one not in it.
+    fn next(&self, current: Option<u32>) -> u32 {
+        let mut round = crate::platform::locale::f8_pages();
+        round.extend(self.left);
+        let at = round.iter().position(|&page| Some(page) == current);
+        round[at.map_or(0, |at| (at + 1) % round.len())]
+    }
+
+    /// F8's label: the name of the code page it switches to (FAR's `F8CP::NextCPname`).
+    pub fn label(&self, current: Option<u32>) -> &'static str {
+        match self.next(current) {
+            UTF8 => "UTF-8",
+            UTF16_LE => "U16LE",
+            UTF16_BE => "U16BE",
+            page if page == ansi_code_page() => "ANSI",
+            page if page == oem_code_page() => "OEM",
+            // The file's own, a number to the user.
+            _ => msg!(F8Back, "Back").text(),
+        }
     }
 }
 

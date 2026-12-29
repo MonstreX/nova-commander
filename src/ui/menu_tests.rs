@@ -44,3 +44,29 @@ fn the_copy_dialog_waits_under_its_tree() {
     let prompt = rows.iter().find(|row| row.contains("Access rights:"));
     assert!(prompt.is_some(), "the dialog's left part shows: {screen}");
 }
+
+/// FAR's `AdjustTopPos`: a menu longer than the screen follows its cursor; the mouse finds its items there.
+#[test]
+fn a_menu_longer_than_the_screen_scrolls_to_its_cursor() {
+    let (_temp, mut app) = app(80, 25);
+    app.execute(crate::app::Command::OpenMenu);
+    for _ in 0..3 {
+        press(&mut app, KeyCode::Right);
+    }
+    let screen = render(&mut app, 80, 25);
+    assert!(screen.contains("System settings"), "{screen}");
+    assert!(!screen.contains("Check for updates"), "{screen}");
+    press(&mut app, KeyCode::End);
+    let screen = render(&mut app, 80, 25);
+    assert!(screen.contains("Check for updates"), "{screen}");
+    assert!(!screen.contains("System settings"), "{screen}");
+    let area = app.mouse.menu.expect("the menu's place");
+    assert_eq!(area.frame.y + area.frame.height, 25, "to the last row");
+    assert!(area.first > 0, "scrolled");
+    press(&mut app, KeyCode::Right);
+    let screen = render(&mut app, 80, 25);
+    assert!(
+        screen.contains("Brief"),
+        "the next menu from its first: {screen}"
+    );
+}

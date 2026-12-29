@@ -186,7 +186,6 @@ fn f1_in_find_the_screens_filters_associations_and_shortcuts_shows_their_topics(
         (Command::FolderShortcuts, "FolderShortcuts"),
         (Command::ChooseTheme, "Themes"),
         (Command::Languages, "Languages"),
-        (Command::ChooseShell, "GuestShell"),
     ] {
         app.execute(command);
         f1_shows(&mut app, topic, &format!("{command:?}"));

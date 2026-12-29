@@ -12,8 +12,9 @@ use windows_sys::Win32::System::Console::{
     SMALL_RECT, STD_OUTPUT_HANDLE, SetConsoleScreenBufferSize, SetConsoleWindowInfo,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GA_ROOTOWNER, GetAncestor, GetClientRect, IsWindowVisible, IsZoomed, SC_MAXIMIZE, SC_RESTORE,
-    SW_MAXIMIZE, SW_RESTORE, SendMessageW, ShowWindow, WM_SYSCOMMAND,
+    GA_ROOTOWNER, GetAncestor, GetClientRect, GetSystemMetrics, IsWindowVisible, IsZoomed,
+    SC_MAXIMIZE, SC_RESTORE, SM_CXVSCROLL, SW_MAXIMIZE, SW_RESTORE, SendMessageW, ShowWindow,
+    WM_SYSCOMMAND,
 };
 
 /// The console's size before Alt+F9 maximized it (FAR's `NonMaximisedBufferSize`).
@@ -62,6 +63,14 @@ pub fn toggle_console_maximized() {
     }
     // SAFETY: the console's window; the message is the system menu's Maximize.
     unsafe { SendMessageW(console, WM_SYSCOMMAND, SC_MAXIMIZE as usize, 0) };
+    if !super::user_console::takes_sequences() {
+        // Before Windows 10 it grows no wider than its buffer: the largest size (FAR), less the scroll
+        // bar's columns. Its client area follows later: nothing to fit to yet.
+        if let Some(size) = largest_beside_scroll_bar() {
+            set_screen_size(size);
+        }
+        return;
+    }
     // The cells the maximized window shows, not the largest size alone: that one counts no scroll bar,
     // and the scroll back's vertical one took three columns, which then scrolled sideways (the owner's
     // after alpha.10). Once more after the first: a scroll bar shown or hidden changes the room.
@@ -72,6 +81,17 @@ pub fn toggle_console_maximized() {
             set_screen_size(size);
         }
     }
+}
+
+/// The largest window the display takes, with room for the vertical scroll bar.
+fn largest_beside_scroll_bar() -> Option<(i16, i16)> {
+    // SAFETY: the standard output's handle; a failure gives 0 x 0.
+    let largest = unsafe { GetLargestConsoleWindowSize(GetStdHandle(STD_OUTPUT_HANDLE)) };
+    let (cell, _) = super::picture_window::font_cell()?;
+    // SAFETY: a plain value.
+    let bar = u16::try_from(unsafe { GetSystemMetrics(SM_CXVSCROLL) }).ok()?;
+    let bar = i16::try_from(bar.div_ceil(cell)).ok()?;
+    (largest.X > bar && largest.Y > 0).then_some((largest.X - bar, largest.Y))
 }
 
 /// The columns and rows the console's window shows whole: its client area by the font's cell, at most

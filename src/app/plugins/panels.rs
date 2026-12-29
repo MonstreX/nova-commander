@@ -47,10 +47,10 @@ impl App {
     /// The command line's folder (FAR's `ShowFileList`: `SetCurDir` of a plugin's panel is its
     /// `OpenPanelInfo.CurDir`): a plugin's panel's folder inside it (TmpPanel's at its root: none), else
     /// the panel's.
-    pub fn prompt_folder(&self) -> String {
+    pub(in crate::app) fn command_folder(&self) -> String {
         let path = &self.command_panel().path;
         if !self.plugins.host.is_plugin_panel(path) {
-            return crate::platform::process::prompt_path(&path.to_string()).into_owned();
+            return path.to_string();
         }
         (path.session_path())
             .map(|(_, inner)| {
@@ -190,7 +190,7 @@ impl App {
             }
             match putting.edited {
                 Some((folder, _)) if done => {
-                    let _ = std::fs::remove_dir_all(folder);
+                    let _ = crate::platform::files::remove_own_folder(&folder);
                 }
                 Some((_, copy)) => {
                     let title = self.plugin_title(plugin);

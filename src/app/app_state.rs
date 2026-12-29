@@ -35,6 +35,8 @@ pub(super) struct Config {
     pub(super) syntax_types: crate::settings::SyntaxTypeSettings,
     pub(super) viewer_settings: crate::settings::ViewerSettings,
     pub(super) editor_settings: crate::settings::EditorSettings,
+    /// Options > Command line settings.
+    pub(super) command_line: crate::settings::CommandLineSettings,
 }
 
 impl Config {
@@ -54,11 +56,12 @@ impl Config {
             syntax_types: settings.syntax_types.clone(),
             viewer_settings: settings.viewer.clone(),
             editor_settings: settings.editor.clone(),
+            command_line: settings.command_line.clone(),
         }
     }
 }
 
-/// The user screen, the commands in the background, the guest shell and the shells (R7 review E13).
+/// The user screen and the commands in the background (R7 review E13).
 pub struct Terminal {
     /// FAR's user screen, where command lines run (ADR-0006).
     pub user_screen: Option<crate::terminal::UserScreen>,
@@ -66,15 +69,6 @@ pub struct Terminal {
     pub detached: Vec<super::detached::DetachedCommand>,
     /// Variables set with `set` on the command line; every command gets them.
     pub(super) environment: crate::terminal::Environment,
-    /// The guest shell (Alt+Shift+T), started on first use.
-    pub guest: Option<crate::terminal::Session>,
-    /// Which shell the guest is.
-    pub shell: crate::terminal::Shell,
-    /// The user's own shells, after the system's in the lists.
-    pub user_shells: Vec<crate::terminal::Shell>,
-    /// The command line just typed into the guest shell and when: until the shell echoes it, its
-    /// screen does not show it yet.
-    pub(super) given_input: Option<(String, usize, Instant)>,
 }
 
 /// The screen's size and what it shows (R7 review E13): `ui` reads it.

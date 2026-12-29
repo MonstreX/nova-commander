@@ -144,7 +144,7 @@ const FILES_ITEMS: [MenuItem; 15] = [
     ),
 ];
 
-const COMMANDS_ITEMS: [MenuItem; 22] = [
+const COMMANDS_ITEMS: [MenuItem; 19] = [
     item(
         msg!(MenuFindFile, "&Find file"),
         "Alt+F7",
@@ -227,17 +227,6 @@ const COMMANDS_ITEMS: [MenuItem; 22] = [
         msg!(MenuProcessList, "Task &list"),
         "Ctrl+W",
         Command::TaskList,
-    ),
-    SEPARATOR,
-    item(
-        msg!(MenuGuestShell, "&Guest shell"),
-        "Alt+Shift+T",
-        Command::ToggleGuestShell,
-    ),
-    item(
-        msg!(MenuChooseShell, "Choose sh&ell"),
-        "",
-        Command::ChooseShell,
     ),
 ];
 

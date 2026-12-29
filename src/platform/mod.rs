@@ -16,6 +16,7 @@ pub mod places;
 pub mod process;
 pub mod program;
 pub mod system;
+pub mod user_console;
 pub mod volumes;
 
 mod date_text;

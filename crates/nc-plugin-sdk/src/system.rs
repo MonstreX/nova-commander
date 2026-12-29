@@ -65,6 +65,10 @@ mod trust;
 #[cfg(windows)]
 pub use trust::verify_signature;
 
+mod certificates;
+
+pub use certificates::is_server_trusted;
+
 #[cfg(windows)]
 mod handles;
 
@@ -132,6 +136,10 @@ pub use files::{
     SetTimes, clear_archive, create_new_private, keep_rights, set_attributes, set_times,
     set_unix_mode,
 };
+
+mod removal;
+
+pub use removal::{remove_file, remove_folder, rename_over};
 
 mod temp;
 

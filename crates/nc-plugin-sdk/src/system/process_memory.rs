@@ -40,6 +40,7 @@ struct Layout {
     peb_loader: u64,
     peb_parameters: u64,
     current_folder: u64,
+    command_line: u64,
     environment: u64,
     environment_size: u64,
     /// `PEB_LDR_DATA.InMemoryOrderModuleList`.
@@ -58,6 +59,7 @@ const LAYOUT_64: Layout = Layout {
     peb_loader: 0x18,
     peb_parameters: 0x20,
     current_folder: 0x38,
+    command_line: 0x70,
     environment: 0x80,
     environment_size: 0x3F0,
     loader_in_memory: 0x20,
@@ -73,6 +75,7 @@ const LAYOUT_32: Layout = Layout {
     peb_loader: 0x0C,
     peb_parameters: 0x10,
     current_folder: 0x24,
+    command_line: 0x40,
     environment: 0x48,
     environment_size: 0x290,
     loader_in_memory: 0x14,
@@ -279,6 +282,14 @@ pub fn process_memory(pid: u32, environment: bool) -> Option<ProcessMemory> {
             Vec::new()
         },
     })
+}
+
+/// `pid`'s command line as FAR reads it (`get_open_process_data`): from its parameters, on a system that
+/// does not tell it (before Windows 8.1).
+pub(crate) fn command_line(pid: u32) -> Option<String> {
+    let reader = Reader::new(pid)?;
+    let at = (reader.parameters()?).checked_add(reader.layout.command_line)?;
+    reader.text(at).filter(|line| !line.is_empty())
 }
 
 /// `pid`'s modules (FAR's `PrintModules`): as the system lists them, else as its loader's list in its

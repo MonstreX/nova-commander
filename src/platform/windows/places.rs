@@ -4,7 +4,6 @@ use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
 use std::path::PathBuf;
 
-use windows_sys::Win32::System::Com::CoTaskMemFree;
 use windows_sys::Win32::System::Registry::{
     HKEY, HKEY_CLASSES_ROOT, HKEY_CURRENT_CONFIG, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, HKEY_USERS,
 };
@@ -18,6 +17,12 @@ use windows_sys::Win32::UI::Shell::{
     FOLDERID_Windows, SHGetKnownFolderPath,
 };
 use windows_sys::core::GUID;
+
+// `windows-sys` takes it from `combase.dll`, which Windows 7 has not (ADR-0044).
+#[link(name = "ole32", kind = "raw-dylib")]
+unsafe extern "system" {
+    fn CoTaskMemFree(memory: *const std::ffi::c_void);
+}
 
 /// The special folders this system has, in the order they are offered.
 pub const SPECIAL_FOLDERS: &[&str] = &[

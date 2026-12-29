@@ -1,6 +1,8 @@
 //! The F9 menu, drawn as FAR draws it: the bar (`HMenu::ShowMenu`) fills the top row, titles start at
 //! column 2 as "  Title  " with the hotkey letter highlighted; the pull-down (`VMenu`, `SHORT_DOUBLE_BOX`)
-//! opens under its title (see `vmenu`).
+//! opens under its title (see `vmenu`), and scrolls when it is longer than the screen (`AdjustTopPos`).
+
+use std::cell::Cell;
 
 use ratatui::Frame;
 use ratatui::buffer::Buffer;
@@ -10,11 +12,13 @@ use super::theme;
 use super::vmenu::{self, Line, hi_text, to_u16};
 use crate::app::{Command, MENUS, MenuItem, MenuState};
 
-/// `checked(command)` tells which items get FAR's `√` (the current view mode of a panel).
+/// `checked(command)` tells which items get FAR's `√` (the current view mode of a panel); `top` keeps the
+/// first item shown.
 pub fn draw(
     frame: &mut Frame,
     area: Rect,
     state: &MenuState,
+    top: &Cell<usize>,
     checked: &dyn Fn(Command) -> bool,
 ) -> Option<crate::app::MenuArea> {
     if area.height == 0 || area.width == 0 {
@@ -46,7 +50,7 @@ pub fn draw(
             },
         })
         .collect();
-    let menu = vmenu::Menu {
+    let mut menu = vmenu::Menu {
         lines: &lines,
         selected: state.item,
         title: "",
@@ -58,8 +62,13 @@ pub fn draw(
     let width = menu.natural_width();
     let x = dropdown_x(positions[state.menu], width, area);
     let rect = Rect::new(x, area.y + 1, to_u16(width), to_u16(menu.height())).intersection(area);
+    let rows = usize::from(rect.height.saturating_sub(2));
+    let first = crate::app::keep_in_view(top, state.item, lines.len(), rows);
+    menu.lines = &lines[first..];
+    menu.selected = state.item.saturating_sub(first);
+    menu.scroll = Some((first, lines.len()));
     vmenu::draw(buffer, rect, &menu, area);
-    Some(super::menu_area(rect, rect, 0))
+    Some(super::menu_area(rect, rect, first))
 }
 
 /// The top row; returns the x where each title starts (FAR's `XPos`, also where its menu opens).

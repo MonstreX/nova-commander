@@ -1,5 +1,7 @@
 //! A GET by WinHTTP (ADR-0036): the system's proxy settings (`WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY`) and
-//! certificates, redirects followed as WinHTTP's default does (never from `https` to `http`).
+//! certificates, redirects followed as WinHTTP's default does (never from `https` to `http`). Windows 7
+//! and 8 do not know that proxy setting: the machine's WinHTTP proxy there, and TLS 1.2 asked for, which
+//! they have but do not offer by themselves.
 
 use std::ffi::c_void;
 use std::io::{self, Write};
@@ -7,10 +9,12 @@ use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use windows_sys::Win32::Networking::WinHttp::{
-    WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_ADDREQ_FLAG_ADD, WINHTTP_FLAG_SECURE,
-    WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_STATUS_CODE, WinHttpAddRequestHeaders,
-    WinHttpCloseHandle, WinHttpConnect, WinHttpOpen, WinHttpOpenRequest, WinHttpQueryHeaders,
-    WinHttpReadData, WinHttpReceiveResponse, WinHttpSendRequest, WinHttpSetTimeouts,
+    WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+    WINHTTP_ADDREQ_FLAG_ADD, WINHTTP_FLAG_SECURE, WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2,
+    WINHTTP_OPTION_SECURE_PROTOCOLS, WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_STATUS_CODE,
+    WinHttpAddRequestHeaders, WinHttpCloseHandle, WinHttpConnect, WinHttpOpen, WinHttpOpenRequest,
+    WinHttpQueryHeaders, WinHttpReadData, WinHttpReceiveResponse, WinHttpSendRequest,
+    WinHttpSetOption, WinHttpSetTimeouts,
 };
 use windows_sys::core::BOOL;
 
@@ -81,21 +85,45 @@ fn status(request: &Handle) -> io::Result<u32> {
     check(done).map(|()| status)
 }
 
+/// A session with the system's proxy settings; before Windows 8.1 an old one.
+fn session(agent: &str) -> io::Result<Handle> {
+    match open_session(agent, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY) {
+        Err(error) if error.raw_os_error() == Some(INVALID_PARAMETER) => old_session(agent),
+        opened => opened,
+    }
+}
+
+/// `ERROR_INVALID_PARAMETER`: an access type the system does not know.
+const INVALID_PARAMETER: i32 = 87;
+
+/// Windows 7's and 8's: the proxy WinHTTP itself is set to, TLS 1.2 only (what the servers take).
+fn old_session(agent: &str) -> io::Result<Handle> {
+    let session = open_session(agent, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY)?;
+    let protocols = WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2;
+    let size = u32::try_from(size_of::<u32>()).unwrap_or(4);
+    // SAFETY: the session's handle; the option is a DWORD, read during the call.
+    check(unsafe {
+        WinHttpSetOption(
+            session.0,
+            WINHTTP_OPTION_SECURE_PROTOCOLS,
+            (&raw const protocols).cast(),
+            size,
+        )
+    })?;
+    Ok(session)
+}
+
+fn open_session(agent: &str, access: u32) -> io::Result<Handle> {
+    let agent = wide(agent);
+    // SAFETY: a NUL-terminated string that outlives the call; no proxy named (the system's).
+    handle(unsafe { WinHttpOpen(agent.as_ptr(), access, null(), null(), 0) })
+}
+
 /// The request sent and its answer's head read: its handle (the session's and the connection's kept
 /// alive beside it).
 fn send(request: &Request) -> io::Result<[Handle; 3]> {
     let url = parse_url(request.url)?;
-    let agent = wide(request.agent);
-    // SAFETY: NUL-terminated strings that outlive the call; no proxy named (the system's).
-    let session = handle(unsafe {
-        WinHttpOpen(
-            agent.as_ptr(),
-            WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
-            null(),
-            null(),
-            0,
-        )
-    })?;
+    let session = session(request.agent)?;
     // SAFETY: the session's handle; the times in milliseconds (the name's too: WinHTTP's 0 is none).
     check(unsafe {
         WinHttpSetTimeouts(session.0, TIMEOUT_MS, TIMEOUT_MS, TIMEOUT_MS, TIMEOUT_MS)
@@ -171,5 +199,21 @@ pub fn http_get(
         }
         sink.write_all(&block[..read_now])?;
         done.fetch_add(u64::from(read), Ordering::Relaxed);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_access_type_the_system_does_not_know_is_told_by_its_error() {
+        let error = open_session("test", 0xFFFF).err().unwrap();
+        assert_eq!(error.raw_os_error(), Some(INVALID_PARAMETER));
+    }
+
+    #[test]
+    fn the_session_of_the_old_systems_opens_too() {
+        assert!(old_session("test").is_ok());
     }
 }

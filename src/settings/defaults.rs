@@ -12,8 +12,6 @@ fn default_drive_menu() -> Vec<String> {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            shell: "cmd".to_string(),
-            user_shells: Vec::new(),
             associations: Vec::new(),
             folder_shortcuts: Vec::new(),
             mask_groups: Vec::new(),
@@ -46,6 +44,7 @@ impl Default for Settings {
             right_click_select: false,
             panel_switches: PanelSwitches::default(),
             panel_layout: PanelLayout::default(),
+            command_line: super::CommandLineSettings::default(),
             dialog_switches: DialogSwitches::default(),
             confirm_transfer: Default::default(),
             click_outside_dialog: true,

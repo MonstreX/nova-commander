@@ -35,6 +35,7 @@ pub struct EditorText {
     place: Option<(u64, u64, usize, usize)>,
     /// The syntax highlighting (S2d.5d).
     syntax: crate::app::editor::syntax::TextSyntax,
+    pub(in crate::app) f8: crate::app::code_page_menu::F8Round,
     /// FAR's `AutoDetectCodePage`, `DefaultCodePage` and `TabSize` (the editor's settings).
     detection: (bool, u32),
     tab: usize,
@@ -102,6 +103,7 @@ impl EditorText {
         let name = path.file_name().unwrap_or_default();
         Self {
             syntax: crate::app::editor::syntax::TextSyntax::new(&name),
+            f8: crate::app::code_page_menu::F8Round::default(),
             detection: (true, crate::platform::locale::DEFAULT_CODE_PAGE),
             tab: crate::editor::view::Layout::default().tab,
             options: crate::editor::view::edit_view::EditOptions::default(),
@@ -131,6 +133,7 @@ impl EditorText {
     pub fn new_file() -> Self {
         let mut text = Self {
             syntax: crate::app::editor::syntax::TextSyntax::new(""),
+            f8: crate::app::code_page_menu::F8Round::default(),
             detection: (true, crate::platform::locale::DEFAULT_CODE_PAGE),
             tab: crate::editor::view::Layout::default().tab,
             options: crate::editor::view::edit_view::EditOptions::default(),

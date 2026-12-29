@@ -5,42 +5,11 @@
 //! program or a line into a terminal window of its own, anything else to `xdg-open`.
 
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Stdio};
 
 use crate::platform::files::Attributes;
-use crate::platform::process::{ExecuteFailure, ExecuteSource, Execution, ProgramStart};
-
-/// The POSIX shells the guest can be: the user's `$SHELL` first, then those of `/etc/shells` that are
-/// there (none that refuses logins), each once; with neither, `/bin/sh` (review of the Linux
-/// implementation E8: the default shell was Windows' cmd then).
-pub fn posix_shells() -> Vec<PathBuf> {
-    let listed = std::fs::read_to_string("/etc/shells").unwrap_or_default();
-    posix_shells_of(std::env::var_os("SHELL").map(PathBuf::from), &listed)
-        .into_iter()
-        .filter(|shell| shell.is_file())
-        .collect()
-}
-
-/// [`posix_shells`] of the login shell and the text of `/etc/shells`, before looking at the disk.
-fn posix_shells_of(login: Option<PathBuf>, listed: &str) -> Vec<PathBuf> {
-    let mut shells: Vec<PathBuf> = Vec::new();
-    let named = (listed.lines().map(str::trim))
-        .filter(|line| line.starts_with('/'))
-        .map(PathBuf::from);
-    for shell in login.into_iter().chain(named) {
-        let refuses = ["nologin", "false"]
-            .iter()
-            .any(|name| shell.file_name().is_some_and(|file| file == *name));
-        if !refuses && !shells.contains(&shell) {
-            shells.push(shell);
-        }
-    }
-    if shells.is_empty() {
-        shells.push(PathBuf::from("/bin/sh"));
-    }
-    shells
-}
+use crate::platform::process::{Ended, ExecuteFailure, ExecuteSource, Execution, ProgramStart};
 
 /// The programs along `path` whose names begin with `start` (as typed: names differ by case), each
 /// once, in order.
@@ -74,7 +43,7 @@ pub fn completion_variables(start: &str, names: &[String]) -> Vec<String> {
 /// Starts `request` beside the program, not waited for (Shift+Enter): the back shell runs the rest.
 /// With the administrator's rights nothing starts (far2l's `sudo` for a command typed; recorded in
 /// docs/tech-debt.md).
-pub fn execute(request: &Execution) -> Result<i32, ExecuteFailure> {
+pub fn execute(request: &Execution) -> Result<Ended, ExecuteFailure> {
     let unsupported = |what: &str| ExecuteFailure::CannotExecute {
         interpreter: false,
         error: io::Error::new(io::ErrorKind::Unsupported, what.to_string()),
@@ -94,8 +63,14 @@ pub fn execute(request: &Execution) -> Result<i32, ExecuteFailure> {
     };
     let mut command = command;
     command.current_dir(request.dir);
+    for (name, value) in request.variables {
+        match value {
+            Some(value) => command.env(name, value),
+            None => command.env_remove(name),
+        };
+    }
     start_apart(command)
-        .map(|()| 0)
+        .map(|()| Ended::Code(0))
         .map_err(|error| ExecuteFailure::CannotExecute {
             interpreter: false,
             error,
@@ -158,7 +133,8 @@ pub fn open_url(url: &str) -> io::Result<()> {
     start_apart(command)
 }
 
-/// The runner's own variables gone before its command starts.
+/// The tests' runner's own variables gone before its command starts.
+#[cfg(test)]
 pub fn forget_variables(names: &[&str]) {
     for name in names {
         // SAFETY: called by the runner before it starts anything, while it has one thread.
@@ -238,20 +214,6 @@ fn runs_by_extension(path: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_login_shell_comes_first_and_each_shell_once() {
-        let listed =
-            "# /etc/shells\n/bin/sh\n/bin/bash\n/usr/bin/bash\n/bin/bash\n/usr/sbin/nologin\n";
-        let shells = posix_shells_of(Some(PathBuf::from("/bin/bash")), listed);
-        let expected = ["/bin/bash", "/bin/sh", "/usr/bin/bash"].map(PathBuf::from);
-        assert_eq!(shells, expected);
-        assert_eq!(
-            posix_shells_of(None, ""),
-            [PathBuf::from("/bin/sh")],
-            "none named"
-        );
-    }
 
     #[test]
     fn programs_are_completed_from_the_path_by_their_execute_bit() {

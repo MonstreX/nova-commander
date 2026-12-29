@@ -17,15 +17,27 @@ pub const DEFAULT_CODE_PAGE: u32 = 0;
 #[cfg(not(windows))]
 pub const DEFAULT_CODE_PAGE: u32 = UTF8;
 
-/// F8's code pages in the viewer and the editor, in turn (FAR's `F8CP` with its default list): ANSI
-/// and OEM on Windows; UTF-8, ANSI and OEM elsewhere, as far2l's.
+/// F8's code pages in the viewer and the editor, in turn (FAR's `F8CP`): ANSI, OEM and UTF-8 on
+/// Windows; UTF-8, ANSI and OEM elsewhere, as far2l's. FAR's default list has no UTF-8, so a file told
+/// as such could not be got back by F8 (the owner 2026-12-29).
 pub fn f8_pages() -> Vec<u32> {
-    let system = [ansi_code_page(), oem_code_page()];
-    if cfg!(windows) {
-        system.to_vec()
+    round(ansi_code_page(), oem_code_page(), cfg!(windows))
+}
+
+/// Each page once: a system may have one for two of them, and the round would stop there.
+fn round(ansi: u32, oem: u32, system_first: bool) -> Vec<u32> {
+    let order = if system_first {
+        [ansi, oem, UTF8]
     } else {
-        [UTF8].into_iter().chain(system).collect()
+        [UTF8, ansi, oem]
+    };
+    let mut pages = Vec::new();
+    for page in order {
+        if !pages.contains(&page) {
+            pages.push(page);
+        }
     }
+    pages
 }
 
 /// A code page the system has: its number, its name ("ANSI - Cyrillic") and its longest character
@@ -198,14 +210,25 @@ mod tests {
 
     #[test]
     fn the_default_page_and_f8_s_round_are_the_systems() {
-        let system = [ansi_code_page(), oem_code_page()];
+        let pages = f8_pages();
         if cfg!(windows) {
             assert_eq!(DEFAULT_CODE_PAGE, 0, "FAR's ANSI");
-            assert_eq!(f8_pages(), system);
+            assert_eq!(pages[0], ansi_code_page(), "FAR's first");
         } else {
             assert_eq!(DEFAULT_CODE_PAGE, UTF8, "far2l's");
-            assert_eq!(f8_pages(), [UTF8, system[0], system[1]]);
+            assert_eq!(pages[0], UTF8, "far2l's first");
         }
+        for page in [ansi_code_page(), oem_code_page(), UTF8] {
+            assert!(pages.contains(&page), "{page} in {pages:?}");
+        }
+    }
+
+    #[test]
+    fn f8_s_round_has_utf_8_and_each_page_once() {
+        assert_eq!(round(1251, 866, true), [1251, 866, UTF8]);
+        assert_eq!(round(1251, 866, false), [UTF8, 1251, 866]);
+        assert_eq!(round(932, 932, true), [932, UTF8]);
+        assert_eq!(round(UTF8, UTF8, true), [UTF8]);
     }
 
     #[test]

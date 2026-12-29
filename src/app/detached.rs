@@ -1,5 +1,6 @@
-//! A running command sent to the background (FAR's `ConsoleDetachKey`, ADR-0012 3d step 6). FAR gives the
-//! program its console window; a pseudo console cannot be handed over, so the command keeps its user
+//! A running command sent to the background (FAR's `ConsoleDetachKey`, ADR-0012 3d step 6) where a shell
+//! in a pseudo terminal runs it (Linux); on Windows the command keeps the console, as in FAR (ADR-0044).
+//! A pseudo terminal cannot be handed over, so the command keeps its user
 //! screen and becomes a line of the Screens list (F12). The next command gets a new user screen.
 
 use crate::lang::msg;
@@ -66,7 +67,7 @@ impl App {
         self.terminal
             .detached
             .get(index)
-            .map(|command| command.screen.view())
+            .and_then(|command| command.screen.shell_view())
     }
 
     /// Feeds the commands in the background; one that ended stays to be read, and the panels are read
@@ -389,8 +390,12 @@ mod tests {
         let mut app = app_in(temp.path());
         detached_question(&mut app);
         let screen = &mut app.terminal.detached[0].screen;
-        screen.push_failure("first", ExecuteFailure::FolderRefused);
-        screen.push_failure("second", ExecuteFailure::FolderRefused);
+        let failure = || ExecuteFailure::CannotExecute {
+            interpreter: false,
+            error: std::io::Error::from_raw_os_error(2),
+        };
+        screen.push_failure("first", failure());
+        screen.push_failure("second", failure());
 
         app.show_dialog(Dialog::error("Busy", vec!["keep me".to_string()]));
         app.pump_detached();

@@ -105,7 +105,6 @@ topics!(
     EditCodePageNameDlg,
     ViewerSettings,
     EditorSettings,
-    GuestShell,
     Themes,
     Languages,
     LocationMenu,
@@ -314,7 +313,6 @@ fn confirm_topic(action: &ConfirmAction) -> Option<Topic> {
         | ConfirmAction::MakeDirFailed(_)
         | ConfirmAction::LinkTargetMissing(..)
         | ConfirmAction::ClearHistory(_)
-        | ConfirmAction::RemoveUserShell(_)
         | ConfirmAction::InsertMenuItem
         | ConfirmAction::RemoveMenuItem
         | ConfirmAction::SaveMenuItem
@@ -372,10 +370,8 @@ fn options_topic(page: OptionsPage) -> Option<Topic> {
 
 fn list_topic(action: &ListAction) -> Option<Topic> {
     match action {
-        ListAction::UserShells => Some(Topic::CmdlineSettings),
         ListAction::Screens(_) => Some(Topic::ScrSwitch),
         ListAction::Association(..) => Some(Topic::FileAssoc),
-        ListAction::Shell(_) => Some(Topic::GuestShell),
         ListAction::Theme => Some(Topic::Themes),
         ListAction::Language(_) | ListAction::HelpLanguage(_) => Some(Topic::Languages),
         ListAction::Plugins(_) => Some(Topic::Plugins),
@@ -388,7 +384,6 @@ fn form_topic(action: &FormAction) -> Option<Topic> {
         FormAction::PanelMode(_) => Some(Topic::PanelViewModes),
         FormAction::SelectGroup { .. } => Some(Topic::SelectFiles),
         FormAction::Options(page) => options_topic(*page),
-        FormAction::UserShell(_) => Some(Topic::CmdlineSettings),
         FormAction::MaskGroup(_) | FormAction::FindMaskGroup => Some(Topic::MaskGroupsSettings),
         FormAction::MakeDir(_) => Some(Topic::MakeFolder),
         FormAction::Transfer { operation, .. } => Some(match operation {

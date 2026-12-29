@@ -14,8 +14,8 @@ const PROGRESS_REDRAW: Duration = Duration::from_millis(200);
 
 /// The steps in their order: problems found at the start reported first; the command line's output, the
 /// tasks and the panels before the work that waits on them; what was remembered before what reads it;
-/// the dialogs held back once the work that held them has ended; the guest's screen last.
-const PUMPS: [Pump; 33] = [
+/// the dialogs held back once the work that held them has ended.
+const PUMPS: [Pump; 32] = [
     |app| {
         app.report_theme_problems();
         false
@@ -71,7 +71,6 @@ const PUMPS: [Pump; 33] = [
     |_| crate::platform::locale::take_locale_change(),
     // Heard by the devices' window (`pump_devices` starts it): nothing on screen changes.
     App::pump_environment,
-    App::pump_guest,
 ];
 
 impl App {

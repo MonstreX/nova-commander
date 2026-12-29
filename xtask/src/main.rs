@@ -7,7 +7,8 @@
 //! (`package target\debug`): the program stays, the plugins are laid out beside it for the debug runs.
 //! Colorer's syntax schemes go to `hrc\` (ADR-0024); the language files beside the program, the
 //! English one made from the code's `msg!` (ADR-0033, `lng`); the help files beside them, their
-//! index filled (ADR-0034, `hlf`).
+//! index filled (ADR-0034, `hlf`). On Windows `--release` builds for Windows 7 and checks what the
+//! package's files import (ADR-0044, `windows7`).
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -39,9 +40,17 @@ fn run(args: &[String]) -> Result<(), String> {
         Plugins::Real
     };
     let root = workspace_root()?;
-    build(&root, release)?;
-    let built = target_dir(&root).join(if release { "release" } else { "debug" });
+    let for_windows7 = release && cfg!(all(windows, target_arch = "x86_64"));
+    build(&root, release, for_windows7)?;
+    let mut built = target_dir(&root);
+    if for_windows7 {
+        built.push(windows7::TARGET);
+    }
+    built.push(if release { "release" } else { "debug" });
     let laid_out = package(&root, &built, Path::new(folder), plugins)?;
+    if for_windows7 {
+        windows7::check(&laid_files(Path::new(folder))?)?;
+    }
     if flags.iter().any(|flag| flag == "--archive") {
         archive(Path::new(folder), &laid_out)?;
     }
@@ -145,7 +154,7 @@ fn target_dir(root: &Path) -> PathBuf {
     std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| root.join("target"), PathBuf::from)
 }
 
-fn build(root: &Path, release: bool) -> Result<(), String> {
+fn build(root: &Path, release: bool, for_windows7: bool) -> Result<(), String> {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let mut command = Command::new(cargo);
     // Not itself: its own program is running.
@@ -154,6 +163,10 @@ fn build(root: &Path, release: bool) -> Result<(), String> {
         .args(["build", "--workspace", "--exclude", "xtask"]);
     if release {
         command.arg("--release");
+    }
+    if for_windows7 {
+        windows7::sources_are_there()?;
+        windows7::build_for(&mut command);
     }
     let status = command.status().map_err(|error| error.to_string())?;
     status
@@ -396,6 +409,14 @@ fn write_manifest(folder: &Path) -> Result<(), String> {
         .map_err(|error| format!("{}: {error}", path.display()))
 }
 
+/// The files the package's list in `folder` names.
+fn laid_files(folder: &Path) -> Result<Vec<PathBuf>, String> {
+    let path = folder.join(MANIFEST);
+    let names =
+        std::fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+    Ok(names.lines().map(|name| folder.join(name)).collect())
+}
+
 /// `from` copied to `to`; nothing when they are one file (the build's own folder packaged in place, as
 /// `package target\debug` lays the plugins out for the debug program).
 fn copy(from: &Path, to: &Path) -> Result<(), String> {
@@ -412,6 +433,7 @@ fn copy(from: &Path, to: &Path) -> Result<(), String> {
 
 mod hlf;
 mod lng;
+mod windows7;
 
 #[cfg(test)]
 mod tests;

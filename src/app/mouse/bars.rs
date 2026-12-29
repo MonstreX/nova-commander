@@ -128,6 +128,13 @@ impl App {
         let Some(area) = &self.mouse.command_line else {
             return false;
         };
+        // FAR's `CommandLine::ProcessMouse`: the arrow after the text opens the history.
+        if mouse.row == area.row && mouse.column == area.x + area.width && mouse.pressed.left {
+            self.execute(crate::app::Command::History(
+                crate::settings::history::List::Commands,
+            ));
+            return true;
+        }
         if mouse.row != area.row || !(area.x..area.x + area.width).contains(&mouse.column) {
             return false;
         }

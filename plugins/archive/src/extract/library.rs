@@ -11,7 +11,7 @@ use nc_plugin_sdk::msg;
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use nc_plugin_sdk::sevenzip::{AskMode, Extracting, Outcome, Prop, prop};
@@ -86,7 +86,7 @@ struct Through<'a, 'b> {
 
 impl Through<'_, '_> {
     /// The file `item` begins at `path`: asked about, made; true when its data is wanted.
-    fn begin(&mut self, item: usize, path: &PathBuf) -> Result<bool, Abort> {
+    fn begin(&mut self, item: usize, path: &Path) -> Result<bool, Abort> {
         let Some(action) = self.extraction.action(item, path)? else {
             self.extraction.skipped.insert(item);
             return Ok(false);
@@ -95,7 +95,7 @@ impl Through<'_, '_> {
         if self.archive.property(index, prop::IS_ANTI) == Prop::Bool(true) {
             // arclite's anti item: the file it stands for deleted.
             if path.exists() {
-                let _ = std::fs::remove_file(path);
+                let _ = nc_plugin_sdk::system::remove_file(path);
             }
             return Ok(false);
         }
@@ -104,7 +104,7 @@ impl Through<'_, '_> {
         let target = if action == Overwrite::Rename {
             auto_rename(path)
         } else {
-            path.clone()
+            path.to_path_buf()
         };
         // A file there to overwrite stays whole, its attributes too, until the item's data is
         // (review R1v C14: a wrong password or a CRC error replaced a good file with what was decoded).

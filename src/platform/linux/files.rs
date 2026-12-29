@@ -149,6 +149,11 @@ pub fn is_mount_point(path: &Path) -> bool {
     own.is_dir() && fs::metadata(parent).is_ok_and(|parent| parent.dev() != own.dev())
 }
 
+/// Whether there is anything at `path`. Wildcards are Windows' `if exist`'s: the shell answers it here.
+pub fn exists_like(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok()
+}
+
 /// A folder description file found as far2l finds it (`infolist.cpp`: `apiGetFindDataEx` with
 /// `FIND_FILE_FLAG_CASE_INSENSITIVE`): a file, not a folder, in `folder` (or the folder `pattern` names in
 /// it) whose name the last part of `pattern` takes, `*` and `?` wildcards, case aside. The name itself

@@ -294,7 +294,7 @@ impl Worker {
             .spawn(move || {
                 run::run_plugin(&library, context, &received, &started, &events);
                 if copied {
-                    let _ = std::fs::remove_file(&library);
+                    let _ = crate::platform::files::remove_own_file(&library);
                 }
                 let _ = end.send(());
             })

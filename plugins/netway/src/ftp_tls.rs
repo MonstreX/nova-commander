@@ -101,6 +101,12 @@ impl ServerCertVerifier for Verifier {
                 msg!(NoTrustedRoots, "No trusted roots.").to_string(),
             )),
         };
+        // Windows brings the roots it lacks when it checks for itself.
+        if verified.as_ref().is_err_and(is_unknown_issuer)
+            && is_trusted_by_system(end_entity, intermediates, server_name)
+        {
+            return Ok(ServerCertVerified::assertion());
+        }
         if let Err(error) = &verified
             && let Ok(mut failed) = self.failed.lock()
         {
@@ -134,6 +140,29 @@ impl ServerCertVerifier for Verifier {
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
         algorithms().supported_schemes()
     }
+}
+
+/// Whether only the root was not found: a wrong name, a certificate past its time are asked about.
+fn is_unknown_issuer(error: &rustls::Error) -> bool {
+    matches!(
+        error,
+        rustls::Error::InvalidCertificate(rustls::CertificateError::UnknownIssuer)
+    )
+}
+
+fn is_trusted_by_system(
+    end_entity: &CertificateDer<'_>,
+    intermediates: &[CertificateDer<'_>],
+    server_name: &ServerName<'_>,
+) -> bool {
+    let ServerName::DnsName(host) = server_name else {
+        return false;
+    };
+    let chain: Vec<&[u8]> = std::iter::once(end_entity)
+        .chain(intermediates)
+        .map(|certificate| certificate.as_ref())
+        .collect();
+    nc_plugin_sdk::system::is_server_trusted(&chain, host.as_ref())
 }
 
 fn algorithms() -> rustls::crypto::WebPkiSupportedAlgorithms {

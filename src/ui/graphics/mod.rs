@@ -29,7 +29,8 @@ const ID: u32 = 1;
 /// What the terminal draws pixels by, told by `var` (its environment) and `cell`, a cell's pixels as
 /// the terminal reports them; `shown_by` what the system tells of the console's window: false when it
 /// is not Windows Terminal's though `WT_SESSION` was inherited (review I9: a console started from a
-/// terminal's tab showed a blank window), none when it cannot tell; `console` the classic console's
+/// terminal's tab showed a blank window), true when it is though nothing set that (a new console after a
+/// detach), none when it cannot tell; `console` the classic console's
 /// font cell where the program shows in one (a window of its own then draws the pixels, unless the
 /// environment names a terminal that draws them).
 pub fn detect(
@@ -45,7 +46,7 @@ pub fn detect(
         || has("GHOSTTY_RESOURCES_DIR")
         || matches!(term.as_str(), "xterm-kitty" | "xterm-ghostty")
         || matches!(program.as_str(), "wezterm" | "ghostty");
-    let windows_terminal = has("WT_SESSION") && shown_by != Some(false);
+    let windows_terminal = shown_by.unwrap_or_else(|| has("WT_SESSION"));
     let sixel = windows_terminal
         || term.starts_with("foot")
         || term.starts_with("mlterm")

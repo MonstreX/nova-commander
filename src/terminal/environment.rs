@@ -1,11 +1,13 @@
 //! The program's own environment changes (FAR's `set NAME=value` on the command line, ADR-0006): every
-//! command started afterwards gets them. The process environment itself is left alone.
+//! command started afterwards gets them; on Windows they are then the program's own too, as FAR's.
 
 use crate::platform::files::AsText as _;
 use crate::platform::process;
 
 /// FAR's variable with the folder `pushd` remembered last.
 const DIR_STACK_VARIABLE: &str = "FARDIRSTACK";
+/// The program's folder, as FAR gives its own (`FARHOME`).
+pub const HOME_VARIABLE: &str = "NOVAHOME";
 
 /// What the command line's own commands leave behind: variables set or removed with `set` in the order
 /// given, the folders of `pushd`, the title of `title`, the code of `exit`.
@@ -25,6 +27,15 @@ pub struct Environment {
 }
 
 impl Environment {
+    /// What the program itself adds at its start.
+    pub fn of_program() -> Self {
+        let mut environment = Self::default();
+        if let Ok(folder) = crate::settings::program_dir() {
+            environment.store(HOME_VARIABLE, Some(folder.text().into_owned()));
+        }
+        environment
+    }
+
     #[cfg(test)]
     pub fn note_ran(&mut self, line: &str) {
         self.ran.push(line.to_string());
@@ -61,6 +72,11 @@ impl Environment {
         let dir = self.dir_stack.pop()?;
         self.store(DIR_STACK_VARIABLE, self.dir_stack.last().cloned());
         Some(dir)
+    }
+
+    /// How many folders `pushd` remembers.
+    pub fn dirs_pushed(&self) -> usize {
+        self.dir_stack.len()
     }
 
     /// `clrd`.
@@ -127,6 +143,15 @@ impl Environment {
         names
     }
 
+    /// The variables as `set` shows them, `NAME=value`: those that begin with `start`, in any case.
+    pub fn list(&self, start: &str) -> Vec<String> {
+        let start = start.to_lowercase();
+        (self.names().iter())
+            .filter_map(|name| Some(format!("{name}={}", self.get(name)?)))
+            .filter(|line| line.to_lowercase().starts_with(&start))
+            .collect()
+    }
+
     /// FAR's `ReloadEnvironment` (System > "Automatic update of environment variables"): each variable
     /// of the system's environment as it is now goes over what the next command would get, a `set`
     /// before it included; none is removed.
@@ -139,10 +164,8 @@ impl Environment {
     }
 
     /// The changes in the order given: a name with its value, or `None` for a removed variable.
-    pub fn changes(&self) -> impl Iterator<Item = (&str, Option<&str>)> {
-        self.changes
-            .iter()
-            .map(|(name, value)| (name.as_str(), value.as_deref()))
+    pub fn changes(&self) -> &[(String, Option<String>)] {
+        &self.changes
     }
 }
 
@@ -184,6 +207,21 @@ mod tests {
     }
 
     #[test]
+    fn the_list_has_the_changes_and_only_what_begins_so() {
+        let mut environment = Environment::default();
+        environment.set("NC_LIST_B", "two");
+        environment.set("NC_LIST_A", "one");
+        assert_eq!(
+            environment.list("nc_list_"),
+            ["NC_LIST_A=one", "NC_LIST_B=two"]
+        );
+        assert_eq!(environment.list("NC_LIST_B=t"), ["NC_LIST_B=two"]);
+        environment.set("NC_LIST_A", "");
+        assert_eq!(environment.list("NC_LIST_"), ["NC_LIST_B=two"]);
+        assert!(environment.list("").len() > 1);
+    }
+
+    #[test]
     fn a_title_is_taken_once() {
         let mut environment = Environment::default();
         environment.set_title("t".to_string());
@@ -198,13 +236,10 @@ mod tests {
         environment.set("NC_TEST_A", "one");
         environment.set("nc_test_a", "two");
         assert_eq!(environment.get("Nc_Test_A").as_deref(), Some("two"));
-        assert_eq!(environment.changes().count(), 1);
+        assert_eq!(environment.changes().len(), 1);
         environment.set("NC_TEST_A", "");
         assert_eq!(environment.get("NC_TEST_A"), None);
-        assert_eq!(
-            environment.changes().collect::<Vec<_>>(),
-            [("NC_TEST_A", None)]
-        );
+        assert_eq!(environment.changes(), [("NC_TEST_A".to_string(), None)]);
     }
 
     #[cfg(windows)]
@@ -235,7 +270,9 @@ mod tests {
         assert_eq!(environment.get("NC_TEST_R1").as_deref(), Some("system"));
         assert_eq!(environment.get("NC_TEST_R2").as_deref(), Some("kept"));
         assert_eq!(environment.get("NC_TEST_R3").as_deref(), Some("new"));
-        let names: Vec<&str> = environment.changes().map(|(name, _)| name).collect();
+        let names: Vec<&str> = (environment.changes().iter())
+            .map(|(name, _)| name.as_str())
+            .collect();
         assert!(!names.contains(&"PATH"), "an unchanged value is no change");
     }
 

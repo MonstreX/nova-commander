@@ -385,7 +385,7 @@ impl Job<'_> {
 
     /// The file written under its temporary name put in its place (one there replaced).
     fn put_in_place(&self, written: &Path, target: &Path) -> Result<(), Fault> {
-        std::fs::rename(written, target).map_err(fault)
+        nc_plugin_sdk::system::rename_over(written, target).map_err(fault)
     }
 
     /// The file read into its target as its write says, its time kept, made read only when asked; one

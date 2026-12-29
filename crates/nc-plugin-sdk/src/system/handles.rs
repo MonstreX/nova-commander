@@ -11,7 +11,7 @@
 use std::collections::HashMap;
 use std::io;
 use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, mpsc};
+use std::sync::{Arc, Mutex, OnceLock, mpsc};
 use std::time::Duration;
 
 use windows_sys::Wdk::Foundation::{NtQueryObject, ObjectTypeInformation};
@@ -21,9 +21,11 @@ use windows_sys::Win32::Storage::FileSystem::{
     FILE_TYPE_CHAR, FILE_TYPE_DISK, FILE_TYPE_PIPE, FILE_TYPE_REMOTE, FILE_TYPE_UNKNOWN,
     GetFileType,
 };
+use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 use windows_sys::Win32::System::Threading::{
-    GetCurrentProcess, GetProcessId, GetThreadDescription, GetThreadId, PROCESS_DUP_HANDLE,
+    GetCurrentProcess, GetProcessId, GetThreadId, PROCESS_DUP_HANDLE,
 };
+use windows_sys::core::{s, w};
 
 use super::process_open::{Opened, local_text, open};
 
@@ -323,17 +325,47 @@ fn break_io<T>(thread: &std::thread::JoinHandle<T>) {
     unsafe { CancelSynchronousIo(thread.as_raw_handle()) };
 }
 
-fn thread_name(handle: HANDLE) -> HandleName {
-    // SAFETY: the handle is this process's; no pointers.
-    let id = unsafe { GetThreadId(handle) };
+/// `GetThreadDescription`, looked up at run time: Windows has it since 10 1607 only, and one missing
+/// function linked statically would keep the whole plugin from loading (ADR-0044). In `kernelbase.dll`,
+/// where 1607 already has it (`kernel32.dll` got it later).
+type Describe = unsafe extern "system" fn(HANDLE, *mut *mut u16) -> i32;
+
+fn describe() -> Option<Describe> {
+    static DESCRIBE: OnceLock<Option<Describe>> = OnceLock::new();
+    *DESCRIBE.get_or_init(|| {
+        // SAFETY: NUL-terminated literals; the library is never unloaded.
+        let found = unsafe {
+            let module = GetModuleHandleW(w!("kernelbase.dll"));
+            if module.is_null() {
+                return None;
+            }
+            GetProcAddress(module, s!("GetThreadDescription"))
+        }?;
+        // SAFETY: the function's documented signature.
+        Some(unsafe {
+            std::mem::transmute::<unsafe extern "system" fn() -> isize, Describe>(found)
+        })
+    })
+}
+
+/// The thread's description; empty when it has none or the system knows of none.
+fn thread_description(handle: HANDLE) -> String {
+    let Some(describe) = describe() else {
+        return String::new();
+    };
     let mut text: *mut u16 = std::ptr::null_mut();
-    // SAFETY: as above; the text is the system's, freed by `local_text`.
-    let described = unsafe { GetThreadDescription(handle, &raw mut text) } >= 0;
-    let description = if described {
+    // SAFETY: the handle is this process's; the text is the system's, freed by `local_text`.
+    if unsafe { describe(handle, &raw mut text) } >= 0 {
         local_text(text)
     } else {
         String::new()
-    };
+    }
+}
+
+fn thread_name(handle: HANDLE) -> HandleName {
+    // SAFETY: the handle is this process's; no pointers.
+    let id = unsafe { GetThreadId(handle) };
+    let description = thread_description(handle);
     if id == 0 && description.is_empty() {
         return HandleName::None;
     }

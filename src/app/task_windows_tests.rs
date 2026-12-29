@@ -120,18 +120,14 @@ fn the_commands_menu_opens_it() {
     assert!(task_menu(&app).is_some());
 }
 
-/// A program running in the terminal keeps its Ctrl+W: the guest shell's, a command's from the command
-/// line, a detached one's.
+/// A program running in the terminal keeps its Ctrl+W: a command's from the command line, a detached
+/// one's.
 #[test]
 fn a_running_program_keeps_ctrl_w() {
     use super::super::MainView;
     let (_temp, mut app) = app();
     let key = KeyEvent::new(KeyCode::Char('w'), KeyModifiers::CONTROL);
-    for view in [
-        MainView::Guest,
-        MainView::CommandOutput,
-        MainView::Detached(0),
-    ] {
+    for view in [MainView::CommandOutput, MainView::Detached(0)] {
         app.layout.main_view = view;
         assert!(!app.task_list_key(key), "{view:?}");
         assert!(app.overlay.is_none());

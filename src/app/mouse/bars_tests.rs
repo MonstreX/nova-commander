@@ -131,6 +131,16 @@ fn a_click_on_the_command_line_puts_the_cursor_there() {
     assert_eq!(app.command_line.cursor(), 16, "past the end: at the end");
 }
 
+/// FAR's arrow at the line's end (`CommandLine::ProcessMouse`): the commands' history.
+#[test]
+fn a_click_on_the_arrow_after_the_command_line_opens_the_history() {
+    let (_temp, mut app) = app();
+    let line = app.mouse.command_line.as_ref().unwrap();
+    let arrow = line.x + line.width;
+    press(&mut app, arrow, LINE_ROW, LEFT);
+    assert!(matches!(app.overlay, Some(Overlay::History(_))));
+}
+
 #[test]
 fn a_double_click_selects_the_word_and_a_click_after_it_the_line() {
     let (_temp, mut app) = app();

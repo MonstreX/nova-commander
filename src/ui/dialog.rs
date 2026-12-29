@@ -47,21 +47,10 @@ pub fn draw(frame: &mut Frame, area: Rect, dialog: &Dialog) -> Drawn {
         items,
         cursor,
         top,
-        action,
+        ..
     } = dialog
     {
-        // The keys in the bottom frame need their room too.
-        let keys = match action {
-            ListAction::UserShells => Some(crate::app::SHELLS_KEYS.text()),
-            _ => None,
-        };
-        let mut sizing = items.clone();
-        if let (Some(keys), Some(first)) = (keys, sizing.first_mut()) {
-            let room = keys.chars().count() + 2;
-            let length = first.chars().count();
-            first.push_str(&" ".repeat(room.saturating_sub(length)));
-        }
-        let inner = frame_box(frame, area, title, &sizing, 0, false);
+        let inner = frame_box(frame, area, title, items, 0, false);
         let first = draw_list(frame.buffer_mut(), inner, items, (*cursor, top));
         // FAR's scroll bar on the right side of the box when the items do not all fit.
         let rows = usize::from(inner.height);
@@ -74,9 +63,6 @@ pub fn draw(frame: &mut Frame, area: Rect, dialog: &Dialog) -> Drawn {
                     .buffer_mut()
                     .set_string(x, inner.y + row, ch.to_string(), style);
             }
-        }
-        if let Some(keys) = keys {
-            bottom_title(frame.buffer_mut(), inner, keys);
         }
         // The list's frame is the dialog's: a row above and below the items, two columns aside.
         let frame = Rect::new(
@@ -345,15 +331,6 @@ fn draw_input(buffer: &mut Buffer, inner: Rect, input: &LineInput) -> Option<Pos
     super::bars::mark_selection(buffer, row, input, skip, theme::input_field_selected());
     let cursor_x = u16::try_from(input.cursor() - skip).unwrap_or(0);
     Some(Position::new(inner.x + cursor_x, y))
-}
-
-/// " keys " centred in the frame row under `inner`, as far as it fits.
-fn bottom_title(buffer: &mut Buffer, inner: Rect, text: &str) {
-    let room = usize::from(inner.width);
-    let shown: String = format!(" {text} ").chars().take(room).collect();
-    let width = u16::try_from(shown.chars().count()).unwrap_or(inner.width);
-    let x = inner.x + (inner.width - width) / 2;
-    buffer.set_stringn(x, inner.bottom(), shown, room, theme::dialog_title());
 }
 
 /// The items from the first one shown, which follows the cursor (FAR's `TopPos`); returns that one.

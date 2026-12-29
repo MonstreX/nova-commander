@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.1.0-alpha.26 - 2026-12-29
+
+- **Windows 7 SP1 and Server 2008 R2 SP1 are enough now**, with no updates installed; before, Windows 10
+  1809 was needed. Before Windows 10 the console shows 16 colours. Checked on Windows 7 SP1; Server 2012 R2
+  and 2016 were not at hand.
+- **On Windows a command runs in the program's own console, as in FAR**: it gets it whole, its output stays
+  behind the panels (Ctrl+O, or Esc on an empty command line) and in the console's scrollback
+  (Ctrl+Alt+Up / Down / PgUp / PgDn scroll it, the mouse selects there). Ctrl+Shift+Tab leaves the console to
+  the running command and goes on in a new one.
+- **The command line reads a line as FAR's**: `@` before a command, doskey's aliases, `if [not] exist` and
+  `if [not] defined`, `set` with its list, `cls`, `pushd` and `popd`, the prompt's codes. Options > "Command
+  line settings" has FAR's settings: persistent blocks, Del removes blocks, AutoComplete, the prompt's
+  format, the home folder (`cd ~`).
+- **Removed: the choice of a shell and the guest shell** (Alt+Shift+T, "Choose shell", "Shells..."). The
+  command line is FAR's on Windows and far2l's on Linux; any shell can still be started by its name.
+- **F8 in the viewer and the editor** goes through ANSI, OEM and UTF-8, then back to the code page the file was
+  in at first.
+- A program typed by its name alone is never taken from the folder Nova Commander was started in.
+- The console's window closed by its X no longer loses the settings.
+- A menu longer than the screen scrolls with its cursor.
+- NetWay asks Windows itself about a server's certificate it does not know, before asking you.
+- Mended: the pictures plugin could end the program when it was unloaded while a picture was read; before
+  Windows 10 1607 temporary copies of read-only files stayed on the disk.
+
 ## 0.1.0-alpha.25 - 2026-12-26
 
 - **Options > Panel settings has FAR's missing switches**: sort folder names by extension, show column

@@ -20,19 +20,19 @@ pub(in crate::app) fn tick_until(app: &mut App, done: impl Fn(&App) -> bool) -> 
 }
 
 #[cfg(windows)]
-fn screen_text(app: &App) -> String {
+pub(in crate::app) fn screen_text(app: &App) -> String {
     app.terminal
         .user_screen
         .as_ref()
-        .map(|screen| screen.screen().contents())
+        .map(|screen| screen.text())
         .unwrap_or_default()
 }
 
-fn app_in(dir: &Path) -> App {
+pub(in crate::app) fn app_in(dir: &Path) -> App {
     App::new(dir, 100, 30, &crate::settings::Settings::default())
 }
 
-fn run(app: &mut App, line: &str) {
+pub(in crate::app) fn run(app: &mut App, line: &str) {
     app.command_line.set(line);
     app.run_command_line();
 }
@@ -63,12 +63,11 @@ fn the_start_shows_the_version_and_copyright_on_the_user_screen() {
 
 #[cfg(windows)]
 #[test]
-fn shift_enter_runs_nothing_where_the_interpreter_cannot_stand() {
+fn shift_enter_runs_nothing_in_a_folder_that_is_gone() {
     let temp = tempfile::tempdir().unwrap();
     let mut app = app_in(temp.path());
-    // A folder that is there, in the form cmd cannot stand in.
-    let verbatim = format!(r"\\?\{}", temp.path().display());
-    app.active_panel_mut().path = crate::vfs::VfsPath::local(verbatim);
+    let gone = temp.path().join("gone");
+    app.active_panel_mut().path = crate::vfs::VfsPath::local(gone);
     app.command_line.set("echo x");
 
     app.run_in_new_window();
@@ -79,10 +78,7 @@ fn shift_enter_runs_nothing_where_the_interpreter_cannot_stand() {
         panic!("no message");
     };
     assert!(*error);
-    assert_eq!(
-        lines,
-        &[crate::platform::process::INTERPRETER_FOLDER_REFUSAL.to_string()]
-    );
+    assert_eq!(lines[..2], ["Cannot execute", "echo x"]);
 }
 
 /// FAR: Shift+Enter on ".." opens the panel's own folder, not the parent. The folder is gone here, so
@@ -324,17 +320,20 @@ fn cd_and_set_are_carried_out_by_the_program_and_shown() {
     let sub = temp.path().join("sub");
     std::fs::create_dir(&sub).unwrap();
     let mut app = app_in(temp.path());
+    let first = app.prompt();
 
     run(&mut app, "cd sub");
     assert_eq!(app.active_panel().path, sub);
     assert_eq!(app.layout.main_view, MainView::Panels, "nothing runs");
     run(&mut app, "set NC_APP_TEST=from-set");
     run(&mut app, "echo [%NC_APP_TEST%]");
-    assert!(tick_until(&mut app, |app| screen_text(app).contains("\n[from-set]")));
+    let ran = tick_until(&mut app, |app| screen_text(app).contains("\n[from-set]"));
 
     let text = screen_text(&app);
-    assert!(text.contains(&format!("{}>cd sub", temp.path().display())));
-    assert!(text.contains(&format!("{}>set NC_APP_TEST=from-set", sub.display())));
+    assert!(ran, "{text}");
+    // The command line's own prompt, cut as there (FAR's `DrawFakeCommand`).
+    assert!(text.contains(&format!("{first}cd sub")));
+    assert!(text.contains(&format!("{}set NC_APP_TEST=from-set", app.prompt())));
 }
 
 /// cmd's lines, prompt and messages, and the program's own cd and set (Windows' runners); Linux's back shell has back_shell/tests.rs.

@@ -1,5 +1,5 @@
-//! The mouse while a program owns the screen (a command running, the guest shell, a command brought
-//! back from the background): told to the program in the terminal's protocol when it asked for the
+//! The mouse while a program owns the screen (a command running, a command brought back from the
+//! background): told to the program in the terminal's protocol when it asked for the
 //! mouse (FAR gives the program its console and with it the mouse), and to nobody otherwise. A button
 //! the program was told of is always told let go, whatever came in between.
 
@@ -188,8 +188,7 @@ impl App {
                 .terminal
                 .user_screen
                 .as_ref()
-                .map(|screen| screen.view()),
-            MainView::Guest => self.terminal.guest.as_ref().map(|guest| guest.view()),
+                .and_then(|screen| screen.shell_view()),
             MainView::Detached(index) => self.detached_view(index),
         }
     }
@@ -203,11 +202,6 @@ impl App {
                 .user_screen
                 .as_mut()
                 .map_or(Ok(()), |screen| screen.send(bytes)),
-            MainView::Guest => self
-                .terminal
-                .guest
-                .as_mut()
-                .map_or(Ok(()), |guest| guest.send(bytes)),
             MainView::Detached(index) => self.send_to_detached(index, bytes),
         };
         sent.ok();
@@ -235,7 +229,7 @@ mod tests {
         right: false,
         middle: false,
     };
-    /// The program's screen on the console: one row below the top, as the guest's.
+    /// The program's screen on the console: one row below the top.
     const AREA: Cells = Cells {
         x: 0,
         y: 1,
@@ -398,16 +392,16 @@ mod tests {
         assert_eq!(text(&releases(&view, told)), ["\x1b[<2;10;2m"]);
     }
 
-    fn app_with_guest_view() -> (tempfile::TempDir, App) {
+    fn app_with_a_command() -> (tempfile::TempDir, App) {
         let temp = tempfile::tempdir().unwrap();
         let mut app = App::new(temp.path(), 80, 24, &crate::settings::Settings::default());
-        app.layout.main_view = MainView::Guest;
+        app.layout.main_view = MainView::CommandOutput;
         (temp, app)
     }
 
     #[test]
     fn a_program_in_front_takes_the_mouse_and_a_dialog_over_it_does_not_let_it() {
-        let (_temp, mut app) = app_with_guest_view();
+        let (_temp, mut app) = app_with_a_command();
         let down = mouse(LEFT, LEFT, MouseAction::Button);
         assert_eq!(app.terminal_mouse(&down), Some(false));
         app.show_dialog(crate::app::Dialog::error("x", vec!["y".to_string()]));

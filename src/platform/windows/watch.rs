@@ -9,8 +9,8 @@ use std::sync::{Arc, mpsc};
 use std::thread;
 
 use windows_sys::Win32::Foundation::{
-    CloseHandle, ERROR_ACCESS_DENIED, ERROR_NOTIFY_ENUM_DIR, HANDLE, INVALID_HANDLE_VALUE,
-    WAIT_TIMEOUT,
+    CloseHandle, ERROR_ACCESS_DENIED, ERROR_IO_INCOMPLETE, ERROR_NOTIFY_ENUM_DIR, HANDLE,
+    INVALID_HANDLE_VALUE, WAIT_OBJECT_0, WAIT_TIMEOUT,
 };
 use windows_sys::Win32::Storage::FileSystem::{
     CreateFileW, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OVERLAPPED, FILE_LIST_DIRECTORY,
@@ -19,9 +19,8 @@ use windows_sys::Win32::Storage::FileSystem::{
     FILE_NOTIFY_CHANGE_SECURITY, FILE_NOTIFY_CHANGE_SIZE, FILE_SHARE_DELETE, FILE_SHARE_READ,
     FILE_SHARE_WRITE, OPEN_EXISTING, ReadDirectoryChangesW,
 };
-use windows_sys::Win32::System::IO::{
-    CancelIoEx, GetOverlappedResult, GetOverlappedResultEx, OVERLAPPED,
-};
+use windows_sys::Win32::System::IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED};
+use windows_sys::Win32::System::Threading::WaitForSingleObject;
 
 use crate::platform::files::WatchFlags;
 
@@ -146,19 +145,21 @@ impl Watched {
         }
     }
 
-    /// Waits a little for the read in flight.
+    /// Waits a little for the read in flight: for the folder's handle, which its only read signals
+    /// (`GetOverlappedResultEx` does the same, but Windows 7 has none: ADR-0044).
     fn completed(&mut self) -> Completed {
+        // SAFETY: the handle is open.
+        match unsafe { WaitForSingleObject(self.handle, STOP_CHECK_MS) } {
+            WAIT_OBJECT_0 => {}
+            WAIT_TIMEOUT => return Completed::Not,
+            // The read stays in flight: `Drop` cancels it and waits for it.
+            _ => return Completed::Ended(false),
+        }
         let mut bytes = 0u32;
         // SAFETY: the handle is open and the boxed OVERLAPPED belongs to the read in flight; `bytes` is
         // a valid out pointer.
         let ok = unsafe {
-            GetOverlappedResultEx(
-                self.handle,
-                &raw const *self.overlapped,
-                &raw mut bytes,
-                STOP_CHECK_MS,
-                0,
-            )
+            GetOverlappedResult(self.handle, &raw const *self.overlapped, &raw mut bytes, 0)
         };
         if ok != 0 {
             self.pending = false;
@@ -166,7 +167,7 @@ impl Watched {
         }
         let error = io::Error::last_os_error().raw_os_error();
         match error.and_then(|code| u32::try_from(code).ok()) {
-            Some(WAIT_TIMEOUT) => Completed::Not,
+            Some(ERROR_IO_INCOMPLETE) => Completed::Not,
             Some(ERROR_NOTIFY_ENUM_DIR) => {
                 self.pending = false;
                 Completed::Changes

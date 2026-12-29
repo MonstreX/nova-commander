@@ -15,7 +15,6 @@ use super::line_edit;
 use super::line_input::LineInput;
 use crate::jobs::tasks::TaskId;
 use crate::jobs::transfer::Reply;
-use crate::terminal::Shell;
 use crate::vfs::VfsPath;
 
 /// What happens when a confirmation dialog's first buttons are pressed.
@@ -92,8 +91,6 @@ pub enum ConfirmAction {
     MakeDirFailed(Box<super::make_dir_failed::Failure>),
     /// Del in a history menu: the first button takes out what is not locked.
     ClearHistory(crate::settings::history::List),
-    /// Del in the user's shells: the first button removes the one at this place.
-    RemoveUserShell(usize),
     /// Ins in the user menu: a command (first button) or a menu.
     InsertMenuItem,
     /// Del in the user menu: the first button takes the item out.
@@ -130,7 +127,6 @@ pub enum InputAction {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ListAction {
-    Shell(Vec<Shell>),
     /// Options > Themes: moving over a theme shows it, Enter keeps it.
     Theme,
     /// Options > Languages: the interface's (then the help's menu) and the help's, each line's name.
@@ -138,8 +134,6 @@ pub enum ListAction {
     HelpLanguage(Vec<String>),
     /// F12: the panels (`None`) and the tasks; Del removes an ended task.
     Screens(Vec<super::screens::ScreenEntry>),
-    /// The user's shells: Ins adds (a button past the end), F4 changes, Del removes (a button).
-    UserShells,
     /// Options > Plugins (P6.0e): each line's plugin and how it is; Enter or Space loads or unloads it,
     /// Ctrl+R starts it anew.
     Plugins(Vec<PluginRow>),
@@ -346,8 +340,6 @@ pub enum FormAction {
     AnswerAttributes { task: TaskId },
     /// A page of the Options menu.
     Options(super::OptionsPage),
-    /// One of the user's shells: the one at this place, or a new one.
-    UserShell(Option<usize>),
     /// An item of the user menu.
     MenuItem(Box<super::user_menu_edit::ItemEdit>),
     /// The questions of a user menu command (`!?title?init!`).
@@ -490,19 +482,6 @@ pub fn handle_key(
             action: ListAction::Screens(_),
             ..
         } if key.code == KeyCode::Delete => DialogOutcome::Button(*cursor),
-        Dialog::List {
-            items,
-            cursor,
-            action: ListAction::UserShells,
-            ..
-        } if matches!(key.code, KeyCode::Insert | KeyCode::Delete | KeyCode::F(4)) => {
-            match key.code {
-                KeyCode::Insert => DialogOutcome::Button(items.len()),
-                _ if items.is_empty() => DialogOutcome::Stay,
-                KeyCode::Delete => DialogOutcome::Button(*cursor),
-                _ => DialogOutcome::Choose(*cursor),
-            }
-        }
         Dialog::List {
             items,
             cursor,

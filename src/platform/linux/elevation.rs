@@ -47,9 +47,14 @@ fn password_asker() -> Option<Arc<PasswordAsker>> {
     ASKER.lock().unwrap_or_else(PoisonError::into_inner).clone()
 }
 
+/// Whether this process has the administrator's rights.
+pub fn is_administrator() -> bool {
+    rustix::process::geteuid().is_root()
+}
+
 /// Whether a helper could do more than this process: not root already, `sudo` there. Never in a test.
 pub fn can_elevate() -> bool {
-    !cfg!(test) && !rustix::process::geteuid().is_root() && sudo_program().is_some()
+    !cfg!(test) && !is_administrator() && sudo_program().is_some()
 }
 
 /// `sudo` from `PATH`, only a root-owned setuid one: a program of the user's first on `PATH` would

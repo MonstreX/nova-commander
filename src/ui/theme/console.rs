@@ -112,6 +112,11 @@ impl ConsolePalette {
         }
     }
 
+    /// The console's whole table under this theme: `own` where the theme says nothing.
+    pub fn table(&self, own: &ConsoleTable) -> ConsoleTable {
+        std::array::from_fn(|index| self.0[index].unwrap_or(own[index]))
+    }
+
     /// What to send to the console: its own colours first, so that a colour the previous theme gave
     /// and this one does not goes back; then an `OSC 4` per colour.
     pub fn sequence(&self, own: Option<&ConsoleTable>) -> String {

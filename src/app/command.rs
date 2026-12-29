@@ -31,7 +31,6 @@ impl Side {
 pub enum Command {
     Help,
     SaveSetup,
-    ChooseShell,
     ChooseTheme,
     /// Options > Languages: the interface's language, then the help's (ADR-0033).
     Languages,
@@ -122,8 +121,6 @@ pub enum Command {
     TogglePanels,
     /// Commands > Compare folders (FAR's `CompareDir`): no key of its own, as in FAR.
     CompareFolders,
-    /// Alt+Shift+T: the guest shell (ADR-0006).
-    ToggleGuestShell,
     PanelsShorter,
     PanelsTaller,
     /// Ctrl+Left: the split moves left.

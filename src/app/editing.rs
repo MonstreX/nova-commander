@@ -186,7 +186,7 @@ impl EditorScreen {
 
     /// F8's label: the code page it would switch to (FAR's `F8CP::NextCPname`).
     pub fn next_page_label(&self) -> &'static str {
-        super::code_page_menu::next_f8_label(self.text.page_number())
+        self.text.f8.label(self.text.page_number())
     }
 
     pub fn handle_key(&mut self, key: KeyEvent) -> EditorAction {

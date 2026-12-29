@@ -1,7 +1,6 @@
-//! The command line and FAR's user screen (ADR-0006): Enter runs the line as a process of its own in
-//! the active panel's folder; `cd`, a drive and `set` are carried out by the program and only shown.
-//! While a command runs its output fills the console and every key goes to it; when it ends the
-//! panels come back and are re-read.
+//! FAR's user screen (ADR-0006, ADR-0044): what is run on it and what is started beside it (the typed line
+//! itself is `typed_line`'s). While a command runs its output fills the console and every key goes to it;
+//! when it ends the panels come back and are re-read.
 
 use crate::lang::msg;
 use crate::platform::files::AsText as _;
@@ -13,7 +12,7 @@ use super::terminal_keys;
 use super::{App, MainView};
 use crate::platform;
 use crate::platform::process::{ExecuteFailure, ProgramStart};
-use crate::terminal::{self, Builtin, StartMode, UserScreen};
+use crate::terminal::{self, Order, StartMode, UserScreen};
 use ratatui::crossterm::event::KeyEvent;
 
 impl App {
@@ -25,10 +24,38 @@ impl App {
     /// FAR's version and copyright at the start (`ShowVersion`): the user screen opened with them, so
     /// Ctrl+O and hidden panels show them above the command line.
     pub fn show_version(&mut self) {
-        if let Some(screen) = self.user_screen() {
-            // Only the screen's own parser takes them: nothing is sent to the console that could fail.
-            let _ = screen.show_text(&super::about::banner());
+        if let Some(screen) = self.user_screen()
+            && let Err(error) = screen.show_text(&super::about::banner())
+        {
+            self.show_error(msg!(UserCommandLine, "Command line").text(), &error);
         }
+    }
+
+    /// Whether the next tick writes to the program's own console: pictures over it go first.
+    pub fn is_console_wanted(&self) -> bool {
+        (self.terminal.user_screen.as_ref()).is_some_and(UserScreen::is_console_wanted)
+    }
+
+    /// Whether the program's own console is a command's now: not to be drawn on, its keys the command's.
+    pub fn is_console_given(&self) -> bool {
+        (self.terminal.user_screen.as_ref()).is_some_and(UserScreen::is_console_given)
+    }
+
+    /// Waits for the command the console was given to, `timeout` at most.
+    pub fn wait_for_command(&mut self, timeout: std::time::Duration) {
+        if let Some(screen) = &mut self.terminal.user_screen {
+            screen.wait(timeout);
+        }
+    }
+
+    /// Whether the program's own console was written to since the last call: all of it is to be drawn.
+    pub fn take_console_written(&mut self) -> bool {
+        (self.terminal.user_screen.as_mut()).is_some_and(UserScreen::take_written)
+    }
+
+    /// The program ends: the user screen is what its console shows (FAR's `CloseConsole`).
+    pub fn close_user_screen(&mut self) -> std::io::Result<()> {
+        (self.terminal.user_screen.as_mut()).map_or(Ok(()), UserScreen::close)
     }
 
     /// The console's title `title` asked for, once.
@@ -53,16 +80,8 @@ impl App {
     }
 
     /// The screens are as large as the console: the panels cover them.
-    pub(super) fn terminal_size(&self) -> (u16, u16) {
+    pub fn terminal_size(&self) -> (u16, u16) {
         (self.layout.height.max(1), self.layout.width.max(1))
-    }
-
-    /// The guest shell leaves the top and the bottom row to the program (`ui::guest_frame`).
-    pub(super) fn guest_size(&self) -> (u16, u16) {
-        (
-            self.layout.height.saturating_sub(2).max(1),
-            self.layout.width.max(1),
-        )
     }
 
     /// The user screen, opened on first need (and again after it failed to open).
@@ -91,18 +110,8 @@ impl App {
 
     pub(super) fn resize_terminal(&mut self) {
         let (rows, cols) = self.terminal_size();
-        let (guest_rows, guest_cols) = self.guest_size();
-        let results = [
-            self.terminal
-                .user_screen
-                .as_mut()
-                .map(|screen| screen.resize(rows, cols)),
-            self.terminal
-                .guest
-                .as_mut()
-                .map(|guest| guest.resize(guest_rows, guest_cols)),
-        ];
-        if let Some(error) = results.into_iter().flatten().find_map(Result::err) {
+        let screen = self.terminal.user_screen.as_mut();
+        if let Some(Err(error)) = screen.map(|screen| screen.resize(rows, cols)) {
             self.show_error(msg!(UserTerminal, "Terminal").text(), &error);
         }
         self.resize_detached();
@@ -117,6 +126,7 @@ impl App {
         let pumped = screen.pump();
         let running = screen.has_command();
         let folder = screen.take_folder();
+        let left = screen.take_left();
         let mut changed = match pumped {
             Ok(received) => received,
             Err(error) => {
@@ -126,6 +136,10 @@ impl App {
         };
         if let Some(folder) = folder {
             changed |= self.follow_shell_folder(&folder);
+        }
+        if left {
+            // A user menu item's next line would not follow the command it waited for.
+            self.stop_menu_run();
         }
         if self.layout.main_view == MainView::CommandOutput && !running {
             self.layout.main_view = MainView::Panels;
@@ -158,10 +172,6 @@ impl App {
     /// FAR's message after `Execute` failed.
     pub(super) fn show_run_failure(&mut self, line: &str, failure: ExecuteFailure) {
         let (title, lines) = match failure {
-            ExecuteFailure::FolderRefused => (
-                msg!(UserCommandLine, "Command line").text(),
-                vec![platform::process::INTERPRETER_FOLDER_REFUSAL.to_string()],
-            ),
             ExecuteFailure::CannotExecute {
                 interpreter: false,
                 error,
@@ -189,118 +199,24 @@ impl App {
         self.show_dialog(Dialog::error(title, lines).with_topic(Topic::ErrCannotExecute));
     }
 
-    /// Enter on the command line (FAR's `CommandLine::ExecString`). An empty line only shows the
-    /// prompt, as FAR scrolls the user screen.
-    pub(super) fn run_command_line(&mut self) {
-        let text = self.command_line.take();
-        let line = text.trim();
-        let dir = self.active_folder();
-        if line.is_empty() {
-            self.show_in_user_screen(&dir, "");
-            return;
-        }
-        self.push_history(line);
-        // FAR's `ProcessCommandLine`, before the system's own commands (`ProcessOSCommands`).
-        if self.plugin_command_line(line, &dir) {
-            return;
-        }
-        #[cfg(test)]
-        self.terminal.environment.note_ran(line);
-        match terminal::parse_builtin(line) {
-            Some(builtin) => self.carry_out(builtin, &dir, line),
-            None => self.run_in_user_screen(&dir, line),
-        }
-    }
-
-    /// A command the program carries out itself (FAR's `ProcessOSCommands`); only its line is shown.
-    pub(super) fn carry_out(&mut self, builtin: Builtin, dir: &Path, line: &str) {
-        if let Builtin::Exit(code) = builtin {
-            // FAR ends at once; running tasks are not dropped without a word.
-            if self.tasks.active() > 0 || self.detached_running() > 0 {
-                self.ask_quit();
-                self.terminal.environment.ask_exit_code(code);
-            } else {
-                self.terminal.environment.set_exit_code(code);
-                self.finish_quit();
-            }
-            return;
-        }
-        self.show_in_user_screen(dir, line);
-        match builtin {
-            Builtin::ChangeDir(target) => {
-                self.change_folder(&target);
-            }
-            Builtin::SetVariable { name, value } => self.terminal.environment.set(&name, &value),
-            Builtin::PushDir(target) => {
-                let current = self.command_panel().path.to_string();
-                let pushed = match target {
-                    None => Some(current),
-                    // A folder read in the background is remembered once it is entered.
-                    Some(target) if self.change_folder(&target) => {
-                        let side = self.command_side().index();
-                        self.panels[side].push_when_entered(current)
-                    }
-                    Some(_) => None,
-                };
-                if let Some(folder) = pushed {
-                    self.terminal.environment.push_dir(&folder);
-                }
-            }
-            Builtin::PopDir => {
-                if let Some(folder) = self.terminal.environment.pop_dir() {
-                    self.change_folder(&folder);
-                }
-            }
-            Builtin::ClearDirs => self.terminal.environment.clear_dirs(),
-            Builtin::SetTitle(title) => self.terminal.environment.set_title(title),
-            Builtin::Exit(_) => {}
-        }
-    }
-
-    /// FAR's `IntChDir`, on the panel commands act on; false when it failed.
-    fn change_folder(&mut self, target: &str) -> bool {
-        if let Some(root) = crate::platform::files::paths::bare_drive_root(target) {
-            self.change_to_drive(&root.text());
-            return true;
-        }
-        let panel = &mut self.panels[self.command_side().index()];
-        let path = super::typed_local::resolve_typed(&panel.path, target.trim().trim_matches('"'));
-        match panel.change_dir(&path, None) {
-            Ok(_) => true,
-            Err(error) => {
-                self.show_error(
-                    msg!(DriveChangeDirectory, "Change directory").text(),
-                    &error,
-                );
-                false
-            }
-        }
-    }
-
-    /// Shows the prompt line with `line` without running anything (FAR echoes its own commands).
-    pub(super) fn show_in_user_screen(&mut self, dir: &Path, line: &str) {
-        let Some(screen) = self.user_screen() else {
-            return;
-        };
-        if let Err(error) = screen.show(dir, line) {
-            self.show_error(msg!(UserCommandLine, "Command line").text(), &error);
-        }
-    }
-
-    /// Runs `line` in `dir`; its output is shown until it ends.
-    pub(super) fn run_in_user_screen(&mut self, dir: &Path, line: &str) {
-        let _ = self.started_in_user_screen(dir, line);
-    }
-
-    /// As [`Self::run_in_user_screen`]: whether it started.
-    pub(super) fn started_in_user_screen(&mut self, dir: &Path, line: &str) -> bool {
+    /// `order` for the user screen; what it runs is shown until it ends. Whether it was taken.
+    pub(super) fn give_order(&mut self, mut order: Order) -> bool {
+        // The command line's own prompt, a plugin's panel's folder in it too; another folder's as such.
+        order.prompt = Some(if order.dir == self.active_folder() {
+            self.prompt()
+        } else {
+            self.prompt_of(&crate::platform::files::path_text(&order.dir))
+        });
         let environment = self.terminal.environment.clone();
+        let runs = order.command().is_some();
         let Some(screen) = self.user_screen() else {
             return false;
         };
-        match screen.run(dir, line, &environment) {
+        match screen.give(order, &environment) {
             Ok(()) => {
-                self.layout.main_view = MainView::CommandOutput;
+                if runs {
+                    self.layout.main_view = MainView::CommandOutput;
+                }
                 true
             }
             Err(error) => {
@@ -308,6 +224,16 @@ impl App {
                 false
             }
         }
+    }
+
+    /// Shows the prompt line with `line` without running anything (FAR echoes its own commands).
+    pub(super) fn show_in_user_screen(&mut self, dir: &Path, line: &str) {
+        self.give_order(Order::shown(dir, line));
+    }
+
+    /// Runs `line` in `dir`; its output is shown until it ends.
+    pub(super) fn run_in_user_screen(&mut self, dir: &Path, line: &str) {
+        self.give_order(Order::line(dir, line));
     }
 
     /// Shift+Enter (FAR): the command line, or with an empty line the program under the cursor, runs
@@ -319,7 +245,7 @@ impl App {
             ..StartMode::default()
         };
         if let Some(line) = self.take_typed_line() {
-            return self.start_detached(line, mode);
+            return self.start_typed(&line, mode);
         }
         // FAR: Shift+Enter on ".." opens the current folder, not the parent.
         let panel = self.active_panel();
@@ -341,7 +267,7 @@ impl App {
     /// rights; Windows asks, and the program does not wait.
     pub(super) fn run_as_administrator(&mut self) {
         if let Some((line, mode)) = self.administrator_line() {
-            return self.start_detached(line, mode);
+            return self.start_typed(&line, mode);
         }
         self.classify_current(|app, path, program| {
             let (line, mode) = administrator_file(&path, program);
@@ -366,24 +292,42 @@ impl App {
         Some(typed)
     }
 
-    /// Starts `line` beside the UI: looking for the program is disk work, and only a failure comes back.
-    fn start_detached(&mut self, line: String, mode: StartMode) {
+    /// A typed line started beside the program, read as Enter's is.
+    fn start_typed(&mut self, line: &str, mode: StartMode) {
         let dir = self.active_folder();
+        self.with_typed_line(line, dir, move |app, dir, typed| {
+            let Some(command) = typed.command.clone() else {
+                return app.give_order(Order::typed(dir, typed));
+            };
+            app.start_shown(dir.to_path_buf(), command, typed.shown.as_deref(), mode);
+            true
+        });
+    }
+
+    fn start_detached(&mut self, line: String, mode: StartMode) {
+        let shown = terminal::shown_line(&line, mode);
+        self.start_shown(self.active_folder(), line, Some(&shown), mode);
+    }
+
+    /// Starts `line` beside the UI: looking for the program is disk work, and only a failure comes back.
+    /// The user screen shows it as `shown`, as FAR's.
+    fn start_shown(
+        &mut self,
+        dir: std::path::PathBuf,
+        line: String,
+        shown: Option<&str>,
+        mode: StartMode,
+    ) {
+        if let Some(shown) = shown {
+            self.show_in_user_screen(&dir, shown);
+        }
         let environment = self.terminal.environment.clone();
         self.wait_for(Vec::new(), move || {
-            let ended = terminal::detached_runner(&dir, &line, mode, &environment)
-                .and_then(|mut runner| runner.status());
-            Box::new(move |app: &mut App| match ended {
-                Ok(status) => {
-                    let code = status.code().map_or(0, i32::cast_unsigned);
-                    if let Some(failure) = terminal::runner_failure(code) {
-                        app.show_run_failure(&line, failure);
-                    }
+            let started = terminal::start_beside(&dir, &line, mode, &environment);
+            Box::new(move |app: &mut App| {
+                if let Err(failure) = started {
+                    app.show_run_failure(&line, failure);
                 }
-                Err(error) => app.show_error(
-                    msg!(UserRunInANewWindow, "Run in a new window").text(),
-                    &error,
-                ),
             })
         });
         self.label_waiting(msg!(UserStartingTheProgram, "Starting the program…").text());
@@ -456,7 +400,9 @@ impl App {
     fn open_classified(&mut self, path: std::path::PathBuf, program: Option<ProgramStart>) {
         let dir = self.active_folder();
         match program {
-            Some(ProgramStart::File) => self.run_file_in_user_screen(&dir, &path),
+            Some(ProgramStart::File) => {
+                self.give_order(Order::file(&dir, &path));
+            }
             Some(ProgramStart::Line(line)) => self.run_in_user_screen(&dir, &line),
             None => self.open_by_system(path, msg!(UserOpen, "Open").text()),
         }
@@ -471,17 +417,6 @@ impl App {
         }
         if !self.open_by_association(super::associations::AssocMode::AltExecute) {
             self.open_file_by_plugins(true);
-        }
-    }
-
-    fn run_file_in_user_screen(&mut self, dir: &Path, path: &Path) {
-        let environment = self.terminal.environment.clone();
-        let Some(screen) = self.user_screen() else {
-            return;
-        };
-        match screen.run_file(dir, path, &environment) {
-            Ok(()) => self.layout.main_view = MainView::CommandOutput,
-            Err(error) => self.show_error(msg!(UserCommandLine, "Command line").text(), &error),
         }
     }
 }

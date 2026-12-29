@@ -95,6 +95,8 @@ pub struct MouseState {
     pub drag_text: Option<DragText>,
     /// The menu or list in front on the last draw.
     pub menu: Option<MenuArea>,
+    /// The first item shown of the menu bar's open menu (FAR's `TopPos`).
+    pub bar_top: std::cell::Cell<usize>,
     /// The dialog in front on the last draw.
     pub dialog: Option<DialogArea>,
     /// A dialog button the left button went down on.

@@ -213,7 +213,7 @@ pub(crate) fn child(opened: &Opened, folder: usize, name: &str) -> Option<usize>
 /// the archive's folder either way (arclite's `need_close_panel`, `Far::close_panel` of its own panel:
 /// the one the call is for, wherever the cursor went meanwhile).
 pub fn delete_archive(host: Host, archive: &Path) {
-    let _ = std::fs::remove_file(archive);
+    let _ = nc_plugin_sdk::system::remove_file(archive);
     let folder = archive.parent().map(|parent| parent.display().to_string());
     let own = [Which::Left, Which::Right]
         .into_iter()

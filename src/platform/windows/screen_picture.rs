@@ -25,9 +25,7 @@ use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::SystemServices::{
     MK_CONTROL, MK_LBUTTON, MK_MBUTTON, MK_RBUTTON, MK_SHIFT,
 };
-use windows_sys::Win32::UI::HiDpi::{
-    DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetThreadDpiAwarenessContext,
-};
+use windows_sys::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_MENU};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DispatchMessageW, GA_ROOTOWNER, GetAncestor, GetClientRect,
@@ -39,6 +37,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 
+use super::newer::set_thread_dpi_awareness;
 use super::picture_window::stretch;
 
 /// The window's message: show what [`SHOWN`] holds, or hide.
@@ -85,13 +84,13 @@ fn front_window() -> HWND {
 fn monitor_of(window: HWND) -> Option<RECT> {
     // SAFETY: plain calls and a plain structure the call fills; the thread's awareness put back.
     unsafe {
-        let before = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        let before = set_thread_dpi_awareness(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         let monitor = MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
         let mut info: MONITORINFO = std::mem::zeroed();
         info.cbSize = u32::try_from(std::mem::size_of::<MONITORINFO>()).unwrap_or(0);
         let read = !monitor.is_null() && GetMonitorInfoW(monitor, &raw mut info) != 0;
         if !before.is_null() {
-            SetThreadDpiAwarenessContext(before);
+            set_thread_dpi_awareness(before);
         }
         read.then_some(info.rcMonitor)
     }
@@ -166,7 +165,7 @@ fn run(reply: &Sender<usize>) {
     // SAFETY: none of the calls keeps a pointer past its return but the class's name, alive here
     // for the thread's life; the window procedure is a plain function.
     let window = unsafe {
-        SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        set_thread_dpi_awareness(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         let instance = GetModuleHandleW(std::ptr::null());
         let mut info: WNDCLASSEXW = std::mem::zeroed();
         info.cbSize = u32::try_from(std::mem::size_of::<WNDCLASSEXW>()).unwrap_or(0);

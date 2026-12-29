@@ -52,6 +52,7 @@ pub struct FileText {
     detection: (bool, u32),
     /// FAR's `m_Wrap` and `m_WordWrap`, kept for the view to come.
     wrap: (bool, bool),
+    f8: super::code_page_menu::F8Round,
     /// When it was opened: past [`QUICK`](super::held::QUICK) unread, the screen says it reads.
     opened: std::time::Instant,
 }
@@ -73,6 +74,7 @@ impl FileText {
             layout: crate::editor::view::Layout::default(),
             detection: (true, platform::locale::DEFAULT_CODE_PAGE),
             wrap: (true, false),
+            f8: super::code_page_menu::F8Round::default(),
             opened: std::time::Instant::now(),
         }
     }
@@ -127,16 +129,17 @@ impl FileText {
 
     /// The label of F8: the code page it would switch to (FAR's `F8CP::NextCPname`).
     pub fn next_code_page(&self) -> &'static str {
-        super::code_page_menu::next_f8_label(self.page_number())
+        self.f8.label(self.page_number())
     }
 
-    /// FAR's F8 (`F8CP::NextCP` with its default order): the next code page of the system's round
-    /// (Windows' ANSI and OEM, far2l's UTF-8 first); the screen from its line's start.
+    /// FAR's F8 (`F8CP::NextCP`): the next code page of the system's round (ANSI, OEM and UTF-8 on
+    /// Windows, far2l's UTF-8 first), then the one F8 left; the screen from its line's start.
     pub fn switch_code_page(&mut self) {
-        let next = super::code_page_menu::next_f8_page(self.page_number());
+        let now = self.page_number();
         let Some(view) = self.view.as_mut().filter(|view| view.encoding().is_some()) else {
             return;
         };
+        let next = self.f8.press(now);
         view.change_encoding(encoding_of_page(next));
         // Told by hand: never told again as the file grows.
         self.tentative = false;

@@ -432,19 +432,15 @@ fn what_a_history_has_no_use_for_closes_the_menu_only() {
 #[test]
 fn shift_enter_runs_the_command_in_a_new_window() {
     let (temp, mut app) = app();
-    // A folder cmd cannot stand in: the start is refused before any window opens.
-    let verbatim = format!(r"\\?\{}", temp.path().display());
-    app.panels[0].path = VfsPath::local(verbatim);
+    // A folder that is gone: the start is refused before any window opens.
+    app.panels[0].path = VfsPath::local(temp.path().join("gone"));
     commands(&mut app, &["echo x"]);
     app.execute(Command::History(List::Commands));
     key(&mut app, KeyCode::Enter, KeyModifiers::SHIFT);
     let Some(Overlay::Dialog(Dialog::Message { lines, .. })) = &app.overlay else {
         panic!("not started in a new window");
     };
-    assert_eq!(
-        lines,
-        &[crate::platform::process::INTERPRETER_FOLDER_REFUSAL.to_string()]
-    );
+    assert_eq!(lines[..2], ["Cannot execute", "echo x"]);
 }
 
 #[test]

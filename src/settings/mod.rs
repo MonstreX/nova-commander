@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::vfs::local::ops;
 
 mod code_pages;
+mod command_line;
 pub mod confirmations;
 mod defaults;
 mod dialogs;
@@ -26,13 +27,13 @@ mod panel_modes;
 mod panels;
 mod plugins;
 pub mod positions;
-mod shells;
 mod syntax_types;
 mod tree;
 pub mod user_menu;
 mod viewer;
 
 pub use code_pages::CodePageSettings;
+pub use command_line::CommandLineSettings;
 pub use dialogs::DialogSwitches;
 pub use editor::EditorSettings;
 pub use find::FindSettings;
@@ -43,7 +44,6 @@ pub use location_menu::{DriveLink, LocationMenuSettings, favorites_path};
 pub use panel_modes::{PanelMode, PanelModes};
 pub use panels::{PanelLayout, PanelSwitches};
 pub use plugins::{plugin_enabled, plugin_logs_dir};
-pub use shells::UserShell;
 pub use syntax_types::SyntaxTypeSettings;
 pub use tree::{TreeOptions, tree_cache_dir};
 pub use viewer::ViewerSettings;
@@ -175,12 +175,6 @@ pub const FIND_COLUMN_WIDTHS: &str = "0,0,0";
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
-    /// cmd | powershell | pwsh | wsl | gitbash | `user:` and the name of one of `terminal.userShells`.
-    #[serde(rename = "terminal.shell")]
-    pub shell: String,
-    /// The user's own shells for the guest (Options > Command line settings > Shells).
-    #[serde(rename = "terminal.userShells")]
-    pub user_shells: Vec<UserShell>,
     /// FAR's file associations (Commands > File associations), in their order.
     #[serde(rename = "files.associations")]
     pub associations: Vec<Association>,
@@ -301,6 +295,9 @@ pub struct Settings {
     /// What the panels show besides their entries (FAR's Panel settings, `settings::panels`).
     #[serde(flatten)]
     pub panel_layout: PanelLayout,
+    /// FAR's Command line settings (`settings::command_line`).
+    #[serde(flatten)]
+    pub command_line: CommandLineSettings,
     /// The dialogs' edit histories, the menus' scroll bar (`settings::dialogs`).
     #[serde(flatten)]
     pub dialog_switches: DialogSwitches,
@@ -522,7 +519,7 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let good = temp.path().join("good.json");
         let settings = Settings {
-            shell: "pwsh".to_string(),
+            theme: "own".to_string(),
             ..Settings::default()
         };
         assert!(save_unless_broken(&good, &settings, true).unwrap());
@@ -547,7 +544,7 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join(SETTINGS_DIR).join(SETTINGS_FILE);
         let settings = Settings {
-            shell: "pwsh".to_string(),
+            theme: "own".to_string(),
             height_decrement: 9,
             left_path: "C:\\Users".to_string(),
             ..Settings::default()
@@ -557,7 +554,7 @@ mod tests {
 
         assert_eq!(load(&path).unwrap(), settings);
         let text = fs::read_to_string(&path).unwrap();
-        assert!(text.contains("\"terminal.shell\": \"pwsh\""));
+        assert!(text.contains("\"screen.theme\": \"own\""));
     }
 
     #[test]
@@ -573,7 +570,7 @@ mod tests {
         let settings = load(&path).unwrap();
 
         assert_eq!(settings.height_decrement, 3);
-        assert_eq!(settings.shell, "cmd");
+        assert_eq!(settings.theme, "far");
     }
 
     #[test]

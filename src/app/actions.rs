@@ -8,7 +8,6 @@ use super::viewer::Viewer;
 use super::{App, Overlay, Panel, Screen, Side, ViewMode};
 use crate::lang::msg;
 use crate::settings::history::Kind;
-use crate::terminal;
 
 impl App {
     /// Ctrl+0..9 and the menus' view modes (FAR's `ChangePanelToFilled`): a view of files is a files
@@ -41,7 +40,6 @@ impl App {
         match command {
             Command::Help => self.open_help(&self.panels_help()),
             Command::SaveSetup => self.show_dialog(save_setup_question()),
-            Command::ChooseShell => self.choose_shell(),
             Command::UserMenu => self.open_user_menu(),
             Command::EditUserMenu => self.ask_user_menu_type(),
             Command::FileAssociations => self.open_associations(),
@@ -90,7 +88,6 @@ impl App {
             Command::SwapPanels => self.swap_panels(),
             Command::TogglePanels => self.toggle_panels(),
             Command::CompareFolders => self.compare_folders(),
-            Command::ToggleGuestShell => self.toggle_guest(),
             Command::PanelsShorter => self.change_height_decrement(1),
             Command::PanelsTaller => self.change_height_decrement(-1),
             Command::SplitLeft => self.change_width_decrement(1),
@@ -234,20 +231,6 @@ impl App {
                 },
                 DialogOutcome::Button(index),
             ) => self.restart_listed_plugin(&names, index),
-            (
-                Dialog::List {
-                    action: ListAction::UserShells,
-                    items,
-                    ..
-                },
-                DialogOutcome::Button(index),
-            ) => {
-                if index == items.len() {
-                    self.edit_user_shell(index);
-                } else {
-                    self.ask_remove_user_shell(index);
-                }
-            }
             (Dialog::Form { mut form, action }, DialogOutcome::Button(index)) => {
                 let closes = self.closes_for_good(&action, &form, index);
                 self.keep_form_histories(&mut form, closes);
@@ -276,7 +259,6 @@ impl App {
             (ConfirmAction::KillTask(pid), 0) => self.kill_task(pid),
             (ConfirmAction::EndProcess(pid, signal), 0) => self.end_process(pid, signal),
             (ConfirmAction::ClearHistory(list), 0) => self.clear_history(list),
-            (ConfirmAction::RemoveUserShell(index), 0) => self.remove_user_shell(index),
             (ConfirmAction::RemoveAssociation(at), 0) => self.remove_association(at),
             (ConfirmAction::RemoveMaskGroup(at), 0) => self.remove_mask_group(at),
             (ConfirmAction::RemoveFilter(at), 0) => self.remove_filter(at),
@@ -406,14 +388,7 @@ impl App {
 
     fn finish_list(&mut self, action: ListAction, items: &[String], index: usize) {
         match action {
-            ListAction::Shell(shells) => {
-                if let Some(shell) = shells.get(index) {
-                    self.choose_guest_shell(shell.clone());
-                }
-            }
             ListAction::Screens(ids) => self.choose_screen(&ids, index),
-
-            ListAction::UserShells => self.edit_user_shell(index),
             ListAction::Plugins(names) => self.toggle_listed_plugin(&names, index),
             ListAction::Association(commands, mode, target) => {
                 if let Some(command) = commands.get(index) {
@@ -428,25 +403,6 @@ impl App {
             ListAction::Language(names) => self.finish_language(&names, index),
             ListAction::HelpLanguage(names) => self.finish_help_language(&names, index),
         }
-    }
-
-    fn choose_shell(&mut self) {
-        let shells = terminal::available_shells(&self.terminal.user_shells);
-        let items = shells
-            .iter()
-            .map(|shell| shell.title().to_string())
-            .collect();
-        let cursor = shells
-            .iter()
-            .position(|shell| shell.id() == self.terminal.shell.id())
-            .unwrap_or(0);
-        self.show_dialog(Dialog::List {
-            title: msg!(TrShell, "Shell").to_string(),
-            items,
-            cursor,
-            top: Default::default(),
-            action: ListAction::Shell(shells),
-        });
     }
 
     pub(super) fn current_file(&self) -> Option<std::path::PathBuf> {

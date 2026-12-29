@@ -20,11 +20,25 @@ pub struct SetTimes {
 /// past `MAX_PATH` takes them as std opens it.
 #[cfg(windows)]
 pub fn set_attributes(path: &Path, attributes: u32) -> io::Result<()> {
+    set_attributes_of(&open_for_times(path, 0)?, attributes)
+}
+
+/// [`set_attributes`] of `path` itself: a link's own, not those of what it leads to.
+#[cfg(windows)]
+pub(super) fn set_own_attributes(path: &Path, attributes: u32) -> io::Result<()> {
+    use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT;
+    set_attributes_of(
+        &open_for_times(path, FILE_FLAG_OPEN_REPARSE_POINT)?,
+        attributes,
+    )
+}
+
+#[cfg(windows)]
+fn set_attributes_of(file: &std::fs::File, attributes: u32) -> io::Result<()> {
     use std::os::windows::io::AsRawHandle;
     use windows_sys::Win32::Storage::FileSystem::{
         FILE_ATTRIBUTE_NORMAL, FILE_BASIC_INFO, FileBasicInfo, SetFileInformationByHandle,
     };
-    let file = open_for_times(path)?;
     let info = FILE_BASIC_INFO {
         CreationTime: 0,
         LastAccessTime: 0,
@@ -176,11 +190,12 @@ pub fn set_times(path: &Path, times: SetTimes) -> io::Result<()> {
         use std::os::windows::fs::FileTimesExt;
         set = set.set_created(created);
     }
-    open_for_times(path)?.set_times(set)
+    open_for_times(path, 0)?.set_times(set)
 }
 
+/// `path` opened for its attributes and times, with `flags` besides the folders' own.
 #[cfg(windows)]
-fn open_for_times(path: &Path) -> io::Result<std::fs::File> {
+fn open_for_times(path: &Path, flags: u32) -> io::Result<std::fs::File> {
     use std::os::windows::fs::OpenOptionsExt;
     use windows_sys::Win32::Storage::FileSystem::{
         FILE_FLAG_BACKUP_SEMANTICS, FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_WRITE_ATTRIBUTES,
@@ -188,12 +203,12 @@ fn open_for_times(path: &Path) -> io::Result<std::fs::File> {
     OpenOptions::new()
         .access_mode(FILE_WRITE_ATTRIBUTES)
         .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
-        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | flags)
         .open(path)
 }
 
 #[cfg(not(windows))]
-fn open_for_times(path: &Path) -> io::Result<std::fs::File> {
+fn open_for_times(path: &Path, _flags: u32) -> io::Result<std::fs::File> {
     OpenOptions::new().read(true).open(path)
 }
 

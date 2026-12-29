@@ -77,7 +77,6 @@ impl App {
             | FormAction::PluginHotkey(_)
             | FormAction::LocationHotkey { .. }
             | FormAction::PluginInfo(..)) => self.finish_plugin_forms(action, form, button),
-            FormAction::UserShell(place) => self.finish_user_shell(form, button, place),
             FormAction::MenuItem(edit) => self.finish_menu_item(form, button, *edit),
             FormAction::MenuInput(expanded) => self.finish_menu_input(form, button, &expanded),
             FormAction::Association { at, insert } => {

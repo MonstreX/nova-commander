@@ -18,10 +18,14 @@ pub enum Builtin {
     SetTitle(String),
     /// `exit [code]`: the program ends.
     Exit(i32),
+    /// `cls`: the user screen emptied.
+    ClearScreen,
+    /// `set`, `set NAME`: the variables that begin so.
+    ShowVariables(String),
 }
 
-/// Recognises a built-in command line; everything else (including `cd` alone, `set` alone, `set /a`,
-/// `set /p` and `/?`) goes to the command interpreter.
+/// Recognises a built-in command line; everything else (including `cd` alone, `set /a`, `set /p`, `set`
+/// written to a file or a pipe, and `/?`) goes to the command interpreter.
 pub fn parse(line: &str) -> Option<Builtin> {
     if crate::platform::process::COMMANDS_IN_SHELL {
         parse_in_shell(line.trim())
@@ -64,11 +68,13 @@ fn parse_far_command(line: &str) -> Option<Builtin> {
         "CLRD" => Some(Builtin::ClearDirs),
         "TITLE" => Some(Builtin::SetTitle(arguments.to_string())),
         "EXIT" => Some(Builtin::Exit(arguments.parse().unwrap_or(0))),
+        // With anything after it the line is more than `cls`: `cls & dir`.
+        "CLS" => arguments.is_empty().then_some(Builtin::ClearScreen),
         _ => None,
     }
 }
 
-/// `chcp <number>`: the code page the runner sets itself (FAR's `ProcessOSCommands`); `chcp` alone and
+/// `chcp <number>`: the code page the program sets itself (FAR's `ProcessOSCommands`); `chcp` alone and
 /// anything else is the interpreter's.
 pub fn code_page(line: &str) -> Option<u32> {
     let (command, arguments) = line.trim().split_once(' ')?;
@@ -98,9 +104,10 @@ fn parse_change_dir(line: &str) -> Option<Builtin> {
     (!rest.is_empty()).then(|| Builtin::ChangeDir(rest.to_string()))
 }
 
-/// FAR: `SET [variable=[value]]`; showing variables, `/a` and `/p` are left to the interpreter.
+/// FAR: `SET [variable=[value]]` and `SET [start of names]`; `/a`, `/p`, and what is shown into a file or
+/// a pipe are left to the interpreter.
 fn parse_set(line: &str) -> Option<Builtin> {
-    let (command, arguments) = line.split_once(' ')?;
+    let (command, arguments) = line.split_once(' ').unwrap_or((line, ""));
     if !command.eq_ignore_ascii_case("set") {
         return None;
     }
@@ -111,11 +118,15 @@ fn parse_set(line: &str) -> Option<Builtin> {
     {
         return None;
     }
-    let (name, value) = unquote(arguments).split_once('=')?;
-    (!name.is_empty()).then(|| Builtin::SetVariable {
-        name: name.to_string(),
-        value: value.to_string(),
-    })
+    let arguments = unquote(arguments);
+    match arguments.split_once('=') {
+        Some((name, value)) if !name.is_empty() => Some(Builtin::SetVariable {
+            name: name.to_string(),
+            value: value.to_string(),
+        }),
+        _ if arguments.contains(['|', '>']) => None,
+        _ => Some(Builtin::ShowVariables(arguments.to_string())),
+    }
 }
 
 /// cmd's (and FAR's) `set "NAME=value" ...`: from after the first quote to the last one.
@@ -249,11 +260,31 @@ mod tests {
     }
 
     #[test]
-    fn leaves_showing_and_switches_of_set_to_the_interpreter() {
+    fn set_without_a_value_shows_the_variables_that_begin_so() {
+        let shown = |line: &str| match parse(line) {
+            Some(Builtin::ShowVariables(start)) => Some(start),
+            _ => None,
+        };
+        assert_eq!(shown("set").as_deref(), Some(""));
+        assert_eq!(shown("SET Path").as_deref(), Some("Path"));
+        assert_eq!(shown("set =C").as_deref(), Some("=C"));
+        assert_eq!(shown("set | more"), None);
+        assert_eq!(shown("set P > file"), None);
+    }
+
+    #[test]
+    fn cls_alone_is_the_programs() {
+        assert_eq!(parse("cls"), Some(Builtin::ClearScreen));
+        assert_eq!(parse(" CLS "), Some(Builtin::ClearScreen));
+        assert_eq!(parse("cls & dir"), None);
+        assert_eq!(parse("cls /?"), None);
+    }
+
+    #[test]
+    fn leaves_the_switches_of_set_to_the_interpreter() {
         for line in [
-            "set",
-            "set PATH",
-            "set =x",
+            "set | more",
+            "set P > file",
             "set /a X=1+2",
             "set /P X=?",
             "set /?",

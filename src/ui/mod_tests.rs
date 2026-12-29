@@ -280,49 +280,6 @@ fn ctrl_o_hides_the_panels_over_the_user_screen_and_brings_them_back() {
 }
 
 #[test]
-fn the_guest_shell_fills_the_console_between_the_programs_own_rows() {
-    let (_temp, mut app) = app(100, 30);
-    let alt_shift_t = KeyEvent::new(KeyCode::Char('T'), KeyModifiers::ALT | KeyModifiers::SHIFT);
-    app.handle_key(alt_shift_t);
-    assert_eq!(app.layout.main_view, MainView::Guest);
-    let screen = render(&mut app, 100, 30);
-    assert!(!screen.contains("╔"));
-    assert!(!screen.contains("1Help"));
-    let lines: Vec<&str> = screen.lines().collect();
-    let mut terminal = Terminal::new(TestBackend::new(100, 30)).unwrap();
-    terminal.draw(|frame| draw(frame, &mut app)).unwrap();
-    let buffer = terminal.backend().buffer();
-    assert_eq!(
-        buffer[(0, 0)].bg,
-        ratatui::style::Color::Reset,
-        "no colour left of the clock"
-    );
-    assert_eq!(buffer[(99, 0)].bg, theme::clock().bg.unwrap_or_default());
-    assert_eq!(
-        lines[0].trim().len(),
-        5,
-        "only the clock on top: {}",
-        lines[0]
-    );
-    assert_eq!(
-        lines[0].trim_end().chars().nth_back(2),
-        Some(':'),
-        "the clock"
-    );
-    let shell = app.terminal.guest.as_ref().expect("the guest shell runs");
-    assert!(lines[29].contains(shell.shell().title()), "{}", lines[29]);
-    assert!(lines[29].contains("Alt+Shift+T Panels"), "{}", lines[29]);
-    assert_eq!(
-        shell.screen().size().0.get(),
-        28,
-        "two rows are the program's"
-    );
-    app.handle_key(alt_shift_t);
-    assert_eq!(app.layout.main_view, MainView::Panels);
-    assert!(render(&mut app, 100, 30).contains("1Help"));
-}
-
-#[test]
 fn panels_fill_the_height_down_to_the_command_line() {
     let (_temp, mut app) = app(100, 30);
     let screen = render(&mut app, 100, 30);

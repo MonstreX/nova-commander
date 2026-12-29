@@ -12,10 +12,11 @@
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::mpsc::{RecvTimeoutError, channel};
-use std::time::Duration;
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 use nc_plugin_sdk::CodePage;
-use nc_plugin_sdk::system::Job;
+use nc_plugin_sdk::system::{Job, keep_library_loaded};
 
 use crate::{ITEM, TmpPanel, listfile};
 
@@ -82,24 +83,48 @@ pub fn output(line: &str, dir: Option<&Path>, stopped: &dyn Fn() -> bool) -> Opt
             let whole = std::io::Read::read_to_end(&mut reader, &mut bytes).is_ok();
             let _ = read.send(whole.then_some(bytes));
         });
-    if reading.is_err() {
+    let Ok(reading) = reading else {
         job.end();
         return None;
-    }
+    };
     loop {
         match came.recv_timeout(LOOK) {
             Ok(bytes) => {
-                while job.wait_for(LOOK).ok()?.is_none() {}
+                let_go(reading);
+                // A command may close its output and go on.
+                while job.wait_for(LOOK).ok()?.is_none() {
+                    if stopped() {
+                        job.end();
+                        return None;
+                    }
+                }
                 return bytes;
             }
             Err(RecvTimeoutError::Timeout) if stopped() => {
                 job.end();
+                let_go(reading);
                 return None;
             }
             Err(RecvTimeoutError::Timeout) => {}
-            Err(RecvTimeoutError::Disconnected) => return None,
+            Err(RecvTimeoutError::Disconnected) => {
+                let_go(reading);
+                return None;
+            }
         }
     }
+}
+
+/// The reading thread at its end, the pipe closed with the command: waited for, as it runs in this library.
+/// One still held (a program that left the command's job has the pipe) keeps the library loaded instead.
+fn let_go(reading: JoinHandle<()>) {
+    let until = Instant::now() + 4 * LOOK;
+    while !reading.is_finished() {
+        if Instant::now() >= until && keep_library_loaded() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    let _ = reading.join();
 }
 
 #[cfg(test)]

@@ -3,16 +3,18 @@
 //! Windows Terminal and ConEmu; other consoles ignore it), and a flash of the button when a task ends
 //! while the window is elsewhere. The title the console had is put back when no task runs and when the
 //! program ends. Also the console's cursor, sized as FAR sizes it (`SetConsoleCursorInfo`, not a VT
-//! shape): FAR's while the panels and their lines have it, the one the console had while a command or
-//! the guest shell fills the console and when the program ends (FAR's `InitialCursorInfo`).
+//! shape): FAR's while the panels and their lines have it, the one the console had while a command
+//! fills the console and when the program ends (FAR's `InitialCursorInfo`).
 
 use std::io::{self, Write};
 
+use ratatui::crossterm::cursor::SetCursorStyle;
 use ratatui::crossterm::execute;
 use ratatui::crossterm::terminal::SetTitle;
 
 use crate::app::{App, MainView, TaskTitle};
 use crate::platform;
+use crate::platform::user_console;
 
 /// The program's name after the window's or the task's title, as FAR puts `- Far`.
 const PROGRAM: &str = "Nova Commander";
@@ -74,7 +76,7 @@ impl Signals {
         }
         match &wanted {
             Some(title) => {
-                execute!(io::stdout(), SetTitle(title_text(title)))?;
+                set_title(&title_text(title))?;
                 let (state, percent) = taskbar_state(title);
                 progress(state, percent)?;
             }
@@ -99,7 +101,7 @@ impl Signals {
             .or(panels.as_ref())
             .or(self.original.as_ref())
         {
-            Some(title) => execute!(io::stdout(), SetTitle(title)),
+            Some(title) => set_title(title),
             None => Ok(()),
         }
     }
@@ -136,14 +138,14 @@ impl Signals {
             return Ok(());
         }
         if let Some(original) = &self.original {
-            execute!(io::stdout(), SetTitle(original))?;
+            set_title(original)?;
         }
         progress(0, 0)
     }
 }
 
 /// Whether the console shows FAR's cursor: while the panels and their lines have it, not while a
-/// command, the guest shell or a command brought back from the background fills the console.
+/// command or a command brought back from the background fills the console.
 fn far_cursor(view: MainView) -> bool {
     view == MainView::Panels
 }
@@ -177,10 +179,32 @@ pub fn restore_cursor_size() -> io::Result<()> {
 /// After a panic: the title the console had, no progress on the taskbar button. Nothing here may fail.
 pub fn restore_after_panic(original: Option<&str>) {
     if let Some(title) = original {
-        execute!(io::stdout(), SetTitle(title)).ok();
+        set_title(title).ok();
     }
     restore_cursor_size().ok();
     progress(0, 0).ok();
+}
+
+fn set_title(title: &str) -> io::Result<()> {
+    if user_console::takes_sequences() {
+        return execute!(io::stdout(), SetTitle(title));
+    }
+    platform::process::set_console_title(title);
+    Ok(())
+}
+
+/// The console's cursor as the app wants it: FAR's big one for the editor's overtype (its
+/// `CursorSize3`), else the user's own shape.
+pub fn show_block_cursor(block: bool) -> io::Result<()> {
+    if !user_console::takes_sequences() {
+        let size = if block { 99 } else { FAR_CURSOR_SIZE };
+        return platform::process::set_console_cursor_size(size);
+    }
+    let style = match block {
+        true => SetCursorStyle::SteadyBlock,
+        false => SetCursorStyle::DefaultUserShape,
+    };
+    execute!(io::stdout(), style)
 }
 
 /// `{45%} Copying - program`; while a total is counted there is no percent to give.
@@ -202,6 +226,9 @@ fn taskbar_state(title: &TaskTitle) -> (u8, u64) {
 
 /// `OSC 9;4;state;percent`: the taskbar button's progress (state 0 removes it).
 fn progress(state: u8, percent: u64) -> io::Result<()> {
+    if !user_console::takes_sequences() {
+        return Ok(());
+    }
     let mut out = io::stdout();
     write!(out, "\x1b]9;4;{state};{percent}\x07")?;
     out.flush()
@@ -214,11 +241,7 @@ mod tests {
     #[test]
     fn fars_cursor_is_the_panels_and_a_command_gets_the_consoles() {
         assert!(far_cursor(MainView::Panels));
-        for view in [
-            MainView::CommandOutput,
-            MainView::Guest,
-            MainView::Detached(0),
-        ] {
+        for view in [MainView::CommandOutput, MainView::Detached(0)] {
             assert!(!far_cursor(view), "{view:?}");
         }
     }

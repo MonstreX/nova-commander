@@ -28,7 +28,11 @@ fn drive(pty: &mut Pty, shell: &mut BackShell, done: impl Fn(&BackShell) -> bool
 }
 
 fn run(pty: &mut Pty, shell: &mut BackShell, dir: &Path, line: &str) {
-    shell.run(pty, dir, line, line);
+    let shown = format!(
+        "{}{line}",
+        crate::terminal::Order::shown(dir, line).prompt_text()
+    );
+    shell.run(pty, dir, line, &shown);
     assert!(
         drive(pty, shell, |shell| !shell.has_command()),
         "`{line}` ends: {}",

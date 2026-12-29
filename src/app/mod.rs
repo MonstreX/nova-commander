@@ -41,7 +41,6 @@ mod filters;
 mod filters_menu;
 mod find;
 pub mod form;
-mod guest_link;
 mod held;
 pub mod help;
 mod highlighting;
@@ -55,6 +54,7 @@ mod languages;
 mod layout;
 mod line_edit;
 mod line_input;
+mod line_words;
 mod make_dir_failed;
 mod make_dir_form;
 #[cfg(test)]
@@ -82,6 +82,7 @@ mod persist;
 pub mod plugin_window;
 mod plugins;
 mod popup;
+mod prompt;
 mod provider_ops;
 mod pumps;
 mod quick_search;
@@ -119,6 +120,7 @@ mod transfer_target_tests;
 #[cfg(test)]
 mod transfer_tests;
 pub mod tree_panel;
+mod typed_line;
 mod typed_local;
 mod update_form;
 mod updates;
@@ -126,7 +128,6 @@ mod user_menu;
 mod user_menu_edit;
 mod user_menu_run;
 mod user_screen_link;
-mod user_shells;
 mod view_mode;
 mod viewer;
 mod vmenu_keys;
@@ -187,7 +188,6 @@ pub use transfer::{BACKGROUND, CANCEL, PAUSE, ShownTask};
 #[cfg(test)]
 pub use user_menu::MenuPlace;
 pub use user_menu::{USER_MENU_KEYS, UserMenu, UserMenuLevel, UserMenuLine};
-pub use user_shells::SHELLS_KEYS;
 pub use view_mode::ViewMode;
 pub use viewer::Viewer;
 pub use vmenu_keys::{shown_chars, with_hotkey};
@@ -213,8 +213,6 @@ pub enum MainView {
     /// A command from the command line is running: the user screen fills the console and every key
     /// goes to the command. The panels come back when it ends.
     CommandOutput,
-    /// Alt+Shift+T: the guest shell fills the console and gets every key.
-    Guest,
     /// A command in the background brought from the Screens list: it fills the console and gets the keys.
     Detached(usize),
 }
@@ -227,7 +225,7 @@ pub struct App {
     pub command_line: LineInput,
     /// Where Ctrl+Ins copies to and Shift+Ins pastes from.
     pub clipboard: Box<dyn clipboard::Clipboard>,
-    /// The user screen, the commands in the background, the guest shell and the shells.
+    /// The user screen, the commands in the background.
     pub terminal: app_state::Terminal,
     /// FAR's files highlighting: the groups as kept and as made for the panels.
     pub highlighting: highlighting::Highlighting,
@@ -274,8 +272,6 @@ pub struct App {
     pub tasks: TaskList,
     /// The task whose progress dialog is in front; `None`: all run in the background.
     pub shown_task: Option<ShownTask>,
-    /// The shells' dialog to come back to (`user_shells`).
-    shells: user_shells::ShellsState,
     user_menu: user_menu::UserMenuState,
     edit_lists: edit_list::EditListState,
     shortcuts: shortcuts::ShortcutState,
@@ -292,6 +288,14 @@ pub struct App {
     task_list: task_windows::TaskListState,
 }
 
+/// How the command line's selected block behaves (FAR's `SetPersistentBlocks`, `SetDelRemovesBlocks`).
+fn block_rules(settings: &crate::settings::CommandLineSettings) -> line_input::BlockRules {
+    line_input::BlockRules {
+        persistent: settings.persistent_blocks,
+        del_removes: settings.del_removes_blocks,
+    }
+}
+
 impl App {
     /// Builds the application from saved settings; `start_dir` replaces saved paths that vanished.
     pub fn new(start_dir: &Path, width: u16, height: u16, settings: &Settings) -> Self {
@@ -300,16 +304,12 @@ impl App {
             active: persist::side_from_id(&settings.active_panel),
             screen: Screen::Panels,
             overlay: None,
-            command_line: LineInput::default(),
+            command_line: LineInput::with_rules(block_rules(&settings.command_line)),
             clipboard: clipboard::for_app(),
             terminal: app_state::Terminal {
                 user_screen: None,
                 detached: Vec::new(),
-                environment: crate::terminal::Environment::default(),
-                guest: None,
-                shell: persist::shell_from_id(&settings.shell, &persist::user_shells(settings)),
-                user_shells: persist::user_shells(settings),
-                given_input: None,
+                environment: crate::terminal::Environment::of_program(),
             },
             filters: filters::FilterState::saved(settings),
             highlighting: persist::highlighting(settings),
@@ -334,7 +334,6 @@ impl App {
             prefs: options::Preferences::from_settings(settings),
             tasks: TaskList::new(Duration::from_secs(settings.keep_finished_tasks)),
             shown_task: None,
-            shells: user_shells::ShellsState::default(),
             user_menu: user_menu::UserMenuState::default(),
             edit_lists: edit_list::EditListState::default(),
             shortcuts: shortcuts::ShortcutState::new(&settings.folder_shortcuts),
@@ -484,7 +483,6 @@ impl App {
                     keys::handle_panels_key(self, key);
                 }
                 MainView::CommandOutput => self.handle_command_output_key(key),
-                MainView::Guest => self.handle_guest_key(key),
                 MainView::Detached(index) => self.handle_detached_key(index, key),
             },
             Screen::Viewer(_) => self.viewer_key(key),

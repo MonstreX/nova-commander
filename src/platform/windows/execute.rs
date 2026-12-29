@@ -2,16 +2,18 @@
 //! directly, without the command interpreter; what cannot be started that way goes to the shell's
 //! association; what the shell does not find, and every complex line, to the interpreter.
 
+use std::ffi::{OsStr, OsString};
 use std::io;
-use std::path::Path;
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
+use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
 
-use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, MAX_PATH, WAIT_TIMEOUT};
+use windows_sys::Win32::Storage::FileSystem::GetShortPathNameW;
 use windows_sys::Win32::System::Console::GetConsoleWindow;
 use windows_sys::Win32::System::Threading::{
-    CreateProcessW, EXTENDED_STARTUPINFO_PRESENT, GetExitCodeProcess, INFINITE,
-    PROCESS_INFORMATION, PROCESS_NAME_WIN32, QueryFullProcessImageNameW, STARTUPINFOEXW,
-    STARTUPINFOW, WaitForSingleObject,
+    CreateProcessW, GetExitCodeProcess, PROCESS_INFORMATION, PROCESS_NAME_WIN32,
+    QueryFullProcessImageNameW, STARTUPINFOW, WaitForSingleObject,
 };
 use windows_sys::Win32::UI::Shell::{
     SEE_MASK_CLASSNAME, SEE_MASK_FLAG_NO_UI, SEE_MASK_NO_CONSOLE, SEE_MASK_NOASYNC,
@@ -19,17 +21,24 @@ use windows_sys::Win32::UI::Shell::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
-use super::interpreter::{find_program, interpreter_cannot_run_in, part_line};
-use super::job::{JobBirth, KillJob};
+use super::console_keys::is_key_waiting;
+use super::exact::exact_path;
+use super::interpreter::{find_program, part_line};
 use super::program::{is_gui_program, is_program};
-use super::{wide, wide_os};
+use super::wide;
 use crate::platform::files::Attributes;
-use crate::platform::process::{ExecuteFailure, ExecuteSource, Execution};
+use crate::platform::input::KeyRecord;
+use crate::platform::process::{Ended, ExecuteFailure, ExecuteSource, Execution};
 
 const ERROR_FILE_NOT_FOUND: i32 = 2;
+const ERROR_FILENAME_EXCED_RANGE: i32 = 206;
 const ERROR_EXE_MACHINE_TYPE_MISMATCH: i32 = 216;
+const ERROR_DIRECTORY: i32 = 267;
 /// The user said no to the administrator's prompt: nothing to report (FAR).
 const ERROR_CANCELLED: i32 = 1223;
+
+/// How often the keys waiting for the command are looked at for the detach key (FAR's 100 ms).
+const DETACH_CHECK_MS: u32 = 100;
 
 const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
 const CREATE_DEFAULT_ERROR_MODE: u32 = 0x0400_0000;
@@ -39,6 +48,9 @@ const CREATE_DEFAULT_ERROR_MODE: u32 = 0x0400_0000;
 enum Known {
     /// A typed line: whatever it names.
     Nothing,
+    /// A typed name no file was found for. Only the shell may know it (`App Paths`, an address):
+    /// `CreateProcessW` would look in this process's own current folder, not the panel's.
+    NotFound,
     /// A file of the panel that is a program.
     Program,
     /// Another file of the panel: only the shell can open it.
@@ -46,7 +58,7 @@ enum Known {
 }
 
 /// What is started and how.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct Target {
     command: String,
     parameters: String,
@@ -55,11 +67,11 @@ struct Target {
 }
 
 /// Starts what `request` asks for; the exit code of what was waited for, 0 for the rest.
-pub fn execute(request: &Execution) -> Result<i32, ExecuteFailure> {
+pub fn execute(request: &Execution) -> Result<Ended, ExecuteFailure> {
+    set_variables(request.variables);
     let Some(target) = target(request) else {
-        return Ok(0);
+        return Ok(Ended::Code(0));
     };
-    check_folder(&target, request.dir)?;
     let target = administrator_target(target, request);
     let error = match attempt(&target, request) {
         Ok(code) => return Ok(code),
@@ -71,15 +83,32 @@ pub fn execute(request: &Execution) -> Result<i32, ExecuteFailure> {
         && error.raw_os_error() == Some(ERROR_FILE_NOT_FOUND)
     {
         let target = interpreter_target(line, request);
-        check_folder(&target, request.dir)?;
         return attempt(&target, request).or_else(|error| failed(error, true));
     }
     failed(error, target.interpreter)
 }
 
-fn failed(error: io::Error, interpreter: bool) -> Result<i32, ExecuteFailure> {
+/// `set`'s variables, as FAR sets its own: what is started inherits them, however it is started, and the
+/// search along `PATH` sees them.
+fn set_variables(variables: &[(String, Option<String>)]) {
+    for (name, value) in variables {
+        // The system takes no such names, and the call would end the program.
+        if name.is_empty() || name.contains(['=', '\0']) {
+            continue;
+        }
+        // SAFETY: the environment of a Windows process is guarded by the system's own lock.
+        unsafe {
+            match value.as_ref().filter(|value| !value.contains('\0')) {
+                Some(value) => std::env::set_var(name, value),
+                None => std::env::remove_var(name),
+            }
+        }
+    }
+}
+
+fn failed(error: io::Error, interpreter: bool) -> Result<Ended, ExecuteFailure> {
     if error.raw_os_error() == Some(ERROR_CANCELLED) {
-        Ok(0)
+        Ok(Ended::Code(0))
     } else {
         Err(ExecuteFailure::CannotExecute { interpreter, error })
     }
@@ -108,13 +137,12 @@ fn target(request: &Execution) -> Option<Target> {
             if command.is_empty() {
                 return None;
             }
-            let command = find_program(&command, request.dir)
-                .map_or(command, |found| found.to_string_lossy().into_owned());
+            let found = find_program(&command, request.dir);
             Some(Target {
-                command,
+                known: found.as_ref().map_or(Known::NotFound, |_| Known::Nothing),
+                command: found.map_or(command, |found| found.to_string_lossy().into_owned()),
                 parameters,
                 interpreter: false,
-                known: Known::Nothing,
             })
         }
     }
@@ -131,7 +159,10 @@ fn interpreter_target(line: &str, request: &Execution) -> Target {
         format!("/S /C \"{line}\"")
     };
     Target {
-        command: std::env::var("COMSPEC").unwrap_or_else(|_| "cmd.exe".to_string()),
+        command: std::env::var("COMSPEC").unwrap_or_else(|_| {
+            let cmd = super::system_folder().join(r"System32\cmd.exe");
+            cmd.to_string_lossy().into_owned()
+        }),
         parameters,
         interpreter: true,
         known: Known::Nothing,
@@ -153,17 +184,6 @@ fn full_line(target: &Target) -> String {
         format!("\"{}\"", target.command)
     } else {
         format!("\"{}\" {}", target.command, target.parameters)
-    }
-}
-
-/// cmd cannot stand in such a folder and would run the line in the Windows folder instead; a program
-/// started directly can. Not FAR: it lets that happen (`del *` there).
-fn check_folder(target: &Target, dir: &Path) -> Result<(), ExecuteFailure> {
-    if interpreter_cannot_run_in(dir) && (runs_in_interpreter(target) || names_a_batch(target, dir))
-    {
-        Err(ExecuteFailure::FolderRefused)
-    } else {
-        Ok(())
     }
 }
 
@@ -191,19 +211,13 @@ fn file_name(path: &str) -> String {
         .to_lowercase()
 }
 
-/// A typed name the search did not find, but the shell's own search of extensions would.
-fn names_a_batch(target: &Target, dir: &Path) -> bool {
-    target.known == Known::Nothing
-        && ["bat", "cmd"].iter().any(|extension| {
-            dir.join(format!("{}.{extension}", target.command))
-                .is_file()
-        })
-}
-
 /// FAR's `execute_impl`: the system first, unless only the shell can do it, then the shell.
-fn attempt(target: &Target, request: &Execution) -> io::Result<i32> {
-    if target.known != Known::Document && !request.run_as {
-        match start_process(target, request) {
+fn attempt(target: &Target, request: &Execution) -> io::Result<Ended> {
+    if !matches!(target.known, Known::Document | Known::NotFound) && !request.run_as {
+        let started = with_short_names(target, request.dir, |target, dir| {
+            start_process(target, dir, request)
+        });
+        match started {
             Ok(code) => return Ok(code),
             Err(error) if error.raw_os_error() == Some(ERROR_EXE_MACHINE_TYPE_MISMATCH) => {
                 return Err(error);
@@ -211,58 +225,117 @@ fn attempt(target: &Target, request: &Execution) -> io::Result<i32> {
             Err(_) => {}
         }
     }
-    shell_execute(target, request)
+    with_short_names(target, request.dir, |target, dir| {
+        shell_execute(target, dir, request)
+    })
+}
+
+/// FAR's `exec_with_short_names_fallback`: a program's or a folder's name too long for the system is tried
+/// again by its short name, when it has one.
+fn with_short_names(
+    target: &Target,
+    dir: &Path,
+    start: impl Fn(&Target, &Path) -> io::Result<Ended>,
+) -> io::Result<Ended> {
+    let (mut short, mut short_dir) = (None, None);
+    loop {
+        let result = start(
+            short.as_ref().unwrap_or(target),
+            short_dir.as_deref().unwrap_or(dir),
+        );
+        let code = result.as_ref().err().and_then(io::Error::raw_os_error);
+        let shortened = match code {
+            Some(ERROR_FILENAME_EXCED_RANGE) if short.is_none() => {
+                short = short_name(Path::new(&target.command), LONGEST_FILE).map(|name| Target {
+                    command: name.to_string_lossy().into_owned(),
+                    ..target.clone()
+                });
+                short.is_some()
+            }
+            Some(ERROR_DIRECTORY) if short_dir.is_none() => {
+                short_dir = short_name(dir, LONGEST_FOLDER);
+                short_dir.is_some()
+            }
+            _ => false,
+        };
+        if !shortened {
+            return result;
+        }
+    }
+}
+
+/// The longest names the system starts by, a folder's without the separator after it.
+const LONGEST_FILE: usize = MAX_PATH as usize - 2;
+const LONGEST_FOLDER: usize = MAX_PATH as usize - 3;
+
+/// The short name (8.3) of a path longer than `longest`; none for one that is not, or whose short name is
+/// too long as well (a disk may keep none).
+fn short_name(path: &Path, longest: usize) -> Option<PathBuf> {
+    let length = |path: &OsStr| path.encode_wide().count();
+    if length(path.as_os_str()) <= longest {
+        return None;
+    }
+    let long: Vec<u16> = (exact_path(path).as_os_str().encode_wide())
+        .chain([0])
+        .collect();
+    let mut buffer = vec![0u16; 32768];
+    // SAFETY: `long` is NUL-terminated and `buffer` as long as told.
+    let taken = unsafe {
+        GetShortPathNameW(
+            long.as_ptr(),
+            buffer.as_mut_ptr(),
+            u32::try_from(buffer.len()).unwrap_or(0),
+        )
+    };
+    let taken = usize::try_from(taken).unwrap_or(0);
+    let short = OsString::from_wide(buffer.get(..taken)?);
+    let short = without_exact_prefix(&short.to_string_lossy());
+    (taken > 0 && length(short.as_ref()) <= longest).then(|| PathBuf::from(short))
+}
+
+/// A path as programs know it, from the form without limits.
+fn without_exact_prefix(path: &str) -> String {
+    match path.strip_prefix(r"\\?\UNC\") {
+        Some(share) => format!(r"\\{share}"),
+        None => path.strip_prefix(r"\\?\").unwrap_or(path).to_string(),
+    }
+}
+
+/// The folder for the system's calls, a separator after it: a name may end with a space (FAR's
+/// `AddEndSlash`).
+fn folder_for_call(dir: &Path) -> Vec<u16> {
+    let separator = u16::from(b'\\');
+    let mut units: Vec<u16> = dir.as_os_str().encode_wide().collect();
+    if !matches!(units.last(), Some(&last) if last == separator || last == u16::from(b'/')) {
+        units.push(separator);
+    }
+    units.push(0);
+    units
 }
 
 /// FAR's `execute_createprocess`. No application name: with one, a batch file with a funny name fails
 /// (FAR's comment), and the name given is the file started.
-fn start_process(target: &Target, request: &Execution) -> io::Result<i32> {
+fn start_process(target: &Target, dir: &Path, request: &Execution) -> io::Result<Ended> {
     let mut line = wide(&full_line(target));
-    let directory = wide_os(request.dir.as_os_str());
-    if request.no_wait {
-        let process = create_process(&mut line, &directory, CREATE_NEW_CONSOLE, None)?;
-        return Ok(finish(process, false, None));
-    }
-    // What is waited for is born in a job that dies with this process: the runner killed with its
-    // user screen takes the command along, whenever that happens.
-    let job = KillJob::new();
-    let mut birth = job.as_ref().and_then(KillJob::birth);
-    match create_process(&mut line, &directory, 0, birth.as_mut()) {
-        Ok(process) => Ok(finish(process, true, job)),
-        // A job the system refuses: the command is started untied rather than not at all.
-        Err(_) if birth.is_some() => {
-            let process = create_process(&mut line, &directory, 0, None)?;
-            Ok(finish(process, true, None))
-        }
-        Err(error) => Err(error),
-    }
+    let directory = folder_for_call(dir);
+    let flags = if request.no_wait {
+        CREATE_NEW_CONSOLE
+    } else {
+        0
+    };
+    let process = create_process(&mut line, &directory, flags)?;
+    Ok(finish(process, target, request))
 }
 
-/// `CreateProcessW` of `line` in `directory`, inside the job of `birth` if one is given; the process's
-/// handle (its thread's is closed).
-pub(super) fn create_process(
-    line: &mut [u16],
-    directory: &[u16],
-    flags: u32,
-    birth: Option<&mut JobBirth>,
-) -> io::Result<HANDLE> {
-    let mut startup = STARTUPINFOEXW {
-        StartupInfo: STARTUPINFOW {
-            cb: size_of::<STARTUPINFOW>() as u32,
-            ..Default::default()
-        },
+/// `CreateProcessW` of `line` in `directory`; the process's handle (its thread's is closed).
+fn create_process(line: &mut [u16], directory: &[u16], flags: u32) -> io::Result<HANDLE> {
+    let startup = STARTUPINFOW {
+        cb: size_of::<STARTUPINFOW>() as u32,
         ..Default::default()
     };
-    let mut flags = CREATE_DEFAULT_ERROR_MODE | flags;
-    if let Some(birth) = birth {
-        startup.StartupInfo.cb = size_of::<STARTUPINFOEXW>() as u32;
-        startup.lpAttributeList = birth.list();
-        flags |= EXTENDED_STARTUPINFO_PRESENT;
-    }
     let mut process = PROCESS_INFORMATION::default();
     // SAFETY: `line` is a writable NUL-terminated buffer, as the call requires; `directory` is
-    // NUL-terminated; `startup` (its attribute list alive in `birth`, its size in `cb`) and `process`
-    // are live and of the right size for the call.
+    // NUL-terminated; `startup` and `process` are live and of the right size for the call.
     let started = unsafe {
         CreateProcessW(
             null(),
@@ -270,10 +343,10 @@ pub(super) fn create_process(
             null(),
             null(),
             0,
-            flags,
+            CREATE_DEFAULT_ERROR_MODE | flags,
             null_mut(),
             directory.as_ptr(),
-            &raw const startup.StartupInfo,
+            &raw const startup,
             &raw mut process,
         )
     } != 0;
@@ -288,7 +361,7 @@ pub(super) fn create_process(
 /// The class given to the shell for a file known to be there, so that it does not turn
 /// `path\name` into `path\name.exe`; a link needs none (FAR).
 fn known_class(target: &Target) -> Option<String> {
-    if target.known == Known::Nothing {
+    if matches!(target.known, Known::Nothing | Known::NotFound) {
         return None;
     }
     let extension = Path::new(&target.command)
@@ -302,11 +375,11 @@ fn known_class(target: &Target) -> Option<String> {
 }
 
 /// FAR's `execute_shell`: the association, or the administrator's rights with the `runas` verb.
-fn shell_execute(target: &Target, request: &Execution) -> io::Result<i32> {
+fn shell_execute(target: &Target, dir: &Path, request: &Execution) -> io::Result<Ended> {
     let wait = !request.no_wait;
     let file = wide(&target.command);
     let parameters = wide(&target.parameters);
-    let directory = wide_os(request.dir.as_os_str());
+    let directory = folder_for_call(dir);
     let verb = wide("runas");
     let class = known_class(target).map(|class| wide(&class));
     let mut mask = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC | SEE_MASK_NOCLOSEPROCESS;
@@ -337,39 +410,53 @@ fn shell_execute(target: &Target, request: &Execution) -> io::Result<i32> {
         nShow: SW_SHOWNORMAL,
         ..Default::default()
     };
-    // SAFETY: `info` is a fully initialised SHELLEXECUTEINFOW of the right size; its strings are
-    // NUL-terminated and live until the call returns.
-    if unsafe { ShellExecuteExW(&mut info) } == 0 {
-        return Err(io::Error::last_os_error());
-    }
-    // The shell starts the process running: what it starts at once may escape the job.
-    let job = (wait && !info.hProcess.is_null())
-        .then(|| KillJob::around(info.hProcess))
-        .flatten();
-    Ok(finish(info.hProcess, wait, job))
+    let done = {
+        // The shell's extensions are COM objects; not for the wait after, which takes no messages.
+        let _com = super::com::Apartment::enter();
+        // SAFETY: `info` is a fully initialised SHELLEXECUTEINFOW of the right size; its strings are
+        // NUL-terminated and live until the call returns.
+        match unsafe { ShellExecuteExW(&mut info) } {
+            0 => Err(io::Error::last_os_error()),
+            _ => Ok(()),
+        }
+    };
+    done?;
+    Ok(finish(info.hProcess, target, request))
 }
 
-/// Waits for a process, unless it has a window of its own (FAR's `after_process_creation`); its handle
-/// is closed. While it is waited for, `job` ties it to this process (the runner killed with its user
-/// screen takes it along); then it is released, so what it left running goes on.
-fn finish(process: HANDLE, wait: bool, job: Option<KillJob>) -> i32 {
+/// Waits for a process, unless it has a window of its own (FAR's `after_process_creation`) or nothing
+/// is to be waited for; its handle is closed. The command is not tied to the program, as FAR's is not:
+/// it goes on in the console it has when the program is gone.
+fn finish(process: HANDLE, target: &Target, request: &Execution) -> Ended {
     if process.is_null() {
-        return 0;
+        return Ended::Code(0);
     }
-    let mut code = 0u32;
-    if wait && !image_is_gui(process) {
-        // SAFETY: `process` is a live handle the shell gave; `code` is a live local.
-        unsafe {
-            WaitForSingleObject(process, INFINITE);
-            GetExitCodeProcess(process, &mut code);
+    let ended = if request.no_wait || image_is_gui(process) {
+        Ended::Code(0)
+    } else {
+        match wait_for(process, request.detach_key) {
+            Ended::Code(1) if target.interpreter => Ended::InterpreterFailed,
+            ended => ended,
         }
-    }
-    if let Some(job) = job {
-        job.release();
-    }
+    };
     // SAFETY: `process` is owned here and closed once.
     unsafe { CloseHandle(process) };
-    i32::from_ne_bytes(code.to_ne_bytes())
+    ended
+}
+
+/// FAR's `wait_for_process`: until the process ends or its user presses the detach key, which is only
+/// looked at: the command reads it too.
+fn wait_for(process: HANDLE, detach_key: Option<fn(KeyRecord) -> bool>) -> Ended {
+    // SAFETY: `process` is a live handle the system gave.
+    while unsafe { WaitForSingleObject(process, DETACH_CHECK_MS) } == WAIT_TIMEOUT {
+        if detach_key.is_some_and(is_key_waiting) {
+            return Ended::Detached;
+        }
+    }
+    let mut code = 0u32;
+    // SAFETY: `process` is live; `code` is a live local.
+    unsafe { GetExitCodeProcess(process, &raw mut code) };
+    Ended::Code(code.cast_signed())
 }
 
 fn image_is_gui(process: HANDLE) -> bool {
@@ -390,183 +477,5 @@ fn image_is_gui(process: HANDLE) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn plain<'a>(source: ExecuteSource<'a>, dir: &'a Path) -> Execution<'a> {
-        Execution {
-            source,
-            dir,
-            no_wait: false,
-            run_as: false,
-        }
-    }
-
-    fn request(source: ExecuteSource<'_>, dir: &Path) -> Target {
-        target(&plain(source, dir)).unwrap()
-    }
-
-    #[test]
-    fn a_program_is_found_and_its_parameters_are_kept_as_typed() {
-        let temp = tempfile::tempdir().unwrap();
-        let found = request(ExecuteSource::Line("notepad \"a b\"  c"), temp.path());
-        assert!(found.command.to_lowercase().ends_with("notepad.exe"));
-        assert_eq!(found.parameters, "\"a b\"  c");
-        assert!(!found.interpreter);
-        assert_eq!(found.known, Known::Nothing);
-        assert!(is_gui_program(Path::new(&found.command)));
-    }
-
-    #[test]
-    fn a_program_that_is_not_found_is_left_as_written() {
-        let temp = tempfile::tempdir().unwrap();
-        let found = request(ExecuteSource::Line("no-such-4e1 x"), temp.path());
-        assert_eq!(found.command, "no-such-4e1");
-        assert!(!found.interpreter);
-    }
-
-    #[test]
-    fn complex_lines_and_the_interpreters_own_commands_go_to_it() {
-        let temp = tempfile::tempdir().unwrap();
-        for line in ["dir /b", "notepad x | more", "a && b"] {
-            let found = request(ExecuteSource::Line(line), temp.path());
-            assert!(found.interpreter, "{line}");
-            assert_eq!(found.parameters, format!("/S /C \"{line}\""));
-        }
-    }
-
-    #[test]
-    fn a_line_of_spaces_starts_nothing() {
-        let temp = tempfile::tempdir().unwrap();
-        assert_eq!(
-            target(&plain(ExecuteSource::Line("   "), temp.path())),
-            None
-        );
-    }
-
-    #[test]
-    fn a_files_name_is_taken_literally_and_its_kind_comes_from_its_extension() {
-        let dir = Path::new(r"C:\dir");
-        let path = dir.join("a%PATH%b.exe");
-        let program = request(ExecuteSource::File(&path), dir);
-        assert_eq!(program.command, r"C:\dir\a%PATH%b.exe");
-        assert_eq!(program.known, Known::Program);
-        let path = dir.join("notes.txt");
-        let document = request(ExecuteSource::File(&path), dir);
-        assert_eq!(document.known, Known::Document);
-        assert_eq!(known_class(&document).as_deref(), Some(".txt"));
-    }
-
-    #[test]
-    fn the_shell_is_told_the_class_of_a_known_file_but_for_a_link() {
-        let of = |command: &str, known| {
-            known_class(&Target {
-                command: command.to_string(),
-                parameters: String::new(),
-                interpreter: false,
-                known,
-            })
-        };
-        assert_eq!(of(r"C:\a\b", Known::Document).as_deref(), Some("."));
-        assert_eq!(of(r"C:\a\b.LNK", Known::Document), None);
-        assert_eq!(of(r"C:\a\b.exe", Known::Program).as_deref(), Some(".exe"));
-        assert_eq!(of("b.txt", Known::Nothing), None);
-    }
-
-    #[test]
-    fn only_what_the_interpreter_runs_is_refused_in_a_network_folder() {
-        let network = Path::new(r"\\server\share");
-        let plain = Path::new(r"C:\dir");
-        let with = |command: &str, interpreter| Target {
-            command: command.to_string(),
-            parameters: String::new(),
-            interpreter,
-            known: Known::Nothing,
-        };
-        let refused = |target: &Target, dir| {
-            matches!(
-                check_folder(target, dir),
-                Err(ExecuteFailure::FolderRefused)
-            )
-        };
-        assert!(!refused(&with(r"C:\a\tool.exe", false), network));
-        for through_the_interpreter in [
-            r"C:\a\run.BAT",
-            r"C:\a\run.cmd",
-            r"C:\a\run.bat ",
-            r"C:\a\run.bat.",
-            r"C:\a\.bat",
-            r"C:\Windows\System32\CMD.EXE",
-            "cmd",
-        ] {
-            assert!(
-                refused(&with(through_the_interpreter, false), network),
-                "{through_the_interpreter}"
-            );
-            assert!(!refused(&with(through_the_interpreter, false), plain));
-        }
-        assert!(refused(&with("cmd.exe", true), network));
-        assert!(!refused(&with("cmd.exe", true), plain));
-    }
-
-    #[test]
-    fn a_name_the_shell_would_complete_to_a_batch_file_counts_as_one() {
-        let temp = tempfile::tempdir().unwrap();
-        std::fs::write(temp.path().join("run.bat"), "").unwrap();
-        let named = |command: &str| Target {
-            command: command.to_string(),
-            parameters: String::new(),
-            interpreter: false,
-            known: Known::Nothing,
-        };
-        assert!(names_a_batch(&named("run"), temp.path()));
-        assert!(!names_a_batch(&named("other"), temp.path()));
-    }
-
-    #[test]
-    fn with_the_administrators_rights_the_interpreter_goes_to_the_folder_first() {
-        let dir = Path::new(r"C:\dir");
-        let elevated = Execution {
-            run_as: true,
-            ..plain(ExecuteSource::Line("del *"), dir)
-        };
-        let line = target(&elevated).unwrap();
-        assert!(line.interpreter);
-        assert_eq!(line.parameters, r#"/S /C "cd /d "C:\dir" && del *""#);
-
-        let batch = Target {
-            command: r"C:\dir\run.bat".to_string(),
-            parameters: "-x".to_string(),
-            interpreter: false,
-            known: Known::Program,
-        };
-        let batch = administrator_target(batch, &elevated);
-        assert!(batch.interpreter);
-        assert_eq!(
-            batch.parameters,
-            r#"/S /C "cd /d "C:\dir" && "C:\dir\run.bat" -x""#
-        );
-
-        let program = Target {
-            command: r"C:\dir\tool.exe".to_string(),
-            parameters: String::new(),
-            interpreter: false,
-            known: Known::Program,
-        };
-        assert!(!administrator_target(program, &elevated).interpreter);
-    }
-
-    #[test]
-    fn a_refused_prompt_is_no_failure_and_a_failure_keeps_a_system_error() {
-        assert_eq!(
-            failed(io::Error::from_raw_os_error(ERROR_CANCELLED), false).unwrap(),
-            0
-        );
-        let failure = failed(io::Error::from_raw_os_error(5), true).unwrap_err();
-        let ExecuteFailure::CannotExecute { interpreter, error } = failure else {
-            panic!("a failure");
-        };
-        assert!(interpreter);
-        assert_eq!(error.raw_os_error(), Some(5));
-    }
-}
+#[path = "execute_tests.rs"]
+mod tests;

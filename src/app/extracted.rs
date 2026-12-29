@@ -99,7 +99,7 @@ pub(super) fn extract_into(
     let copied =
         std::fs::File::create(&copy).and_then(|mut file| copy_stoppable(&mut reader, &mut file));
     if let Err(error) = copied {
-        let _ = std::fs::remove_dir_all(&folder);
+        let _ = crate::platform::files::remove_own_folder(&folder);
         return Err(error);
     }
     Ok((folder, copy))
@@ -242,7 +242,7 @@ impl App {
             .find(|entry| entry.file_type().is_ok_and(|kind| kind.is_file()))
             .map(|entry| entry.path());
         let Some(copy) = first else {
-            let _ = std::fs::remove_dir_all(&view.folder);
+            let _ = crate::platform::files::remove_own_folder(&view.folder);
             return;
         };
         let extracted = Extracted {
@@ -369,7 +369,7 @@ impl App {
         }
         let done = self.extracted.remove(at);
         if !done.edit || stamp(&done.copy) == done.made {
-            let _ = std::fs::remove_dir_all(&done.folder);
+            let _ = crate::platform::files::remove_own_folder(&done.folder);
             return false;
         }
         if done.origin.file_path().is_some() {
@@ -398,7 +398,7 @@ impl App {
             let put = put_back(&done.copy, &done.origin);
             Box::new(move |app: &mut App| match put {
                 Ok(()) => {
-                    let _ = std::fs::remove_dir_all(&done.folder);
+                    let _ = crate::platform::files::remove_own_folder(&done.folder);
                     app.reread_panels();
                 }
                 Err(error) => {
@@ -478,7 +478,7 @@ impl App {
     pub fn close_extracted(&mut self) {
         for done in self.extracted.drain(..) {
             if !done.edit || stamp(&done.copy) == done.made {
-                let _ = std::fs::remove_dir_all(&done.folder);
+                let _ = crate::platform::files::remove_own_folder(&done.folder);
             }
         }
     }

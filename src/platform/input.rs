@@ -147,6 +147,7 @@ pub mod key {
     pub const DECIMAL: u16 = 0x6E;
     pub const DIVIDE: u16 = 0x6F;
     pub const F1: u16 = 0x70;
+    pub const F12: u16 = 0x7B;
     pub const F24: u16 = 0x87;
 }
 

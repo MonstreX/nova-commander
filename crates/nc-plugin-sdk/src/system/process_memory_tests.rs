@@ -79,6 +79,8 @@ fn read_child(program: &str) {
         "{:?}",
         memory.environment
     );
+    let line = command_line(pid).expect("its command line");
+    assert!(line.ends_with("-n 30 127.0.0.1"), "{line}");
     let without = process_memory(pid, false).unwrap();
     assert!(without.environment.is_empty(), "not asked for");
 }

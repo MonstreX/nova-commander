@@ -67,26 +67,23 @@ impl App {
     }
 
     /// FAR's `ProcessCommandLine`: `line`, run in `dir`, to the plugin of its prefix; false when no plugin
-    /// has it (the line is the system's then).
-    pub(in crate::app) fn plugin_command_line(&mut self, line: &str, dir: &Path) -> bool {
+    /// has it (the line is the system's then). The user screen shows it as `echo`, if at all.
+    pub(in crate::app) fn plugin_command_line(
+        &mut self,
+        line: &str,
+        echo: Option<&str>,
+        dir: &Path,
+    ) -> bool {
         let Some(prefix) = command_prefix(line) else {
             return false;
         };
         let Some(plugin) = self.plugins.host.prefix_plugin(prefix) else {
             return false;
         };
-        // FAR's `ConsoleActivator(true)`: the line echoed on the user screen after the prompt's folder (a
-        // plugin's panel's own, as the prompt shows it).
-        let shown = if self
-            .plugins
-            .host
-            .is_plugin_panel(&self.command_panel().path)
-        {
-            PathBuf::from(self.prompt_folder())
-        } else {
-            dir.to_path_buf()
-        };
-        self.show_in_user_screen(&shown, line);
+        // FAR's `ConsoleActivator(true)`: the line echoed on the user screen after the prompt.
+        if let Some(echo) = echo {
+            self.show_in_user_screen(dir, echo);
+        }
         let command = line.get(prefix.len() + 1..).unwrap_or_default();
         let name = self.plugins.host.plugins[plugin].name.clone();
         let side = self.active;

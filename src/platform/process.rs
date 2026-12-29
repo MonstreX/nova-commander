@@ -1,28 +1,36 @@
-//! Processes and the console: the shells this system offers, the command interpreter, how a line is
-//! passed to it and what it knows (its own commands, how it finds a program, its variables, the
-//! folders it cannot run in), programs and documents, the console window this process lives in.
+//! Processes and the console: the command interpreter, how a line is
+//! passed to it and what it knows (its own commands, how it finds a program, its variables, its
+//! aliases), programs and documents, the console window this process lives in.
 
 use std::io;
 use std::path::Path;
 
 pub use super::os::{
-    CD_TAKES_DRIVE_SWITCH, COMMANDS_IN_SHELL, DEFAULT_SHELL, INTERPRETER_FOLDER_REFUSAL,
-    VARIABLE_NAMES_DIFFER_BY_CASE, break_thread_io, completion_programs, completion_variables,
-    console_code_pages, console_colors, console_cursor_column, console_cursor_size,
-    console_picture_cell, console_rows_below_cursor, console_title, console_window, end_process,
-    execute, expand_variables, flash_console_window, forget_variables, git_bash,
-    hide_console_picture, hide_screen_picture, open_url, open_with_association,
-    pass_ctrl_c_to_children, posix_shells, process_alive, process_folder, process_image, processes,
-    program_start, prompt_mark, put_back_title, remember_title, reopen_in_plain_console,
-    screen_pixels, set_console_code_pages, set_console_cursor_size, shells, show_console_picture,
-    show_screen_picture, shown_by_windows_terminal, survive_ctrl_break, switch_to_window,
-    system_environment, system_folder, take_environment_change, task_windows, terminate_process,
-    toggle_console_maximized, without_console,
+    CD_TAKES_DRIVE_SWITCH, COMMANDS_IN_SHELL, VARIABLE_NAMES_DIFFER_BY_CASE, break_thread_io,
+    completion_programs, completion_variables, console_code_pages, console_colors,
+    console_cursor_size, console_picture_cell, console_title, console_window, end_process, execute,
+    expand_alias, expand_variables, flash_console_window, hide_console_picture,
+    hide_screen_picture, open_url, open_with_association, process_alive, process_folder,
+    process_image, processes, program_start, prompt_mark, put_back_title, remember_title,
+    reopen_in_plain_console, screen_pixels, set_console_code_pages, set_console_colors,
+    set_console_cursor_size, set_console_title, show_console_picture, show_screen_picture,
+    shown_by_windows_terminal, survive_ctrl_break, switch_to_window, system_environment,
+    system_folder, take_environment_change, task_windows, terminate_process,
+    toggle_console_maximized, use_display_pixels,
 };
+
+#[cfg(test)]
+pub use super::os::forget_variables;
 
 /// The sign the command interpreter's variables are written with: cmd's `%NAME%`, the POSIX shells'
 /// `$NAME`.
 pub const VARIABLE_SIGN: char = if cfg!(windows) { '%' } else { '$' };
+
+/// The command line's prompt when the user sets none: FAR's, far2l's.
+pub const PROMPT_FORMAT: &str = if cfg!(windows) { "$p$g" } else { "$p$# " };
+
+/// The prompt's codes and its cut are far2l's, which has some under the letters of FAR's others.
+pub const PROMPT_AS_FAR2L: bool = cfg!(unix);
 
 /// Whether a name given to the command interpreter is escaped character by character (far2l's
 /// `EscapeSpace` for the POSIX shells: [`escaped_word`]) rather than put in double quotes where it needs
@@ -57,6 +65,23 @@ pub fn escaped_word(text: &str, keep: Option<char>) -> String {
     word
 }
 
+/// far2l's `$U` and `$N`: the user's and the computer's names (FAR has no such codes).
+pub fn prompt_user() -> String {
+    std::env::var("USER").unwrap_or_default()
+}
+
+pub fn prompt_host() -> String {
+    #[cfg(unix)]
+    {
+        let system = rustix::system::uname();
+        system.nodename().to_string_lossy().into_owned()
+    }
+    #[cfg(not(unix))]
+    {
+        String::new()
+    }
+}
+
 /// A folder as the prompt shows it: far2l's `$p` writes the home folder as `~` (review of the Linux
 /// implementation D9; only a whole name of it, not `/home/me2` for `/home/me`); FAR's whole path on
 /// Windows.
@@ -77,10 +102,6 @@ fn shortened_home<'a>(dir: &'a str, home: &str) -> std::borrow::Cow<'a, str> {
         _ => dir.into(),
     }
 }
-
-/// Whether the shells of Windows (cmd, an MSYS bash, WSL) may be the guest: a shell of the user's
-/// speaks one of their dialects there; elsewhere a POSIX shell's or PowerShell 7's.
-pub const WINDOWS_SHELLS: bool = cfg!(windows);
 
 /// The shell the command line runs in where it runs in one ([`COMMANDS_IN_SHELL`]), as far2l's
 /// `VTShell_GetSystemShell` chooses it (review of the Linux implementation D2): bash, else dash, along
@@ -187,17 +208,30 @@ pub enum ExecuteSource<'a> {
 pub struct Execution<'a> {
     pub source: ExecuteSource<'a>,
     pub dir: &'a Path,
+    /// What `set` changed on the command line: the value, none for a variable removed.
+    pub variables: &'a [(String, Option<String>)],
     /// In a console window of its own, not waited for (Shift+Enter).
     pub no_wait: bool,
     /// With the administrator's rights (Ctrl+Alt+Enter); never waited for.
     pub run_as: bool,
+    /// The key that leaves the command waited for its console (FAR's `ConsoleDetachKey`).
+    pub detach_key: Option<fn(super::input::KeyRecord) -> bool>,
+}
+
+/// How what was started ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ended {
+    /// With its exit code; 0 for what is not waited for.
+    Code(i32),
+    /// The command interpreter ended with 1, what it says of a command it does not know.
+    InterpreterFailed,
+    /// The detach key was pressed: it goes on, and the console is its own.
+    Detached,
 }
 
 /// Why nothing was started.
 #[derive(Debug)]
 pub enum ExecuteFailure {
-    /// The interpreter cannot stand in the folder ([`INTERPRETER_FOLDER_REFUSAL`]).
-    FolderRefused,
     /// FAR's "Cannot execute", or with `interpreter` its "Cannot invoke command interpreter".
     CannotExecute { interpreter: bool, error: io::Error },
 }
@@ -211,53 +245,6 @@ pub enum ProgramStart {
     Line(String),
 }
 
-/// A shell of the system the embedded terminal can run (ADR-0004 §4). Which ones a system offers is
-/// [`shells`]; how each one speaks (its prompt, its `cd`), and the user's own shells, are the
-/// terminal's business.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ShellKind {
-    Cmd,
-    Powershell,
-    Pwsh,
-    Wsl,
-    /// Git for Windows' bash: [`git_bash`] finds it.
-    GitBash,
-}
-
-impl ShellKind {
-    /// Its name in the settings file.
-    pub fn id(self) -> &'static str {
-        match self {
-            Self::Cmd => "cmd",
-            Self::Powershell => "powershell",
-            Self::Pwsh => "pwsh",
-            Self::Wsl => "wsl",
-            Self::GitBash => "gitbash",
-        }
-    }
-
-    pub fn title(self) -> &'static str {
-        match self {
-            Self::Cmd => "Command Prompt (cmd)",
-            Self::Powershell => "Windows PowerShell",
-            Self::Pwsh => "PowerShell 7 (pwsh)",
-            Self::Wsl => "WSL (default distro)",
-            Self::GitBash => "Git Bash",
-        }
-    }
-
-    /// The program file, found along `PATH` (Git Bash's is where [`git_bash`] says).
-    pub fn program(self) -> &'static str {
-        match self {
-            Self::Cmd => "cmd.exe",
-            Self::Powershell => "powershell.exe",
-            Self::Pwsh => "pwsh.exe",
-            Self::Wsl => "wsl.exe",
-            Self::GitBash => "bash.exe",
-        }
-    }
-}
-
 /// Set by a signal that ends the program from outside.
 static QUIT_SIGNALLED: std::sync::LazyLock<std::sync::Arc<std::sync::atomic::AtomicBool>> =
     std::sync::LazyLock::new(Default::default);
@@ -266,7 +253,7 @@ static QUIT_SIGNALLED: std::sync::LazyLock<std::sync::Arc<std::sync::atomic::Ato
 /// SIGTERM, SIGHUP (its terminal closed), SIGQUIT. Caught into a flag the main loop reads, so the
 /// program ends as by F10 without its questions: the settings saved first, then the terminal restored
 /// as far as it still can be (far2l restores the terminal on SIGTERM and exits, saving nothing).
-/// Windows sends none of them.
+/// Windows sends none of them: its console's window closed is told by [`signal_quit`].
 pub fn catch_quit_signals() {
     #[cfg(unix)]
     for signal in [
@@ -277,6 +264,18 @@ pub fn catch_quit_signals() {
         // Not caught, the signal ends the program as it did: nothing worse.
         let _ = signal_hook::flag::register(signal, std::sync::Arc::clone(&QUIT_SIGNALLED));
     }
+}
+
+/// The program is to end as by a signal of [`catch_quit_signals`].
+#[cfg(windows)]
+pub(super) fn signal_quit() {
+    QUIT_SIGNALLED.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether the program's console is going with its window: nothing is to be put back there, and one before
+/// Windows 10 waits for the program to end while the program's calls wait for it.
+pub fn is_console_closing() -> bool {
+    cfg!(windows) && quit_signalled()
 }
 
 /// Whether a signal of [`catch_quit_signals`] came.

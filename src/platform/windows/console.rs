@@ -1,5 +1,5 @@
 //! The console this process is attached to and the command interpreter (ADR-0006): Ctrl+C for the
-//! programs the command runner starts, where the cursor is, `%COMSPEC%`; the console's title and a
+//! programs started from it, the cursor's size, `%COMSPEC%`; the console's title and a
 //! flash of its taskbar button (ADR-0010); opening in the classic console when Windows chose a
 //! Windows Terminal tab (owner, 2026-11-08).
 
@@ -9,11 +9,12 @@ use std::os::windows::process::CommandExt;
 use std::process::Command;
 
 use windows_sys::Win32::System::Console::{
-    CONSOLE_CURSOR_INFO, CONSOLE_SCREEN_BUFFER_INFO, CONSOLE_SCREEN_BUFFER_INFOEX,
-    CTRL_BREAK_EVENT, CTRL_C_EVENT, GetConsoleCP, GetConsoleCursorInfo, GetConsoleOutputCP,
-    GetConsoleProcessList, GetConsoleScreenBufferInfo, GetConsoleScreenBufferInfoEx,
-    GetConsoleTitleW, GetConsoleWindow, GetStdHandle, STD_OUTPUT_HANDLE, SetConsoleCP,
-    SetConsoleCtrlHandler, SetConsoleCursorInfo, SetConsoleOutputCP,
+    CONSOLE_CURSOR_INFO, CONSOLE_SCREEN_BUFFER_INFOEX, CTRL_BREAK_EVENT, CTRL_C_EVENT,
+    CTRL_CLOSE_EVENT, ENABLE_VIRTUAL_TERMINAL_PROCESSING, GetConsoleCP, GetConsoleCursorInfo,
+    GetConsoleOutputCP, GetConsoleProcessList, GetConsoleScreenBufferInfoEx, GetConsoleTitleW,
+    GetConsoleWindow, GetStdHandle, STD_OUTPUT_HANDLE, SetConsoleCP, SetConsoleCtrlHandler,
+    SetConsoleCursorInfo, SetConsoleMode, SetConsoleOutputCP, SetConsoleScreenBufferInfoEx,
+    SetConsoleTitleW, SetConsoleWindowInfo,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     FLASHW_ALL, FLASHW_TIMERNOFG, FLASHWINFO, FlashWindowEx, GA_ROOTOWNER, GetAncestor,
@@ -138,14 +139,26 @@ fn is_terminal_tab(attached: u32, in_a_profile: bool, owner_class: &str) -> bool
 }
 
 /// Ctrl+Break would end the program on the spot: the console would keep its raw mode and the theme's
-/// colours. The panels ignore it, as they do Ctrl+C.
+/// colours. The panels ignore it, as they do Ctrl+C; the commands started from them stop on it, even
+/// when whoever started the program had it ignore Ctrl+C, which they would inherit.
 pub fn survive_ctrl_break() {
+    // SAFETY: a null handler with FALSE only clears the process's "ignore Ctrl+C" flag.
+    unsafe { SetConsoleCtrlHandler(None, 0) };
     // SAFETY: `ignore_break` is a plain function that lives as long as the process.
     unsafe { SetConsoleCtrlHandler(Some(ignore_break), 1) };
 }
 
-/// Only these two: returning true for a closing console would hold the window up.
+/// How long the program has to end by itself once its window is closed: the system waits five seconds.
+const CLOSING: std::time::Duration = std::time::Duration::from_millis(4500);
+
+/// The console's window closed ends the program as F10 does, without its questions (FAR's `CtrlHandler`):
+/// the system ends the process as this returns, so it waits on its thread of the system's for the
+/// process to be gone first, its settings saved.
 unsafe extern "system" fn ignore_break(kind: u32) -> BOOL {
+    if kind == CTRL_CLOSE_EVENT {
+        crate::platform::process::signal_quit();
+        std::thread::sleep(CLOSING);
+    }
     BOOL::from(kind == CTRL_BREAK_EVENT || kind == CTRL_C_EVENT)
 }
 
@@ -166,6 +179,17 @@ pub fn console_title() -> Option<String> {
     Some(String::from_utf16_lossy(
         &buffer[..length.min(buffer.len())],
     ))
+}
+
+/// The title of a console that takes no sequences.
+pub fn set_console_title(title: &str) {
+    let title: Vec<u16> = title
+        .encode_utf16()
+        .filter(|&unit| unit != 0)
+        .chain([0])
+        .collect();
+    // SAFETY: `title` is NUL-terminated and outlives the call; only the window's look.
+    unsafe { SetConsoleTitleW(title.as_ptr()) };
 }
 
 /// The console's title is read (`console_title`): nothing to keep elsewhere.
@@ -190,6 +214,46 @@ pub fn console_colors() -> Option<[(u8, u8, u8); 16]> {
             (red, green, blue)
         })
     })
+}
+
+/// The console's 16 colours set, in [`console_colors`]' order (FAR's `SetPaletteNT`): for a console
+/// that takes no sequences.
+pub fn set_console_colors(colors: &[(u8, u8, u8); 16]) {
+    // SAFETY: GetStdHandle has no preconditions.
+    let output = unsafe { GetStdHandle(STD_OUTPUT_HANDLE) };
+    // SAFETY: an all-zero CONSOLE_SCREEN_BUFFER_INFOEX is a valid value of this plain C struct.
+    let mut info: CONSOLE_SCREEN_BUFFER_INFOEX = unsafe { std::mem::zeroed() };
+    info.cbSize = u32::try_from(std::mem::size_of::<CONSOLE_SCREEN_BUFFER_INFOEX>()).unwrap_or(0);
+    // SAFETY: `info` is a live local with its size set; an invalid handle makes the call fail.
+    if unsafe { GetConsoleScreenBufferInfoEx(output, &mut info) } == 0 {
+        return;
+    }
+    for (index, &(red, green, blue)) in colors.iter().enumerate() {
+        info.ColorTable[console_table_index(index)] = u32::from_le_bytes([red, green, blue, 0]);
+    }
+    // SAFETY: as above; the window's place is set again after it, which the first call moves (FAR).
+    unsafe {
+        SetConsoleScreenBufferInfoEx(output, &info);
+        SetConsoleWindowInfo(output, 1, &info.srWindow);
+    }
+}
+
+/// `write` sends sequences to a console that may have been given back already (a panic): taken for the
+/// time of it, else they would be text there.
+pub fn with_sequences(write: &mut dyn FnMut()) {
+    let output = super::user_console::output();
+    let before = super::user_console::output_mode()
+        .ok()
+        .filter(|mode| mode & ENABLE_VIRTUAL_TERMINAL_PROCESSING == 0);
+    if let Some(mode) = before {
+        // SAFETY: plain values; a console that knows no sequences refuses the mode.
+        unsafe { SetConsoleMode(output, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) };
+    }
+    write();
+    if let Some(mode) = before {
+        // SAFETY: as above, the mode it had.
+        unsafe { SetConsoleMode(output, mode) };
+    }
 }
 
 /// Escape sequences count red, green, blue; the console's table blue, green, red.
@@ -217,57 +281,15 @@ pub fn flash_console_window() {
     unsafe { FlashWindowEx(&raw const info) };
 }
 
-/// Programs started from now on stop on Ctrl+C, while this process survives it.
-///
-/// A process started in a pseudo console inherits "ignore Ctrl+C"; clearing that flag is what children
-/// inherit, and the handler keeps this process alive so it can wait for them and report their end.
-pub fn pass_ctrl_c_to_children() -> io::Result<()> {
-    // SAFETY: a null handler with FALSE only clears the process's "ignore Ctrl+C" flag.
-    let cleared = unsafe { SetConsoleCtrlHandler(None, 0) } != 0;
-    // SAFETY: `survive_ctrl_c` is a plain function that lives as long as the process.
-    let added = unsafe { SetConsoleCtrlHandler(Some(survive_ctrl_c), 1) } != 0;
-    if cleared && added {
-        Ok(())
-    } else {
-        Err(io::Error::last_os_error())
-    }
-}
-
-/// Handles Ctrl+C and Ctrl+Break for this process by doing nothing: the started program gets them.
-unsafe extern "system" fn survive_ctrl_c(_kind: u32) -> BOOL {
-    1
-}
-
-/// The cursor's column in this process's console output, `None` when the output is not a console.
-pub fn console_cursor_column() -> Option<u16> {
-    let info = output_info()?;
-    Some(u16::try_from(info.dwCursorPosition.X).unwrap_or(0))
-}
-
-/// The rows of the console's window below the cursor's row, `None` when the output is not a console.
-pub fn console_rows_below_cursor() -> Option<u16> {
-    let info = output_info()?;
-    Some(u16::try_from(info.srWindow.Bottom - info.dwCursorPosition.Y).unwrap_or(0))
-}
-
-/// What this process's console output tells of itself, `None` when it is not a console.
-fn output_info() -> Option<CONSOLE_SCREEN_BUFFER_INFO> {
-    // SAFETY: GetStdHandle has no preconditions.
-    let output = unsafe { GetStdHandle(STD_OUTPUT_HANDLE) };
-    // SAFETY: an all-zero CONSOLE_SCREEN_BUFFER_INFO is a valid value of this plain C struct.
-    let mut info: CONSOLE_SCREEN_BUFFER_INFO = unsafe { std::mem::zeroed() };
-    // SAFETY: `info` is a live local of the right type; an invalid handle makes the call fail.
-    let read = unsafe { GetConsoleScreenBufferInfo(output, &mut info) } != 0;
-    read.then_some(info)
-}
-
 /// Makes `command` start with no console window to be seen.
-pub fn without_console(command: &mut Command) -> &mut Command {
+#[cfg(test)]
+pub(super) fn without_console(command: &mut Command) -> &mut Command {
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     command.creation_flags(CREATE_NO_WINDOW)
 }
 
 /// Takes `names` out of this process's environment, so nothing it starts sees them.
+#[cfg(test)]
 pub fn forget_variables(names: &[&str]) {
     for name in names {
         // SAFETY: the environment of a Windows process is guarded by the system's own lock.

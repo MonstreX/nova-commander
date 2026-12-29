@@ -31,7 +31,7 @@ const STARTUP_LIMIT: Duration = Duration::from_secs(20);
 struct Job {
     dir: PathBuf,
     line: String,
-    /// What the prompt line shows of it.
+    /// Its prompt line, the prompt included.
     shown: String,
 }
 
@@ -131,7 +131,7 @@ impl BackShell {
         }
     }
 
-    /// Runs `line` in `dir` after the lines given before it; `shown` is what its prompt line shows.
+    /// Runs `line` in `dir` after the lines given before it; `shown` is its prompt line, the prompt included.
     pub(super) fn run(&mut self, pty: &mut Pty, dir: &Path, line: &str, shown: &str) {
         self.waiting.push_back(Job {
             dir: dir.to_path_buf(),
@@ -155,11 +155,6 @@ impl BackShell {
 
     pub(super) fn take_failure(&mut self) -> Option<(String, ExecuteFailure)> {
         self.failures.pop_front()
-    }
-
-    #[cfg(all(test, windows))]
-    pub(super) fn has_failure(&self) -> bool {
-        !self.failures.is_empty()
     }
 
     pub(super) fn take_folder(&mut self) -> Option<PathBuf> {
@@ -354,7 +349,7 @@ impl BackShell {
             &file.with_extension("pwd"),
         );
         write_new(&file, &text)?;
-        show_prompt(pty, &job.dir, &job.shown)?;
+        show_prompt(pty, &job.shown)?;
         pty.send(script::typed(&file, &exit).as_bytes())?;
         self.state = State::Typed(Command {
             line: job.line,
@@ -418,14 +413,10 @@ pub(super) fn file_line(dir: &Path, path: &Path) -> (String, String) {
     (line, name)
 }
 
-/// The prompt line as far2l prints it before a command (`$p$# `): the folder, `$` (`#` for root), the
-/// line; on a line of its own.
-pub(super) fn show_prompt(pty: &mut Pty, dir: &Path, line: &str) -> io::Result<()> {
+/// The prompt line as far2l prints it before a command, on a line of its own.
+pub(super) fn show_prompt(pty: &mut Pty, line: &str) -> io::Result<()> {
     if pty.mid_line() {
         pty.show(b"\r\n")?;
     }
-    let mark = crate::platform::process::prompt_mark();
-    let shown = crate::platform::files::path_text(dir);
-    let folder = crate::platform::process::prompt_path(&shown);
-    pty.show(format!("{folder}{mark}{line}\r\n").as_bytes())
+    pty.show(format!("{line}\r\n").as_bytes())
 }

@@ -183,7 +183,7 @@ impl App {
             }
         };
         let Some(destination) = exact(&folder) else {
-            let _ = std::fs::remove_dir_all(&folder);
+            let _ = crate::platform::files::remove_own_folder(&folder);
             return true;
         };
         let files = GetFiles {
@@ -231,7 +231,7 @@ impl App {
             }
         };
         let Some(destination) = exact(&folder) else {
-            let _ = std::fs::remove_dir_all(&folder);
+            let _ = crate::platform::files::remove_own_folder(&folder);
             return true;
         };
         let files = GetFiles {
@@ -267,7 +267,7 @@ impl App {
                 alternative,
             ),
             None => {
-                let _ = std::fs::remove_dir_all(folder);
+                let _ = crate::platform::files::remove_own_folder(folder);
             }
         }
     }
@@ -280,7 +280,7 @@ impl App {
         if !self.plugins.host.get(&path, files, serial) {
             match getting {
                 Getting::View(GetView { folder, .. }) | Getting::Open { folder, .. } => {
-                    let _ = std::fs::remove_dir_all(&folder);
+                    let _ = crate::platform::files::remove_own_folder(&folder);
                 }
                 Getting::Copy { .. }
                 | Getting::Delete
@@ -311,7 +311,7 @@ impl App {
                 match &wait.kind {
                     WaitKind::Get(Getting::View(view)) if done => self.open_got(view.clone()),
                     WaitKind::Get(Getting::View(view)) => {
-                        let _ = std::fs::remove_dir_all(&view.folder);
+                        let _ = crate::platform::files::remove_own_folder(&view.folder);
                     }
                     WaitKind::Get(Getting::Copy { keep_selection }) => {
                         self.copied_out(wait.side, done && !keep_selection);
@@ -323,7 +323,7 @@ impl App {
                         alternative,
                     }) if done => self.got_to_open(folder, name, *alternative),
                     WaitKind::Get(Getting::Open { folder, .. }) => {
-                        let _ = std::fs::remove_dir_all(folder);
+                        let _ = crate::platform::files::remove_own_folder(folder);
                     }
                     _ => {}
                 }

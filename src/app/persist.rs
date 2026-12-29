@@ -1,12 +1,10 @@
 //! Conversion between the application state and the portable settings file.
 
-use crate::platform::files::AsText as _;
 use std::path::Path;
 
 use super::command::Side;
 use super::{App, Panel, ViewMode};
 use crate::settings::Settings;
-use crate::terminal::{self, Shell};
 use crate::vfs::{SortMode, SortOrder, VfsPath};
 
 impl App {
@@ -82,8 +80,6 @@ impl App {
 
     fn saved_fields(&self) -> Settings {
         Settings {
-            shell: self.terminal.shell.id().to_string(),
-            user_shells: user_shell_settings(&self.terminal.user_shells),
             associations: self.config.associations.clone(),
             folder_shortcuts: self.shortcuts.lists.clone(),
             mask_groups: self.config.mask_groups.clone(),
@@ -101,6 +97,7 @@ impl App {
             auto_update_limit: self.config.auto_update_limit,
             auto_update_remote_drives: self.config.auto_update_remote_drives,
             keep_finished_tasks: self.tasks.keep_done.as_secs(),
+            command_line: self.config.command_line.clone(),
             delete_to_recycle_bin: self.config.delete_settings.to_recycle_bin,
             confirm_delete: self.config.delete_settings.confirm,
             confirm_delete_folder: self.config.delete_settings.confirm_folders,
@@ -300,35 +297,6 @@ pub(in crate::app) fn panel_paths<const N: usize>(
     })
 }
 
-/// The saved shell if it is known and installed, otherwise the system's default.
-pub fn shell_from_id(id: &str, user: &[Shell]) -> Shell {
-    terminal::available_shells(user)
-        .into_iter()
-        .find(|shell| shell.id() == id)
-        .unwrap_or_else(Shell::default_shell)
-}
-
-/// The user's own shells (Options > Command line settings > Shells).
-pub fn user_shells(settings: &Settings) -> Vec<Shell> {
-    (settings.user_shells.iter())
-        .map(|shell| {
-            let dialect = terminal::Dialect::from_id(&shell.kind);
-            Shell::user(&shell.name, &shell.program, &shell.arguments, dialect)
-        })
-        .collect()
-}
-
-fn user_shell_settings(shells: &[Shell]) -> Vec<crate::settings::UserShell> {
-    (shells.iter())
-        .map(|shell| crate::settings::UserShell {
-            name: shell.title().to_string(),
-            program: shell.program().text().into_owned(),
-            arguments: shell.arguments().to_string(),
-            kind: shell.dialect().id().to_string(),
-        })
-        .collect()
-}
-
 pub fn side_from_id(id: &str) -> Side {
     if id == "right" {
         Side::Right
@@ -360,6 +328,7 @@ pub fn sort_order(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::platform::files::AsText as _;
 
     #[test]
     fn the_console_palette_choice_survives_a_restart() {
@@ -460,9 +429,6 @@ mod tests {
         assert!(restored.left_directories_first);
         assert_eq!(restored.left_view, "brief");
         assert_eq!(restored.right_view, "detailed");
-        // cmd where it is (the default one there); a system without it takes its default shell.
-        let shell = crate::terminal::Shell::default_shell();
-        assert_eq!(restored.shell, shell.id());
     }
 
     /// The start's look at one saved folder.
@@ -504,7 +470,6 @@ mod tests {
 
     #[test]
     fn unknown_ids_fall_back_to_defaults() {
-        assert_eq!(shell_from_id("bash-on-mars", &[]), Shell::default_shell());
         assert_eq!(
             sort_order("random", Some(false), true, false, false).mode,
             SortMode::Name

@@ -7,7 +7,9 @@ mod clipboard;
 mod code_pages;
 mod com;
 mod console;
+mod console_alias;
 mod console_input;
+mod console_keys;
 mod copy;
 mod device;
 mod devices;
@@ -18,7 +20,6 @@ mod environment_block;
 mod exact;
 mod execute;
 mod file_type;
-mod git_bash;
 mod holders;
 mod hotplug;
 mod http;
@@ -30,6 +31,8 @@ mod link;
 mod locale;
 mod make_link;
 mod metadata;
+mod new_console;
+mod newer;
 mod owner;
 mod picture_window;
 mod places;
@@ -49,6 +52,7 @@ mod tasks;
 mod text;
 mod thread_io;
 mod trash;
+mod user_console;
 mod vhd;
 mod video_mode;
 mod watch;
@@ -70,17 +74,20 @@ pub use clipboard::{
 pub use code_pages::{
     ansi_code_page, decode_page, encode_page, installed_code_pages, oem_code_page,
 };
+#[cfg(test)]
+pub use console::forget_variables;
 pub use console::{
-    console_code_pages, console_colors, console_cursor_column, console_cursor_size,
-    console_rows_below_cursor, console_title, console_window, flash_console_window,
-    forget_variables, pass_ctrl_c_to_children, put_back_title, remember_title,
-    reopen_in_plain_console, set_console_code_pages, set_console_cursor_size,
-    shown_by_windows_terminal, survive_ctrl_break, without_console,
+    console_code_pages, console_colors, console_cursor_size, console_title, console_window,
+    flash_console_window, put_back_title, remember_title, reopen_in_plain_console,
+    set_console_code_pages, set_console_colors, set_console_cursor_size, set_console_title,
+    shown_by_windows_terminal, survive_ctrl_break, with_sequences,
 };
+pub use console_alias::expand_alias;
 pub use console_input::{
     READS_CONSOLE, begin_console_input, end_console_input, read_console, set_console_mouse,
     terminal_answers,
 };
+pub use console_keys::wait_console_key;
 pub use copy::{
     copy_file, copy_file_decrypting, create_dir, file_identity, free_space, loses_encryption,
     move_file, open_file_identity, open_past_cache, owner_names, remove_empty_dir, remove_file,
@@ -99,14 +106,15 @@ pub use drive::{
 };
 pub use elevation::{
     HelperProcess, PipeListener, PipeStream, askpass_socket, can_elevate, connect_pipe,
-    decode_path, encode_path, needs_rights, new_pipe_name, run_askpass, set_password_asker,
-    start_helper,
+    decode_path, encode_path, is_administrator, needs_rights, new_pipe_name, run_askpass,
+    set_password_asker, start_helper,
 };
 pub use environment_block::system_environment;
-pub use exact::{exact_path, first_file_like, is_mount_point, is_plain_name, reparse_tag};
+pub use exact::{
+    exact_path, exists_like, first_file_like, is_mount_point, is_plain_name, reparse_tag,
+};
 pub use execute::execute;
 pub use file_type::file_type_name;
-pub use git_bash::git_bash;
 pub use holders::{file_holders, may_be_held};
 pub use hotplug::{hotplug_device, remove_hotplug_device};
 pub use http::http_get;
@@ -115,8 +123,8 @@ pub use input::{
     wheel_scroll_chars, wheel_scroll_lines,
 };
 pub use interpreter::{
-    CD_TAKES_DRIVE_SWITCH, INTERPRETER_FOLDER_REFUSAL, VARIABLE_NAMES_DIFFER_BY_CASE,
-    completion_programs, completion_variables, expand_variables,
+    CD_TAKES_DRIVE_SWITCH, VARIABLE_NAMES_DIFFER_BY_CASE, completion_programs,
+    completion_variables, expand_variables,
 };
 pub use library::Library;
 pub use link::{copy_link, link_target};
@@ -129,12 +137,13 @@ pub use metadata::{
     add_marks, apply_kept, change_time, copy_folder_attributes, read_security, reset_security,
     set_file_times,
 };
+pub use new_console::{is_console_lost, renew_console};
+pub use newer::use_display_pixels;
 pub use owner::set_owner;
 pub use picture_window::{console_picture_cell, hide_console_picture, show_console_picture};
 pub use places::{READS_REGISTRY, SPECIAL_FOLDERS, registry_text, special_folder};
 pub use program::{
-    COMMANDS_IN_SHELL, DEFAULT_SHELL, open_url, open_with_association, posix_shells, program_start,
-    prompt_mark, shells, system_folder,
+    COMMANDS_IN_SHELL, open_url, open_with_association, program_start, prompt_mark, system_folder,
 };
 pub use properties::{
     accounts, file_description, file_properties, remove_reparse_point, set_append, set_attributes,
@@ -157,6 +166,13 @@ pub use tasks::{
 pub use text::{console_cell, fuzzy_fold};
 pub use thread_io::break_thread_io;
 pub use trash::move_to_trash;
+pub use user_console::{
+    DRAWS_ON_USER_SCREEN, begin_console_output, clear_console_screen, fit_to_window, give_console,
+    is_program_window_shown, keep_exact_screen, make_room, read_console_screen, scroll_console,
+    send_sequence, set_plain_colours, set_screen_cursor, show_console_cursor, show_exact_cells,
+    show_program_window, take_console, takes_sequences, write_console, write_console_row,
+    write_console_screen,
+};
 pub use vhd::{detach_virtual_disk, virtual_disk_file};
 pub use video_mode::toggle_console_maximized;
 pub use watch::watch_dir;

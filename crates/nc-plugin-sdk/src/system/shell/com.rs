@@ -7,11 +7,16 @@ use std::io;
 use std::ptr::null_mut;
 
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
-use windows_sys::Win32::System::Com::CoTaskMemFree;
 use windows_sys::Win32::UI::Shell::CMINVOKECOMMANDINFO;
 use windows_sys::Win32::UI::Shell::Common::{ITEMIDLIST, STRRET};
 use windows_sys::Win32::UI::WindowsAndMessaging::HMENU;
 use windows_sys::core::{GUID, HRESULT, PWSTR};
+
+// `windows-sys` takes it from `combase.dll`, which Windows 7 has not (ADR-0044).
+#[link(name = "ole32", kind = "raw-dylib")]
+unsafe extern "system" {
+    fn CoTaskMemFree(memory: *const c_void);
+}
 
 /// A COM object's pointer.
 pub(in crate::system) type Raw = *mut c_void;

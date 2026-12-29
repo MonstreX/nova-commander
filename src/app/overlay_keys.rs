@@ -13,7 +13,6 @@ impl App {
             || self.resume_user_menu()
             || self.reread_user_menu()
             || self.resume_history_menu()
-            || self.resume_user_shells()
             || self.resume_edit_list()
             || self.resume_shortcut_menu()
             || self.resume_filter_dialog()

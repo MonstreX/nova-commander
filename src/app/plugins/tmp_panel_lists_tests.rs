@@ -43,12 +43,12 @@ fn tmp_with_a_list_file_opens_the_panel_with_its_paths() {
     assert!(app.command_line.is_empty(), "the line went");
     app.active = Side::Right;
     assert_eq!(
-        app.prompt_folder(),
+        app.command_folder(),
         "",
         "FAR's prompt: TmpPanel's `CurDir`, empty"
     );
     app.active = Side::Left;
-    assert_eq!(app.prompt_folder(), "", "the left one too");
+    assert_eq!(app.command_folder(), "", "the left one too");
 }
 
 #[test]

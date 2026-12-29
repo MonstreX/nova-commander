@@ -212,7 +212,7 @@ fn shift_f2_wraps_at_the_words_and_its_label_says_what_it_would_do() {
     assert!(viewer.settings.word_wrap && !viewer.settings.wrap);
 }
 
-/// F8 goes round the system's pages (Windows' ANSI and OEM, far2l's UTF-8 first) from the default page
+/// F8 goes round the system's pages (ANSI, OEM and UTF-8 on Windows, far2l's UTF-8 first) from the default page
 /// (the round's first) back to it, the status line naming each and F8's label the next.
 #[test]
 fn f8_goes_round_the_systems_pages() {

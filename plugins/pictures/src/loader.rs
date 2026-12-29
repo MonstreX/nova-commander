@@ -3,12 +3,14 @@
 //! [`DECODERS`] decode at once; one no longer wanted (its state gone: the next picture asked meanwhile)
 //! is not decoded when its turn comes (review I7: held PgDn started a decode per picture). U11c: a
 //! picture may come in two steps - a RAW's embedded preview at once, its full picture after it - the
-//! slow second steps taking turns of their own, so they never hold up the next picture's first.
+//! slow second steps taking turns of their own, so they never hold up the next picture's first. The
+//! threads are remembered for the plugin's end ([`end`]): none may outlive its library.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use std::thread::JoinHandle;
 use std::time::Instant;
 
 use crate::decode::{Picture, decode_in_steps};
@@ -39,6 +41,30 @@ impl Pool {
 
 static FIRST_STEPS: Pool = Pool::new(DECODERS);
 static SECOND_STEPS: Pool = Pool::new(FINISHERS);
+
+/// The decodes' threads not waited for yet.
+static THREADS: Mutex<Vec<JoinHandle<()>>> = Mutex::new(Vec::new());
+
+/// The threads that ended waited for to their last instruction, the rest left in `threads`.
+fn reap(threads: &mut Vec<JoinHandle<()>>) {
+    for ended in threads.extract_if(.., |thread| thread.is_finished()) {
+        // A decoder's panic is told by its picture already (`Failed`).
+        let _ = ended.join();
+    }
+}
+
+/// The plugin's end, its library let go after it: with a picture still decoding the library stays loaded
+/// until the program ends (a decode may take seconds: nobody waits for it), and where the system refuses
+/// that the decodes are waited for.
+pub fn end() {
+    let mut threads = THREADS.lock().unwrap_or_else(PoisonError::into_inner);
+    reap(&mut threads);
+    if !threads.is_empty() && !nc_plugin_sdk::system::keep_library_loaded() {
+        for thread in threads.drain(..) {
+            let _ = thread.join();
+        }
+    }
+}
 
 /// A decode's turn in a [`Pool`]: taken when there is room, given back when dropped.
 struct Turn(&'static Pool);
@@ -105,7 +131,7 @@ impl State {
         let (sender, receiver) = mpsc::channel();
         let wanted = Arc::new(AtomicBool::new(true));
         let still = Arc::clone(&wanted);
-        std::thread::spawn(move || {
+        let decoding = std::thread::spawn(move || {
             let mut turn = Some(Turn::take(&FIRST_STEPS));
             if !still.load(Ordering::Relaxed) {
                 return;
@@ -119,6 +145,10 @@ impl State {
                 let _ = sender.send((step, last));
             });
         });
+        let mut threads = THREADS.lock().unwrap_or_else(PoisonError::into_inner);
+        reap(&mut threads);
+        threads.push(decoding);
+        drop(threads);
         Self::Loading(Pending { receiver, wanted }, Instant::now())
     }
 

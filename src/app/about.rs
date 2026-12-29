@@ -27,7 +27,7 @@ fn architecture(rust_name: &str) -> &str {
 /// What the user screen starts with: the version, the copyright and an empty line above the command
 /// line (FAR's `ShowVersion` on a console with room for them).
 pub(crate) fn banner() -> String {
-    format!("{}\r\n{COPYRIGHT}\r\n\r\n", version_string())
+    format!("{}\n{COPYRIGHT}\n\n", version_string())
 }
 
 #[cfg(test)]
@@ -52,10 +52,7 @@ mod tests {
 
     #[test]
     fn the_banner_is_the_version_the_copyright_and_an_empty_line() {
-        assert_eq!(
-            banner(),
-            format!("{}\r\n{COPYRIGHT}\r\n\r\n", version_string())
-        );
+        assert_eq!(banner(), format!("{}\n{COPYRIGHT}\n\n", version_string()));
         assert!(COPYRIGHT.contains("Yuriy Ovdeyev"));
     }
 }

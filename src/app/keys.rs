@@ -8,11 +8,12 @@ use super::ViewMode;
 use super::command::{Command, Side};
 use super::editing::is_text_input;
 use super::sorting;
-use super::{cmdline_insert, guest_link, line_edit, panel, quick_search, selection};
+use super::{cmdline_insert, line_edit, panel, quick_search, selection};
+use crate::platform::user_console;
 use crate::settings::history::List;
 
 pub fn handle_panels_key(app: &mut App, key: KeyEvent) {
-    if app.handle_completion_key(key) {
+    if scroll_console_key(app, key) || app.handle_completion_key(key) {
         return;
     }
     // The detach key still held after the panels came back.
@@ -24,10 +25,6 @@ pub fn handle_panels_key(app: &mut App, key: KeyEvent) {
     if !key.modifiers.contains(KeyModifiers::SHIFT) {
         app.active_panel_mut().end_shift_selection();
         app.command_line.end_marking();
-    }
-    if guest_link::is_guest_key(key) {
-        app.execute(Command::ToggleGuestShell);
-        return;
     }
     // FAR's `FileList::ProcessKey`: a plugin's panel hears its keys first (`SendKeyToPlugin`).
     if app.handle_tree_key(key)
@@ -276,6 +273,36 @@ fn handle_hidden_panel_key(app: &mut App, key: KeyEvent) {
     }
 }
 
+/// Ctrl+Alt with the arrows, PgUp / PgDn, Home / End: the console's window over what is above the
+/// program (FAR's `ConsoleGlobalKeysHook`). Only where the program draws in the console's own screen.
+fn scroll_console_key(app: &App, key: KeyEvent) -> bool {
+    if !user_console::DRAWS_ON_USER_SCREEN
+        || key.modifiers != KeyModifiers::CONTROL | KeyModifiers::ALT
+    {
+        return false;
+    }
+    let page = i32::from(app.terminal_size().0).saturating_sub(1);
+    let Some(lines) = scrolled_lines(key.code, page) else {
+        return false;
+    };
+    // A console that does not scroll stays where it is.
+    let _ = user_console::scroll_console(lines);
+    true
+}
+
+/// How far a key scrolls the console, a page being the screen without a row (FAR's `ScrY`).
+fn scrolled_lines(code: KeyCode, page: i32) -> Option<i32> {
+    match code {
+        KeyCode::Up => Some(-1),
+        KeyCode::Down => Some(1),
+        KeyCode::PageUp => Some(-page),
+        KeyCode::PageDown => Some(page),
+        KeyCode::Home => Some(i32::MIN),
+        KeyCode::End => Some(i32::MAX),
+        _ => None,
+    }
+}
+
 /// FAR ignores a held delete key: one press, one question.
 fn is_delete(command: Command) -> bool {
     matches!(
@@ -368,7 +395,9 @@ fn edit_command_line(app: &mut App, key: KeyEvent) {
     if let Err(error) = line_edit::handle_key(&mut app.command_line, key, app.clipboard.as_mut()) {
         app.show_error(msg!(ExceptionDialogClipboard, "Clipboard").text(), &error);
     }
-    if app.command_line.text() != before && app.prefs.completion_list {
+    // FAR's `AutoComplete` off: no list by itself; one that Ctrl+Space brought up follows the line.
+    let follows = app.config.command_line.auto_complete || app.completion.is_some();
+    if app.command_line.text() != before && app.prefs.completion_list && follows {
         app.update_completion();
     }
 }

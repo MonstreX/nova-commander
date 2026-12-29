@@ -1,10 +1,12 @@
 //! Keeps the console's own 16 colours those of the theme on screen (ADR-0008 §8, FAR's `SetPalette`)
-//! and gives the console its colours back when the program ends, a panic included.
+//! and gives the console its colours back when the program ends, a panic included. A command may change
+//! them and a detach brings another console: they are set again then (FAR's `SetPalette`).
 
 use std::io::{self, Stdout, Write};
 
 use super::{ConsolePalette, ConsoleTable, console_palette, restore_sequence};
 use crate::platform;
+use crate::platform::user_console::{takes_sequences, with_sequences};
 
 pub struct ConsoleColors<W: Write = Stdout> {
     out: W,
@@ -13,12 +15,34 @@ pub struct ConsoleColors<W: Write = Stdout> {
     own: Option<ConsoleTable>,
     /// What the console has been told last.
     applied: Option<ConsolePalette>,
+    /// A command had the console since: what it has now is not known.
+    stale: bool,
+    /// The console's window they were read of.
+    window: usize,
+    /// What sets the table of a console that takes no sequences.
+    set_table: Option<fn(&ConsoleTable)>,
 }
 
 impl ConsoleColors {
     /// `enabled`: FAR's "Classic palette"; off, the console is left as it is.
     pub fn new(enabled: bool) -> Self {
-        Self::with_output(enabled, platform::process::console_colors(), io::stdout())
+        let mut colors =
+            Self::with_output(enabled, platform::process::console_colors(), io::stdout());
+        if !takes_sequences() {
+            colors.set_table = Some(platform::process::set_console_colors);
+        }
+        colors.window = platform::process::console_window();
+        colors
+    }
+
+    /// A command had the console: the colours are to be set again. Whether the program has another
+    /// console since, whose own colours are kept now.
+    pub fn console_written(&mut self) -> bool {
+        let window = platform::process::console_window();
+        let another = window != self.window;
+        self.window = window;
+        self.written(another.then(platform::process::console_colors));
+        another
     }
 }
 
@@ -29,31 +53,57 @@ impl<W: Write> ConsoleColors<W> {
             enabled,
             own,
             applied: None,
+            stale: false,
+            window: 0,
+            set_table: None,
         }
     }
 
-    /// Called after a draw: tells the console when the theme on screen changed its colours.
-    pub fn update(&mut self) -> io::Result<()> {
-        let wanted = console_palette();
-        if !self.enabled || self.applied == Some(wanted) {
-            return Ok(());
+    /// The colours to be set again; `another`: a new console's own.
+    fn written(&mut self, another: Option<Option<ConsoleTable>>) {
+        self.stale = true;
+        if let Some(own) = another {
+            self.own = own;
+            self.applied = None;
         }
-        self.out
-            .write_all(wanted.sequence(self.own.as_ref()).as_bytes())?;
-        self.out.flush()?;
+    }
+
+    /// Called after a draw: tells the console when the theme on screen changed its colours. Whether all is
+    /// to be drawn anew: without sequences a cell has the nearest of the colours the table had till now.
+    pub fn update(&mut self) -> io::Result<bool> {
+        let wanted = console_palette();
+        if !self.enabled || (self.applied == Some(wanted) && !self.stale) {
+            return Ok(false);
+        }
+        if let Some(set) = self.set_table {
+            if let Some(own) = &self.own {
+                set(&wanted.table(own));
+            }
+        } else {
+            self.out
+                .write_all(wanted.sequence(self.own.as_ref()).as_bytes())?;
+            self.out.flush()?;
+        }
         self.applied = Some(wanted);
-        Ok(())
+        self.stale = false;
+        Ok(self.set_table.is_some())
     }
 }
 
 impl<W: Write> Drop for ConsoleColors<W> {
     fn drop(&mut self) {
-        if self.applied.is_some() {
-            // Nothing can be done about a console that no longer listens.
-            let _ = self
-                .out
-                .write_all(restore_sequence(self.own.as_ref()).as_bytes());
-            let _ = self.out.flush();
+        if self.applied.is_none() {
+            return;
+        }
+        if let (Some(set), Some(own)) = (self.set_table, &self.own) {
+            set(own);
+        } else if self.set_table.is_none() {
+            let sequence = restore_sequence(self.own.as_ref());
+            with_sequences(&mut || {
+                // Nothing can be done about a console that no longer listens.
+                let _ = self.out.write_all(sequence.as_bytes());
+                let _ = self.out.flush();
+            });
         }
     }
 }
@@ -79,6 +129,46 @@ mod tests {
         let text = written(&buffer);
         assert_eq!(text.matches("\x1b]4;4;").count(), 1, "{text:?}");
         assert!(text.ends_with(&restore_sequence(None)), "{text:?}");
+    }
+
+    #[test]
+    fn a_console_without_sequences_has_its_table_set() {
+        thread_local! {
+            static SET: std::cell::RefCell<Vec<ConsoleTable>> = const { std::cell::RefCell::new(Vec::new()) };
+        }
+        set_current(Theme::far());
+        let own = [(0x12, 0x34, 0x56); 16];
+        let mut buffer = Vec::new();
+        {
+            let mut colors = ConsoleColors::with_output(true, Some(own), &mut buffer);
+            colors.set_table = Some(|table| SET.with(|set| set.borrow_mut().push(*table)));
+            assert!(colors.update().unwrap(), "to be drawn anew");
+            assert!(!colors.update().unwrap());
+        }
+        let set = SET.with(std::cell::RefCell::take);
+        assert_eq!(set, [console_palette().table(&own), own]);
+        assert_eq!(set[0][4], (0, 0, 0x80), "the theme's blue");
+        assert!(buffer.is_empty(), "no sequence");
+    }
+
+    #[test]
+    fn after_a_command_they_are_set_again_and_a_new_console_keeps_its_own() {
+        set_current(Theme::far());
+        let (own, new) = ([(0x12, 0x34, 0x56); 16], [(0x65, 0x43, 0x21); 16]);
+        let mut buffer = Vec::new();
+        {
+            let mut colors = ConsoleColors::with_output(true, Some(own), &mut buffer);
+            colors.update().unwrap();
+            colors.written(None);
+            colors.update().unwrap();
+            colors.update().unwrap();
+            colors.written(Some(Some(new)));
+            colors.update().unwrap();
+        }
+        let text = written(&buffer);
+        let sequence = |own| console_palette().sequence(Some(own));
+        let expected = [sequence(&own), sequence(&own), sequence(&new)].concat();
+        assert_eq!(text, expected + &restore_sequence(Some(&new)));
     }
 
     #[test]

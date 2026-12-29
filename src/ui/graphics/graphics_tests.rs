@@ -37,6 +37,12 @@ fn an_inherited_wt_session_in_another_console_draws_cells() {
     assert_eq!(detect(&wt, None, Some(false), None).found, GRAPHICS_NONE);
     assert_eq!(detect(&wt, None, Some(true), None).found, GRAPHICS_SIXEL);
     assert_eq!(detect(&wt, None, None, None).found, GRAPHICS_SIXEL);
+    let none = env(&[]);
+    assert_eq!(
+        detect(&none, None, Some(true), None).found,
+        GRAPHICS_SIXEL,
+        "a new console after a detach"
+    );
     let kitty = env(&[("KITTY_WINDOW_ID", "1")]);
     assert_eq!(
         detect(&kitty, None, Some(false), None).found,

@@ -1,5 +1,5 @@
-//! Keys typed while the shell owns the screen (terminal mode, or a command running) are sent to it as
-//! the VT sequences a terminal would send; ConPTY turns them into console input for the program.
+//! Keys typed while a command runs in Linux's back shell are sent to it as the VT sequences a terminal
+//! would send.
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 

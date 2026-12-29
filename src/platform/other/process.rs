@@ -2,22 +2,8 @@
 
 use std::io;
 use std::path::PathBuf;
-use std::process::Command;
 
 use super::unsupported;
-use crate::platform::process::ShellKind;
-
-/// The kind a shell falls back to when none is found: Linux starts the login's POSIX shell first
-/// (`posix_shells`); Windows' shells are not listed here.
-pub const DEFAULT_SHELL: ShellKind = ShellKind::Cmd;
-
-pub fn shells() -> &'static [ShellKind] {
-    &[]
-}
-
-pub fn git_bash() -> Option<std::path::PathBuf> {
-    None
-}
 
 pub fn console_code_pages() -> Option<(u32, u32)> {
     None
@@ -25,14 +11,6 @@ pub fn console_code_pages() -> Option<(u32, u32)> {
 
 pub fn set_console_code_pages(_input: u32, _output: u32) -> bool {
     false
-}
-
-pub fn console_cursor_column() -> Option<u16> {
-    None
-}
-
-pub fn console_rows_below_cursor() -> Option<u16> {
-    None
 }
 
 pub fn console_cursor_size() -> Option<u32> {
@@ -112,6 +90,14 @@ fn write_to_terminal(bytes: &[u8]) -> io::Result<()> {
 
 pub fn survive_ctrl_break() {}
 
+pub fn use_display_pixels() {}
+
+/// Every terminal takes the sequences instead.
+pub fn set_console_colors(_colors: &[(u8, u8, u8); 16]) {}
+
+/// As [`set_console_colors`].
+pub fn set_console_title(_title: &str) {}
+
 pub fn console_colors() -> Option<[(u8, u8, u8); 16]> {
     None
 }
@@ -122,32 +108,18 @@ pub const VARIABLE_NAMES_DIFFER_BY_CASE: bool = true;
 /// `/d` is a folder on Unix.
 pub const CD_TAKES_DRIVE_SWITCH: bool = false;
 
-pub const INTERPRETER_FOLDER_REFUSAL: &str = "The command interpreter cannot run commands here.";
+/// Aliases are the shell's own.
+pub fn expand_alias(_line: &str) -> Option<String> {
+    None
+}
 
 pub fn flash_console_window() {}
-
-/// Started beside the program, never on its terminal (review of the Linux implementation B4: Shift+Enter's
-/// runner printed its `dir>line` and its Ctrl+C note over the panels): no standard streams, a process
-/// group of its own. What it starts goes to a terminal window of its own.
-pub fn without_console(command: &mut Command) -> &mut Command {
-    use std::os::unix::process::CommandExt;
-    use std::process::Stdio;
-    command
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .process_group(0)
-}
 
 /// A thread's call is not broken on Unix (review E15, recorded): a call on a hard-mounted file system
 /// that does not answer waits in the kernel past every signal but SIGKILL, and `std` reads again after
 /// an interrupted one; the thread is let go, and the readings left hung on one file system are bounded
 /// (`jobs::disk_threads`, per mount since review B1).
 pub fn break_thread_io<T>(_thread: &std::thread::JoinHandle<T>) {}
-
-pub fn pass_ctrl_c_to_children() -> io::Result<()> {
-    unsupported()
-}
 
 /// Linux tells no change of the environment (Windows' `WM_SETTINGCHANGE`): nothing changes.
 pub fn take_environment_change() -> bool {

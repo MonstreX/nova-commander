@@ -259,25 +259,21 @@ fn add_field(app: &App, field: &Field, items: &mut Vec<Item>, y: u16) -> (u16, u
             items.push(Item::new(0, y, Control::Separator));
             (y + 1, 0)
         }
-        // A row apart from the field above it.
-        Field::Button { item, .. } => {
-            let button = item(LEFT, y + 1);
-            let width = match &button.control {
-                Control::Button { label, .. } => visible(label) + 4,
-                _ => 0,
+        // FAR's `AddEditField` indented under its box, off with it (`LinkFlags`).
+        Field::CheckedText {
+            label, width, get, ..
+        } => {
+            let (checked, text) = get(app);
+            let check = Control::Check {
+                label: (*label).to_string(),
+                checked,
             };
-            items.push(button);
-            (y + 2, width)
+            items.push(Item::new(LEFT, y, check));
+            let field = Control::Edit(LineInput::with_text(&text));
+            let field = Item::new(LEFT + INDENT, y + 1, field).follows(items.len() - 1);
+            items.push(field.wide(*width));
+            (y + 2, (CHECK_MARK + visible(label)).max(INDENT + width))
         }
-    }
-}
-
-/// How many items `add_field` makes of `field`.
-fn items_of(field: &Field) -> usize {
-    match field {
-        Field::Check { .. } | Field::Tristate { .. } | Field::Button { .. } | Field::Separator => 1,
-        Field::Choice { .. } | Field::Number { .. } | Field::Text { .. } => 2,
-        Field::Limit { .. } => 3,
     }
 }
 
@@ -350,7 +346,15 @@ fn apply(app: &mut App, form: &Form, options: OptionsPage) {
                 set(app, form.chosen(item + 1));
                 item += 2;
             }
-            Field::Button { .. } | Field::Separator => item += 1,
+            Field::Separator => item += 1,
+            Field::CheckedText { set, .. } => {
+                set(
+                    app,
+                    form.is_checked(item),
+                    form.edit_text(item + 1).to_string(),
+                );
+                item += 2;
+            }
             Field::Limit { set, .. } => {
                 // With the box on, what is no number leaves the value as it was.
                 let number = form.edit_text(item + 2).trim().parse().ok();
@@ -385,8 +389,7 @@ impl App {
         });
     }
 
-    /// A settings dialog closed: OK takes its values (the button before Cancel); a button of a page
-    /// opens its own dialog.
+    /// A settings dialog closed: OK takes its values (the button before Cancel).
     pub(super) fn finish_options(
         &mut self,
         form: &Form,
@@ -397,17 +400,7 @@ impl App {
             return;
         };
         if button + 2 == form.items.len() {
-            return apply(self, form, options);
-        }
-        let (_, fields) = page(options);
-        let mut item = 0;
-        for field in &fields {
-            if let Field::Button { press, .. } = field
-                && item == button
-            {
-                return press(self, form);
-            }
-            item += items_of(field);
+            apply(self, form, options);
         }
     }
 }

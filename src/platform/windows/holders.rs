@@ -212,7 +212,7 @@ mod tests {
     fn a_program_holding_the_file_is_named_with_its_process_id() {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("held.txt");
-        let mut holder = crate::platform::process::without_console(
+        let mut holder = crate::platform::windows::console::without_console(
             Command::new("cmd.exe")
                 .args(["/d", "/k"])
                 .stdin(Stdio::piped())

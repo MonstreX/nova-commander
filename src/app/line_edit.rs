@@ -104,6 +104,10 @@ fn edit_key(input: &mut LineInput, key: KeyEvent) -> bool {
         (KeyCode::Delete, NONE) => input.delete(),
         (KeyCode::Delete, CTRL) => input.delete_word_right(),
         (KeyCode::Left, NONE) | (KeyCode::Char('s'), CTRL) => input.left(),
+        // FAR's Ctrl+D takes the block out, whatever its rules; with none it is Right.
+        (KeyCode::Char('d'), CTRL) if input.selection().is_some() => {
+            input.delete_selection();
+        }
         (KeyCode::Right, NONE) | (KeyCode::Char('d'), CTRL) => input.right(),
         (KeyCode::Left, CTRL) => input.word_left(),
         (KeyCode::Right, CTRL) => input.word_right(),
@@ -127,6 +131,7 @@ fn edit_key(input: &mut LineInput, key: KeyEvent) -> bool {
 mod tests {
     use super::*;
     use crate::app::clipboard::Memory;
+    use crate::app::line_input::BlockRules;
 
     fn press(
         input: &mut LineInput,
@@ -156,6 +161,93 @@ mod tests {
         press(&mut input, &mut clipboard, KeyCode::Char('a'), CTRL);
         press(&mut input, &mut clipboard, KeyCode::Char('v'), CTRL);
         assert_eq!(input.text(), "b c", "pasting replaces the block");
+    }
+
+    /// `keys` pressed on "one two three" with its middle word selected.
+    fn after(rules: BlockRules, keys: &[(KeyCode, KeyModifiers)]) -> (String, Option<String>) {
+        let mut clipboard = Memory::default();
+        clipboard.put_text("XY");
+        let mut input = LineInput::with_rules(rules);
+        input.set("one two three");
+        input.place_cursor(7);
+        press(&mut input, &mut clipboard, KeyCode::Left, CTRL_SHIFT);
+        assert_eq!(input.selected_text().as_deref(), Some("two"));
+        for (code, modifiers) in keys {
+            press(&mut input, &mut clipboard, *code, *modifiers);
+        }
+        (input.text().to_string(), input.selected_text())
+    }
+
+    #[test]
+    fn a_persistent_block_stays_while_the_line_is_edited() {
+        let rules = BlockRules {
+            persistent: true,
+            del_removes: true,
+        };
+        let with = |keys: &[(KeyCode, KeyModifiers)]| after(rules, keys);
+        let kept = |text: &str, block: &str| (text.to_string(), Some(block.to_string()));
+        let gone = |text: &str| (text.to_string(), None);
+        let (home, right, x) = (KeyCode::Home, KeyCode::Right, KeyCode::Char('x'));
+        assert_eq!(
+            with(&[(home, NONE), (x, NONE)]),
+            kept("xone two three", "two")
+        );
+        assert_eq!(
+            with(&[(right, NONE), (x, NONE)]),
+            kept("one txwo three", "txwo")
+        );
+        assert_eq!(
+            with(&[(KeyCode::Insert, SHIFT)]),
+            kept("one XYtwo three", "XYtwo")
+        );
+        assert_eq!(
+            with(&[(KeyCode::End, NONE), (x, NONE)]),
+            kept("one two threex", "two")
+        );
+        // Marked on from its end, a new one from elsewhere.
+        assert_eq!(
+            with(&[(KeyCode::Left, SHIFT)]),
+            kept("one two three", " two")
+        );
+        assert_eq!(
+            with(&[(home, NONE), (right, SHIFT)]),
+            kept("one two three", "o")
+        );
+        assert_eq!(
+            with(&[(home, NONE), (KeyCode::Left, SHIFT)]),
+            kept("one two three", "two")
+        );
+        // Wherever the cursor is, the block goes and nothing else, the cursor where it was.
+        assert_eq!(
+            with(&[(KeyCode::End, NONE), (KeyCode::Backspace, NONE)]),
+            gone("one  three")
+        );
+        assert_eq!(
+            with(&[(home, NONE), (KeyCode::Delete, NONE), (x, NONE)]),
+            gone("xone  three")
+        );
+        assert_eq!(
+            with(&[(home, NONE), (KeyCode::Char('d'), CTRL)]),
+            gone("one  three")
+        );
+    }
+
+    #[test]
+    fn with_del_removes_blocks_off_backspace_and_del_take_one_character() {
+        for persistent in [false, true] {
+            let rules = BlockRules {
+                persistent,
+                del_removes: false,
+            };
+            let left = |keys: &[(KeyCode, KeyModifiers)]| after(rules, keys);
+            let kept = |text: &str, block: &str| (text.to_string(), Some(block.to_string()));
+            assert_eq!(left(&[(KeyCode::Delete, NONE)]), kept("one wo three", "wo"));
+            assert_eq!(
+                left(&[(KeyCode::Backspace, NONE)]),
+                kept("onetwo three", "two")
+            );
+            assert_eq!(left(&[(KeyCode::Char('d'), CTRL)]).0, "one  three");
+        }
     }
 
     #[test]

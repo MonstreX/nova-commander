@@ -106,6 +106,30 @@ fn a_system_page_decodes_its_bytes() {
     assert_eq!(took, 1, "a lead byte leaves the line break after it");
 }
 
+/// The owner 2026-12-29: F8 pressed on brings the file back as it was first shown.
+#[test]
+fn f8_brings_a_file_back_as_it_was_first_shown() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = file_with(&temp, "текст\n");
+    let little = temp.path().join("little.txt");
+    let bytes: Vec<u8> = "\u{FEFF}текст\n"
+        .encode_utf16()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    std::fs::write(&little, bytes).unwrap();
+    let pages = crate::platform::locale::f8_pages().len();
+    for (path, presses) in [(path, pages), (VfsPath::local(&little), pages + 1)] {
+        let mut text = FileText::open(path);
+        let first = settle(&mut text, |screen| !screen.rows.is_empty());
+        assert_eq!(first.rows, ["текст"]);
+        for press in 1..=presses {
+            text.switch_code_page();
+            let now = settle(&mut text, |screen| !screen.rows.is_empty());
+            assert_eq!(now.rows == first.rows, press == presses, "{press}: {now:?}");
+        }
+    }
+}
+
 #[test]
 fn a_log_started_empty_is_told_again_as_it_grows() {
     let temp = tempfile::tempdir().unwrap();

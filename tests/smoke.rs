@@ -187,5 +187,5 @@ fn portable_copy_starts_shows_panels_quits_and_saves_settings() {
     assert!(status.success(), "exit status: {status:?}");
     let settings = install_dir.path().join("settings").join("settings.json");
     let saved = std::fs::read_to_string(settings).unwrap();
-    assert!(saved.contains("\"terminal.shell\""));
+    assert!(saved.contains("\"screen.theme\""));
 }

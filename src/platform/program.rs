@@ -1,5 +1,5 @@
-//! The program's own executable (ADR-0036): the one it starts again (the command line's runner, the
-//! elevated helper). An update renames it `<name>.nc-old` and puts the new one in its place; this
+//! The program's own executable (ADR-0036): the one it starts again (the elevated
+//! helper). An update renames it `<name>.nc-old` and puts the new one in its place; this
 //! instance goes on starting its own version from the renamed file, never the new one beside it.
 
 use std::io;

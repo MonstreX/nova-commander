@@ -128,7 +128,7 @@ pub fn extract_each(
             drop(opened);
             // arclite's `delete_file_nt`: a file that cannot be deleted stays, nothing said. A panel of
             // the plugin's showing it goes on with what it read (its file gone).
-            let _ = std::fs::remove_file(archive);
+            let _ = nc_plugin_sdk::system::remove_file(archive);
         }
     }
     if log.is_empty() {

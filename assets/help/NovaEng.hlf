@@ -31,7 +31,6 @@ $^#Copyright © 2026 Yuriy Ovdeyev and the Nova Commander contributors#
   ~Selecting files~@SelectFiles@
 
  ~Commands and the user screen~@UserScreen@
- ~Guest shell~@GuestShell@
  ~Themes~@Themes@
  ~Languages~@Languages@
  ~Plugins support~@Plugins@
@@ -53,6 +52,7 @@ $^#Copyright © 2026 Yuriy Ovdeyev and the Nova Commander contributors#
  ~Dialog settings~@DialogSettings@
  ~Menu settings~@VMenuSettings@
  ~Command line settings~@CmdlineSettings@
+ ~Command line prompt format~@CommandPrompt@
  ~AutoComplete settings~@AutoCompleteSettings@
  ~InfoPanel settings~@InfoPanelSettings@
  ~Confirmations~@ConfirmDlg@
@@ -95,9 +95,8 @@ and editor.
  #Nova Commander# is #free# and #open source# software distributed under the
 MIT ~license~@License@.
 
- Commands typed in the command line run on the user screen, as in Far
-Manager. The ~guest shell~@GuestShell@ (#Alt+Shift+T#) keeps a shell of your choice
-running beside the panels.
+ Commands typed in the command line run on the ~user screen~@UserScreen@, as in Far
+Manager.
 
  Archives, network folders and remote file systems are handled by plugins:
 files in them are handled similarly as in a folder.
@@ -210,7 +209,6 @@ $ #Panel control commands#
  Change panels width                           #Ctrl+Left,Ctrl+Right#
  (when the command line is empty)
  Show/Hide functional key bar at the bottom line.            #Ctrl+B#
- Show/hide the ~guest shell~@GuestShell@                              #Alt+Shift+T#
 
  #File panel commands#
 
@@ -1177,10 +1175,6 @@ $ #Menus: commands menu#
  #Screens list#         Show open ~screens list~@ScrSwitch@.
 
  #Task list#            Shows active ~tasks list~@TaskList@.
-
- #Guest shell#          Switch to the ~guest shell~@GuestShell@ (#Alt+Shift+T#).
-
- #Choose shell#         Choose the shell the guest shell runs.
 @+
 
  See also: common ~menu~@MenuCmd@ keyboard commands.
@@ -1490,15 +1484,67 @@ $ #Menu settings#
 
 @CmdlineSettings
 $ #Settings dialog: command line#
- #Default shell#
- The shell the ~guest shell~@GuestShell@ (#Alt+Shift+T#) runs: cmd, Windows PowerShell,
-pwsh, WSL, Git Bash or one of your own (on Linux the system's shells).
+ #Persistent blocks#
+ Do not remove block selection after moving the cursor in command line.
 
- #Shells...#
- Your own shells: #Ins# adds one, #Enter# or #F4# changes it, #Del# removes
-it. A shell has a name, a program, its arguments and a type, which says how
-the shell speaks (its prompt, how its folder is changed, the keys that empty
-its input line).
+ #Del removes blocks#
+ If a block is selected, pressing Del will not remove the character under
+cursor, but this block.
+
+ #AutoComplete#
+ Allows to use the AutoComplete function in command line. When the option is
+disabled, you can use the #Ctrl+Space# key to autocomplete a line.
+
+ #Set command line prompt format#
+ This option allows to set the command ~line prompt~@CommandPrompt@.
+
+ #Use home dir#
+ This option specifies the target folder of ~CD ~~~@OSCommands@ command.
+If the string is empty, #CD ~~# will attempt to change the current path
+to real “~~” directory (and fail if there is none). Default value is string
+“%NOVAHOME%” which denotes the folder of Nova Commander. On Linux the shell
+itself knows the home folder, and this option is not there.
+
+
+@CommandPrompt
+$ #Command line prompt format#
+ To change the prompt enter the needed sequence of variables and special code
+words in the #Set command line prompt format# input field of the
+~Command line settings~@CmdlineSettings@ dialog.
+
+ It is allowed to use environment variables and the following special code words:
+
+ $a - ^<wrap>the & character
+ $b - the | character
+ $c - the ( character
+ $d - current date (depends on system settings)
+ $f - the ) character
+ $g - the > character
+ $h - delete the previous character
+ $l - the < character
+ $p - current drive and path
+ $q - the = character
+ $s - space
+ $t - current time in HH:MM:SS format
+ $$ - the $ character
+ $+ - the depth of the folders stack
+ $@@xx - ^<wrap>"Administrator", if Nova Commander is running as administrator.
+xx is a placeholder for two characters that will surround the "Administrator" word.
+For example, #$@@{}$s$p$g# will be shown as "{Administrator} C:\>"
+
+ Only on Windows:
+
+ $m - ^<wrap>full network path of the current drive or empty, if the current drive is not a network drive
+ $n - drive letter of the current drive
+ $w - current working directory (without the path)
+ $##nn - ^<wrap>max prompt width, given in percents relative to the width of the window
+
+ Only on Linux:
+
+ $## - ^<wrap>the ## character for root, the $ character for another user
+ $r - the whole path, the home folder not shortened
+ $u - user name
+ $n - computer name
 
 
 @AutoCompleteSettings
@@ -2773,8 +2819,15 @@ used to view, set, edit and delete folder shortcuts.
 
 @OSCommands
 $ #Operating system commands#
- Nova Commander executes the following operating system commands
-itself, without invoking operating system command processor:
+ On Windows Nova Commander executes the following operating system commands
+itself, without invoking operating system command processor.
+ On Linux all of them go to the shell, which stays running behind the panels:
+a folder changed or a variable set there is kept. The program itself takes one
+line only: #exit far# ends Nova Commander; #exit# alone ends the shell, and a new one
+is started for the next command.
+
+ #CLS#
+ Clears the screen.
 
  #disk:#
  Changes the current drive on the active panel to the specified “disk”.
@@ -2783,6 +2836,8 @@ itself, without invoking operating system command processor:
  Changes the current path on the active panel to the specified
 “path”. If the drive letter is specified, the current drive is also
 changed.
+ #CD ~~# goes to the home folder of the ~Command line settings~@CmdlineSettings@,
+#CD ~~\folder# to a folder in it.
 
  #CHCP nnn#
  Sets the active code page number.
@@ -2791,6 +2846,23 @@ changed.
  Sets environment “variable” to the value “string”. If “string”
 is not specified, the environment “variable” is removed. Later commands
 get it.
+
+ #SET [start]#
+ Shows the environment variables, those that begin with “start” if it is
+specified. A long list waits for a key after each screen: #Space# or #PgDn#
+shows one more, #End# the rest, #Esc# stops, any other key adds a line.
+
+ #IF [NOT] EXIST filename command#
+ Executes the “command” if the “filename” exists, or does not exist
+(if used with “NOT”).
+
+ #IF [NOT] DEFINED variable command#
+ Executes the “command” if the environment “variable” is defined,
+or not defined (if used with “NOT”).
+ “IF” commands can be nested. In the following example the “command”
+will be executed if “file1” exists, “file2” does not exist, and the
+environment “variable” is defined:
+ #if exist file1 if not exist file2 if defined variable command#
 
  #PUSHD [path]#
  Stores the current path for use by the “POPD” command.
@@ -2818,6 +2890,7 @@ above, the program will invoke the operating system command processor to execute
  - ~Apply command~@ApplyCmd@
  - ~User menu~@UserMenu@
  - ~File associations~@FileAssoc@
+ 3. ^<wrap>With #@@# before a command its line is not shown on the user screen.
 
 
 @Viewer
@@ -2877,7 +2950,7 @@ moving the first character (byte) of a row to the last position of the previous 
  #F7#                 ^<wrap>~Search~@ViewerSearch@
  #Shift+F7, Space#    ^<wrap>Continue searching forward
  #Alt+F7#             ^<wrap>Continue searching backwards
- #F8#                 ^<wrap>Switch between OEM and ANSI code pages
+ #F8#                 ^<wrap>Switch to the next code page: ANSI, OEM, UTF-8 (on Linux: UTF-8, ANSI, OEM) and the one the file was shown in at first
  #Shift+F8#           ^<wrap>Select code page using the ~Code pages~@CodePagesMenu@ menu
  #Alt+F8#             ^<wrap>~Change current position~@ViewerGotoPos@
  #Alt+F9#             ^<wrap>Maximize or restore the size of the console window
@@ -3115,7 +3188,7 @@ then a "~Path to the file to edit does not exist~@WarnEditorPath@" warning will 
  #Ctrl+F7#                 ~Replace~@EditorSearch@
  #Shift+F7#                Continue searching or replacing forward
  #Alt+F7#                  Continue searching or replacing backwards
- #F8#                      Toggle OEM/ANSI code page
+ #F8#                      Next code page: ANSI, OEM, UTF-8 (Linux: UTF-8, ANSI, OEM), the first one
  #Shift+F8#                Select ~code page~@CodePagesMenu@
  #Alt+F8#                  ~Go to~@EditorGotoPos@ specified line and column
  #Alt+F9#                  Maximize or restore the size of the console window
@@ -3590,9 +3663,9 @@ pressed, as a program of its own in the active panel's folder, on the
 terminal window, full-screen programs and colours included. When it ends the
 panels come back and are read again.
 
- The ~operating system commands~@OSCommands@ (#cd#, a drive, #set#, #pushd#,
-#popd#, #title#, #exit#) are carried out by Nova Commander itself and only
-shown. A line that is not one of them is started directly when it names a
+ The ~operating system commands~@OSCommands@ (#cd#, a drive, #set#, #cls#,
+#pushd#, #popd#, #title#, #exit#) are carried out by Nova Commander itself and
+only shown. A line that is not one of them is started directly when it names a
 program, else by the command interpreter, so its syntax works.
 
  #Ctrl+C# stops the running command. #Ctrl+O# (or #Esc# on an empty command
@@ -3602,34 +3675,15 @@ commands before.
  #Shift+Enter# runs the command in a separate window, #Ctrl+Alt+Enter# with
 the administrator's rights.
 
- #Ctrl+Shift+Tab# (or #Ctrl+Shift+F12#) while a command runs sends it to the
-background: the panels come back, and the command becomes a line of the
+ On Windows this is the console itself, so what went up is in its scrollback:
+#Ctrl+Alt+Up#, #Ctrl+Alt+Down#, #Ctrl+Alt+PgUp#, #Ctrl+Alt+PgDn#,
+#Ctrl+Alt+Home# and #Ctrl+Alt+End# scroll it, #Esc# goes back.
+
+ #Ctrl+Shift+Tab# (or #Ctrl+Shift+F12#) while a command runs leaves the
+console to it, and Nova Commander goes on in a new one. On Linux the command
+goes to the background instead: it becomes a line of the
 ~screens list~@ScrSwitch@ (#F12#), where #Enter# shows it again; when it has
 ended its output can be read there once.
-
- For a shell that keeps its state between commands (its variables, its
-history, its own commands) use the ~guest shell~@GuestShell@.
-
-
-@GuestShell
-$ #Guest shell#
- The guest shell (#Alt+Shift+T#) is a real shell running beside the panels:
-cmd, Windows PowerShell, pwsh, WSL, Git Bash or one of your own (on Linux the
-system's shells). It is started on first use and kept until the program quits,
-so its variables, its history and what it runs stay.
-
- It fills the screen but for the top row (the clock) and the bottom row (the
-shell, its PID, whether it waits for a command, the keys back to the panels).
-Every key goes to it, except #Alt+Shift+T# and #Esc# at its empty prompt,
-which bring the panels back.
-
- The guest shell and the panels share one folder: on entry a shell waiting at
-its prompt moves to the active panel's folder, and the command line typed goes
-to its prompt; on leaving, what is typed at its prompt comes back to the
-command line and a #cd# done in it moves the panel. A busy shell is not moved.
-
- The shell is chosen in #Commands > Choose shell# and in the
-~Command line settings~@CmdlineSettings@, where your own shells are made.
 
 
 @Themes

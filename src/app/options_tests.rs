@@ -97,6 +97,47 @@ fn every_page_opens_with_its_title_and_ok_and_cancel_last() {
 }
 
 #[test]
+fn the_command_lines_page_has_fars_settings_and_they_take_effect() {
+    let (_temp, mut app) = app();
+    app.command_line.set("one");
+    app.execute(Command::Options(OptionsPage::CommandLine));
+    for label in ["Persistent &blocks", "&Del removes blocks", "&AutoComplete"] {
+        let index = check_box(&app, label);
+        toggle(&mut app, index);
+    }
+    let format = check_box(&app, "Set command line prompt &format");
+    assert!(
+        the_form(&app).items[format + 1].disabled,
+        "off with its box"
+    );
+    toggle(&mut app, format);
+    assert!(!the_form(&app).items[format + 1].disabled);
+    let Some(Overlay::Dialog(Dialog::Form { form, .. })) = &mut app.overlay else {
+        panic!("no dialog");
+    };
+    form.set_edit_text(format + 1, "own$s");
+    press_button(&mut app, "OK");
+
+    let kept = app.to_settings().command_line;
+    assert!(kept.persistent_blocks && !kept.del_removes_blocks && !kept.auto_complete);
+    assert_eq!(
+        (app.prompt().as_str(), kept.prompt_format.as_str()),
+        ("own ", "own$s")
+    );
+    assert_eq!(app.command_line.text(), "one", "the line stays");
+    app.command_line.select_all();
+    app.command_line.insert('x');
+    assert_eq!(
+        app.command_line.text(),
+        "onex",
+        "the block is persistent now"
+    );
+    app.command_line.set("");
+    press(&mut app, KeyCode::Char('a'));
+    assert!(app.completion.is_none(), "no list by itself any more");
+}
+
+#[test]
 fn ok_takes_a_box_and_cancel_leaves_it() {
     let (_temp, mut app) = app();
     assert_eq!(

@@ -57,10 +57,15 @@ fn pipe_path(name: &str) -> Vec<u16> {
     wide(&format!(r"\\.\pipe\{name}"))
 }
 
+/// Whether this process has the administrator's rights (FAR's `is_admin`).
+pub fn is_administrator() -> bool {
+    super::system::is_elevated()
+}
+
 /// Whether an elevated helper could do more than this process (FAR's `is_admin`). Never in a test: on
 /// some machines Windows does not ask.
 pub fn can_elevate() -> bool {
-    !cfg!(test) && !super::system::is_elevated()
+    !cfg!(test) && !is_administrator()
 }
 
 /// Access denied, a privilege the process lacks (making a symbolic link), or an owner it may not give

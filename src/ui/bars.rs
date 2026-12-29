@@ -16,21 +16,17 @@ pub fn draw_command_line(
     let buffer = frame.buffer_mut();
     buffer.set_style(area, theme::command_line());
     let width = usize::from(area.width);
-    let prompt_chars = prompt.chars().count();
-    // Long prompts are cut from the left so the end of the path stays visible.
-    let shown_prompt: String = if prompt_chars > width / 2 {
-        let skip = prompt_chars - width / 2;
-        format!("…{}", prompt.chars().skip(skip + 1).collect::<String>())
-    } else {
-        prompt.to_string()
-    };
-    let prompt_width = shown_prompt.chars().count();
+    let prompt_width = crate::app::text_cut::cells(prompt);
+    // The last column is the history's arrow (FAR's `CommandLine::DisplayObject`).
     let text_width = width.saturating_sub(prompt_width + 1);
-    // The column after the text is the cursor's too.
-    let skip = input.shown_from(text_width + 1);
+    if let Some(arrow) = area.right().checked_sub(1) {
+        buffer.set_string(arrow, area.y, "↑", theme::command_line());
+    }
+    let skip = input.shown_from(text_width);
     let text: String = input.text().chars().skip(skip).take(text_width).collect();
-    let line = format!("{shown_prompt}{text}");
-    buffer.set_stringn(area.x, area.y, line, width, theme::command_line());
+    let line = format!("{prompt}{text}");
+    let room = width.saturating_sub(1);
+    buffer.set_stringn(area.x, area.y, line, room, theme::command_line());
     let text_area = Rect::new(
         area.x + u16::try_from(prompt_width).unwrap_or(area.width),
         area.y,
@@ -49,7 +45,7 @@ pub fn draw_command_line(
     let line = crate::app::CommandLineArea {
         x: text_x,
         row: area.y,
-        width: area.right().saturating_sub(text_x),
+        width: area.right().saturating_sub(text_x + 1),
         first: skip,
     };
     let cursor = Position::new(
@@ -126,11 +122,11 @@ mod tests {
             area.unwrap()
         };
         let area = draw(&input);
-        // 30 columns, a 4-column prompt: 25 characters and the cursor's column.
-        assert_eq!((area.x, area.first), (4, 15));
+        // 30 columns, a 4-column prompt, the arrow: 24 characters and the cursor's column.
+        assert_eq!((area.x, area.width, area.first), (4, 25, 16));
         input.place_cursor(area.first + 2);
         let again = draw(&input);
-        assert_eq!(again.first, 15, "FAR's LeftPos stays");
+        assert_eq!(again.first, 16, "FAR's LeftPos stays");
         input.place_cursor(3);
         assert_eq!(draw(&input).first, 3, "the cursor left the view");
     }

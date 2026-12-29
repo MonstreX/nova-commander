@@ -45,7 +45,7 @@ pub(super) fn sweep(folder: &Path) {
         let name = name.text();
         let marked = name.contains(MARK) || name.contains(OLD_MARK);
         if name.starts_with('.') && marked && entry.path().is_file() {
-            let _ = std::fs::remove_file(entry.path());
+            let _ = crate::platform::files::remove_own_file(&entry.path());
         }
     }
 }

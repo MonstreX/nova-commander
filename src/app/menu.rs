@@ -280,7 +280,7 @@ mod tests {
         assert_eq!(MenuItem::Separator.hotkey(), None);
     }
 
-    /// The Commands menu's lower items: FAR's Plugin commands and Task list, the program's own.
+    /// The Commands menu's lower items: FAR's Plugin commands and Task list.
     #[test]
     fn the_commands_menu_s_lower_items_have_their_letters() {
         assert_eq!(
@@ -291,12 +291,7 @@ mod tests {
         assert_eq!(MENUS[2].items[16].command(), Some(Command::PluginCommands));
         assert_eq!(MENUS[2].items[18].hotkey(), Some('l'), "FAR's Task list");
         assert_eq!(MENUS[2].items[18].command(), Some(Command::TaskList));
-        assert_eq!(MENUS[2].items[20].hotkey(), Some('g'));
-        assert_eq!(
-            MENUS[2].items[21].hotkey(),
-            Some('e'),
-            "Choose shell: L is FAR's Task list, C its Compare folders"
-        );
+        assert_eq!(MENUS[2].items.len(), 19, "nothing after it");
     }
 
     #[test]

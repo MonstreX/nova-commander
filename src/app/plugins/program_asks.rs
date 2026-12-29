@@ -165,7 +165,7 @@ impl App {
     /// A plugin's command run as the command line runs it (FAR's farcmds on the user screen), the line
     /// the user typed left as it is; not a plugin's prefix again.
     pub(super) fn run_command_for_plugin(&mut self, line: &str) -> bool {
-        self.run_menu_line_in(line, None)
+        self.run_menu_line_in(line, None, false)
     }
 }
 

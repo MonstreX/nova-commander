@@ -93,7 +93,7 @@ pub fn process_details(pid: u32) -> Option<ProcessDetails> {
         unsafe { (GetGuiResources(handle, 0), GetGuiResources(handle, 1)) };
     Some(ProcessDetails {
         path: image_path(handle),
-        command_line: command_line(handle),
+        command_line: command_line(handle).or_else(|| super::process_memory::command_line(pid)),
         wow64,
         gdi_objects,
         user_objects,

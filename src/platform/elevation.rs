@@ -4,8 +4,8 @@
 
 pub use super::os::{
     HelperProcess, PipeListener, PipeStream, askpass_socket, can_elevate, connect_pipe,
-    decode_path, encode_path, needs_rights, new_pipe_name, run_askpass, set_password_asker,
-    start_helper,
+    decode_path, encode_path, is_administrator, needs_rights, new_pipe_name, run_askpass,
+    set_password_asker, start_helper,
 };
 use crate::lang::{Msg, msg};
 

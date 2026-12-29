@@ -3,9 +3,9 @@
 <img src="assets/icon/nova-commander.png" alt="Nova Commander's icon" width="128" align="right">
 
 A console file manager in the style of [FAR Manager](https://github.com/FarGroup/FarManager), written in Rust:
-two panels, an embedded terminal, a built-in viewer and editor, native plugins.
+two panels, a command line on a real console, a built-in viewer and editor, native plugins.
 
-> **Alpha.** Version 0.1.0-alpha.25 is an early public build. It is used daily by its author, but expect
+> **Alpha.** Version 0.1.0-alpha.26 is an early public build. It is used daily by its author, but expect
 > rough edges; please report what you find in the issues.
 
 ## Why
@@ -13,7 +13,7 @@ two panels, an embedded terminal, a built-in viewer and editor, native plugins.
 FAR Manager is the reference for keyboard-driven file management: its panels, keys, menus and dialogs are
 what Nova Commander follows, closely enough that FAR's users feel at home from the first minute. Nova Commander is a
 new implementation of that idea, not a port: it keeps FAR's way of working and rebuilds the inside around
-what a file manager meets today - huge files, slow network shares, remote servers, modern shells - with a
+what a file manager meets today - huge files, slow network shares, remote servers - with a
 portable core meant to run on more than one system. On Linux, where FAR itself does not run, it follows
 [far2l](https://github.com/elfmz/far2l), FAR's port to Unix.
 
@@ -32,9 +32,10 @@ portable core meant to run on more than one system. On Linux, where FAR itself d
 - **An optional code editing mode** for those used to today's code editors: Tab / Shift+Tab indent a
   block, Enter keeps the indent, brackets and quotes close themselves, Ctrl+/ comments lines by the file's
   language, Alt+Up / Alt+Down move lines, Ctrl+Space completes words. Off, every key is FAR's.
-- **A real terminal behind the panels.** Command lines run in one long-lived console (ConPTY), so
-  full-screen programs, colours and interactive tools work as in a terminal window; Alt+Shift+T switches to
-  a guest shell - PowerShell, pwsh, WSL, Git Bash or your own - that receives every key.
+- **The console behind the panels is a real one.** A command gets the program's own console on Windows, as in
+  FAR, and one shell in a pseudo terminal on Linux, as in far2l, so full-screen programs, colours and
+  interactive tools work as they do without a file manager; Esc on an empty command line (or Ctrl+O) hides
+  the panels and shows what the commands left there.
 - **Remote file systems and archives included.** The shipped plugins open archives as panels through
   7-Zip's library (FAR's ArcLite reimplemented) and SFTP, SCP, FTP(S), WebDAV and S3 servers (after FAR's
   NetBox); F5 / F6 copy them through the program's own copy dialog and engine, with NetBox's
@@ -57,8 +58,9 @@ file attributes, links, elevation, themes.
 
 ## Requirements
 
-- Windows 10 or 11, x64, or Linux x86-64 (built on Ubuntu 22.04: glibc 2.35 or later). Every system call
-  sits behind one portable layer (`src/platform`), so other systems are added there.
+- Windows 7 SP1 or later, x64 (Server 2008 R2 SP1 or later), with no updates needed, or Linux x86-64
+  (built on Ubuntu 22.04: glibc 2.35 or later). Before Windows 10 the console shows 16 colours. Every
+  system call sits behind one portable layer (`src/platform`), so other systems are added there.
 - [7-Zip](https://www.7-zip.org/) installed, for the archive plugin: on Windows its `7z.dll` is found as
   FAR's ArcLite finds it, on Linux `7z.so` where far2l looks for it (`p7zip-full` or `7zip` packages).
 - On Windows the classic console (conhost) is recommended: Windows Terminal takes some of FAR's keys for

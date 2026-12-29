@@ -55,6 +55,12 @@ impl Pictures {
     }
 }
 
+impl Drop for Pictures {
+    fn drop(&mut self) {
+        loader::end();
+    }
+}
+
 impl Plugin for Pictures {
     fn new(host: Host) -> Self {
         Self { host, quick: None }

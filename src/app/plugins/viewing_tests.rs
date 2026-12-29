@@ -199,3 +199,41 @@ fn only_a_window_that_is_up_gets_a_panels_file() {
         "no window to keep the copy"
     );
 }
+
+/// A grey picture of `side` by `side` points as a BMP: 24 bits a point, no compression.
+fn big_bmp(side: u16) -> Vec<u8> {
+    let row = (usize::from(side) * 3).next_multiple_of(4);
+    let bytes = u32::try_from(row * usize::from(side)).unwrap();
+    let mut file = b"BM".to_vec();
+    file.extend((54 + bytes).to_le_bytes());
+    file.extend([0; 4]);
+    file.extend(54u32.to_le_bytes());
+    file.extend(40u32.to_le_bytes());
+    file.extend(u32::from(side).to_le_bytes());
+    file.extend(u32::from(side).to_le_bytes());
+    file.extend([1, 0, 24, 0, 0, 0, 0, 0]);
+    file.extend(bytes.to_le_bytes());
+    file.extend([0; 16]);
+    file.resize(54 + row * usize::from(side), 0x80);
+    file
+}
+
+/// The plugin let go (`unload:`, the program's end) while its thread decodes: the thread must not come
+/// back into a library that is gone (it broke the program, 0xC0000005).
+#[test]
+fn a_plugin_let_go_while_it_decodes_does_not_break_the_program() {
+    let mut fixture = in_zip("letgo", true);
+    let folder = fixture._files.path().to_path_buf();
+    std::fs::write(folder.join("big.bmp"), big_bmp(4000)).unwrap();
+    let app = &mut fixture.app;
+    app.panels[0]
+        .change_dir(&VfsPath::local(&folder), Some("big.bmp"))
+        .unwrap();
+    tick_until(app, |app| app.panels[0].reading().is_none());
+    point(app, "big.bmp");
+    press(app, KeyCode::F(3), KeyModifiers::NONE);
+    tick_until(app, |app| window(app).is_some());
+    drop(fixture);
+    // The thread's time to end: a library let go under it ends the tests here.
+    std::thread::sleep(Duration::from_millis(700));
+}

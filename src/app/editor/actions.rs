@@ -245,13 +245,14 @@ impl App {
         }
     }
 
-    /// F8: the next code page of the system's round (Windows' ANSI and OEM, far2l's UTF-8 first); an
-    /// edited document keeps its page.
+    /// F8: the next code page of the system's round (ANSI, OEM and UTF-8 on Windows, far2l's UTF-8
+    /// first), then the one F8 left; an edited document keeps its page.
     fn editor_next_page(&mut self) {
         let Screen::Editor(editor) = &mut self.screen else {
             return;
         };
-        let next = crate::app::code_page_menu::next_f8_page(editor.text.page_number());
+        let now = editor.text.page_number();
+        let next = editor.text.f8.press(now);
         if !editor.text.set_page(Some(next)) {
             self.editor_page_refused();
         }

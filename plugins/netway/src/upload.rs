@@ -385,7 +385,7 @@ impl Job<'_> {
         // A file inside a link to a folder is copied, never removed.
         match (sent.is_some(), self.moving && !behind) {
             (true, true) => {
-                let remove = async || std::fs::remove_file(source).map_err(fault);
+                let remove = async || nc_plugin_sdk::system::remove_file(source).map_err(fault);
                 self.retrying(answers, &shown, remove).await?;
             }
             (true, false) => self.clear_archive(source),

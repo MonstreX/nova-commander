@@ -7,7 +7,7 @@ use serde_json::Value;
 /// The key of the version.
 const KEY: &str = "settings.version";
 /// The version the program writes.
-pub const CURRENT: u64 = 1;
+pub const CURRENT: u64 = 2;
 
 /// The settings in `text`, brought up to date.
 pub fn read(text: &str) -> serde_json::Result<super::Settings> {
@@ -26,6 +26,11 @@ fn migrate(value: &mut Value) {
         // `delete.showTotal` became on by default (the owner) after files were saved with it off.
         object.insert("delete.showTotal".to_string(), Value::Bool(true));
     }
+    if version < 2 {
+        // The shells of its own the program no longer has (ADR-0044).
+        object.remove("terminal.shell");
+        object.remove("terminal.userShells");
+    }
     // A newer program's file keeps its version: its steps must not run again there (review R1v.7).
     object.insert(KEY.to_string(), Value::from(version.max(CURRENT)));
 }
@@ -41,6 +46,9 @@ mod tests {
         let old = read(r#"{"delete.showTotal": false}"#);
         assert!(old.delete_show_total, "the new default");
         assert_eq!(old.version, CURRENT);
+        let shells = read(r#"{"settings.version": 1, "terminal.shell": "pwsh"}"#);
+        assert!(shells.other.is_empty(), "the shells' settings are gone");
+        assert_eq!(shells.version, CURRENT);
         let current = read(r#"{"delete.showTotal": false, "settings.version": 1}"#);
         assert!(!current.delete_show_total, "the user's own");
         assert!(current.other.is_empty());

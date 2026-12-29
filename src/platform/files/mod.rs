@@ -5,6 +5,7 @@
 mod attributes;
 mod link_kind;
 mod os_names;
+mod own_copies;
 pub mod paths;
 mod private_folder;
 mod properties;
@@ -18,6 +19,7 @@ pub use attributes::{
 };
 pub use link_kind::LinkKind;
 pub use os_names::{AsText, name_text, os_bytes, os_name, os_path, path_of_bytes, path_text};
+pub use own_copies::{remove_own_file, remove_own_folder};
 #[cfg(unix)]
 pub use private_folder::is_own;
 pub use private_folder::{new_private_folder, remove_dead_private_folders, runtime_folder};
@@ -31,7 +33,7 @@ pub use watch::{DirWatch, watch_dir};
 pub use super::os::{
     accounts, add_marks, alternate_streams, apply_kept, attributes, can_recycle, change_time,
     compare_names, compare_wide_names, copy_file, copy_file_decrypting, copy_folder_attributes,
-    copy_link, create_dir, exact_path, file_description, file_holders, file_identity,
+    copy_link, create_dir, exact_path, exists_like, file_description, file_holders, file_identity,
     file_properties, file_type_name, first_file_like, is_mount_point, is_plain_name, link_target,
     loses_encryption, make_link, may_be_held, modify_link, move_file, move_to_trash, name_count,
     open_file_identity, open_past_cache, owner_names, read_directory, read_security,

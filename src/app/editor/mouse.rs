@@ -83,7 +83,7 @@ impl App {
         match (mouse.buttons.left, mouse.action, line) {
             (true, MouseAction::DoubleClick, Some((chars, at))) => {
                 *last_double = Some((Instant::now(), here));
-                let word = crate::app::line_input::word_around(&chars, at);
+                let word = crate::app::line_words::word_around(&chars, at);
                 text.press(
                     word.map_or(Step::Unselect, |word| Step::MarkChars(word.start, word.end)),
                 );

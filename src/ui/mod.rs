@@ -17,13 +17,14 @@ mod folder_tree;
 mod form;
 mod format;
 pub mod graphics;
-mod guest_frame;
 mod help;
 mod highlight;
 mod history_menu;
 mod info_panel;
 mod keybar;
+pub mod main_console;
 mod menu;
+mod old_console;
 mod panel;
 mod panel_cells;
 mod panel_names;
@@ -44,6 +45,7 @@ mod text_view;
 pub mod theme;
 mod transfer;
 mod tree_panel;
+mod user_cells;
 mod user_menu;
 mod vmenu;
 mod wait_window;
@@ -54,7 +56,7 @@ use std::time::SystemTime;
 use ratatui::layout::{Position, Rect};
 
 use crate::app::{App, Command, MainView, Overlay, Screen, panel_widths};
-use crate::terminal::UserScreen;
+use crate::terminal::{ScreenView, UserScreen};
 
 pub use console_cells::console_cells;
 
@@ -140,6 +142,10 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     }
     app.mouse.menu = menu_area;
     app.mouse.dialog = dialog_area;
+    let view = app.terminal.user_screen.as_ref().and_then(UserScreen::view);
+    if let Some(ScreenView::Console { screen, .. }) = view {
+        user_cells::unmark_covered(frame.buffer_mut(), screen);
+    }
     if let Some(position) = cursor {
         frame.set_cursor_position(position);
     }
@@ -217,7 +223,7 @@ fn draw_bar_menu(
         Command::QuickView(side) => app.quick_view_side() == Some(side),
         _ => false,
     };
-    menu::draw(frame, full, state, &checked)
+    menu::draw(frame, full, state, &app.mouse.bar_top, &checked)
 }
 
 /// The menus that stand alone over the screen (a pop-up, the histories, the user menu, the lists).
@@ -261,15 +267,15 @@ pub(super) fn menu_area(frame: Rect, outer: Rect, first: usize) -> crate::app::M
 
 /// FAR's main screen. With panels: they fill the screen down to the command line and the key bar,
 /// the user screen lies behind them (Ctrl+Up/Ctrl+Down and hidden panels uncover its last lines).
-/// While a command runs the user screen fills the whole console; the guest shell (Alt+Shift+T) too.
+/// While a command runs the user screen fills the whole console.
 /// The screen under the windows: the viewer, the editor or the panels; where the cursor stands.
 fn draw_screen(frame: &mut Frame, area: Rect, app: &mut App) -> Option<Position> {
     let held = (app.held, app.prefs.clock, app.front_can_lose_focus());
     match &mut app.screen {
         // Ctrl+O in the viewer or the editor: FAR's user screen behind them until a key.
         Screen::Viewer(_) | Screen::Editor(_) if app.layout.backdrop => {
-            let view = app.terminal.user_screen.as_ref().map(UserScreen::view);
-            terminal::draw_screen(frame, area, view.as_ref());
+            let view = app.terminal.user_screen.as_ref().and_then(UserScreen::view);
+            terminal::draw_user_screen(frame, area, view.as_ref());
             None
         }
         Screen::Viewer(viewer) => text_view::draw_viewer(frame, area, viewer, held),
@@ -283,16 +289,12 @@ fn draw_screen(frame: &mut Frame, area: Rect, app: &mut App) -> Option<Position>
 }
 
 fn draw_main(frame: &mut Frame, area: Rect, app: &mut App) -> Option<Position> {
-    let view = app.terminal.user_screen.as_ref().map(UserScreen::view);
+    let view = app.terminal.user_screen.as_ref().and_then(UserScreen::view);
     match app.layout.main_view {
         MainView::Panels => {}
         MainView::CommandOutput => {
             app.mouse.terminal = Some(form::cells(area));
-            return terminal::draw_screen(frame, area, view.as_ref());
-        }
-        MainView::Guest => {
-            app.mouse.terminal = Some(form::cells(guest_frame::shell_area(area)));
-            return guest_frame::draw(frame, area, app.terminal.guest.as_ref(), app.prefs.clock);
+            return terminal::draw_user_screen(frame, area, view.as_ref());
         }
         MainView::Detached(index) => {
             app.mouse.terminal = Some(form::cells(area));
@@ -313,7 +315,7 @@ fn draw_main(frame: &mut Frame, area: Rect, app: &mut App) -> Option<Position> {
     let decrement = app.layout.height_decrement.min(above_bottom);
     let panels_height = above_bottom - decrement;
     let behind = Rect::new(area.x, area.y, area.width, above_bottom);
-    terminal::draw_above_cursor(frame, behind, view.as_ref());
+    terminal::draw_behind(frame, behind, view.as_ref());
     if panels_height > 0 {
         draw_panels(
             frame,
@@ -322,15 +324,13 @@ fn draw_main(frame: &mut Frame, area: Rect, app: &mut App) -> Option<Position> {
         );
     }
     let command_area = Rect::new(area.x, area.y + above_bottom, area.width, 1);
-    // FAR's `$p$g`; far2l's `$p$# ` on Linux.
-    let mark = crate::platform::process::prompt_mark();
-    let prompt = format!("{}{mark}", app.prompt_folder());
+    let prompt = app.prompt();
     let (cursor, line) = bars::draw_command_line(frame, command_area, &prompt, &app.command_line);
     app.mouse.command_line = Some(line);
     app.mouse.menu = completion::draw(
         frame,
         command_area,
-        prompt_end(&prompt, area.width),
+        u16::try_from(crate::app::text_cut::cells(&prompt)).unwrap_or(area.width),
         area.y,
         app,
     );
@@ -358,12 +358,6 @@ fn draw_main(frame: &mut Frame, area: Rect, app: &mut App) -> Option<Position> {
         );
     }
     Some(cursor)
-}
-
-/// Where the text of the command line begins: a long prompt takes half the width at most.
-fn prompt_end(prompt: &str, width: u16) -> u16 {
-    let chars = u16::try_from(prompt.chars().count()).unwrap_or(u16::MAX);
-    chars.min(width / 2)
 }
 
 /// The shown panels side by side, split where Ctrl+Left/Right put it; a panel in a full-screen view

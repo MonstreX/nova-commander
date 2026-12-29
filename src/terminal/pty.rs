@@ -1,6 +1,6 @@
 //! A pseudo console (ConPTY) with its emulated screen: output is read on a thread and fed to a VT
-//! parser; the console's cursor-position requests are answered. Shared by the user screen and the
-//! guest shell. Neither way holds the screen's thread (review of the Linux implementation B5, B8): the
+//! parser; the console's cursor-position requests are answered. Linux's command line, and the tests'
+//! consoles on Windows, whose own command line is the program's console. Neither way holds the screen's thread (review of the Linux implementation B5, B8): the
 //! output waits in a bounded queue (a flood stops its command until it is taken, as a terminal does)
 //! and is taken for a slice of time per tick; the keys go to the console on a thread of their own (a
 //! big paste into a command that reads nothing waits there).
@@ -28,8 +28,6 @@ pub(super) struct Pty {
     writer: mpsc::Sender<Vec<u8>>,
     parser: vt100::Parser,
     output: Receiver<Vec<u8>>,
-    last_output: Instant,
-    closed: bool,
 }
 
 impl Pty {
@@ -44,8 +42,6 @@ impl Pty {
             writer,
             parser: vt100::Parser::new(non_zero(size.rows), non_zero(size.cols), SCROLLBACK_LINES),
             output: spawn_reader(reader),
-            last_output: Instant::now(),
-            closed: false,
         };
         Ok((pty, pair.slave))
     }
@@ -56,6 +52,7 @@ impl Pty {
 
     /// Feeds pending output into the screen, for [`TAKE_BUDGET`] at most. Returns true if anything
     /// arrived.
+    #[cfg(test)]
     pub(super) fn pump(&mut self) -> io::Result<bool> {
         let started = Instant::now();
         let mut received = false;
@@ -65,11 +62,7 @@ impl Pty {
                     received = true;
                     self.receive(&chunk)?;
                 }
-                Err(TryRecvError::Empty) => break,
-                Err(TryRecvError::Disconnected) => {
-                    self.closed = true;
-                    break;
-                }
+                Err(TryRecvError::Empty | TryRecvError::Disconnected) => break,
             }
         }
         Ok(received)
@@ -83,11 +76,7 @@ impl Pty {
                 self.receive(&chunk)?;
                 Ok(true)
             }
-            Err(mpsc::RecvTimeoutError::Timeout) => Ok(false),
-            Err(mpsc::RecvTimeoutError::Disconnected) => {
-                self.closed = true;
-                Ok(false)
-            }
+            Err(_) => Ok(false),
         }
     }
 
@@ -98,15 +87,8 @@ impl Pty {
         while started.elapsed() < TAKE_BUDGET {
             match self.output.try_recv() {
                 Ok(chunk) => taken.extend_from_slice(&chunk),
-                Err(TryRecvError::Empty) => break,
-                Err(TryRecvError::Disconnected) => {
-                    self.closed = true;
-                    break;
-                }
+                Err(TryRecvError::Empty | TryRecvError::Disconnected) => break,
             }
-        }
-        if !taken.is_empty() {
-            self.last_output = Instant::now();
         }
         taken
     }
@@ -114,14 +96,7 @@ impl Pty {
     /// Waits up to `timeout` for output, then takes all that came.
     #[cfg(test)]
     pub(super) fn take_output_waiting(&mut self, timeout: Duration) -> Vec<u8> {
-        let mut taken = match self.output.recv_timeout(timeout) {
-            Ok(chunk) => chunk,
-            Err(mpsc::RecvTimeoutError::Timeout) => Vec::new(),
-            Err(mpsc::RecvTimeoutError::Disconnected) => {
-                self.closed = true;
-                Vec::new()
-            }
-        };
+        let mut taken = self.output.recv_timeout(timeout).unwrap_or_default();
         taken.extend(self.take_output());
         taken
     }
@@ -138,7 +113,6 @@ impl Pty {
 
     fn receive(&mut self, chunk: &[u8]) -> io::Result<()> {
         self.parser.process(chunk);
-        self.last_output = Instant::now();
         if contains(chunk, CURSOR_POSITION_REQUEST) {
             let (row, col) = self.parser.screen().cursor_position();
             let answer = format!("\x1b[{};{}R", u32::from(row) + 1, u32::from(col) + 1);
@@ -159,20 +133,6 @@ impl Pty {
         self.parser
             .set_size(non_zero(size.rows), non_zero(size.cols));
         self.master.resize(size).map_err(to_io)
-    }
-
-    /// Whether output arrived after `instant`.
-    pub(super) fn output_since(&self, instant: Instant) -> bool {
-        self.last_output > instant
-    }
-
-    pub(super) fn quiet_for(&self, duration: Duration) -> bool {
-        self.last_output.elapsed() >= duration
-    }
-
-    /// True once the console's output ended (its last process is gone and the slave is closed).
-    pub(super) fn is_closed(&self) -> bool {
-        self.closed
     }
 }
 

@@ -82,6 +82,42 @@ pub fn reparse_tag(path: &Path) -> Option<u32> {
     (data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT != 0).then_some(data.dwReserved0)
 }
 
+/// Whether there is anything at `path`, whose last part may have wildcards (FAR's `exist_predicate`, cmd's
+/// `if exist`).
+pub fn exists_like(path: &Path) -> bool {
+    const DOT: u16 = 0x2E;
+    if std::fs::symlink_metadata(path).is_ok() {
+        return true;
+    }
+    let name: Vec<u16> = exact_path(path)
+        .as_os_str()
+        .encode_wide()
+        .chain([0])
+        .collect();
+    // SAFETY: WIN32_FIND_DATAW is plain data for which all zeroes is a valid value.
+    let mut data: WIN32_FIND_DATAW = unsafe { std::mem::zeroed() };
+    // SAFETY: `name` is NUL-terminated and outlives the call; `data` is a valid out pointer.
+    let handle = unsafe { FindFirstFileW(name.as_ptr(), &raw mut data) };
+    if handle == INVALID_HANDLE_VALUE {
+        return false;
+    }
+    let found = loop {
+        // `.` and `..` are no entries.
+        if !matches!(data.cFileName, [DOT, 0, ..] | [DOT, DOT, 0, ..]) {
+            break true;
+        }
+        // SAFETY: the handle is open; `data` is a valid out pointer.
+        if unsafe { FindNextFileW(handle, &raw mut data) } == 0 {
+            break false;
+        }
+    };
+    // SAFETY: the handle came from FindFirstFileW and is closed once, here.
+    unsafe {
+        FindClose(handle);
+    }
+    found
+}
+
 /// The name of the first file in `folder` that `pattern` (wildcards `*` and `?`, as the system matches
 /// them) finds, folders passed over (FAR's `get_find_data` of a folder description file).
 pub fn first_file_like(folder: &Path, pattern: &str) -> Option<OsString> {
@@ -118,6 +154,21 @@ pub fn first_file_like(folder: &Path, pattern: &str) -> Option<OsString> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_name_with_wildcards_exists_when_something_has_it() {
+        let temp = tempfile::tempdir().unwrap();
+        let empty = temp.path().join("empty");
+        std::fs::create_dir(&empty).unwrap();
+        std::fs::write(temp.path().join("one.txt"), "").unwrap();
+        for there in ["empty", "one.txt", "*.txt", "emp*", "o?e.*"] {
+            assert!(exists_like(&temp.path().join(there)), "{there}");
+        }
+        for gone in ["two.txt", "*.doc", r"none\*"] {
+            assert!(!exists_like(&temp.path().join(gone)), "{gone}");
+        }
+        assert!(!exists_like(&empty.join("*")), "only `.` and `..` in it");
+    }
 
     #[test]
     fn absolute_paths_get_the_exact_form_and_others_stay() {

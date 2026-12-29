@@ -1,8 +1,8 @@
 //! cmd, the command interpreter (ADR-0006), as FAR knows it (`execute.cpp`): which lines it gets, its own
-//! commands, how a program is found, `%VAR%`, the folders it cannot stand in, `cd /d`.
+//! commands, how a program is found, `%VAR%`, `cd /d`.
 
 use std::ffi::OsString;
-use std::path::{Component, Path, PathBuf, Prefix};
+use std::path::{Path, PathBuf};
 
 /// cmd's own commands (FAR's `PredefinedCmdCommands`): never a program, even if one has the name.
 const CMD_COMMANDS: [&str; 41] = [
@@ -21,11 +21,6 @@ pub const VARIABLE_NAMES_DIFFER_BY_CASE: bool = false;
 /// `cd /d <dir>` changes the drive too (FAR's `IntChDir` takes the switch as cmd does).
 pub const CD_TAKES_DRIVE_SWITCH: bool = true;
 
-/// Shown instead of running a line where the command interpreter cannot stand.
-pub const INTERPRETER_FOLDER_REFUSAL: &str = "The command interpreter cannot run commands in this \
-     folder (a network or \\\\?\\ path): it would run them in the Windows folder. The command was not \
-     run. Use a drive letter, or the guest shell (Alt+Shift+T) with PowerShell.";
-
 /// Whether `word` is one of cmd's own commands.
 fn is_interpreter_command(word: &str) -> bool {
     CMD_COMMANDS
@@ -37,14 +32,14 @@ fn is_interpreter_command(word: &str) -> bool {
 /// as typed. `None` leaves the line to the command interpreter: `<`, `>`, `|` or `&` outside quotes, or
 /// one of its own commands.
 pub(super) fn part_line(line: &str) -> Option<(String, String)> {
-    let line = line.trim_start();
+    let line = line.trim_start_matches(' ');
     let mut quoted = false;
     let mut end = None;
     for (index, ch) in line.char_indices() {
         match ch {
             '"' => quoted = !quoted,
             '<' | '>' | '|' | '&' if !quoted => return None,
-            ' ' | '\t' if !quoted && end.is_none() => end = Some(index),
+            ' ' if !quoted && end.is_none() => end = Some(index),
             _ => {}
         }
     }
@@ -60,17 +55,29 @@ pub(super) fn part_line(line: &str) -> Option<(String, String)> {
 
 /// cmd's search: a name with a folder in it only there (relative to `dir`), a bare name in `dir` and
 /// then along `PATH`, each with the `PATHEXT` extensions in their own order (`.COM` before `.EXE`).
+/// Never in this process's own current folder, which FAR makes `dir` for the search.
 pub(super) fn find_program(name: &str, dir: &Path) -> Option<PathBuf> {
     let mut folders = vec![dir.to_path_buf()];
     if !name.contains(['\\', '/', ':']) {
         let path = std::env::var_os("PATH").unwrap_or_default();
-        folders.extend(std::env::split_paths(&path));
+        folders.extend(path_folders(&path, dir));
+        // FAR's `SearchPath`: the system's own folders, on `PATH` or not.
+        let system = super::system_folder();
+        folders.extend([system.join("System32"), system]);
     }
     let path_ext = std::env::var("PATHEXT").unwrap_or_default();
     let extensions = search_extensions(&path_ext);
     folders
         .iter()
         .find_map(|folder| find_in_folder(&folder.join(name), &extensions))
+}
+
+/// `PATH`'s folders: an empty one is none (FAR), a relative one is in `dir`.
+fn path_folders(path: &std::ffi::OsStr, dir: &Path) -> Vec<PathBuf> {
+    std::env::split_paths(path)
+        .filter(|folder| !folder.as_os_str().is_empty())
+        .map(|folder| dir.join(folder))
+        .collect()
 }
 
 /// The extensions to try, in `PATHEXT`'s own order.
@@ -99,16 +106,6 @@ fn find_in_folder(base: &Path, extensions: &[String]) -> Option<PathBuf> {
         let candidate = PathBuf::from(candidate);
         candidate.is_file().then_some(candidate)
     })
-}
-
-/// A folder cmd cannot have as its current folder: anything but a plain drive path (`C:\...`). For a
-/// network path (`\\server\share`), `\\?\` or `\\.\` cmd warns and runs the line in the Windows
-/// folder instead (`del *` there); FAR lets that happen.
-pub(super) fn interpreter_cannot_run_in(dir: &Path) -> bool {
-    !matches!(
-        dir.components().next(),
-        Some(Component::Prefix(prefix)) if matches!(prefix.kind(), Prefix::Disk(_))
-    )
 }
 
 /// FAR's `EnumModules`: cmd's own commands and the programs along `PATH` that begin with `start`.
@@ -292,20 +289,12 @@ mod tests {
         );
     }
 
+    /// `C:\bin;;.;tools;`: nothing of it is this process's own current folder.
     #[test]
-    fn the_interpreter_runs_only_in_plain_drive_folders() {
-        assert!(!interpreter_cannot_run_in(Path::new(r"C:\dir")));
-        assert!(!interpreter_cannot_run_in(Path::new(r"e:\")));
-        for refused in [
-            r"\\server\share\dir",
-            r"\\?\UNC\server\share",
-            r"\\?\C:\dir",
-            r"\\.\C:\dir",
-            r"\dir",
-            "dir",
-        ] {
-            assert!(interpreter_cannot_run_in(Path::new(refused)), "{refused}");
-        }
+    fn an_empty_folder_of_path_is_none_and_a_relative_one_is_in_the_folder() {
+        let folders = path_folders(r"C:\bin;;.;tools;".as_ref(), Path::new(r"E:\other"));
+        let expected = [r"C:\bin", r"E:\other\.", r"E:\other\tools"].map(PathBuf::from);
+        assert_eq!(folders, expected);
     }
 
     #[test]

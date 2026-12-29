@@ -20,7 +20,6 @@ use super::form::{Control, EditHistory, Form, Item as FormItem};
 use super::line_input::LineInput;
 use super::metasymbols::{Expanded, PanelFacts, expand_command};
 use super::{App, MainView, Screen};
-use crate::terminal;
 
 /// FAR's `delayed_deleter`: how long a list file is kept.
 const LIST_FILE_LIFE: Duration = Duration::from_secs(5 * 60);
@@ -241,6 +240,7 @@ impl App {
     pub(super) fn pump_menu_run(&mut self) -> bool {
         let free = self.overlay.is_none()
             && self.waiting.is_none()
+            && !self.is_console_given()
             && self.layout.main_view == MainView::Panels
             && matches!(self.screen, Screen::Panels);
         if !free {
@@ -336,31 +336,31 @@ impl App {
         if line.note && !text.trim().is_empty() {
             self.push_history(text.trim());
         }
-        self.run_menu_line_in(text, line.dir.clone());
+        self.run_menu_line_in(text, line.dir.clone(), true);
     }
 
     /// One line as the command line runs it: the program's own commands (`cd`, a drive, `set`)
     /// here, the rest in the user screen.
     fn run_menu_line(&mut self, line: &str) {
-        self.run_menu_line_in(line, None);
+        self.run_menu_line_in(line, None, true);
     }
 
-    /// As [`Self::run_menu_line`], in `dir` when given: whether it was carried out or started.
-    pub(in crate::app) fn run_menu_line_in(&mut self, line: &str, dir: Option<PathBuf>) -> bool {
+    /// As [`Self::run_menu_line`], in `dir` when given and past the plugins' prefixes without `plugins`:
+    /// whether it was carried out or started.
+    pub(in crate::app) fn run_menu_line_in(
+        &mut self,
+        line: &str,
+        dir: Option<PathBuf>,
+        plugins: bool,
+    ) -> bool {
         let line = line.trim();
         if line.is_empty() {
             return false;
         }
         let dir = dir.unwrap_or_else(|| self.active_folder());
-        #[cfg(test)]
-        self.terminal.environment.note_ran(line);
-        match terminal::parse_builtin(line) {
-            Some(builtin) => {
-                self.carry_out(builtin, &dir, line);
-                true
-            }
-            None => self.started_in_user_screen(&dir, line),
-        }
+        self.with_typed_line(line, dir, move |app, dir, typed| {
+            app.run_typed_line(dir, typed, plugins)
+        })
     }
 
     /// The item is done, or stopped.

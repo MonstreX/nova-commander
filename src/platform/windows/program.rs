@@ -1,4 +1,4 @@
-//! Programs and documents: the shells Windows offers, what kind of program an executable file is (read
+//! Programs and documents: what kind of program an executable file is (read
 //! from its PE header), the command line that runs a program file, and opening a file with the program
 //! Windows associates with it.
 
@@ -10,7 +10,7 @@ use std::sync::OnceLock;
 
 use super::wide_os;
 use crate::platform::files::Attributes;
-use crate::platform::process::{ProgramStart, ShellKind};
+use crate::platform::process::ProgramStart;
 
 use windows_sys::Win32::UI::Shell::{
     SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW, ShellExecuteExW,
@@ -102,26 +102,7 @@ fn subsystem(path: &Path) -> io::Result<u16> {
     ]))
 }
 
-/// The shells offered on Windows, in menu order; cmd, the first, is always there.
-pub fn shells() -> &'static [ShellKind] {
-    &[
-        ShellKind::Cmd,
-        ShellKind::Powershell,
-        ShellKind::Pwsh,
-        ShellKind::Wsl,
-        ShellKind::GitBash,
-    ]
-}
-
-/// The shell when the saved one is missing or not installed.
-pub const DEFAULT_SHELL: ShellKind = ShellKind::Cmd;
-
-/// Windows' shells are its own kinds ([`shells`]); a POSIX shell is the user's to add.
-pub fn posix_shells() -> Vec<std::path::PathBuf> {
-    Vec::new()
-}
-
-/// Every command line is a runner of its own (ADR-0006), not a line of one shell.
+/// Every command line is run by itself in the program's console (ADR-0044), not as a line of one shell.
 pub const COMMANDS_IN_SHELL: bool = false;
 
 /// What ends the prompt after the folder: FAR's `$p$g`.

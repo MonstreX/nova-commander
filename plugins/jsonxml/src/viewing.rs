@@ -52,7 +52,7 @@ impl Default for Spool {
 impl Drop for Spool {
     fn drop(&mut self) {
         if let Some(folder) = &self.folder {
-            let _ = std::fs::remove_dir_all(folder);
+            let _ = nc_plugin_sdk::system::remove_folder(folder);
         }
     }
 }
